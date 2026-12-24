@@ -261,25 +261,47 @@ const BUILD: Record<string, { pal: string[]; draw: Draw }> = {
     const h = 24 + k * 5; p.poly([[-10, 0], [-9, -h], [9, -h], [10, 0]], 1); p.poly([[-13, -h + 1], [0, -h - 17], [13, -h + 1]], 0); p.ell(0, -h - 18, 2, 2, 2, { t: 4 }); for (let y = -8; y > -h + 4; y -= 9) for (const x of [-6, 2]) p.poly([[x, y], [x, y - 5], [x + 4, y - 5], [x + 4, y]], 2, { t: 4 }); p.poly([[-3, 0], [-3, -6], [3, -6], [3, 0]], 4, { t: 1 });
     if (k > 0) { p.poly([[9, 0], [9, -14], [20, -14], [20, 0]], 1, { d: -1 }); p.poly([[7, -13], [14.5, -21], [22, -13]], 0); p.poly([[13, -5], [13, -9], [16, -9], [16, -5]], 2, { t: 4 }); } if (k > 2) { p.poly([[-20, 0], [-20, -18], [-9, -18], [-9, 0]], 1, { d: -1 }); p.poly([[-22, -17], [-14.5, -27], [-7, -17]], 0); }
   } },
-  bell: { pal: ['#b9a489', '#8e4a4a', '#ffbf45', '#fff3c0', '#33212e'], draw: (p, k, w) => {
+  tower: { pal: ['#b9a489', '#8e4a4a', '#ffbf45', '#fff3c0', '#33212e'], draw: (p, k, w) => {
     const h = 30 + k * 4; p.poly([[-11, 0], [-8, -h + 12], [8, -h + 12], [11, 0]], 0); p.poly([[-10, -h + 13], [-10, -h + 9], [10, -h + 9], [10, -h + 13]], 0, { d: 1 }); p.limb(-7, -h + 9, -7, -h - 3, 2.6, 2.6, 0); p.limb(7, -h + 9, 7, -h - 3, 2.6, 2.6, 0); p.poly([[-4 + w, -h + 7], [-3 + w * 0.5, -h], [3 + w * 0.5, -h], [4 + w, -h + 7]], 2); p.dot(w, -h + 7, 3, 4, 2); p.poly([[-13, -h - 2], [0, -h - 16], [13, -h - 2]], 1); p.poly([[-3, 0], [-3, -8], [3, -8], [3, 0]], 4, { t: 0 }); p.ell(0, -h + 18 > -12 ? -14 : -h + 20, 3, 3, 3, { t: 4 }); if (k > 1) { p.limb(0, -h - 16, 0, -h - 22, 1.2, 1.2, 2, { t: 4 }); }
   } },
-  heart: { pal: ['#ff6f7d', '#8b93a6', '#ffd06b', '#fff0f0', '#2b2036'], draw: (p, k, w) => {
-    for (const [x, h] of [[-16, 12], [-9, 7], [9, 7], [16, 12]] as Pt[]) p.poly([[x - 3, 0], [x - 2.6, -h - k * 2], [x + 2.6, -h - k * 2 + 2], [x + 3, 0]], 1); p.ell(0, -1, 15, 3, 2, { t: 3, soft: true }); const y = -20 - w * 1.4 - k * 2, s = 1 + k * 0.12;
-    p.poly([[0, y + 13 * s], [-11 * s, y - 1], [-9 * s, y - 8 * s], [-3 * s, y - 9 * s], [0, y - 4 * s], [3 * s, y - 9 * s], [9 * s, y - 8 * s], [11 * s, y - 1]], 0); p.poly([[-7 * s, y - 2], [-6 * s, y - 6 * s], [-2 * s, y - 6 * s]], 3, { t: 4, soft: true }); p.limb(3, y - 5, 0, y + 9, 1.2, 1, 2, { t: 4, soft: true });
+  grove: { pal: ['#6fae52', '#8a5b3a', '#b9d46a', '#e8c98a', '#24382a'], draw: (p, k, w) => {
+    const tree = (x: number, y: number, s: number): void => { p.limb(x, y, x, y - 10 * s, 3 * s, 2.4 * s, 1); p.ell(x + w * 0.3, y - 15 * s, 8 * s, 7 * s, 0); p.ell(x - 3 * s + w * 0.3, y - 20 * s, 6 * s, 5 * s, 0); p.ell(x + 3 * s + w * 0.3, y - 21 * s, 4 * s, 3.4 * s, 2, { soft: true, t: 4 }); };
+    tree(-11, -3, 0.9 + k * 0.08); tree(10, -5, 1 + k * 0.1); if (k > 1) tree(0, -8, 1.2); if (k > 2) tree(-19, -1, 0.7);
+    for (const [x, y] of [[-4, 0], [3, 0], [-0.5, -4]] as Pt[]) { p.limb(x - 5, y - 2, x + 5, y - 2, 4.4, 4.4, 1); p.ell(x + 5, y - 2, 1.8, 2.2, 3, { t: 4 }); }
+  } },
+  quarry: { pal: ['#9a94a6', '#8a5b3a', '#cfc9d8', '#ffd86b', '#2a2236'], draw: (p, k, w) => {
+    p.poly([[-20, 0], [-17, -13], [-8, -20 - k * 2], [2, -15], [6, 0]], 0); p.poly([[-6, 0], [-2, -10], [8, -14 - k * 2], [17, -8], [20, 0]], 0, { d: 1 }); p.poly([[-14, -10], [-8, -16], [-5, -12], [-10, -7]], 2, { t: 4, soft: true });
+    if (k > 0) { p.limb(12, 0, 12, -30, 2.6, 2.2, 1); p.limb(12, -29, -5, -33, 2.2, 1.8, 1); p.limb(-4, -33, -4 + w, -22, 0.8, 0.8, 4, { t: 1 }); p.poly([[-8 + w, -22], [w, -22], [w, -16], [-8 + w, -16]], 2); }
+    p.limb(8, -1, 15, -9, 1.6, 1.6, 1); p.poly([[11, -11], [18, -11], [20, -7], [15, -9]], 2, { t: 3 }); if (k > 1) { p.dot(-10, -5, 3, 4, 2); p.dot(2, -4, 3, 4, 2); p.dot(-15, -4, 3, 4); }
+  } },
+  store: { pal: ['#a8503f', '#d8b98a', '#8a5b3a', '#ffe9a0', '#2f1c24'], draw: (p, k) => {
+    const h = 15 + k * 2; p.poly([[-17, 0], [-17, -h], [17, -h], [17, 0]], 1); p.poly([[-21, -h + 1], [-15, -h - 10], [0, -h - 15], [15, -h - 10], [21, -h + 1]], 0); p.poly([[-7, 0], [-7, -11], [7, -11], [7, 0]], 2); p.limb(-6, -1, 6, -10, 1, 1, 1, { t: 4, soft: true }); p.limb(6, -1, -6, -10, 1, 1, 1, { t: 4, soft: true }); p.ell(0, -h - 6, 2.6, 2.6, 3, { t: 4 });
+    p.poly([[18, 0], [18, -8], [26, -8], [26, 0]], 2); if (k > 1) { p.poly([[-27, 0], [-27, -7], [-19, -7], [-19, 0]], 2); p.poly([[19, -8], [19, -14], [25, -14], [25, -8]], 2, { d: 1 }); }
+  } },
+  yard: { pal: ['#c69a5c', '#b8443f', '#e9dcc0', '#ffd86b', '#33212e'], draw: (p, k, w) => {
+    p.ell(0, -2, 21, 6, 0, { d: -1 }); p.ell(0, -3, 17, 4, 2, { t: 2, soft: true }); p.limb(0, -3, 0, -21, 2.6, 2.6, 0); p.limb(-9 + w * 0.6, -15, 9 + w * 0.6, -15, 2.4, 2.4, 0); p.ell(w * 0.6, -13, 5, 6, 2); p.ell(w * 0.6, -23, 4, 4.4, 2); p.ell(w * 0.6, -13, 2.4, 3, 1, { t: 3 });
+    for (const x of k > 0 ? [-19, 19] : [-19]) { p.limb(x, 0, x, -28 - k * 2, 1.8, 1.6, 0); p.poly([[x, -28 - k * 2], [x + 9, -26 - k * 2 + w], [x, -19 - k * 2]], 1); }
   } },
 };
-export const tierOf = (lv: number): number => (lv >= 100 ? 3 : lv >= 50 ? 2 : lv >= 25 ? 1 : 0);
+/** The four shrines share one shape around a floating sign. */
+const shrine = (light: string, dark: string): { pal: string[]; draw: Draw } => ({ pal: ['#b7b0c4', light, dark, '#fff8e0', '#2a2038'], draw: (p, k, w) => {
+  p.poly([[-16, 0], [-14, -4], [14, -4], [16, 0]], 0); p.poly([[-12, -4], [-10, -8], [10, -8], [12, -4]], 0, { d: 1 }); const h = 27 + k * 3;
+  for (const s of [-1, 1]) { p.limb(s * 10, -7, s * 11, -h, 3.6, 3, 0); p.ell(s * 11, -h - 1, 2.6, 2.6, 1, { t: 4 }); }
+  if (k > 0) p.poly([[-14, -h], [0, -h - 9], [14, -h], [11, -h + 2], [0, -h - 4], [-11, -h + 2]], 0); const y = -17 - w * 1.6, r = 5 + k * 0.7; p.ell(0, y, r, r + 1.6, 1); p.ell(0.6, y - 1, r * 0.55, r * 0.6, 3, { t: 4, soft: true });
+  if (k > 1) for (const s of [-1, 1]) p.poly([[s * 17, 0], [s * 15.4, -10], [s * 18.6, -10]], 2); if (k > 2) p.ell(0, -h - 13 - w, 2.6, 2.6, 1, { t: 4 });
+} });
+Object.assign(BUILD, { sEmber: shrine('#ff7a45', '#b4371f'), sTide: shrine('#4fc0f0', '#126a9c'), sBloom: shrine('#7ed36a', '#2d7f33'), sStorm: shrine('#ffd23c', '#c07a08') });
+export const tierOf = (lv: number): number => (lv >= 9 ? 3 : lv >= 6 ? 2 : lv >= 3 ? 1 : 0);
 const bcache = new Map<string, HTMLCanvasElement[]>();
-export function building(id: string, tier: number): HTMLCanvasElement[] {
-  const key = `${id}${tier}`;
+export function building(id: string, tier: number, size = 1): HTMLCanvasElement[] {
+  const key = `${id}${tier}|${size}`;
   let f = bcache.get(key);
   if (!f) {
     const b = BUILD[id];
     const ramps = b.pal.map(ramp);
     f = [0, 1, 2, 3].map((i) => {
       const p = new Pix(72, 72, ramps);
-      p.view(36, 66, 0.86 + tier * 0.09);
+      p.view(36, 66, (0.86 + tier * 0.09) * size);
       b.draw(p, tier, Math.sin((i / 4) * Math.PI * 2));
       return p.bake();
     });

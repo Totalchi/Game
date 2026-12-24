@@ -1,0 +1,164 @@
+import { EL_NAME, WARDS, type El, type Ward } from '../core/data';
+import type { Grade } from '../core/fight';
+import { EL_COLOR, EL_DARK, glyphPath } from './theme';
+
+/** Milliseconds around the landing that still count. */
+export const PERFECT_MS = 78, GOOD_MS = 165;
+/** Taps earlier than this before the landing are forgiven, so a double tap never costs a hit. */
+const IDLE_MS = 330;
+
+interface Cue { el: El; fake: Ward | null; born: number; land: number; done: (g: Grade) => void; ward: boolean }
+interface Mark { x: number; y: number; r: number; t: number; g: Grade; text: string }
+
+/**
+ * Everything about when you tap. A ring closes on a button and meets its edge at the moment to press:
+ * on the move you just chose when you attack, on one of the four wards when you defend.
+ */
+export class Timing {
+  private g: CanvasRenderingContext2D;
+  private cue: Cue | null = null;
+  private marks: Mark[] = [];
+  private press = 0;
+  private pressed: Ward | null = null;
+  private w = 1;
+  private h = 1;
+  private dpr = 1;
+  mode: 'off' | 'strike' | 'ward' = 'off';
+  /** Hold the ring at the moment of landing until the player taps. Used by the first lessons. */
+  hold = false;
+  held = false;
+  /** When set, an ignored cue is played like this instead of as a miss. */
+  auto: (() => Grade) | null = null;
+  strikeAt: [number, number] = [0, 0];
+  onTap: () => void = () => undefined;
+
+  constructor(readonly cv: HTMLCanvasElement) {
+    this.g = cv.getContext('2d')!;
+    cv.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (this.mode === 'off') return;
+      const r = cv.getBoundingClientRect();
+      this.tap(this.mode === 'ward' ? WARDS[Math.max(0, Math.min(3, Math.floor(((e.clientX - r.left) / r.width) * 4)))] : null);
+    });
+  }
+  resize(): void {
+    this.dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.w = this.cv.clientWidth;
+    this.h = this.cv.clientHeight;
+    const W = Math.round(this.w * this.dpr), H = Math.round(this.h * this.dpr);
+    if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
+  }
+  start(el: El, ms: number, fake: Ward | null, done: (g: Grade) => void): void {
+    const now = performance.now();
+    this.cue = { el, fake, born: now, land: now + ms, done, ward: this.mode === 'ward' };
+    this.held = false;
+  }
+  get busy(): boolean {
+    return this.cue !== null;
+  }
+  clear(): void {
+    this.cue = null;
+    this.held = false;
+  }
+  tap(ward: Ward | null): void {
+    this.onTap();
+    this.press = 1;
+    this.pressed = ward;
+    const c = this.cue;
+    if (!c) return;
+    const off = performance.now() - c.land;
+    if (this.held) {
+      if (c.ward && ward !== c.el) return;
+      this.finish('perfect', ward);
+      return;
+    }
+    if (off < -IDLE_MS) return;
+    if (c.ward && ward !== c.el) return this.finish('miss', ward, 'Wrong ward');
+    const a = Math.abs(off);
+    this.finish(a <= PERFECT_MS ? 'perfect' : a <= GOOD_MS ? 'good' : 'miss', ward, a > GOOD_MS ? 'Too early' : '');
+  }
+  private finish(g: Grade, ward: Ward | null, text = ''): void {
+    const c = this.cue!;
+    this.cue = null;
+    this.held = false;
+    const [x, y, r] = this.place((ward ?? c.el) as El);
+    this.marks.push({ x, y, r, t: 0, g, text: text || (g === 'perfect' ? 'PERFECT' : g === 'good' ? 'Good' : 'Miss') });
+    c.done(g);
+  }
+  private place(el: El): [number, number, number] {
+    if (this.mode === 'ward') {
+      const col = this.w / 4;
+      return [(Math.max(0, WARDS.indexOf(el as Ward)) + 0.5) * col, this.h * 0.54, Math.min(this.h * 0.25, col * 0.4, 54)];
+    }
+    const r = Math.min(this.h * 0.27, 60);
+    return [Math.max(r + 14, Math.min(this.w - r - 14, this.strikeAt[0])), this.h * 0.57, r];
+  }
+
+  frame(dt: number, gap: number): void {
+    const g = this.g, { w, h } = this;
+    if (w < 10 || h < 10) return;
+    const now = performance.now(), c = this.cue;
+    if (c && gap > 0.25) { c.land += gap * 1000; c.born += gap * 1000; }
+    if (c) {
+      if (this.hold && now >= c.land) { c.land = now; c.born = now - 900; this.held = true; }
+      else if (now > c.land + (this.auto ? 0 : GOOD_MS)) this.finish(this.auto ? this.auto() : 'miss', null);
+    }
+    this.press = Math.max(0, this.press - dt * 7);
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    if (this.mode === 'ward') for (const el of WARDS) this.button(el, this.pressed === el ? this.press : 0, true);
+    else if (this.mode === 'strike' && c) this.button(c.el, this.press, false);
+    if (this.cue) this.ring(this.cue, now);
+    for (const m of this.marks) {
+      m.t += dt * 1.9;
+      if (m.t >= 1) continue;
+      const p = m.g === 'perfect';
+      g.globalAlpha = 1 - Math.max(0, m.t - 0.5) * 2;
+      if (p) { g.strokeStyle = '#fff07a'; g.lineWidth = 11 * (1 - m.t); this.circle(m.x, m.y, m.r + m.t * m.r); }
+      g.font = `800 ${p ? 27 : 19}px "Baloo 2", system-ui, sans-serif`;
+      g.textAlign = 'center';
+      g.lineJoin = 'round';
+      g.lineWidth = 6;
+      g.strokeStyle = '#2a1230';
+      const half = g.measureText(m.text).width / 2, x = Math.max(half + 6, Math.min(w - half - 6, m.x)), y = Math.max(24, m.y - m.r - 8 - m.t * 12);
+      g.strokeText(m.text, x, y);
+      g.fillStyle = p ? '#fff07a' : m.g === 'good' ? '#fff' : '#ff9d9d';
+      g.fillText(m.text, x, y);
+      g.globalAlpha = 1;
+    }
+    this.marks = this.marks.filter((m) => m.t < 1);
+  }
+  private button(el: El, p: number, label: boolean): void {
+    const g = this.g, [x, cy, R] = this.place(el), r = R * (1 - p * 0.09), y = cy + p * 4;
+    g.fillStyle = EL_DARK[el]; this.disc(x, cy + 6, r);
+    g.fillStyle = EL_COLOR[el]; this.disc(x, y, r);
+    const s = (r * 1.12) / 24;
+    g.save();
+    g.translate(x - 12 * s, y - 12 * s);
+    g.scale(s, s);
+    g.fillStyle = '#fff';
+    g.fill(glyphPath(el), 'evenodd');
+    g.restore();
+    if (!label) return;
+    g.fillStyle = 'rgba(255,246,232,0.8)';
+    g.font = '700 14px "Baloo 2", system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.fillText(EL_NAME[el], x, cy + R + 24);
+  }
+  private ring(c: Cue, now: number): void {
+    const g = this.g, total = c.land - c.born, left = c.land - now, q = 1 - left / total;
+    const el = c.fake && q < 0.55 ? c.fake : c.el;
+    const [x, y, R] = this.place(el), near = Math.abs(left) < PERFECT_MS;
+    const r = R + Math.max(-5, (left / 900) * Math.min(120, R * 1.9));
+    g.globalAlpha = Math.min(1, q * 5) * (left < 0 ? Math.max(0, 1 + left / 260) : 1);
+    g.strokeStyle = near ? '#fff' : '#fff3d6';
+    g.lineWidth = near ? 8 : 5;
+    this.circle(x, y, r);
+    if (!near) { g.strokeStyle = EL_COLOR[el]; g.lineWidth = 2; this.circle(x, y, r + 3.6); }
+    if (this.held) { g.globalAlpha = 0.5 + 0.5 * Math.sin(now / 110); g.lineWidth = 5; g.strokeStyle = '#fff'; this.circle(x, y, R + 9); }
+    if (c.fake && q >= 0.55 && q < 0.7) { g.globalAlpha = (0.7 - q) * 5; g.fillStyle = '#fff'; this.disc(x, y, R); }
+    g.globalAlpha = 1;
+  }
+  private disc(x: number, y: number, r: number): void { this.g.beginPath(); this.g.arc(x, y, r, 0, 6.3); this.g.fill(); }
+  private circle(x: number, y: number, r: number): void { if (r > 0) { this.g.beginPath(); this.g.arc(x, y, r, 0, 6.3); this.g.stroke(); } }
+}

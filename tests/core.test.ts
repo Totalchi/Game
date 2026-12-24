@@ -1,194 +1,221 @@
 import { describe, expect, it } from 'vitest';
+import { BUILD, BUILDINGS, CHARMS, LAND, NODE, PITY, RARITIES, SP, SPECIES, STORY, TREE, type BuildId } from '../src/core/data';
 import * as A from '../src/core/actions';
-import { calc, dawnFor, formOf, nextSpike, slotCount } from '../src/core/calc';
-import { BUILDINGS, GOALS, PITY, RARITIES, RELICS, SPECIES, STORY, TREE, NODE, WARDS, strongAgainst } from '../src/core/data';
-import { dur, fmt, pct } from '../src/core/num';
-import { decode, encode, fresh, sanitize } from '../src/core/state';
-import { rng } from './sim';
+import { calc, hearthOf, landCount, levelCap, makeRate, nearBonus, workerBonus } from '../src/core/calc';
+import { rehearse, seeded } from '../src/core/fight';
+import { GOALS, claimGoal, goalAt } from '../src/core/goals';
+import { decode, encode, fresh, sanitize, type State } from '../src/core/state';
 
-const rich = () => { const s = fresh(0); s.essence = 1e30; return s; };
+const NOW = 1.7e12;
+const put = (s: State, i: number, b: BuildId, lv = 1): void => { s.base[i] = { b, lv, left: 0, worker: null, bank: 0 }; };
+const rich = (): State => { const s = fresh(NOW); s.timber = s.stone = 1e9; return s; };
 
-describe('numbers', () => {
-  it('formats every size without NaN or long tails', () => {
-    for (const n of [0, 0.4, 9.99, 10, 999, 999.9, 1000, 999999, 1e6, 1.5e9, 1e15, 1e40, 1e200]) {
-      expect(fmt(n)).not.toMatch(/NaN|undefined|Infinity/);
-      expect(fmt(n).length).toBeLessThanOrEqual(8);
+describe('saves', () => {
+  it('survive a round trip', () => {
+    const s = rich();
+    s.best = 12; s.stars = Array(12).fill(7); s.keys = 9; A.gainCharm(s, CHARMS[0].id); A.wear(s, 'ashling', CHARMS[0].id);
+    expect(decode(encode(s), NOW)).toEqual(s);
+  });
+  it('never crash on damaged or hostile input', () => {
+    const bad: unknown[] = [null, 1, 'x', [], {}, { v: 4 }, { v: 6 }, { v: 6, owned: { __proto__: { lv: 9 }, constructor: {}, ashling: { lv: 1e99, star: -4, charms: ['toString', {}] } }, team: ['toString', 'ashling', 'ashling'], base: [{ b: 'constructor' }, { b: 'hearth', lv: 99 }, { b: 'hearth', lv: 5 }], tree: { hasOwnProperty: 5, f1: 1e9 }, run: { floor: 'x' }, trips: [{ id: 'ashling' }, null] }, { v: 6, essence: NaN, keys: -5, lvl: 0, stars: 'no', best: 3, seen: [1, {}], opts: 7, stats: null, base: 'x' }, { v: 6, run: { floor: 3, hp: { ashling: 0, drippet: 0 }, boons: ['nope'], offer: [{}] } }, { v: 5, creatures: 5, owned: null }];
+    for (const b of bad) {
+      const s = sanitize(b, NOW);
+      if (!s) continue;
+      expect(s.team.length).toBeGreaterThan(0);
+      expect(hearthOf(s)).toBeGreaterThanOrEqual(1);
+      expect(s.keys).toBeGreaterThanOrEqual(0);
+      for (const id of Object.keys(s.owned)) { expect(SP[id]).toBeDefined(); expect(s.owned[id].lv).toBeLessThanOrEqual(100); }
+      const st = calc(s);
+      A.comeBack(s, st, NOW + 1e7);
+      rehearse(A.startStage(s, st, s.best + 1, seeded(1)), seeded(1));
+      goalAt(s.goal).have(s);
     }
-    expect(fmt(1500)).toBe('1.50K');
-    expect(pct(0.125)).toContain('%');
-    expect(dur(3 * 3600)).toBe('3h');
+    for (const c of ['', '%%%', 'bm9wZQ==', '<script>']) expect(decode(c, NOW)).toBeNull();
+  });
+  it('bring creatures, stars and keys along from the idle version', () => {
+    const s = sanitize({ v: 5, owned: { ashling: { lv: 90, star: 3, copies: 4, shiny: true } }, keys: 7, insight: 60, opts: { music: false } }, NOW)!;
+    expect(s.v).toBe(6);
+    expect(s.owned.ashling).toMatchObject({ lv: 1, star: 3, copies: 4, shiny: true });
+    expect(s.owned.drippet).toBeDefined();
+    expect(s.keys).toBe(12);
+    expect(s.opts.music).toBe(false);
   });
 });
 
-describe('content', () => {
-  it('has unique ids and a tree without dead ends', () => {
-    expect(new Set(SPECIES.map((x) => x.id)).size).toBe(SPECIES.length);
-    expect(new Set(TREE.map((x) => x.id)).size).toBe(TREE.length);
-    for (const n of TREE) if (n.req) { expect(NODE[n.req]).toBeDefined(); expect(NODE[n.req].ring).toBeLessThan(n.ring); }
+describe('the sanctuary', () => {
+  it('starts with a Hearth and grows with it', () => {
+    const s = rich();
+    let last = 0;
+    for (let lv = 1; lv <= 10; lv++) { s.base[LAND[0]]!.lv = lv; expect(landCount(s)).toBeGreaterThanOrEqual(last); last = landCount(s); expect(levelCap(s)).toBe(lv * 10); }
+    expect(last).toBe(20);
+    expect(new Set(LAND).size).toBe(20);
   });
-  it('makes every ward strong against exactly one other', () => {
-    expect(new Set(WARDS.map((w) => strongAgainst(w))).size).toBe(WARDS.length);
+  it('builds, takes time, and gives a builder back', () => {
+    const s = rich(), st = calc(s), i = LAND[1];
+    expect(A.build(s, st, i, 'well')).toBe(true);
+    expect(A.build(s, st, LAND[2], 'grove')).toBe(false);
+    expect(s.base[i]!.lv).toBe(0);
+    expect(A.passTime(s, st, 0.5)).toEqual([]);
+    expect(A.passTime(s, st, 1e4)).toEqual(['well']);
+    expect(s.base[i]!.lv).toBe(1);
+    expect(A.canUpgrade(s, st, i)).toBe('hearth');
   });
-  it('has spoken lines for every story beat', () => {
-    for (const k of Object.keys(STORY)) for (const l of STORY[k]) expect(l.text.length).toBeGreaterThan(5);
+  it('refuses what is not allowed and never spends for it', () => {
+    const s = fresh(NOW), st = calc(s);
+    s.timber = 0;
+    expect(A.build(s, st, LAND[1], 'well')).toBe(false);
+    expect(A.build(s, st, LAND[19], 'well')).toBe(false);
+    expect(A.build(s, st, LAND[0], 'well')).toBe(false);
+    expect(s.stone).toBe(40);
+  });
+  it('makes placement and workers matter', () => {
+    const s = rich();
+    s.base[LAND[0]]!.lv = 6;
+    let pairs = 0;
+    for (const b of BUILDINGS) for (const n of Object.keys(b.near) as BuildId[]) { expect(BUILD[n]).toBeDefined(); pairs++; }
+    expect(pairs).toBeGreaterThan(15);
+    const b = BUILDINGS.find((x) => x.makes && Object.values(x.near).some((v) => v! > 0))!, friend = (Object.keys(b.near) as BuildId[]).find((k) => b.near[k]! > 0 && k !== 'hearth')!;
+    put(s, 16, b.id);
+    const alone = makeRate(s, 16, s.base[16]!, {});
+    put(s, 17, friend);
+    expect(nearBonus(s, 16, b.id)).toBeGreaterThan(0);
+    const near = makeRate(s, 16, s.base[16]!, {});
+    expect(near).toBeGreaterThan(alone);
+    const same = SPECIES.find((x) => x.el === b.worker && !s.team.includes(x.id))!.id;
+    s.owned[same] = { lv: 5, star: 0, copies: 0, shiny: false, charms: [] };
+    expect(A.assign(s, 16, same)).toBe(true);
+    expect(workerBonus(s, b.id, same, 0)).toBeGreaterThan(0);
+    expect(makeRate(s, 16, s.base[16]!, {})).toBeGreaterThan(near);
+    expect(A.assign(s, 16, s.team[0])).toBe(false);
+    expect(A.move(s, 16, LAND[0])).toBe(true);
+    expect(s.base[LAND[0]]!.b).toBe(b.id);
+  });
+  it('makes fighters stronger', () => {
+    const s = rich(), before = A.startStage(s, calc(s), 1).heroes[0];
+    s.base[LAND[0]]!.lv = 5;
+    put(s, LAND[1], 'yard', 5); put(s, LAND[2], 'sEmber', 5); put(s, LAND[3], 'garden', 5);
+    const f = A.startStage(s, calc(s), 1);
+    expect(f.heroes[0].atk * (1 + (f.heroes[0].mods.ember ?? 0))).toBeGreaterThan(before.atk * 1.1);
+    expect(f.flasks).toBeGreaterThan(0);
+  });
+  it('banks goods up to a limit and never loses them when the stores are full', () => {
+    const s = fresh(NOW);
+    put(s, LAND[1], 'grove', 1);
+    const st = calc(s);
+    A.passTime(s, st, 1e7);
+    const bank = s.base[LAND[1]]!.bank;
+    expect(bank).toBeGreaterThan(1);
+    s.timber = st.cap;
+    expect(A.collect(s, st, LAND[1])).toBeNull();
+    expect(s.base[LAND[1]]!.bank).toBe(bank);
+    s.timber = 0;
+    expect(A.collect(s, st, LAND[1])!.v).toBeGreaterThan(1);
+  });
+  it('is hurried along by winning fights', () => {
+    const s = rich(), st = calc(s);
+    s.base[LAND[0]]!.left = 1000;
+    expect(A.hurry(s)).toBe(A.hurrySecs(s));
+    expect(s.base[LAND[0]]!.left).toBeLessThan(1000);
+    expect(st.builders).toBe(1);
+  });
+});
+
+describe('rewards', () => {
+  it('pays a first win once and keeps the best stars', () => {
+    const s = fresh(NOW), win = (): ReturnType<typeof A.winStage> => { const f = A.startStage(s, calc(s), 2, seeded(1)); f.round = 3; return A.winStage(s, calc(s), f, 2, () => 0.9); };
+    s.best = 1; s.stars = [7];
+    const a = win(), b = win();
+    expect(a.first && a.loot.keys).toBe(1);
+    expect(b.first).toBe(false);
+    expect(b.loot.keys).toBe(0);
+    expect(b.loot.essence).toBeLessThan(a.loot.essence);
+    expect(A.totalStars(s)).toBe(6);
+  });
+  it('keeps honest odds and the promised guarantee', () => {
+    for (const luck of [0, 1, 50]) { const o = A.odds(luck); expect(RARITIES.reduce((x, r) => x + o[r], 0)).toBeCloseTo(1, 9); expect(o.common).toBeGreaterThan(0); }
+    const s = fresh(NOW), r = seeded(5);
+    s.keys = 3000;
+    let since = 0, worst = 0, high = 0;
+    for (let i = 0; i < 3000; i++) { const p = A.openRift(s, calc(s), r)!; since++; if (p.rarity === 'legendary' || p.rarity === 'mythic') { worst = Math.max(worst, since); since = 0; high++; } }
+    expect(worst).toBeLessThanOrEqual(PITY);
+    expect(high).toBeGreaterThan(3000 / PITY);
+    expect(A.openRift(s, calc(s), r)).toBeNull();
+  });
+  it('lets a siege come back sooner after a defeat, and pays after a win', () => {
+    const s = fresh(NOW);
+    s.best = 20; s.stars = Array(20).fill(1); s.siege = A.SIEGE_EVERY;
+    expect(A.siegeReady(s)).toBe(true);
+    A.loseSiege(s, A.startSiege(s, calc(s), seeded(1)));
+    expect(A.siegeReady(s)).toBe(false);
+    const { loot } = A.winSiege(s, calc(s), A.startSiege(s, calc(s), seeded(1)));
+    expect(loot.keys).toBe(2);
+    expect(s.siege).toBe(0);
+  });
+  it('runs a whole Descent and pays new depths only once', () => {
+    const go = (s: State): number => {
+      const st = calc(s), r = seeded(8);
+      expect(A.enterDeep(s, st)).toBe(true);
+      expect(A.enterDeep(s, st)).toBe(false);
+      for (let i = 0; i < 10; i++) { const f = A.startDeep(s, st, r); A.winDeep(s, f, r); expect(new Set(s.run!.offer).size).toBe(3); expect(A.takeBoon(s, 'nope')).toBe(false); expect(A.takeBoon(s, s.run!.offer[1])).toBe(true); }
+      expect(A.setTeam(s, 'drippet', 0, 3)).toBe(false);
+      return A.leaveDeep(s, st, r).loot.keys;
+    };
+    const s = fresh(NOW);
+    put(s, LAND[1], 'loom', 1);
+    expect(go(s)).toBe(2);
+    expect(go(s)).toBe(0);
+    expect(s.deep).toBe(10);
+    expect(s.run).toBeNull();
+  });
+  it('settles time away once, and ignores a clock that runs backwards', () => {
+    const s = fresh(NOW);
+    s.best = 5;
+    const st = calc(s), a = A.comeBack(s, st, NOW + 8 * 3600e3);
+    expect(a.secs).toBe(8 * 3600);
+    expect(a.keys).toBeGreaterThan(0);
+    expect(s.patrol).toBeLessThanOrEqual(st.hours * 3600);
+    const keys = s.keys;
+    A.comeBack(s, st, NOW);
+    expect(s.keys).toBe(keys);
   });
 });
 
 describe('growth', () => {
-  it('charges what it shows for levels and buildings', () => {
-    for (const q of [1, 10] as const) {
-      const s = rich(), st = calc(s), before = s.essence = 1e6;
-      const p = A.levelPlan(s, 'ashling', q);
-      expect(A.levelUp(s, 'ashling', q)).toBe(p.n);
-      expect(before - s.essence).toBeCloseTo(p.cost, 3);
-      const b = A.buildPlan(s, 0, q, st), e = s.essence;
-      expect(A.buyBuilding(s, 0, q, st)).toBe(b.n);
-      expect(e - s.essence).toBeCloseTo(b.cost, 3);
-    }
-  });
-  it('never lets essence go negative', () => {
-    const s = fresh(0), st = calc(s);
-    s.essence = 1;
-    for (const q of [1, 10, 'max'] as const) { A.levelUp(s, 'ashling', q); A.buyBuilding(s, 0, q, st); }
-    expect(s.essence).toBeGreaterThanOrEqual(0);
-    expect(s.owned.ashling.lv).toBe(1);
-  });
-  it('triples damage at each evolution', () => {
-    const s = rich();
-    s.owned.ashling.lv = 24;
-    const a = calc(s).teamDps;
-    s.owned.ashling.lv = 25;
-    expect(calc(s).teamDps / a).toBeGreaterThan(2.9);
-    expect([1, 25, 75].map(formOf)).toEqual([0, 1, 2]);
-    expect(nextSpike(75)).toBe(125);
-  });
-  it('unlocks team places by progress', () => {
-    const s = fresh(0);
-    expect(slotCount(s)).toBe(1);
-    s.best = 4; expect(slotCount(s)).toBe(2);
-    s.best = 12; expect(slotCount(s)).toBe(3);
-  });
-  it('never empties the team', () => {
-    const s = fresh(0);
-    A.setTeam(s, 'ashling', 1);
-    expect(s.team.length).toBe(1);
-  });
-});
-
-describe('rifts', () => {
-  it('odds add up to one at any luck', () => {
-    for (const l of [0, 0.5, 1, 5, 50]) {
-      const o = A.odds(l);
-      expect(RARITIES.reduce((a, r) => a + o[r], 0)).toBeCloseTo(1, 9);
-      for (const r of RARITIES) expect(o[r]).toBeGreaterThanOrEqual(0);
-    }
-  });
-  it('needs a key and always keeps the pity promise', () => {
-    const s = fresh(0), st = calc(s), r = rng(5);
-    expect(A.openRift(s, st, r)).toBeNull();
-    s.keys = 4000;
-    let dry = 0;
-    while (s.keys) {
-      const p = A.openRift(s, st, r)!;
-      dry = p.rarity === 'legendary' || p.rarity === 'mythic' ? 0 : dry + 1;
-      expect(dry).toBeLessThan(PITY);
-    }
-  });
-  it('matches the published odds', () => {
-    const s = fresh(0), st = calc(s), r = rng(9), n = 40000, got: Record<string, number> = {};
-    s.keys = n;
-    for (let i = 0; i < n; i++) { s.pity = 0; const p = A.openRift(s, st, r)!; got[p.rarity] = (got[p.rarity] ?? 0) + 1; }
-    const o = A.odds(st.luck);
-    for (const k of RARITIES) expect(Math.abs((got[k] ?? 0) / n - o[k])).toBeLessThan(0.01);
-  });
-});
-
-describe('skills, relics and rekindling', () => {
-  it('locks nodes behind their parent and refunds everything', () => {
-    const s = fresh(0);
-    s.insight = 1e6;
-    const child = TREE.find((n) => n.req)!;
-    expect(A.buyNode(s, child.id)).toBe(false);
-    for (let k = 0; k < 60; k++) for (const n of TREE) A.buyNode(s, n.id);
-    for (const n of TREE) if (n.max < 60) expect(s.tree[n.id]).toBe(n.max);
+  it('has a skill tree without dead ends', () => {
+    expect(TREE.length).toBeGreaterThanOrEqual(36);
+    for (const n of TREE) { if (n.req) expect(NODE[n.req]).toBeDefined(); expect(Object.keys(n.mods).length).toBeGreaterThan(0); }
+    const s = fresh(NOW);
+    s.insight = 1e5;
+    for (let k = 0; k < 400; k++) for (const n of TREE) if (n.max < 100) A.buyNode(s, n.id);
+    for (const n of TREE) if (n.max < 100) expect(s.tree[n.id], n.id).toBe(n.max);
     A.respec(s);
-    expect(A.freeInsight(s)).toBe(1e6);
+    expect(A.freeInsight(s)).toBe(1e5);
   });
-  it('keeps what it promises to keep', () => {
-    const s = rich();
-    s.stage = s.maxStage = s.best = 30;
-    s.insight = 12; s.tree = { f1: 3 }; s.keys = 4; s.owned.ashling = { lv: 90, star: 2, copies: 1, shiny: true }; s.build[0] = 50;
-    const st = calc(s), d = dawnFor(s, st);
-    expect(d).toBeGreaterThan(0);
-    expect(A.rekindle(s, st)).toBe(d);
-    expect(s.dawn).toBe(d);
-    expect(s.tree.f1).toBe(3);
-    expect(s.keys).toBe(4);
-    expect(s.owned.ashling).toMatchObject({ lv: 1, star: 2, shiny: true });
-    expect(s.build[0]).toBe(0);
-    expect(s.best).toBe(30);
-    expect(A.rekindle(s, calc(s))).toBe(0);
+  it('stops levels at the Hearth and spends exactly what it says', () => {
+    const s = fresh(NOW);
+    s.essence = 1e9;
+    const p = A.levelPlan(s, 'ashling', 'max');
+    expect(A.levelUp(s, 'ashling', 'max')).toBe(9);
+    expect(s.essence).toBeCloseTo(1e9 - p.cost, 3);
+    expect(A.levelUp(s, 'ashling', 1)).toBe(0);
   });
-  it('relics cost Dawn and get dearer', () => {
-    const s = fresh(0);
-    s.dawn = 1e6;
-    const c = A.relicCost(s, RELICS[0].id);
-    expect(A.buyRelic(s, RELICS[0].id)).toBe(true);
-    expect(s.dawn).toBe(1e6 - c);
-    expect(A.relicCost(s, RELICS[0].id)).toBeGreaterThan(c);
+  it('lets a charm be worn by one creature at a time', () => {
+    const s = fresh(NOW), c = CHARMS[0].id;
+    A.gainCharm(s, c);
+    A.wear(s, 'ashling', c);
+    A.wear(s, 'drippet', c);
+    expect(s.owned.ashling.charms).toEqual([]);
+    expect(s.owned.drippet.charms).toEqual([c]);
+    expect(A.upCharm(s, c)).toBe(false);
   });
-});
-
-describe('goals', () => {
-  it('pays out only when finished and never runs out', () => {
-    const s = fresh(0), st = calc(s);
-    expect(A.claimGoal(s, st)).toBe(false);
-    s.stats.perfects = 3;
-    expect(A.claimGoal(s, st)).toBe(true);
-    expect(s.goal).toBe(1);
-    for (const i of [GOALS.length, GOALS.length + 1, GOALS.length + 500]) {
-      expect(A.goalAt(i).text.length).toBeGreaterThan(3);
-      expect(A.goalAt(i).need).toBeGreaterThan(0);
-    }
+  it('offers goals that can be claimed only when done, for ever', () => {
+    const s = fresh(NOW);
+    expect(claimGoal(s)).toBeNull();
+    s.best = 1;
+    expect(claimGoal(s)).not.toBeNull();
+    for (let i = 0; i < GOALS.length + 30; i++) expect(goalAt(i).need).toBeGreaterThan(0);
   });
-});
-
-describe('time away', () => {
-  it('pays offline income up to the cap, once', () => {
-    const s = fresh(1000);
-    s.build[0] = 10;
-    const st = calc(s);
-    const a = A.comeBack(s, st, 1000 + 3600e3);
-    expect(a.counted).toBe(3600);
-    expect(a.essence).toBeGreaterThan(st.prodTotal * 3600 * st.offEff * 0.99);
-    expect(A.comeBack(s, st, 1000 + 3600e3).essence).toBe(0);
-    expect(A.comeBack(s, st, 1000 + 1e12).counted).toBe(st.offCap);
-  });
-  it('gives nothing when the clock is turned back', () => {
-    const s = fresh(1e9);
-    expect(A.comeBack(s, calc(s), 5).essence).toBe(0);
-  });
-});
-
-describe('saves', () => {
-  it('survives a round trip', () => {
-    const s = fresh(50);
-    s.essence = 123.5; s.tree = { f1: 2 }; s.build[2] = 7; s.owned[SPECIES[4].id] = { lv: 9, star: 1, copies: 3, shiny: true }; s.team.push(SPECIES[4].id);
-    expect(decode(encode(s), 100)).toEqual(s);
-  });
-  it('rejects or repairs hostile data', () => {
-    for (const x of ['', 'zzz', '!!!', btoa('null'), btoa('[]'), btoa('{"v":4}')]) expect(decode(x, 0)).toBeNull();
-    const bad = JSON.parse('{"v":5,"t":9e99,"essence":"x","keys":-5,"lvl":null,"stage":999,"maxStage":3,"team":["nope","__proto__","ashling","ashling"],"owned":{"__proto__":{"lv":9},"constructor":{"lv":1},"ashling":{"lv":-3,"star":99}},"build":"no","tree":{"f1":9999,"toString":3},"relics":[],"seen":[1,{}],"stats":7,"opts":null}');
-    const s = sanitize(bad, 10)!;
-    expect(s.t).toBeLessThanOrEqual(10);
-    expect(s.essence).toBe(0);
-    expect(s.keys).toBe(0);
-    expect(s.stage).toBeLessThanOrEqual(3);
-    expect(s.team).toEqual(['ashling']);
-    expect(s.owned.ashling.lv).toBe(1);
-    expect(s.tree.f1).toBe(NODE.f1.max);
-    expect(s.build).toHaveLength(BUILDINGS.length);
-    const st = calc(s);
-    expect(Number.isFinite(st.teamDps) && st.teamDps > 0).toBe(true);
+  it('tells a story for every region and boss', () => {
+    for (let i = 0; i < 6; i++) { expect(STORY[`r${i}`]?.length).toBeGreaterThan(0); expect(STORY[`b${i}`]?.length).toBeGreaterThan(0); }
   });
 });

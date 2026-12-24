@@ -1,153 +1,151 @@
 import {
-  BUILDINGS, BUILD_GROWTH, EVOLVE, EVOLVE_MULT, MILESTONES, NODE, RARITY, RELICS, SP, STAR_MULT, TREE, WARDS, isRegionBoss,
-  type El, type Kind, type Trait,
+  BUILD, CHARM, COLS, EVOLVE, EVOLVE_MULT, FIXED, MAX_BUILD, MAX_LEVEL, NODE, RARITIES, RARITY, ROLE, ROWS, SP, STAR_BONUS, TREE, landAt,
+  type BuildId, type Mod, type Mods,
 } from './data';
-import type { State } from './state';
+import type { Plot, State } from './state';
 
-// ---- world curves ----
-export const enemyHp = (stage: number): number => 22 * Math.pow(1.9, Math.min(stage, 10) - 1) * Math.pow(1.38, Math.max(0, stage - 10)) * Math.pow(1.01, Math.pow(Math.max(0, stage - 30), 1.15));
-export const bossMult = (stage: number): number => (isRegionBoss(stage) ? 11 : 7);
-export const enemyReward = (stage: number): number => 4 * Math.pow(1.34, stage - 1);
-export const xpFor = (stage: number): number => 1 + stage * 0.6;
-export const xpNeed = (lvl: number): number => 12 * Math.pow(lvl, 1.55) * Math.pow(1.018, lvl);
+/** Every level, for you and for the Wraiths, multiplies health and attack by this. */
+export const GROWTH = 1.075;
+export const grow = (lv: number): number => Math.pow(GROWTH, lv - 1);
 
-// ---- creatures ----
-export function levelCost(id: string, lv: number): number {
-  const r = SP[id].rarity;
-  const mult = r === 'common' ? 1 : r === 'rare' ? 1.5 : r === 'epic' ? 2.4 : r === 'legendary' ? 4 : 7;
-  return 14 * mult * Math.pow(1.11, lv - 1);
+export function add(to: Mods, m: Mods, k = 1): Mods {
+  for (const key of Object.keys(m) as Mod[]) to[key] = (to[key] ?? 0) + m[key]! * k;
+  return to;
 }
 export const formOf = (lv: number): number => (lv >= EVOLVE[1] ? 2 : lv >= EVOLVE[0] ? 1 : 0);
-/** Past the last shape change, every further 50 levels still counts as a power spike. */
-export function spikes(lv: number): number {
-  let k = formOf(lv);
-  if (lv >= 125) k += 1 + Math.floor((lv - 125) / 50);
-  return k;
-}
-export function nextSpike(lv: number): number {
-  if (lv < EVOLVE[0]) return EVOLVE[0];
-  if (lv < EVOLVE[1]) return EVOLVE[1];
-  return lv < 125 ? 125 : 125 + 50 * (Math.floor((lv - 125) / 50) + 1);
-}
-export function baseDps(s: State, id: string): number {
-  const o = s.owned[id];
-  if (!o) return 0;
-  return 5 * RARITY[SP[id].rarity].dps * (0.6 + 0.4 * o.lv) * Math.pow(EVOLVE_MULT, spikes(o.lv)) * Math.pow(STAR_MULT, o.star) * (o.shiny ? 1.5 : 1);
-}
-export function traitValue(s: State, id: string): number {
-  const o = s.owned[id];
-  return o ? SP[id].power * (1 + 0.25 * o.star + 0.25 * formOf(o.lv)) : 0;
-}
+export const nextForm = (lv: number): number | null => EVOLVE.find((e) => e > lv) ?? null;
 
-// ---- buildings ----
-export const milestonesHit = (lv: number): number => MILESTONES.filter((m) => lv >= m).length;
-export const nextMilestone = (lv: number): number | null => MILESTONES.find((m) => m > lv) ?? null;
-export function buildCost(i: number, lv: number, discount: number): number {
-  return BUILDINGS[i].cost * Math.pow(BUILD_GROWTH, lv) * (1 - discount);
+// ---- the sanctuary ----
+export const hearthOf = (s: State): number => s.base.find((p) => p?.b === 'hearth')?.lv ?? 1;
+export const levelCap = (s: State): number => Math.min(MAX_LEVEL, hearthOf(s) * 10);
+export const landCount = (s: State): number => landAt(hearthOf(s));
+export const levelOf = (s: State, b: BuildId): number => s.base.reduce((a, p) => Math.max(a, p?.b === b ? p.lv : 0), 0);
+export const countOf = (s: State, b: BuildId): number => s.base.filter((p) => p?.b === b).length;
+export function neighbours(i: number): number[] {
+  const x = i % COLS, y = Math.floor(i / COLS), out: number[] = [];
+  if (x > 0) out.push(i - 1);
+  if (x < COLS - 1) out.push(i + 1);
+  if (y > 0) out.push(i - COLS);
+  if (y < ROWS - 1) out.push(i + COLS);
+  return out;
 }
+/** Bonus from what stands next to tile i, for a building of kind b. Only finished neighbours count. */
+export function nearBonus(s: State, i: number, b: BuildId): number {
+  let v = 0;
+  for (const j of neighbours(i)) {
+    const q = s.base[j];
+    if (q && q.lv > 0) v += BUILD[b].near[q.b] ?? 0;
+  }
+  return v;
+}
+export function workerBonus(s: State, b: BuildId, id: string | null, extra: number): number {
+  if (!id || !s.owned[id]) return 0;
+  const sp = SP[id], el = BUILD[b].worker;
+  return (0.2 + (sp.el === el || sp.el === 'hollow' ? 0.25 : 0) + 0.05 * RARITIES.indexOf(sp.rarity) + 0.03 * s.owned[id].star) * (1 + extra);
+}
+export const plotMult = (s: State, i: number, p: Plot, extra: number): number => Math.max(0.2, 1 + nearBonus(s, i, p.b) + workerBonus(s, p.b, p.worker, extra));
 
-/** Every multiplier in the game, derived from the save. Recomputed only when something is bought. */
 export interface Stats {
-  add: Record<Kind, number>;
-  slots: number;
-  bond: number;
-  dps: Record<string, number>;
-  teamDps: number;
-  crit: number;
-  critDmg: number;
-  boss: number;
-  bossTime: number;
-  counter: number;
-  comboCap: number;
-  comboPow: number;
-  keep: number;
-  double: number;
-  surgeGain: number;
-  surgeDur: number;
-  surgePow: number;
-  auto: number;
+  /** Everything that applies to the whole team and account. */
+  mods: Mods;
   essence: number;
-  prod: number[];
-  prodTotal: number;
-  discount: number;
-  offEff: number;
-  offCap: number;
+  timber: number;
+  stone: number;
+  cap: number;
+  /** Hours that patrols and buildings keep filling up. */
+  hours: number;
+  builders: number;
+  flasks: number;
+  tripSlots: number;
   keyEvery: number;
-  xp: number;
-  luck: number;
-  shiny: number;
-  dawn: number;
-  startStage: number;
+  tower: number;
+  slots: number;
+  power: number;
 }
 
-export const slotCount = (s: State): number => (s.best >= 12 ? 3 : s.best >= 4 ? 2 : 1) + (s.tree.f8 ?? 0);
+export const treeMods = (s: State): Mods => {
+  const m: Mods = {};
+  for (const n of TREE) if (s.tree[n.id]) add(m, n.mods, Math.min(NODE[n.id].max, s.tree[n.id]));
+  return m;
+};
 
 export function calc(s: State): Stats {
-  const add = {} as Record<Kind, number>;
-  const mul: Partial<Record<Kind, number>> = {};
-  for (const nd of TREE) add[nd.kind] = add[nd.kind] ?? 0;
-  add.surgePow = 0;
-  for (const id of Object.keys(s.tree)) add[NODE[id].kind] += NODE[id].per * s.tree[id];
-  for (const r of RELICS) {
-    const lv = s.relics[r.id] ?? 0;
-    if (r.unit === 'flat') add[r.kind] += r.per * lv;
-    else mul[r.kind] = 1 + r.per * lv;
-  }
-  const tr: Record<Trait, number> = { dmg: 0, essence: 0, counter: 0, boss: 0, surge: 0, crit: 0 };
-  for (const id of s.team) tr[SP[id].trait] += traitValue(s, id);
-  const M = (k: Kind, t = 0): number => (1 + add[k] + t) * (mul[k] ?? 1);
-
-  const found = Object.keys(s.owned).length - 1;
-  const bond = 1 + found * (0.06 + add.bond);
-  const mst = s.build.reduce((a, lv) => a + milestonesHit(lv), 0);
-  const dmg = M('dmg', tr.dmg) * bond * (1 + 0.05 * mst);
-
-  const dps: Record<string, number> = {};
-  let teamDps = 0;
-  for (const id of s.team) {
-    const el: El = SP[id].el;
-    const pact = el === 'hollow' ? WARDS.reduce((a, w) => a + add[w], 0) / 4 : add[el];
-    dps[id] = baseDps(s, id) * dmg * (1 + pact);
-    teamDps += dps[id];
-  }
-  const essence = M('essence', tr.essence) * bond;
-  const build = M('build') * essence;
-  const prod = s.build.map((lv, i) => BUILDINGS[i].prod * lv * Math.pow(2, milestonesHit(lv)) * build);
-  return {
-    add, slots: slotCount(s), bond, dps, teamDps,
-    crit: Math.min(0.9, 0.05 + add.crit + tr.crit),
-    critDmg: 2 + add.critDmg,
-    boss: M('boss', tr.boss),
-    bossTime: 30 + add.bossTime,
-    counter: M('counter', tr.counter),
-    comboCap: 30 + add.comboCap,
-    comboPow: 0.02 + add.comboPow,
-    keep: Math.min(0.95, 0.5 + add.keep),
-    double: add.double,
-    surgeGain: M('surge', tr.surge),
-    surgeDur: 8 + add.surgeDur,
-    surgePow: 3 * (mul.surgePow ?? 1),
-    auto: add.auto,
-    essence, prod, prodTotal: prod.reduce((a, b) => a + b, 0),
-    discount: add.buildCost,
-    offEff: Math.min(1, 0.5 + add.offEff),
-    offCap: (4 + add.offCap) * 3600,
-    keyEvery: 2700 / M('key'),
-    xp: M('xp'),
-    luck: add.luck,
-    shiny: add.shiny,
-    dawn: M('dawn'),
-    startStage: 1 + add.start,
+  const mods = treeMods(s);
+  const kinds = Object.keys(s.owned).length;
+  const bond = kinds * (0.01 + (mods.bond ?? 0));
+  add(mods, { atk: bond, hp: bond });
+  const extra = mods.worker ?? 0;
+  const rate = { essence: 0, timber: 0, stone: 0 };
+  let store = 0, tower = 0;
+  s.base.forEach((p, i) => {
+    if (!p || p.lv < 1) return;
+    const d = BUILD[p.b], k = plotMult(s, i, p, extra);
+    add(mods, d.mods, p.lv * k);
+    if (p.b === 'store') store += p.lv * k;
+    if (p.b === 'tower') tower = p.lv * k;
+  });
+  s.base.forEach((p, i) => {
+    const d = p && BUILD[p.b];
+    if (p && d?.makes) rate[d.makes] += makeRate(s, i, p, mods);
+  });
+  const garden = levelOf(s, 'garden'), watch = levelOf(s, 'tower');
+  const st: Stats = {
+    mods, ...rate,
+    cap: 450 * Math.pow(2.6, hearthOf(s) - 1) * (1 + 0.25 * store),
+    hours: 6 + (mods.patrol ?? 0),
+    builders: 1 + (hearthOf(s) >= 4 ? 1 : 0) + (mods.builder ?? 0),
+    flasks: (garden >= 8 ? 3 : garden >= 4 ? 2 : garden >= 1 ? 1 : 0) + (mods.flask ?? 0),
+    tripSlots: watch ? 1 + Math.floor(watch / 3) : 0,
+    keyEvery: (4 * 3600) / (1 + (mods.key ?? 0)),
+    tower,
+    slots: s.best >= 3 ? 3 : 2,
+    power: 0,
   };
+  st.power = s.team.reduce((a, id) => a + powerOf(s, id, mods), 0);
+  return st;
 }
+/** Per minute. */
+export function makeRate(s: State, i: number, p: Plot, mods: Mods): number {
+  const d = BUILD[p.b];
+  if (!d.makes || p.lv < 1) return 0;
+  return d.rate * p.lv * Math.pow(1.4, p.lv - 1) * plotMult(s, i, p, mods.worker ?? 0) * (1 + (mods[d.makes] ?? 0));
+}
+export const bankCap = (s: State, i: number, p: Plot, st: Stats): number => makeRate(s, i, p, st.mods) * 60 * st.hours;
 
-/** Essence per second the team earns by farming its current stage without any help. */
-export function farmRate(s: State, st: Stats): number {
-  const kill = enemyHp(s.stage) / Math.max(1e-9, st.teamDps * (1 + st.crit * (st.critDmg - 1)));
-  return (enemyReward(s.stage) * st.essence) / (Math.max(0.35, kill) + 0.7);
+// ---- creatures ----
+export const charmLevel = (s: State, id: string): number => Math.min(s.charms[id]?.lv ?? 0, MAX_BUILD);
+export function charmMods(id: string, lv: number): Mods {
+  const out: Mods = {}, m = CHARM[id].mods;
+  for (const k of Object.keys(m) as Mod[]) out[k] = FIXED.includes(k) ? m[k]! : m[k]! * lv;
+  return out;
 }
-
-export function dawnFor(s: State, st: Stats): number {
-  if (s.maxStage < 20) return 0;
-  return Math.floor(2 * Math.pow((s.maxStage - 10) / 10, 1.9) * st.dawn);
+export const passiveScale = (s: State, id: string): number => 1 + 0.15 * (s.owned[id]?.star ?? 0) + 0.25 * formOf(s.owned[id]?.lv ?? 1);
+export function passiveMods(s: State, id: string): Mods {
+  const out: Mods = {}, m = SP[id].passive.mods, k = passiveScale(s, id);
+  for (const key of Object.keys(m) as Mod[]) out[key] = FIXED.includes(key) ? m[key]! : m[key]! * k;
+  return out;
 }
+/** Everything that applies to one creature when it fights beside `team`. */
+export function heroMods(s: State, id: string, team: string[], global: Mods, boons: Mods = {}): Mods {
+  const m = add(add({}, global), boons);
+  for (const t of team) if (SP[t].passive.aura || t === id) add(m, passiveMods(s, t));
+  for (const c of s.owned[id]?.charms ?? []) if (s.charms[c]) add(m, charmMods(c, charmLevel(s, c)));
+  return m;
+}
+export function baseStats(s: State, id: string): { hp: number; atk: number } {
+  const o = s.owned[id], sp = SP[id];
+  const k = grow(o.lv) * RARITY[sp.rarity].stat * Math.pow(EVOLVE_MULT, formOf(o.lv)) * (1 + STAR_BONUS * o.star) * (o.shiny ? 1.1 : 1);
+  return { hp: 100 * k * ROLE[sp.role].hp, atk: 20 * k * ROLE[sp.role].atk };
+}
+export function heroStats(s: State, id: string, m: Mods): { hp: number; atk: number } {
+  const b = baseStats(s, id);
+  return { hp: b.hp * Math.max(0.2, 1 + (m.hp ?? 0)), atk: b.atk * Math.max(0.2, 1 + (m.atk ?? 0)) };
+}
+export function powerOf(s: State, id: string, global: Mods): number {
+  const v = heroStats(s, id, heroMods(s, id, [id], global));
+  return v.hp / 10 + v.atk / 2;
+}
+export function levelCost(id: string, lv: number): number {
+  return Math.round(12 * (1 + 0.25 * RARITIES.indexOf(SP[id].rarity)) * Math.pow(1.115, lv - 1));
+}
+export const xpNeed = (lvl: number): number => 25 * Math.pow(lvl, 1.45);

@@ -1,66 +1,69 @@
-# WARDBOUND design
+# Game design
 
-An idle creature RPG for phones, with one skill that matters: blocking on the beat.
+## The idea
 
-## The loop
+Three decisions feed each other:
 
-1. **Fight.** Your team attacks by itself. Wraiths strike on the beat; tap the matching ward when the ring lands.
-2. **Earn.** Every kill drops essence. The Sanctuary adds essence every second, also while the game is closed.
-3. **Upgrade.** Level creatures, grow buildings, learn skills. The best next buy is always offered on the fight screen.
-4. **Break a wall.** Six waves, then a guardian with a 30 second timer. A failed guardian never costs progress.
-5. **Rekindle.** From stage 20 you can start over for Dawn, which buys permanent relics.
+1. **Which move, on whom.** Marks, reactions, guard and visible intentions make every turn a small puzzle.
+2. **When you tap.** The flick from the first version, now one ring at a time, on attack and on defence.
+3. **What you build, and where.** The sanctuary decides which team and which style work best.
 
-Waiting works. Playing is much faster.
+## Fights
 
-## Blocking
+| Rule | Effect |
+| --- | --- |
+| Focus | One per creature each round. Moves cost 1 or 2. Two unused focus carry over. |
+| Attack timing | Miss ×1, Good ×1.2, Perfect ×1.5. |
+| Ward timing | Miss takes everything, Good half, Perfect nothing plus a counter, 1 focus and 1 guard. |
+| Guard | Only feared elements, reactions and Perfect wards remove it. At 0 the Wraith is Broken: it loses its turn and takes 50% more. |
+| Marks | Each hit leaves its element. A second element sets off one of seven reactions. |
+| Intentions | Always shown before you choose, with element, target and damage. |
+| Holding back | A creature that does not act takes 40% less damage. |
+| Ultimate | From level 5, when its spirit bar is full. Costs no focus. |
 
-| Tap | Window | Result |
-|---|---|---|
-| Perfect | within 0.115 s | blocks, hits back, combo +2, more Surge charge |
-| Good | within 0.24 s | blocks, small hit back, combo +1 |
-| Wrong ward or too early | | combo -20% |
-| Missed | | combo halved |
+Bosses have one trick each: rage, shifting weaknesses, false signals, summoning. The tip on the map names it.
 
-- Nothing you can earn changes these windows. Skill stays skill.
-- Combo multiplies damage and essence. A full Surge bar gives about ×3 for 8 seconds.
-- Ember and Tide from the start, Bloom at stage 4, Storm at stage 9, feints from stage 18.
-- Every ward has its own shape, so colour vision is never required.
+Stages give up to three stars: win, nobody faints, within a number of rounds.
 
-## Growth
+## Sanctuary
 
-| System | Detail |
-|---|---|
-| Creatures | 18 kinds, 3 forms each. Damage ×3 at levels 25 and 75, then at 125 and every 50 to 100 levels after. |
-| Rarity | Common 62%, Rare 26.5%, Epic 9%, Legendary 2.2%, Mythic 0.3%. Legendary or better within 50 rifts. 2% chance to be Gilded. |
-| Stars | Spare copies give +60% damage per star. |
-| Collection | Every kind found strengthens the whole team. |
-| Sanctuary | 8 buildings, output doubles at milestones, and each doubling adds team damage. |
-| Skills | 36 skills in 4 branches (Fury, Rhythm, Harvest, Fate). Free to reset. |
-| Relics | 8, bought with Dawn, no level limit. |
-| Offline | 50% of income for up to 4 hours, both can be raised. |
+Twenty plots that open with the Hearth. The Hearth also sets the highest level for creatures and buildings.
 
-Rift keys come from goals, region bosses and time. They are not sold.
+- **Neighbours:** buildings help or hinder the ones next to them. Moving is free, so trying things costs nothing.
+- **Workers:** creatures that are not on the team can work. A matching element works best.
+- **Effect on fights:** damage, health, elements, flasks, charms, siege support and the Descent all come from buildings.
+- **Fights speed up building:** each win takes 45 seconds per Hearth level off the work.
+- **Sieges:** every six hours, from stage 10. The Watchtower helps.
+- **Expeditions:** creatures travel for hours and bring back goods, keys and charms.
 
-## World
+## Long-term
 
-Six regions of ten stages: the Cinderwaste, the Drowned Reach, the Rotwood, the Sundered Span, the Pale Pyre and the Hollow. After the Hollow the world repeats as a harder night. Wren, Sister Hale and Mourne tell the story between regions.
+- 60 story stages in six regions, then the same road at night, without end.
+- The Descent: floors without end, one gift out of three after each floor, wounds stay.
+- 18 creatures in five rarities, stars from copies, Gilded colours.
+- 16 charms, 36 skills, 45 goals followed by endless ones.
 
-## Code
+Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 to 22 minutes of play and finish the story after 14 to 25 days.
 
-| Folder | Role |
-|---|---|
-| `src/core` | Rules only, no browser code. Fully testable. |
-| `src/ui` | Drawing, sound and interface. |
-| `tests` | Unit tests plus `sim.ts`, a simulated player used for balancing. |
+## Promises
 
-All creatures, landscapes, buildings and music are generated by our own code. There are no image or audio files besides the app icon, which is a render of the same art.
+- Rift odds are shown in the game. Legendary or better is guaranteed within a fixed number of rifts.
+- Keys are never sold. Anything sold later is cosmetic.
+- No energy, no lost progress after a defeat, no punishment for staying away.
 
-## Saves
+## Structure
 
-Saved in the browser every 5 seconds and when the page closes. A save is treated as untrusted input and rebuilt field by field in `sanitize`. Players can edit their own save; that only matters once there are leaderboards or purchases, and then progress has to be checked on a server.
+| Path | Contents |
+| --- | --- |
+| `src/core/data.ts` | All content and numbers |
+| `src/core/fight.ts` | Rules of a fight, enemy waves, Auto |
+| `src/core/calc.ts` | Derived numbers |
+| `src/core/actions.ts` | Everything a player can do, time passing |
+| `src/core/state.ts` | Save format, checks, migration |
+| `src/core/goals.ts` | The goal bar |
+| `src/ui/battle.ts`, `scene.ts`, `timing.ts` | Battle flow, drawing, rings |
+| `src/ui/yard.ts`, `home.ts` | Sanctuary drawing and actions |
+| `src/ui/road.ts`, `panels.ts`, `app.ts` | Map, other tabs, frame |
+| `tests/sim.ts` | Simulated players used to balance the game |
 
-## Next
-
-1. Play with real people and adjust the first 30 minutes.
-2. More creatures and a weekly trial with a fixed team.
-3. Cosmetics (skins, sanctuary themes), needs accounts and a server first.
+`src/core` knows nothing about the screen, so rules can be tested without a browser. Saves are rebuilt field by field, because a pasted save code can contain anything.

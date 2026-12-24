@@ -134,6 +134,27 @@ export class Sound {
     (big ? [0, 4, 7, 12, 16, 19, 24] : [0, 4, 7, 12]).forEach((k, i) => this.tone(N(12 + k), t + i * 0.075, 0.42, 0.22, 'triangle', this.sfx));
     this.hiss(t, 0.35, 0.12, 6000, this.sfx);
   }
+  /** The thump of a blow. `v` is how well it was timed. */
+  hit(v: number, sharp: boolean): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime;
+    this.tone(150 + v * 50, t, 0.14 + v * 0.1, 0.35 + v * 0.35, 'square', this.sfx, 0.3);
+    this.hiss(t, 0.07 + v * 0.07, 0.25 + v * 0.3, sharp ? 3200 : 1200, this.sfx);
+    if (v >= 1) this.tone(70, t, 0.3, 0.7, 'sine', this.sfx, 0.5);
+  }
+  reaction(): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime;
+    [0, 7, 12, 19].forEach((k, i) => this.tone(N(12 + k), t + i * 0.035, 0.3, 0.2, 'sawtooth', this.sfx, 1.5));
+    this.hiss(t, 0.4, 0.4, 2200, this.sfx);
+  }
+  shatter(): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime;
+    this.tone(90, t, 0.5, 0.8, 'sine', this.sfx, 0.4);
+    for (let i = 0; i < 5; i++) this.tone(1400 + i * 410, t + i * 0.03, 0.18, 0.12, 'triangle', this.sfx, 0.7);
+    this.hiss(t, 0.5, 0.5, 4200, this.sfx);
+  }
   kill(boss: boolean): void {
     if (!this.on) return;
     const t = this.ac!.currentTime;

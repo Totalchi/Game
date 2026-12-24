@@ -1,0 +1,105 @@
+import { PER_REGION, REGIONS, SP, kindOf, nightOf, regionOf, stepOf } from '../core/data';
+import * as A from '../core/actions';
+import { rehearse, seeded, stageWaves } from '../core/fight';
+import { clamp, dur, fmt } from '../core/num';
+import { frames } from './creatures';
+import { h, icon, setText, sprite, toast, toggle } from './dom';
+import { glyph, type Panel } from './panels';
+import { TILE, land } from './world';
+import type { App } from './app';
+
+/** Where the ten stages stand on the picture, in percent. */
+const SPOT: [number, number][] = [[13, 84], [33, 90], [53, 82], [73, 88], [87, 70], [68, 60], [46, 64], [25, 56], [38, 38], [70, 37]];
+
+/** The road: one picture per region with its ten stages, and a card for the stage you picked. */
+export function roadPanel(app: App): Panel {
+  const el = h('div', { class: 'pane road' });
+  const cv = h('canvas', { class: 'regioncv', 'aria-hidden': 'true' }), nodes = h('div', { class: 'nodes' });
+  const name = h('b', {}), sub = h('small', {}), back = h('button', { class: 'step', 'aria-label': 'Previous region', onclick: () => turn(-1) }, icon('chevron-right', 'flip')), next = h('button', { class: 'step', 'aria-label': 'Next region', onclick: () => turn(1) }, icon('chevron-right'));
+  const chestText = h('b', {}), chestSub = h('small', {}), chest = h('button', { class: 'chest', onclick: () => app.claimPatrol() }, icon('gift'), h('span', {}, chestText, chestSub));
+  const siegeText = h('small', {}), siege = h('button', { class: 'chest siege', onclick: () => app.fightSiege() }, icon('castle'), h('span', {}, h('b', {}, 'Siege'), siegeText));
+  const card = h('div', { class: 'stagecard' });
+  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), card, h('div', { class: 'two extras' }, chest, siege));
+  let page = 0, sel = 1, sig = '';
+  const lead = (): number => app.s.best + 1;
+  const signature = (): string => JSON.stringify([app.s.best, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
+
+  function turn(d: number): void {
+    const to = clamp(page + d, 0, Math.floor((lead() - 1) / PER_REGION));
+    if (to === page) return;
+    page = to;
+    sel = Math.min(lead(), page * PER_REGION + (d > 0 ? 1 : PER_REGION));
+    app.snd.tap();
+    draw();
+  }
+  function show(): void {
+    sel = lead();
+    page = Math.floor((sel - 1) / PER_REGION);
+    draw();
+  }
+  function draw(): void {
+    const s = app.s, first = page * PER_REGION + 1, reg = REGIONS[regionOf(first)], night = nightOf(first);
+    sig = signature();
+    paint(reg.id);
+    setText(name, reg.name);
+    const got = Array.from({ length: PER_REGION }, (_, i) => A.countStars(s.stars[first - 1 + i])).reduce((a, x) => a + x, 0);
+    setText(sub, `${night ? `Night ${night + 1}, ` : ''}${got} of ${PER_REGION * 3} stars`);
+    toggle(back, 'hide', page === 0);
+    toggle(next, 'hide', page >= Math.floor((lead() - 1) / PER_REGION));
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    SPOT.slice(1).forEach(([x, y], i) => {
+      const [px, py] = SPOT[i], p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', `M${px} ${py} L${x} ${y}`);
+      p.setAttribute('vector-effect', 'non-scaling-stroke');
+      if (first + i + 1 <= lead()) p.setAttribute('class', 'lit');
+      svg.append(p);
+    });
+    nodes.replaceChildren(svg, ...SPOT.map(([x, y], i) => {
+      const st = first + i, kind = kindOf(st), open = st <= lead(), c = A.countStars(s.stars[st - 1]);
+      return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''}`, style: `left:${x}%;top:${y}%`, 'aria-label': `Stage ${st}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } sel = st; app.snd.tap(); draw(); } },
+        kind === 'boss' ? sprite(frames(reg.boss.species, 2, 'wild')[0]) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null);
+    }));
+    stage();
+    update();
+  }
+  function stage(): void {
+    const s = app.s, kind = kindOf(sel), reg = REGIONS[regionOf(sel)], waves = stageWaves(sel), have = s.stars[sel - 1] ?? 0, isNew = sel > s.best;
+    const foes = [...new Map(waves.flat().map((f) => [`${f.sp}${f.rank}`, f])).values()];
+    const el2 = [...new Set(waves.flat().map((f) => SP[f.sp].el))];
+    // Fight it a few times behind the scenes with ordinary timing, so the estimate is honest.
+    let wins = 0;
+    for (let k = 0; k < 7; k++) { const r = seeded(sel * 31 + k); if (rehearse(A.startStage(s, app.st, sel, r), r)) wins++; }
+    const [odds, cls] = wins >= 7 ? ['Easy', 'o0'] : wins >= 4 ? ['Fair', 'o1'] : wins >= 1 ? ['Hard', 'o2'] : ['Very hard', 'o3'];
+    const star = (on: boolean, text: string): HTMLElement => h('span', { class: on ? 'on' : '' }, icon('star'), text);
+    const firstWin: string[] = [];
+    if (isNew) {
+      const keys = stepOf(sel) === 10 ? 3 : sel === 2 || stepOf(sel) === 3 || stepOf(sel) === 6 ? 1 : 0;
+      if (keys) firstWin.push(`${keys} rift key${keys > 1 ? 's' : ''}`);
+      if (kind !== 'fight') firstWin.push('a charm');
+    }
+    card.replaceChildren(h('div', { class: 'schead' }, h('div', {}, h('h2', {}, kind === 'boss' ? reg.boss.name : `Stage ${sel}${kind === 'elite' ? ', elite' : ''}`), h('small', {}, `${waves.length > 1 ? `${waves.length} waves` : '1 wave'}${firstWin.length ? `. First win: ${firstWin.join(' and ')}` : ''}`)), h('span', { class: `odds ${cls}` }, odds)),
+      h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(frames(f.sp, f.rank, 'wild')[0]), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? reg.boss.tip : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
+      h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(sel)} rounds`)),
+      h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), isNew ? 'Fight' : 'Fight again'));
+  }
+  function paint(id: string): void {
+    const l = land(id), W = 180, H = 150, g = ((cv.width = W), (cv.height = H), cv.getContext('2d')!), top = -28;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(l.sky, 0, 0, l.sky.width, l.sky.height, -20, top, 230, l.sky.height);
+    l.layers.forEach((c, k) => g.drawImage(c, -40 - k * 30, top));
+    g.drawImage(l.ground, 0, 0, TILE, 60, 0, 72, TILE, 82);
+  }
+  function update(): void {
+    if (signature() !== sig) return draw();
+    const s = app.s, st = app.st, r = A.patrolRate(s, st), hrs = s.patrol / 3600, full = s.patrol >= st.hours * 3600 - 1;
+    setText(chestText, s.best ? `Patrol chest` : 'Patrol chest');
+    setText(chestSub, !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence`);
+    toggle(chest, 'can', s.patrol >= 600);
+    toggle(siege, 'none', !A.siegeOpen(s));
+    toggle(siege, 'can', A.siegeReady(s));
+    setText(siegeText, A.siegeReady(s) ? 'At the gate!' : `In ${dur(A.SIEGE_EVERY - s.siege)}`);
+  }
+  return { el, show, update, badge: () => (app.s.patrol >= app.st.hours * 3600 - 1 || A.siegeReady(app.s) ? 1 : 0) };
+}

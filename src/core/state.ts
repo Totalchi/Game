@@ -1,88 +1,167 @@
-import { BUILDINGS, NODE, RELICS, SP } from './data';
+import { BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, TRIPS, type BuildId } from './data';
 
 export interface Owned {
   lv: number;
   star: number;
   copies: number;
   shiny: boolean;
+  charms: string[];
+}
+export interface Plot {
+  b: BuildId;
+  lv: number;
+  /** Seconds of building work left; 0 when idle. */
+  left: number;
+  worker: string | null;
+  /** Goods waiting to be collected. */
+  bank: number;
+}
+export interface Trip {
+  id: string;
+  k: number;
+  left: number;
+}
+/** One trip down the Loom. */
+export interface Run {
+  floor: number;
+  lv: number;
+  hp: Record<string, number>;
+  boons: string[];
+  /** Boons offered right now; empty when the next fight is waiting. */
+  offer: string[];
+  flasks: number;
 }
 export interface State {
-  v: 5;
+  v: 6;
+  /** Wall clock (ms) of the last save. */
   t: number;
   essence: number;
+  timber: number;
+  stone: number;
   keys: number;
   keyT: number;
-  dawn: number;
   insight: number;
   lvl: number;
   xp: number;
-  stage: number;
-  maxStage: number;
+  /** Highest stage cleared. */
   best: number;
-  bossTry: number;
+  /** Three flags per cleared stage: won, nobody fainted, fast. */
+  stars: number[];
   owned: Record<string, Owned>;
   team: string[];
-  build: number[];
+  base: (Plot | null)[];
   tree: Record<string, number>;
-  relics: Record<string, number>;
+  charms: Record<string, { lv: number; n: number }>;
+  patrol: number;
+  trips: Trip[];
+  siege: number;
+  run: Run | null;
+  deep: number;
   goal: number;
   seen: string[];
   pity: number;
   tut: number;
-  stats: { kills: number; perfects: number; flicks: number; pulls: number; rekindles: number; bestCombo: number; surges: number; earned: number; play: number };
-  opts: { music: boolean; sfx: boolean; shake: boolean };
+  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number };
+  opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean };
 }
+const TILES = COLS * ROWS;
+const own = (): Owned => ({ lv: 1, star: 0, copies: 0, shiny: false, charms: [] });
 
 export function fresh(now: number): State {
+  const base: (Plot | null)[] = Array.from({ length: TILES }, () => null);
+  base[LAND[0]] = { b: 'hearth', lv: 1, left: 0, worker: null, bank: 0 };
   return {
-    v: 5, t: now, essence: 0, keys: 0, keyT: 0, dawn: 0, insight: 0, lvl: 1, xp: 0,
-    stage: 1, maxStage: 1, best: 1, bossTry: 0,
-    owned: { ashling: { lv: 1, star: 0, copies: 0, shiny: false } },
-    team: ['ashling'],
-    build: BUILDINGS.map(() => 0),
-    tree: {}, relics: {}, goal: 0, seen: [], pity: 0, tut: 0,
-    stats: { kills: 0, perfects: 0, flicks: 0, pulls: 0, rekindles: 0, bestCombo: 0, surges: 0, earned: 0, play: 0 },
-    opts: { music: true, sfx: true, shake: true },
+    v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
+    owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
+    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0,
+    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0 },
+    opts: { music: true, sfx: true, shake: true, fast: false, auto: false },
   };
 }
 
 type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : {});
-const num = (v: unknown, def: number, min = 0, max = 1e300): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def);
+const num = (v: unknown, def: number, min = 0, max = 1e15): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def);
 const int = (v: unknown, def: number, min = 0, max = 1e9): number => Math.floor(num(v, def, min, max));
+const has = (o: object, k: unknown): k is string => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 /** A save is untrusted input: rebuild it field by field so a damaged one can never crash the game. */
 export function sanitize(raw: unknown, now: number): State | null {
   const r = rec(raw);
-  if (r.v !== 5) return null;
+  if (r.v === 5) return fromV5(r, now);
+  if (r.v !== 6) return null;
   const s = fresh(now);
   s.t = num(r.t, now, 0, now);
-  for (const k of ['essence', 'keyT', 'xp'] as const) s[k] = num(r[k], 0);
-  for (const k of ['keys', 'dawn', 'insight', 'goal', 'pity', 'tut', 'bossTry'] as const) s[k] = int(r[k], 0);
-  s.lvl = int(r.lvl, 1, 1, 1e6);
-  s.maxStage = int(r.maxStage, 1, 1, 1e6);
-  s.stage = int(r.stage, 1, 1, s.maxStage);
-  s.best = int(r.best, s.maxStage, s.maxStage, 1e6);
+  for (const k of ['essence', 'timber', 'stone', 'keyT', 'xp', 'patrol', 'siege'] as const) s[k] = num(r[k], s[k]);
+  for (const k of ['keys', 'insight', 'goal', 'pity', 'tut', 'deep'] as const) s[k] = int(r[k], 0);
+  s.lvl = int(r.lvl, 1, 1, 1e4);
+  s.best = int(r.best, 0, 0, 1e4);
+  s.stars = Array.from({ length: s.best }, (_, i) => int(list(r.stars)[i], 1, 1, 7) | 1);
+  const ch = rec(r.charms);
+  for (const id of Object.keys(ch)) if (has(CHARM, id)) s.charms[id] = { lv: int(rec(ch[id]).lv, 1, 1, MAX_BUILD), n: int(rec(ch[id]).n, 0) };
+  readOwned(s, r);
+  const worn = new Set<string>();
   const owned = rec(r.owned);
-  for (const id of Object.keys(owned)) {
-    if (!Object.prototype.hasOwnProperty.call(SP, id)) continue;
-    const o = rec(owned[id]);
-    s.owned[id] = { lv: int(o.lv, 1, 1, 1e5), star: int(o.star, 0, 0, 8), copies: int(o.copies, 0), shiny: o.shiny === true };
+  for (const id of Object.keys(s.owned)) {
+    s.owned[id].charms = list(rec(owned[id]).charms).filter((c): c is string => has(s.charms, c) && !worn.has(c) && !!worn.add(c)).slice(0, 2);
   }
-  if (Array.isArray(r.team)) {
-    const team = [...new Set(r.team.filter((x): x is string => typeof x === 'string' && Object.prototype.hasOwnProperty.call(s.owned, x)))];
-    if (team.length) s.team = team.slice(0, 4);
-  }
-  if (Array.isArray(r.build)) s.build = BUILDINGS.map((_, i) => int((r.build as unknown[])[i], 0, 0, 1e5));
+  const team = [...new Set(list(r.team).filter((x): x is string => has(s.owned, x)))].slice(0, 3);
+  s.team = team.length ? team : Object.keys(s.owned).slice(0, 1);
+  const busy = new Set(s.team);
+  s.trips = list(r.trips).map(rec).filter((x) => has(s.owned, x.id) && !busy.has(x.id) && !!busy.add(x.id)).slice(0, 6)
+    .map((x) => { const k = int(x.k, 0, 0, TRIPS.length - 1); return { id: x.id as string, k, left: num(x.left, 0, 0, TRIPS[k].hours * 3600) }; });
+  const count: Record<string, number> = {};
+  const base: (Plot | null)[] = Array.from({ length: TILES }, (_, i) => {
+    const p = rec(list(r.base)[i]);
+    if (!has(BUILD, p.b)) return null;
+    const b = p.b as BuildId;
+    count[b] = (count[b] ?? 0) + 1;
+    if (count[b] > BUILD[b].at.length) return null;
+    const w = has(s.owned, p.worker) && !busy.has(p.worker) && BUILD[b].worker ? p.worker : null;
+    if (w) busy.add(w);
+    return { b, lv: int(p.lv, 0, 0, MAX_BUILD), left: num(p.left, 0, 0, 86400), worker: w, bank: num(p.bank, 0) };
+  });
+  if (count.hearth) s.base = base;
+  s.base.find((p) => p?.b === 'hearth')!.lv ||= 1;
   const tree = rec(r.tree);
-  for (const id of Object.keys(tree)) if (Object.prototype.hasOwnProperty.call(NODE, id)) s.tree[id] = int(tree[id], 0, 0, NODE[id].max);
-  const relics = rec(r.relics);
-  for (const x of RELICS) if (relics[x.id] !== undefined) s.relics[x.id] = int(relics[x.id], 0, 0, 1e4);
-  if (Array.isArray(r.seen)) s.seen = r.seen.filter((x): x is string => typeof x === 'string').slice(0, 100);
-  const st = rec(r.stats);
+  for (const id of Object.keys(tree)) if (has(NODE, id)) s.tree[id] = int(tree[id], 0, 0, NODE[id].max);
+  const run = rec(r.run);
+  if (int(run.floor, 0) > 0) {
+    const boon = (v: unknown): string[] => list(v).filter((x): x is string => has(BOON, x)).slice(0, 400);
+    const hp: Record<string, number> = {};
+    for (const id of s.team) hp[id] = num(rec(run.hp)[id], 1, 0, 1);
+    if (Object.values(hp).some((x) => x > 0)) s.run = { floor: int(run.floor, 1, 1, 1e4), lv: num(run.lv, 1, 1, 1e4), hp, boons: boon(run.boons), offer: boon(run.offer).slice(0, 3), flasks: int(run.flasks, 0, 0, 9) };
+  }
+  readCommon(s, r);
+  return s;
+}
+function readOwned(s: State, r: Rec): void {
+  const owned = rec(r.owned);
+  const out: Record<string, Owned> = {};
+  for (const id of Object.keys(owned)) {
+    if (!has(SP, id)) continue;
+    const o = rec(owned[id]);
+    out[id] = { lv: int(o.lv, 1, 1, MAX_LEVEL), star: int(o.star, 0, 0, STAR_COST.length), copies: int(o.copies, 0), shiny: o.shiny === true, charms: [] };
+  }
+  if (Object.keys(out).length) s.owned = out;
+}
+function readCommon(s: State, r: Rec): void {
+  s.seen = list(r.seen).filter((x): x is string => typeof x === 'string').slice(0, 200);
+  const st = rec(r.stats), o = rec(r.opts);
   for (const k of Object.keys(s.stats) as (keyof State['stats'])[]) s.stats[k] = num(st[k], 0);
-  const o = rec(r.opts);
-  for (const k of Object.keys(s.opts) as (keyof State['opts'])[]) s.opts[k] = o[k] !== false;
+  for (const k of Object.keys(s.opts) as (keyof State['opts'])[]) s.opts[k] = typeof o[k] === 'boolean' ? (o[k] as boolean) : s.opts[k];
+}
+/** The idle version: creatures, stars, Gilded colours, keys and earned insight come along; levels start over in the new rules. */
+function fromV5(r: Rec, now: number): State {
+  const s = fresh(now);
+  readOwned(s, r);
+  for (const id of Object.keys(s.owned)) s.owned[id].lv = 1;
+  s.owned.ashling ??= own();
+  s.owned.drippet ??= own();
+  s.keys = int(r.keys, 0, 0, 200) + 5;
+  s.insight = Math.min(30, Math.floor(int(r.insight, 0) / 3));
+  readCommon(s, { opts: r.opts });
   return s;
 }
 

@@ -1,48 +1,93 @@
-import { Battle, type Attack } from '../src/core/battle';
-import { calc, farmRate, dawnFor, type Stats } from '../src/core/calc';
 import * as A from '../src/core/actions';
-import { BUILDINGS, RELICS, TREE } from '../src/core/data';
+import { BUILDINGS, INTENT, TREE, type BuildId } from '../src/core/data';
+import { calc, hearthOf, levelCap, powerOf } from '../src/core/calc';
+import { Fight, autoPick, seeded, type Grade } from '../src/core/fight';
+import { claimGoal } from '../src/core/goals';
 import { fresh, type State } from '../src/core/state';
 
-export function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-/** A believable player: wards with `skill` accuracy, shops every two seconds, buys the best return. */
-export function play(seconds: number, skill: number, seed = 1, onStage?: (stage: number, t: number, s: State) => void, rekindleGain = 1e9): State {
-  const r = rng(seed); const s = fresh(0); const b = new Battle(s, r); let st: Stats = calc(s);
-  const aw = (v: number): void => A.award(s, v); const dt = 1 / 20; let best = 1; const plan = new Map<number, number>();
-  for (let t = 0; t < seconds; t += dt) {
-    A.passTime(s, st, dt); b.update(dt, st, aw); b.events.length = 0;
-    if (skill > 0) {
-      for (const a of b.attacks as Attack[]) {
-        if (a.mark !== 'fly') continue;
-        if (!plan.has(a.id)) plan.set(a.id, r() < skill ? a.land + (r() - 0.5) * 0.3 : -1);
-        const p = plan.get(a.id)!; if (p > 0 && b.t >= p) { b.flick(a.el, st, aw); plan.set(a.id, -1); }
-      }
-      if (b.charge >= 100) b.surge(st);
+export interface Skill { perfect: number; good: number }
+export const SKILLS: Record<'pro' | 'mid' | 'new' | 'afk', Skill> = { pro: { perfect: 0.75, good: 0.22 }, mid: { perfect: 0.4, good: 0.45 }, new: { perfect: 0.15, good: 0.45 }, afk: { perfect: 0, good: 0 } };
+/** Play a fight to the end. Returns the seconds a person would need for it. */
+export function playFight(f: Fight, k: Skill, r: () => number): number {
+  const g = (): Grade => { const x = r(); return x < k.perfect ? 'perfect' : x < k.perfect + k.good ? 'good' : 'miss'; };
+  let secs = 2;
+  for (let guard = 0; guard < 400 && (f.phase === 'player' || f.phase === 'enemy'); guard++) {
+    if (f.phase === 'player') {
+      const low = f.live.find((h) => h.hp < h.max * 0.3);
+      if (low && f.flasks) { f.flask(low); secs += 1; }
+      const p = autoPick(f);
+      if (!p) { f.endTurn(); continue; }
+      const n = f.begin(p.h, p.i, p.t);
+      for (let i = 0; i < n; i++) f.strike(g());
+      secs += 2.4;
+    } else {
+      const b = f.next();
+      if (b && b !== 'quiet') { for (let i = 0; i < b.hits.length && f.blow; i++) f.land(i, g()); secs += 1.6 + b.hits.length * 0.5; } else secs += 0.6;
     }
-    if (Math.floor(t / 2) !== Math.floor((t - dt) / 2)) {
-      while (s.keys) A.openRift(s, st, r);
-      while (A.claimGoal(s, st));
-      st = calc(s);
-      const ranked = Object.keys(s.owned).sort((x, y) => { const f = (id: string): number => { const o = s.owned[id]; return Math.pow(1.6, o.star) * ({ common: 1, rare: 1.7, epic: 3, legendary: 6, mythic: 13 } as Record<string, number>)[BYR(id)] * (o.shiny ? 1.5 : 1); }; return f(y) - f(x); });
-      for (const id of ranked) A.starUp(s, id);
-      s.team = ranked.slice(0, st.slots);
-      for (const n of TREE) if (A.nodeOpen(s, n.id) && (s.tree[n.id] ?? 0) < Math.min(n.max, 5 + s.lvl / 10)) A.buyNode(s, n.id);
-      for (const x of RELICS) if (A.relicCost(s, x.id) <= s.dawn) A.buyRelic(s, x.id);
-      st = calc(s);
-      for (let k = 0; k < 60; k++) {
-        const inc = st.prodTotal + farmRate(s, st); let bestV = 0; let act: (() => void) | null = null;
-        BUILDINGS.forEach((_, i) => { if (!A.buildingOpen(s, i)) return; const p = A.buildPlan(s, i, 1, st); if (p.cost > s.essence) return; const c = { ...s, build: s.build.slice() }; c.build[i]++; const v = (calc(c).prodTotal - st.prodTotal) / inc / p.cost; if (v > bestV) { bestV = v; act = () => A.buyBuilding(s, i, 1, st); } });
-        for (const id of s.team) { const p = A.levelPlan(s, id, 1); if (p.cost > s.essence) continue; const c = { ...s, owned: { ...s.owned, [id]: { ...s.owned[id], lv: s.owned[id].lv + 1 } } }; const v = (calc(c).teamDps / st.teamDps - 1) / p.cost; if (v * 1.2 > bestV) { bestV = v * 1.2; act = () => A.levelUp(s, id, 1); } }
-        if (!act) break; (act as () => void)(); st = calc(s);
-      }
-      if (dawnFor(s, st) >= Math.max(6, rekindleGain * (s.stats.rekindles + 1)) && s.maxStage >= 20) { A.rekindle(s, st); b.reset(); st = calc(s); }
-    }
-    if (s.best > best) { best = s.best; onStage?.(best, t, s); }
+    if (f.round > 60) break;
+    f.ev.length = 0;
   }
+  return secs;
+}
+const ORDER: BuildId[] = ['well', 'grove', 'quarry', 'hearth', 'garden', 'loom', 'yard', 'store', 'forge', 'tower', 'library', 'sEmber', 'sStorm', 'sBloom', 'sTide'];
+/** Everything a player does between fights. */
+export function manage(s: State, r: () => number): void {
+  while (claimGoal(s));
+  let st = calc(s);
+  while (s.keys > 0 && !s.run) A.openRift(s, st, r);
+  st = calc(s);
+  s.base.forEach((_, i) => A.collect(s, st, i));
+  if (s.patrol > 1800) A.claimPatrol(s, st, r);
+  for (let i = s.trips.length - 1; i >= 0; i--) A.claimTrip(s, st, i, r);
+  const ids = Object.keys(s.owned).sort((a, b) => powerOf(s, b, {}) - powerOf(s, a, {}));
+  for (const id of ids) A.starUp(s, id);
+  const best = ids.filter((id) => !s.trips.some((t) => t.id === id)).slice(0, st.slots);
+  best.forEach((id, i) => { if (!s.team.includes(id)) A.setTeam(s, id, s.team.length < st.slots ? s.team.length : s.team.findIndex((t) => !best.includes(t)), st.slots); void i; });
+  for (let k = 0; k < 400; k++) { const id = s.team.slice().sort((a, b) => s.owned[a].lv - s.owned[b].lv)[0]; if (s.owned[id].lv >= levelCap(s) || !A.levelUp(s, id, 1)) break; }
+  for (let k = 0; k < 3; k++) for (const n of TREE) if ((s.tree[n.id] ?? 0) < 6 || n.cost > 1) A.buyNode(s, n.id);
+  const free = (): string[] => ids.filter((id) => !A.busyWith(s, id));
+  s.base.forEach((p, i) => { if (p && p.lv && !p.worker && BUILDINGS.find((b) => b.id === p.b)!.worker) { const id = free()[0]; if (id) A.assign(s, i, id); } });
+  for (const c of Object.keys(s.charms)) A.upCharm(s, c);
+  const spare = Object.keys(s.charms).filter((c) => !Object.values(s.owned).some((o) => o.charms.includes(c)));
+  for (const id of s.team) if (s.owned[id].charms.length < A.charmSlots(s) && spare.length) A.wear(s, id, spare.pop()!);
+  st = calc(s);
+  if (free().length && s.trips.length < st.tripSlots) A.startTrip(s, st, free()[0], 1);
+  for (let k = 0; k < 4; k++) {
+    st = calc(s);
+    if (A.busyBuilders(s) >= st.builders) break;
+    // New buildings first, then the Hearth when everything else has caught up, then the lowest level.
+    const fresh_ = ORDER.find((b) => b !== 'hearth' && s.base.filter((p) => p?.b === b).length < A.allowed(s, b) && A.bestTile(s, b) >= 0);
+    if (fresh_) { if (!A.build(s, st, A.bestTile(s, fresh_), fresh_)) break; continue; }
+    const c = s.base.map((p, i) => ({ p, i })).filter((x) => x.p && !x.p.left).sort((a, b) => (a.p!.lv + (a.p!.b === 'hearth' ? -0.5 : 0) + ORDER.indexOf(a.p!.b) * 0.01) - (b.p!.lv + (b.p!.b === 'hearth' ? -0.5 : 0) + ORDER.indexOf(b.p!.b) * 0.01));
+    if (!c.length || !A.upgrade(s, st, c[0].i)) break;
+  }
+}
+/** A whole career: `sessions` a day of `mins` minutes. */
+export function career(days: number, sessions: number, mins: number, k: Skill, seed: number, log?: (line: string) => void): State {
+  const r = seeded(seed), s = fresh(0);
+  let clock = 0, fails = 0, played = 0;
+  for (let d = 0; d < days; d++) for (let q = 0; q < sessions; q++) {
+    for (let t = 0; t < mins * 60;) {
+      manage(s, r);
+      const st = calc(s);
+      let secs: number;
+      if (A.siegeReady(s) && fails === 0) { const f = A.startSiege(s, st, r); secs = playFight(f, k, r); if (f.phase === 'won') A.winSiege(s, st, f, r); else fails = 1; }
+      else {
+        // After a loss, replay the last stage a few times before trying again.
+        const stage = fails > 0 ? Math.max(1, s.best) : s.best + 1;
+        const f = A.startStage(s, st, stage, r);
+        secs = playFight(f, k, r);
+        if (f.phase === 'won') { const w = A.winStage(s, st, f, stage, r); if (w.first) log?.(`d${d} ${Math.round((played + t) / 60)}min stage ${stage} lv ${s.team.map((i) => s.owned[i].lv).join('/')} hearth ${hearthOf(s)} rounds ${f.round} ${secs.toFixed(0)}s stars ${A.countStars(w.stars)}`); fails = Math.max(0, fails - 1); }
+        else fails = 3;
+      }
+      secs += 12;
+      A.passTime(s, st, secs);
+      t += secs;
+      clock += secs;
+    }
+    played += mins * 60;
+    A.passTime(s, calc(s), 86400 / sessions - mins * 60);
+  }
+  void clock; void INTENT;
   return s;
 }
-import { SP } from '../src/core/data';
-const BYR = (id: string): string => SP[id].rarity;

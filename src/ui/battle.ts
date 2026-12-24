@@ -1,0 +1,458 @@
+import { EL_NAME, INTENT, REACTION, SP, ULTIMATE_LEVEL, type Fx, type Move } from '../core/data';
+import { autoPick, type Ev, type Fight, type Grade, type Unit } from '../core/fight';
+import { fmt } from '../core/num';
+import { frames } from './creatures';
+import { h, icon, setText, sprite, toggle } from './dom';
+import { Scene } from './scene';
+import { EL_COLOR, EL_DARK } from './theme';
+import { Timing } from './timing';
+import { glyph } from './panels';
+import type { App } from './app';
+
+type Wait = number | (() => boolean);
+type Flow = Generator<Wait, void, unknown>;
+type Want = { k: 'move'; i: number } | { k: 'end' } | { k: 'flask' };
+export interface Job {
+  fight: Fight;
+  title: string;
+  land: string;
+  region: number;
+  boss: boolean;
+  /** Teach the basics during this fight. */
+  lesson: number;
+  done: (won: boolean, f: Fight) => void;
+}
+const FX_TEXT: Record<Fx[0], (v: number) => string> = {
+  burn: () => 'burn', weak: () => 'weaken', expose: () => 'expose', regen: () => 'regrow', taunt: () => 'taunt', shield: (v) => `shield ${Math.round(v * 100)}%`, heal: (v) => `heal ${Math.round(v * 100)}%`,
+  focus: (v) => `+${v} focus`, spirit: (v) => `+${v} spirit`, break: (v) => `−${v} guard`, leech: () => 'drain', cleanse: () => 'cleanse',
+};
+export const moveText = (m: Move): string => [m.pow ? `${m.hits > 1 ? `${m.hits} hits, ` : ''}${m.aim === 'foes' ? 'all foes' : ''}`.replace(/, $/, '') : m.aim === 'team' ? 'whole team' : m.aim === 'self' ? 'itself' : 'one ally', ...m.fx.map(([k, v]) => FX_TEXT[k](v))].filter(Boolean).join(', ');
+
+/** The battle screen. A small script (a generator) walks through the fight; every pause in it is a yield. */
+export class BattleView {
+  readonly el: HTMLElement;
+  private scene: Scene;
+  private timing: Timing;
+  private job: Job | null = null;
+  private flow: Flow | null = null;
+  private wait: Wait = 0;
+  private want: Want | null = null;
+  private e: Record<string, HTMLElement> = {};
+  private heroCards: { u: Unit; el: HTMLElement; hp: HTMLElement; num: HTMLElement; sp: HTMLElement; tag: HTMLElement }[] = [];
+  private moveBtns: { el: HTMLElement; name: HTMLElement; cost: HTMLElement; dmg: HTMLElement; note: HTMLElement; tags: HTMLElement }[] = [];
+  private sel = 0;
+  private target = 0;
+  private busy = false;
+  private taught = new Set<string>();
+
+  constructor(private app: App) {
+    const e = this.e, cv = h('canvas', { class: 'bscene', 'aria-label': 'The battle' });
+    e.title = h('b', {});
+    e.waves = h('span', { class: 'waves' });
+    e.auto = h('button', { class: 'bchip', onclick: () => this.opt('auto') }, icon('repeat'), 'Auto');
+    e.fast = h('button', { class: 'bchip', onclick: () => this.opt('fast') }, icon('chevrons-right'), 'Fast');
+    e.banner = h('div', { class: 'banner' });
+    e.coach = h('div', { class: 'coach', role: 'status' });
+    e.hint = h('p', { class: 'bhint' });
+    e.heroes = h('div', { class: 'heroes' });
+    e.moves = h('div', { class: 'moves' });
+    e.pips = h('div', { class: 'focus', 'aria-label': 'Focus' });
+    e.flask = h('button', { class: 'flask', 'aria-label': 'Healing flask', onclick: () => this.ask({ k: 'flask' }) }, icon('flask-round'), h('b', {}));
+    e.endSub = h('small', {});
+    e.end = h('button', { class: 'endturn', onclick: () => this.ask({ k: 'end' }) }, h('b', {}, 'End turn'), e.endSub);
+    const pad = h('canvas', { class: 'timing', 'aria-label': 'Tap when the ring lands' });
+    for (let i = 0; i < 3; i++) {
+      const name = h('b', {}), cost = h('span', { class: 'mcost' }), dmg = h('span', { class: 'mdmg' }), note = h('small', {}), tags = h('span', { class: 'mtags' });
+      const el = h('button', { class: `move m${i}`, onclick: () => this.ask({ k: 'move', i }) }, h('span', { class: 'mtop' }, name, cost), dmg, note, tags);
+      this.moveBtns.push({ el, name, cost, dmg, note, tags });
+      e.moves.append(el);
+    }
+    e.cmd = h('div', { class: 'cmd' }, h('div', { class: 'cmdrow' }, e.pips, e.flask, e.end), e.moves, pad);
+    this.el = h('div', { class: 'battle' }, h('section', { class: 'bstage' }, cv,
+      h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.banner, e.coach),
+    h('section', { class: 'bpanel' }, e.hint, e.heroes, e.cmd));
+    this.scene = new Scene(cv, () => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top);
+    this.timing = new Timing(pad);
+    this.timing.onTap = () => app.snd.unlock();
+    cv.addEventListener('pointerdown', (ev) => {
+      const u = this.scene.pick(ev.clientX, ev.clientY);
+      if (!u || !this.job) return;
+      if (u.hero) { if (!u.acted) this.sel = this.job.fight.heroes.indexOf(u); } else this.target = u.uid;
+      app.snd.tap();
+      this.refresh();
+    });
+    const ro = new ResizeObserver(() => this.measure());
+    ro.observe(cv);
+    ro.observe(pad);
+    window.addEventListener('keydown', (ev) => this.key(ev));
+  }
+  get active(): boolean {
+    return this.job !== null;
+  }
+  private measure(): void {
+    this.scene.resize();
+    this.timing.resize();
+  }
+  private opt(k: 'auto' | 'fast'): void {
+    this.app.s.opts[k] = !this.app.s.opts[k];
+    // Someone who switches Auto on in the middle of a lesson does not want to be waited for.
+    if (k === 'auto' && this.app.s.opts.auto && this.timing.busy) { this.timing.hold = false; this.timing.auto ??= () => 'good'; }
+    if (k === 'auto' && !this.app.s.opts.auto) this.timing.auto = null;
+    this.app.snd.tap();
+    this.refresh();
+  }
+  private leave(): void {
+    if (!this.job) return;
+    this.app.confirm('Leave this fight?', this.job.title === 'Siege' ? 'The Wraiths come back in an hour and a half.' : this.app.s.run && this.job.title.startsWith('Floor') ? 'Your Descent ends here and you keep what you earned.' : 'You keep nothing from it, but lose nothing either.', 'Leave', () => this.finish(false));
+  }
+  private key(ev: KeyboardEvent): void {
+    if (!this.job || ev.repeat || this.app.blocked) return;
+    const k = ev.key.toLowerCase(), i = ['1', '2', '3', '4'].indexOf(k) >= 0 ? Number(k) - 1 : ['a', 's', 'd', 'f'].indexOf(k);
+    this.app.snd.unlock();
+    if (this.timing.mode === 'ward' && i >= 0) this.timing.tap((['ember', 'tide', 'bloom', 'storm'] as const)[i]);
+    else if (this.timing.mode === 'strike' && (k === ' ' || i >= 0)) this.timing.tap(null);
+    else if (i >= 0 && i < 3) this.ask({ k: 'move', i });
+    else if (k === 'e') this.ask({ k: 'end' });
+    else if (k === 'tab') {
+      const up = this.job.fight.up;
+      this.target = up[(up.findIndex((u) => u.uid === this.target) + 1) % up.length]?.uid ?? 0;
+      this.refresh();
+    } else return;
+    ev.preventDefault();
+  }
+
+  start(job: Job): void {
+    this.job = job;
+    this.sel = 0;
+    this.want = null;
+    this.wait = 0;
+    const f = job.fight, e = this.e;
+    setText(e.title, job.title);
+    this.heroCards = f.heroes.map((u, i) => {
+      const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {});
+      const el = h('button', { class: 'hero', style: `--c:${EL_COLOR[u.el]};--d:${EL_DARK[u.el]}`, 'aria-label': u.name, onclick: () => { if (u.hp > 0 && !this.busy) { this.sel = i; this.app.snd.tap(); this.refresh(); } } },
+        h('span', { class: 'hpic' }, sprite(frames(u.sp, u.form, u.shiny ? 'gild' : 'own')[0])), h('span', { class: 'hinfo' }, h('b', {}, u.name), h('span', { class: 'bar hpbar' }, hp), h('span', { class: 'bar spbar' }, sp), num), tag);
+      return { u, el, hp, num, sp, tag };
+    });
+    e.heroes.replaceChildren(...this.heroCards.map((c) => c.el));
+    this.coach('');
+    this.measure();
+    this.scene.shakeOn = this.app.shakeOn;
+    this.scene.start(f, job.land);
+    this.target = f.up[0]?.uid ?? 0;
+    this.flow = this.script();
+    this.refresh();
+  }
+  private ask(w: Want): void {
+    if (this.busy || !this.job || this.app.blocked) return;
+    const f = this.job.fight;
+    if (w.k === 'move') {
+      const u = f.heroes[this.sel];
+      if (!u || !f.canUse(u, w.i)) {
+        this.app.snd.deny();
+        const m = u && SP[u.sp].moves[w.i];
+        setText(this.e.hint, !u || u.acted ? 'This creature already acted. Pick another one.' : w.i === 2 ? (u.lv < ULTIMATE_LEVEL ? `Ultimates open at level ${ULTIMATE_LEVEL}.` : 'Fill the spirit bar to use this.') : `Needs ${m!.cost} focus. End your turn to get focus back.`);
+        return;
+      }
+    }
+    this.want = w;
+  }
+  private finish(won: boolean): void {
+    const j = this.job;
+    if (!j) return;
+    this.job = null;
+    this.flow = null;
+    this.timing.clear();
+    this.timing.mode = 'off';
+    this.timing.hold = false;
+    this.timing.auto = null;
+    this.scene.dim(false);
+    j.done(won, j.fight);
+  }
+
+  // ------------------------------------------------------------ the script of a fight
+  private *script(): Flow {
+    const f = this.job!.fight;
+    yield* this.play();
+    yield 0.5;
+    if (this.job!.boss) { this.banner(f.foes[0].name, 'boss'); this.app.snd.kill(true); yield 1.3; }
+    while (f.phase === 'player' || f.phase === 'enemy') {
+      if (f.phase === 'player') yield* this.mine();
+      else yield* this.theirs();
+    }
+    yield f.phase === 'won' ? 0.7 : 0.9;
+    this.finish(f.phase === 'won');
+  }
+  private *mine(): Flow {
+    const f = this.job!.fight, o = this.app.s.opts;
+    this.timing.mode = 'off';
+    this.scene.attacker = 0;
+    const round = f.round;
+    if (f.heroes[this.sel]?.acted || !(f.heroes[this.sel]?.hp > 0)) this.nextHero();
+    while (f.phase === 'player' && f.round === round) {
+      this.aim();
+      this.busy = false;
+      this.refresh();
+      this.teach();
+      if (!f.canAct && !(f.flasks > 0 && f.live.some((u) => u.hp < u.max * 0.6))) { yield 0.35; this.busy = true; f.endTurn(); yield* this.play(); return; }
+      if (o.auto) {
+        yield 0.22;
+        if (!this.want) {
+          const low = f.live.find((u) => u.hp < u.max * 0.3);
+          if (low && f.flasks > 0) { f.flask(low); yield* this.play(); continue; }
+          const p = autoPick(f);
+          if (!p) this.want = { k: 'end' };
+          else { this.sel = f.heroes.indexOf(p.h); if (p.t && !p.t.hero) this.target = p.t.uid; this.want = { k: 'move', i: p.i }; }
+        }
+      } else yield () => this.want !== null || o.auto;
+      const w = this.want as Want | null;
+      if (!w) continue;
+      this.want = null;
+      this.busy = true;
+      if (w.k === 'end') { f.endTurn(); yield* this.play(); return; }
+      if (w.k === 'flask') {
+        const t = f.live.reduce((a, u) => (u.hp / u.max < a.hp / a.max ? u : a)), u = f.heroes[this.sel];
+        if (f.flask(u && u.hp > 0 && u.hp < u.max * 0.6 ? u : t)) { this.app.snd.buy(); yield* this.play(); } else this.app.snd.deny();
+        continue;
+      }
+      yield* this.use(f.heroes[this.sel], w.i);
+      this.nextHero();
+    }
+  }
+  private *use(u: Unit, i: number): Flow {
+    const f = this.job!.fight, o = this.app.s.opts, t = f.unit(this.target) ?? null;
+    if (!f.canUse(u, i)) return;
+    const r = this.moveBtns[i].el.getBoundingClientRect(), c = this.timing.cv.getBoundingClientRect();
+    this.timing.strikeAt = [r.left + r.width / 2 - c.left, 0];
+    const targets = f.targetsOf(u, i, t), mv = f.moveOf(u, i);
+    const n = f.begin(u, i, t);
+    this.coach('');
+    this.refresh();
+    this.timing.mode = 'strike';
+    if (i === 2) { this.scene.dim(true); this.app.snd.surge(); this.banner(mv.name, 'ult'); yield 0.75; }
+    f.take();
+    for (let k = 0; k < n; k++) {
+      if (mv.pow > 0 && !f.up.length) { f.strike('miss'); continue; }
+      const aim = targets.find((x) => !x.hero && x.hp > 0) ?? f.up[0] ?? targets[0];
+      let g: Grade | null = null;
+      const lesson = this.job!.lesson === 1 && !o.auto && !this.taught.has('strike');
+      this.timing.hold = lesson;
+      if (lesson) this.coach('Now tap the button again, right when the ring lands on it.');
+      this.timing.auto = o.auto ? () => (Math.random() < 0.6 ? 'good' : 'miss') : null;
+      this.timing.start(u.el, (k ? 430 : 640) * (o.auto && o.fast ? 0.6 : 1), null, (x) => { g = x; });
+      // Lunge a little before the ring lands, so the hit and the tap meet.
+      yield Math.max(0.05, (k ? 0.29 : 0.5) * (o.auto && o.fast ? 0.6 : 1));
+      this.scene.lungeAt(u.uid, mv.pow ? aim.uid : u.uid);
+      yield () => g !== null;
+      if (lesson) { this.taught.add('strike'); this.timing.hold = false; this.coach(''); this.timing.clear(); }
+      f.strike(g!);
+      this.sound(g!, true);
+      yield* this.play();
+    }
+    this.scene.dim(false);
+    this.timing.mode = 'off';
+    this.timing.auto = null;
+    yield 0.18;
+  }
+  private nextHero(): void {
+    const f = this.job!.fight, n = f.heroes.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (this.sel + k) % n, u = f.heroes[i];
+      if (u.hp > 0 && !u.acted) { this.sel = i; return; }
+    }
+  }
+  private aim(): void {
+    const f = this.job!.fight, t = f.unit(this.target);
+    if (!t || t.hero || t.hp <= 0) this.target = f.up.reduce<Unit | null>((a, u) => (!a || u.hp < a.hp ? u : a), null)?.uid ?? 0;
+  }
+  private *theirs(): Flow {
+    const f = this.job!.fight, o = this.app.s.opts;
+    this.busy = true;
+    this.timing.mode = 'ward';
+    this.refresh();
+    yield 0.35;
+    while (f.phase === 'enemy') {
+      const b = f.next();
+      if (b === null) { yield* this.play(); return; }
+      if (b === 'quiet') { yield* this.play(); yield 0.25; continue; }
+      this.scene.attacker = b.by.uid;
+      const all = INTENT[b.intent].all;
+      setText(this.e.hint, `${b.by.name}: ${INTENT[b.intent].name}${all ? ' on your whole team' : b.hits[0].targets[0] ? ` on your ${b.hits[0].targets[0].name}` : ''}`);
+      if (b.intent === 'nova') { this.scene.dim(true); this.banner('Nova', 'boss'); this.app.snd.surge(); yield 0.5; }
+      const lesson = this.job!.lesson === 1 && !o.auto && !this.taught.has('ward');
+      const base = Math.max(720, 1000 - this.job!.region * 45);
+      for (let i = 0; i < b.hits.length && f.blow === b; i++) {
+        const x = b.hits[i];
+        let g: Grade | null = null;
+        this.timing.hold = lesson;
+        if (lesson) this.coach(`Its attack is ${EL_NAME[x.ward]}. Tap the ${EL_NAME[x.ward]} ward when the ring lands.`);
+        this.timing.auto = o.auto ? () => (Math.random() < 0.5 ? 'good' : 'miss') : null;
+        const ms = (i ? 520 : base) * (o.auto && o.fast ? 0.6 : 1);
+        this.timing.start(x.ward, ms, x.fake, (q) => { g = q; });
+        yield ms / 1000 - 0.17;
+        const t = x.targets.find((q) => q.hp > 0);
+        if (t) this.scene.lungeAt(b.by.uid, all ? b.by.uid : t.uid);
+        yield () => g !== null;
+        if (lesson) { this.taught.add('ward'); this.timing.hold = false; this.coach('Perfect! No damage, and your creature hits back.'); }
+        f.land(i, g!);
+        this.sound(g!, false);
+        yield* this.play();
+        yield 0.1;
+        if (lesson) yield 1.6;
+      }
+      this.coach('');
+      this.scene.dim(false);
+      this.scene.attacker = 0;
+      yield 0.2;
+    }
+    yield* this.play();
+  }
+  private sound(g: Grade, mine: boolean): void {
+    const snd = this.app.snd;
+    if (g === 'perfect') { snd.perfect(this.job!.fight.counts.perfects + this.job!.fight.counts.parries); if (this.app.shakeOn && 'vibrate' in navigator) navigator.vibrate(18); }
+    else if (g === 'good') snd.good();
+    else if (!mine) snd.miss();
+    else snd.good();
+  }
+  /** Show what just happened, one beat at a time. */
+  private *play(): Flow {
+    const f = this.job!.fight;
+    for (const e of f.take()) {
+      this.scene.react(e);
+      const w = this.after(e);
+      if (w) { this.refresh(); yield w; }
+    }
+    this.refresh();
+  }
+  private after(e: Ev): number {
+    const f = this.job!.fight, snd = this.app.snd;
+    switch (e.k) {
+      case 'hit': snd.hit(e.grade === 'perfect' ? 1 : e.grade === 'good' ? 0.7 : 0.45, e.weak); return 0.05;
+      case 'counter': snd.hit(1, true); return 0.2;
+      case 'react': snd.reaction(); return 0.32;
+      case 'break': snd.shatter(); return 0.5;
+      case 'faint': { const u = f.unit(e.u); snd.kill((u?.rank ?? 0) > 0); return u?.rank === 2 ? 0.9 : 0.22; }
+      case 'tick': snd.good(); return 0.16;
+      case 'heal': return 0.08;
+      case 'summon': return 0.4;
+      case 'skip': return 0.35;
+      case 'wave':
+        [...this.e.waves.children].length !== f.waves.length && this.e.waves.replaceChildren(...f.waves.map(() => h('i', {})));
+        [...this.e.waves.children].forEach((c, i) => { toggle(c, 'done', i < e.n); toggle(c, 'now', i === e.n); });
+        return e.n > 0 ? 0.75 : 0.5;
+      default: return 0;
+    }
+  }
+  private banner(text: string, cls: string): void {
+    const b = this.e.banner;
+    b.className = 'banner';
+    setText(b, text);
+    void b.offsetWidth;
+    b.className = `banner on ${cls}`;
+  }
+  private coach(text: string): void {
+    setText(this.e.coach, text);
+    toggle(this.e.coach, 'on', text !== '');
+  }
+  /** Short lessons, each shown once, at the moment they matter. */
+  private teach(): void {
+    const f = this.job!.fight, s = this.app.s, say = (id: string, text: string): boolean => {
+      if (s.seen.includes('t' + id)) return false;
+      s.seen.push('t' + id);
+      this.coach(text);
+      return true;
+    };
+    if (this.job!.lesson === 1) {
+      if (!this.taught.has('strike')) this.coach(`This is ${f.heroes[this.sel].name}. Tap an attack to use it.`);
+      else if (f.round > 1) say('guard', 'A creature that does not act will guard and take less damage.');
+      else this.coach('Your other creature can act too.');
+      return;
+    }
+    const u = f.heroes[this.sel], t = f.unit(this.target);
+    if (!u || !t) return;
+    const p = f.preview(u, 0, t);
+    if (f.up.some((x) => x.intent === 'charge')) say('charge', 'It is gathering power for a Nova. Break its guard to stop it!');
+    else if (p.react) say('react', `The foe carries a ${EL_NAME[t.mark!]} mark. Hit it with ${EL_NAME[u.el]} for ${REACTION[p.react].name}: ${REACTION[p.react].text}.`);
+    else if (p.weak) say('weak', `It fears ${EL_NAME[u.el]}. Each hit removes guard. No guard left means Broken: it loses its turn and takes 50% more.`);
+    else if (u.spirit >= 100) say('ult', 'Spirit is full. Your ultimate costs no focus.');
+    else this.coach('');
+  }
+
+  // ------------------------------------------------------------ the panel
+  private refresh(): void {
+    const j = this.job, e = this.e;
+    if (!j) return;
+    const f = j.fight, u = f.heroes[this.sel], t = f.unit(this.target), mine = f.phase === 'player' && !this.busy;
+    this.scene.target = this.target;
+    this.scene.chosen = f.phase === 'player' ? u?.uid ?? 0 : 0;
+    toggle(e.auto, 'on', this.app.s.opts.auto);
+    toggle(e.fast, 'on', this.app.s.opts.fast);
+    for (const c of this.heroCards) {
+      toggle(c.el, 'sel', mine && c.u === u);
+      toggle(c.el, 'acted', c.u.acted && f.phase === 'player');
+      toggle(c.el, 'down', c.u.hp <= 0);
+      toggle(c.el, 'full', c.u.spirit >= 100);
+      c.hp.style.transform = `scaleX(${Math.max(0, c.u.hp / c.u.max)})`;
+      c.sp.style.transform = `scaleX(${c.u.spirit / 100})`;
+      setText(c.num, c.u.hp > 0 ? `${fmt(Math.max(1, c.u.hp))}${c.u.shield > 0 ? ` +${fmt(c.u.shield)}` : ''}` : 'Fainted');
+      setText(c.tag, c.u.hp > 0 && f.phase === 'player' && c.u.acted ? '✓' : '');
+    }
+    if (e.pips.children.length !== f.focusMax) e.pips.replaceChildren(...Array.from({ length: f.focusMax }, () => h('i', {})));
+    [...e.pips.children].forEach((p, i) => toggle(p, 'on', i < f.focus));
+    setText(e.flask.querySelector('b')!, String(f.flasks));
+    toggle(e.flask, 'none', f.flasks < 1);
+    const rest = f.live.filter((x) => !x.acted).length;
+    setText(e.endSub, rest ? `${rest} will guard` : 'all done');
+    toggle(e.end, 'hot', mine && !f.canAct);
+    if (u) SP[u.sp].moves.forEach((m, i) => {
+      const b = this.moveBtns[i], can = mine && f.canUse(u, i);
+      toggle(b.el, 'can', can);
+      b.el.style.setProperty('--c', EL_COLOR[u.el]);
+      b.el.style.setProperty('--d', EL_DARK[u.el]);
+      setText(b.name, m.name);
+      if (b.cost.dataset.v !== `${u.sp}${i}`) { b.cost.dataset.v = `${u.sp}${i}`; b.cost.replaceChildren(...(i === 2 ? [icon('zap')] : Array.from({ length: m.cost }, () => h('i', {})))); }
+      b.el.style.setProperty('--fill', i === 2 ? String(u.lv < ULTIMATE_LEVEL ? 0 : u.spirit / 100) : '1');
+      const p = t && !t.hero && m.pow ? f.preview(u, i, t) : null;
+      setText(b.dmg, p ? fmt(Math.max(1, p.dmg)) : m.pow ? '' : 'Support');
+      setText(b.note, i === 2 && u.lv < ULTIMATE_LEVEL ? `Opens at level ${ULTIMATE_LEVEL}` : moveText(m));
+      const tags: [string, string][] = [];
+      if (p?.react) tags.push([REACTION[p.react].name, REACTION[p.react].color]);
+      if (p?.kills) tags.push(['Finishes', '#ffffff']);
+      else if (p?.breaks) tags.push(['Breaks', '#dfe9ff']);
+      else if (p?.weak) tags.push(['Weak', '#ffe14f']);
+      const key = tags.map((x) => x[0]).join();
+      if (b.tags.dataset.v !== key) { b.tags.dataset.v = key; b.tags.replaceChildren(...tags.map(([a, c]) => h('em', { style: `background:${c}` }, a))); }
+    });
+    if (mine && t) {
+      const it = t.intent;
+      const key = `${t.uid}${it}${t.broken}${t.guard}${t.mark}`;
+      if (e.hint.dataset.v !== key) {
+        e.hint.dataset.v = key;
+        e.hint.replaceChildren(h('b', {}, t.name), glyph(t.el), h('span', {}, t.broken === 2 ? 'Broken: loses its turn, takes 50% more damage' : it ? INTENT[it].text : ''));
+      }
+    } else e.hint.dataset.v = '';
+  }
+
+  frame(dt: number, gap: number): void {
+    if (!this.job) return;
+    const speed = this.app.s.opts.fast ? 1.7 : 1;
+    if (!this.app.blocked) {
+      let left = dt * speed;
+      for (let guard = 0; this.flow && guard < 50; guard++) {
+        if (typeof this.wait === 'number') {
+          // Waits that line up with a ring run in real time.
+          const step = this.timing.busy ? left / speed : left;
+          if (this.wait > step) { this.wait -= step; break; }
+          left = Math.max(0, step - this.wait);
+        } else if (!this.wait()) break;
+        const n = this.flow.next();
+        if (n.done || !this.flow) break;
+        this.wait = n.value;
+      }
+    }
+    if (!this.job) return;
+    toggle(this.e.cmd, 'live', this.timing.mode !== 'off');
+    this.scene.frame(dt * (this.app.s.opts.fast ? 1.4 : 1));
+    if (!this.app.blocked) this.timing.frame(dt, gap);
+  }
+}

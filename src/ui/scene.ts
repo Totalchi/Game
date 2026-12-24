@@ -1,348 +1,369 @@
-import { BUILDINGS, REGIONS, regionOf } from '../core/data';
-import { formOf, type Stats } from '../core/calc';
-import type { Battle, Ev } from '../core/battle';
-import type { State } from '../core/state';
+import { INTENT, REACTION, type El, type Ward } from '../core/data';
+import type { Ev, Fight, Unit } from '../core/fight';
 import { fmt } from '../core/num';
 import { FOOT, flash, frames } from './creatures';
-import { TILE, building, land, tierOf } from './world';
-import { EL_COLOR } from './theme';
+import { TILE, land } from './world';
+import { EL_COLOR, glyphPath } from './theme';
 
 interface Num { x: number; y: number; vx: number; t: number; text: string; size: number; color: string; life: number }
-interface Bit { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; home: boolean; glow: boolean }
+interface Bit { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; g: number }
 interface Ring { x: number; y: number; t: number; color: string; r: number }
+interface Slash { x: number; y: number; t: number; color: string; a: number; big: boolean }
+/** A creature on stage. The rules decide what happens at once; an actor shows it over time. */
+interface Actor {
+  u: Unit;
+  x: number;
+  y: number;
+  hp: number;
+  trail: number;
+  hit: number;
+  kick: number;
+  lunge: number;
+  toX: number;
+  toY: number;
+  hop: number;
+  dead: number;
+  size: number;
+}
 
 const FONT = '"Baloo 2", system-ui, sans-serif';
-const SLOTS: [number, number][] = [[4, 0], [-36, -9], [-15, 10], [-54, 6]];
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
+const SIZE = [1, 1.18, 1.5];
 
-/** Draws the world. Backdrops and sprites go to a small canvas that is scaled up in whole steps; light and numbers go on top at full resolution. */
+/** Draws a battle. Backdrop and sprites go to a small canvas that is scaled up in whole steps; bars, light and numbers go on top at full resolution. */
 export class Scene {
   private g: CanvasRenderingContext2D;
   private low: HTMLCanvasElement;
   private lg: CanvasRenderingContext2D;
   private W = 180;
-  private H = 120;
+  private H = 180;
   private z = 4;
+  private dpr = 1;
   private t = 0;
   private scroll = 0;
   private walk = 0;
+  private actors: Actor[] = [];
   private nums: Num[] = [];
   private bits: Bit[] = [];
   private rings: Ring[] = [];
-  private lunge: Record<string, number> = {};
-  private enemyHit = 0;
-  private enemyIn = 0;
-  private corpse: { img: HTMLCanvasElement; t: number; boss: boolean } | null = null;
+  private slashes: Slash[] = [];
   private shake = 0;
-  private beat = 0;
-  private wipe = 0;
-  private hurtT = 0;
-  private region = '';
-  private numCool = 0;
+  private freeze = 0;
+  private white = 0;
+  private dark = 0;
+  private darkTo = 0;
+  private id = 'cinder';
+  private f: Fight | null = null;
   shakeOn = true;
-  /** CSS pixels at the bottom that the interface covers. */
-  inset = 0;
+  /** uid of the foe the player aims at, and of the creature about to act. */
+  target = 0;
+  chosen = 0;
+  attacker = 0;
 
-  constructor(private cv: HTMLCanvasElement) {
+  constructor(private cv: HTMLCanvasElement, private top: () => number) {
     this.g = cv.getContext('2d', { alpha: false })!;
     this.low = document.createElement('canvas');
     this.lg = this.low.getContext('2d', { alpha: false })!;
   }
-
   resize(): void {
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(this.cv.clientWidth * dpr));
-    const h = Math.max(1, Math.round(this.cv.clientHeight * dpr));
+    this.dpr = Math.min(3, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(this.cv.clientWidth * this.dpr)), h = Math.max(1, Math.round(this.cv.clientHeight * this.dpr));
     if (this.cv.width === w && this.cv.height === h) return;
     this.cv.width = w;
     this.cv.height = h;
-    this.z = Math.max(1, Math.round(Math.max(w / 205, Math.min(w / 165, h / 96))));
+    this.z = Math.max(1, Math.floor(Math.min(w / 150, h / 126)));
     this.W = Math.ceil(w / this.z);
     this.H = Math.ceil(h / this.z);
+    this.roof = (this.top() * this.dpr) / this.z + 7;
     this.low.width = this.W;
     this.low.height = this.H;
+    for (const a of this.actors) [a.x, a.y] = this.spot(a.u);
   }
-
-  private groundY(): number {
-    const under = (this.inset * Math.min(3, window.devicePixelRatio || 1)) / this.z;
-    return Math.round(this.H - Math.max(16, this.H * 0.1 + 6) - under);
+  start(f: Fight, landId: string): void {
+    this.f = f;
+    this.id = landId;
+    this.actors = [];
+    this.nums = [];
+    this.bits = [];
+    this.rings = [];
+    this.slashes = [];
+    this.dark = this.darkTo = 0;
+    for (const h of f.heroes) this.enter(h, 0);
   }
-  private hero(i: number): [number, number] {
-    const [dx, dy] = SLOTS[i];
-    return [Math.round(this.W * 0.34) + dx, this.groundY() + 9 + dy];
+  /** Lowest line covered by the buttons on top, in scene pixels. */
+  private roof = 24;
+  private get horizon(): number {
+    return Math.round(this.H * 0.37);
   }
-  private foe(): [number, number] {
-    return [Math.round(this.W * 0.76), this.groundY() + 9];
+  private spot(u: Unit): [number, number] {
+    const f = this.f!, list = u.hero ? f.heroes : f.foes;
+    const n = list.length, i = Math.max(0, list.indexOf(u));
+    const q = n === 1 ? 0.55 : n === 2 ? [0.15, 0.85][i] : i / (n - 1);
+    const lo = this.horizon + (u.hero ? 14 : 20), hi = this.H - 17;
+    const mid = this.W / 2, out = Math.min(this.W * 0.27, 74);
+    const stagger = n === 1 ? 0 : n === 2 ? [5, -5][i] : i % 2 ? -13 : 7;
+    return [Math.round(mid + (u.hero ? -1 : 1) * (out - stagger)), Math.round(Math.min(hi, Math.max(lo + (hi - lo) * q, this.roof + (u.hero ? 40 : 46 * SIZE[u.rank]))))];
   }
-
-  react(events: Ev[], s: State, b: Battle): void {
-    const [fx, fy] = this.foe();
-    for (const e of events) {
-      switch (e.k) {
-        case 'strike':
-          this.lunge[e.id] = 1;
-          this.enemyHit = 0.1;
-          if (this.numCool <= 0 || e.crit) {
-            this.num(fx + (Math.random() - 0.5) * 22, fy - 40 - Math.random() * 12, fmt(e.dmg), e.crit ? 9 : 6.4, e.crit ? '#ffe14f' : '#ffffff');
-            this.numCool = 0.07;
-          }
-          break;
-        case 'counter':
-          this.enemyHit = 0.16;
-          this.num(fx, fy - 52, fmt(e.dmg), 11, '#7df0ff');
-          this.burst(fx, fy - 24, 12, '#bff6ff', 70);
-          this.shake = Math.max(this.shake, 2.2);
-          break;
-        case 'mark': {
-          const [hx, hy] = this.hero(0);
-          if (e.mark === 'perfect') { this.rings.push({ x: hx, y: hy - 18, t: 0, color: '#fff3b0', r: 26 }); this.burst(hx + 8, hy - 18, 10, EL_COLOR[e.el], 60); }
-          else if (e.mark === 'good' || e.mark === 'auto') this.rings.push({ x: hx, y: hy - 18, t: 0, color: EL_COLOR[e.el], r: 18 });
-          else if (b.idle < 6) { this.hurtT = 0.2; { this.shake = Math.max(this.shake, 3); this.burst(hx, hy - 16, 6, '#ff5a5a', 40); } }
-          break;
-        }
-        case 'spawn':
-          this.enemyIn = 0;
-          break;
-        case 'kill': {
-          this.corpse = { img: this.lastFoe ?? frames('ashling', 0, 'wild')[0], t: 0, boss: e.boss };
-          this.num(fx, fy - 30, '+' + fmt(e.essence), 7.5, '#ffd257');
-          const n = e.boss ? 26 : 7;
-          for (let i = 0; i < n; i++) this.bits.push({ x: fx + (Math.random() - 0.5) * 20, y: fy - 16, vx: (Math.random() - 0.5) * 130, vy: -40 - Math.random() * 90, t: -Math.random() * 0.15, life: 0.95, size: 2.4, color: i % 3 ? '#ffd257' : '#fff4c4', home: true, glow: true });
-          this.burst(fx, fy - 20, e.boss ? 34 : 10, '#c9b2ff', e.boss ? 130 : 70);
-          if (e.boss) { this.shake = 6; this.rings.push({ x: fx, y: fy - 24, t: 0, color: '#ffffff', r: 90 }); }
-          break;
-        }
-        case 'clear':
-          if (regionOf(e.stage) !== regionOf(e.stage + 1)) this.wipe = 1;
-          break;
-        case 'bossFail':
-          this.wipe = 0.7;
-          break;
-        case 'surge':
-          if (e.on) { this.shake = 5; const [hx, hy] = this.hero(0); this.rings.push({ x: hx, y: hy - 20, t: 0, color: '#ffe14f', r: 120 }); }
-          break;
-        case 'beat':
-          this.beat = 1;
-          break;
-      }
+  private enter(u: Unit, from: number): Actor {
+    const [x, y] = this.spot(u);
+    const a: Actor = { u, x: x + from, y, hp: u.hp, trail: u.hp, hit: 0, kick: 0, lunge: 0, toX: 0, toY: 0, hop: Math.random() * 4, dead: u.hp > 0 ? 0 : 1, size: u.hero ? (this.f!.heroes.length > 2 ? 0.88 : 1) : SIZE[u.rank] };
+    this.actors.push(a);
+    return a;
+  }
+  private of(uid: number): Actor | undefined {
+    return this.actors.find((a) => a.u.uid === uid);
+  }
+  /** The unit under a finger, with a generous margin. */
+  pick(cx: number, cy: number): Unit | null {
+    const r = this.cv.getBoundingClientRect();
+    const x = ((cx - r.left) * this.dpr) / this.z, y = ((cy - r.top) * this.dpr) / this.z;
+    let best: Unit | null = null, top = 34;
+    for (const a of this.actors) {
+      if (a.u.hp <= 0) continue;
+      const d = Math.hypot(x - a.x, (y - (a.y - 18)) * 0.8);
+      if (d < top) { top = d; best = a.u; }
     }
-    void s;
+    return best;
   }
-  private lastFoe: HTMLCanvasElement | null = null;
+  stop(s: number): void {
+    this.freeze = Math.max(this.freeze, s);
+  }
+  dim(on: boolean): void {
+    this.darkTo = on ? 1 : 0;
+  }
+  lungeAt(from: number, to: number): void {
+    const a = this.of(from), b = this.of(to);
+    if (!a) return;
+    a.lunge = 1;
+    const dir = a.u.hero ? 1 : -1;
+    a.toX = b && b !== a ? b.x - a.x - dir * 26 : dir * 8;
+    a.toY = b && b !== a ? (b.y - a.y) * 0.8 : 0;
+  }
 
-  private num(x: number, y: number, text: string, size: number, color: string): void {
-    if (this.nums.length > 22) this.nums.shift();
-    this.nums.push({ x, y, vx: (Math.random() - 0.5) * 14, t: 0, text, size, color, life: size > 8 ? 0.95 : 0.7 });
+  react(e: Ev): void {
+    switch (e.k) {
+      case 'wave':
+        this.actors = this.actors.filter((a) => a.u.hero || a.dead > 0);
+        for (const u of this.f!.foes) this.enter(u, 90 + Math.random() * 20);
+        break;
+      case 'summon': {
+        const u = this.f!.unit(e.u);
+        if (u) { const a = this.enter(u, 60); this.rings.push({ x: a.x - 60, y: a.y - 16, t: 0, color: EL_COLOR[u.el], r: 34 }); }
+        break;
+      }
+      case 'hit': {
+        const a = this.of(e.u);
+        if (!a) break;
+        const foe = !a.u.hero, p = e.grade === 'perfect', w = foe ? (p ? 1.5 : e.grade === 'good' ? 1.15 : 0.9) : 1.2;
+        a.hit = 0.16;
+        a.kick = (foe ? 1 : -1) * 7 * w;
+        const y = a.y - 22 * a.size;
+        this.slashes.push({ x: a.x, y, t: 0, color: EL_COLOR[e.el], a: Math.random() * 1.2 - 0.6 + (foe ? 0 : Math.PI), big: p });
+        this.burst(a.x, y, p ? 16 : 8, EL_COLOR[e.el], p ? 110 : 70);
+        if (p) this.burst(a.x, y, 8, '#fff6c4', 130);
+        const heavy = Math.min(1, e.dmg / a.u.max / 0.3);
+        this.num(a.x + (Math.random() - 0.5) * 14, a.y - 40 * a.size, fmt(Math.max(1, e.dmg)), (foe ? 9 : 8) * w + heavy * 5, foe ? (e.weak ? '#ffe14f' : '#ffffff') : '#ff8d8d');
+        if (e.weak) this.num(a.x, a.y - 40 * a.size - 11, 'Weak!', 6.5, '#ffe14f');
+        if (e.shielded) this.rings.push({ x: a.x, y, t: 0, color: '#9fe4ff', r: 20 });
+        this.shake = Math.max(this.shake, (foe ? 2.5 : 4) * w + heavy * 4);
+        this.stop(p ? 0.09 : 0.05);
+        break;
+      }
+      case 'block': {
+        const a = this.of(e.u);
+        if (!a) break;
+        if (e.grade === 'perfect') { this.rings.push({ x: a.x + 8, y: a.y - 20, t: 0, color: '#fff3b0', r: 34 }); this.burst(a.x + 12, a.y - 20, 14, EL_COLOR[e.el], 90); this.num(a.x, a.y - 44, 'Blocked!', 7.5, '#fff07a'); }
+        else if (e.grade === 'good') this.rings.push({ x: a.x + 8, y: a.y - 20, t: 0, color: EL_COLOR[e.el], r: 22 });
+        break;
+      }
+      case 'counter': {
+        const a = this.of(e.u);
+        if (!a) break;
+        this.lungeAt(e.from, e.u);
+        a.hit = 0.18;
+        a.kick = 9;
+        this.num(a.x, a.y - 42 * a.size, fmt(Math.max(1, e.dmg)), 13, '#7df0ff');
+        this.slashes.push({ x: a.x, y: a.y - 22 * a.size, t: 0, color: '#bff6ff', a: 0.3, big: true });
+        this.shake = Math.max(this.shake, 5);
+        this.stop(0.08);
+        break;
+      }
+      case 'react': {
+        const a = this.of(e.u);
+        if (!a) break;
+        const r = REACTION[e.r];
+        this.num(a.x, a.y - 54 * a.size, r.name + '!', 13, r.color, 1.15);
+        this.rings.push({ x: a.x, y: a.y - 20, t: 0, color: r.color, r: 60 }, { x: a.x, y: a.y - 20, t: -0.12, color: '#ffffff', r: 42 });
+        this.burst(a.x, a.y - 22, 26, r.color, 150);
+        this.shake = Math.max(this.shake, 7);
+        this.white = Math.max(this.white, 0.22);
+        this.stop(0.1);
+        break;
+      }
+      case 'break': {
+        const a = this.of(e.u);
+        if (!a) break;
+        this.num(a.x, a.y - 56 * a.size, 'BREAK!', 16, '#ffffff', 1.3);
+        for (let i = 0; i < 22; i++) this.bits.push({ x: a.x + (Math.random() - 0.5) * 24, y: a.y - 20 - Math.random() * 20, vx: (Math.random() - 0.5) * 190, vy: -60 - Math.random() * 120, t: 0, life: 0.7, size: 2 + Math.random() * 3, color: i % 2 ? '#dfe9ff' : '#8fa3d8', g: 420 });
+        this.shake = 9;
+        this.white = 0.35;
+        this.stop(0.16);
+        break;
+      }
+      case 'tick': {
+        const a = this.of(e.u);
+        if (!a) break;
+        a.hit = 0.1;
+        this.num(a.x + 6, a.y - 36 * a.size, fmt(Math.max(1, e.dmg)), 7, e.why === 'burn' ? '#ff9a5c' : e.why === 'shock' ? '#9fe4ff' : '#ffd86b');
+        this.burst(a.x, a.y - 16, 6, e.why === 'burn' ? '#ff9a3c' : '#ffe98a', 50);
+        if (e.why === 'tower') { this.slashes.push({ x: a.x, y: a.y - 22, t: 0, color: '#ffd86b', a: 0.9, big: true }); this.shake = 4; }
+        break;
+      }
+      case 'heal': {
+        const a = this.of(e.u);
+        if (a) { this.num(a.x, a.y - 38, '+' + fmt(e.v), 8, '#9ff0a0'); for (let i = 0; i < 8; i++) this.bits.push({ x: a.x + (Math.random() - 0.5) * 26, y: a.y - 4, vx: 0, vy: -30 - Math.random() * 40, t: 0, life: 0.7, size: 1.8, color: '#9ff0a0', g: 0 }); }
+        break;
+      }
+      case 'shield': {
+        const a = this.of(e.u);
+        if (a) this.rings.push({ x: a.x, y: a.y - 18, t: 0, color: '#9fe4ff', r: 24 });
+        break;
+      }
+      case 'faint': {
+        const a = this.of(e.u);
+        if (!a) break;
+        a.dead = Math.max(a.dead, 0.001);
+        this.burst(a.x, a.y - 18, a.u.rank ? 36 : 16, a.u.hero ? '#cdb8c9' : '#c9b2ff', a.u.rank ? 150 : 90);
+        if (a.u.rank === 2) { this.shake = 12; this.white = 0.7; this.rings.push({ x: a.x, y: a.y - 24, t: 0, color: '#fff', r: 130 }); this.stop(0.25); }
+        break;
+      }
+      case 'survive': {
+        const a = this.of(e.u);
+        if (a) this.num(a.x, a.y - 50, 'Holds on!', 9, '#ffd86b', 1.2);
+        break;
+      }
+      case 'skip': {
+        const a = this.of(e.u);
+        if (a) this.num(a.x, a.y - 40 * a.size, 'Stunned', 8, '#dfe9ff');
+        break;
+      }
+      default:
+        break;
+    }
   }
-  burst(x: number, y: number, n: number, color: string, speed: number): void {
-    if (this.bits.length > 220) return;
+  private num(x: number, y: number, text: string, size: number, color: string, life = 0.85): void {
+    if (this.nums.length > 26) this.nums.shift();
+    this.nums.push({ x, y, vx: (Math.random() - 0.5) * 12, t: 0, text, size, color, life });
+  }
+  private burst(x: number, y: number, n: number, color: string, speed: number): void {
+    if (this.bits.length > 240) return;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283, v = speed * (0.3 + Math.random() * 0.7);
-      this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t: 0, life: 0.3 + Math.random() * 0.35, size: 1 + Math.random() * 1.8, color, home: false, glow: false });
+      this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t: 0, life: 0.3 + Math.random() * 0.35, size: 1 + Math.random() * 2, color, g: 150 });
     }
   }
-  /** Celebrate something in the sanctuary view (a purchase, a milestone). */
-  cheer(i: number, big: boolean): void {
-    const [x, y] = this.plot(i);
-    this.burst(x, y - 20, big ? 40 : 10, big ? '#ffe14f' : '#fff4c4', big ? 110 : 55);
-    if (big) this.rings.push({ x, y: y - 18, t: 0, color: '#ffe14f', r: 46 });
-  }
 
-  frame(dt: number, s: State, st: Stats, b: Battle, mode: 'fight' | 'home'): void {
+  frame(real: number): void {
+    if (!this.f) return;
+    this.freeze -= real;
+    const dt = this.freeze > 0 ? real * 0.06 : real;
     this.t += dt;
-    this.beat = Math.max(0, this.beat - dt * 3.2);
-    this.numCool -= dt;
-    this.enemyHit = Math.max(0, this.enemyHit - dt);
-    this.hurtT = Math.max(0, this.hurtT - dt);
-    this.shake = Math.max(0, this.shake - dt * 16);
-    this.wipe = Math.max(0, this.wipe - dt * 1.6);
-    for (const k of Object.keys(this.lunge)) this.lunge[k] = Math.max(0, this.lunge[k] - dt * 5);
-    const g = this.g, z = this.z;
-    if (mode === 'home') this.drawHome(s);
-    else this.drawFight(dt, s, b);
-
+    this.shake = Math.max(0, this.shake - real * 24);
+    this.white = Math.max(0, this.white - real * 2.6);
+    this.dark += (this.darkTo - this.dark) * Math.min(1, real * 9);
+    let coming = 0;
+    for (const a of this.actors) {
+      const [tx, ty] = this.spot(a.u);
+      if (a.u.hp > 0 || a.u.hero) {
+        const k = Math.min(1, dt * 7);
+        if (!a.u.hero) coming = Math.max(coming, a.x - tx);
+        a.x += (tx - a.x) * k;
+        a.y += (ty - a.y) * k;
+      }
+      a.hit = Math.max(0, a.hit - dt);
+      a.kick *= Math.max(0, 1 - dt * 12);
+      a.lunge = Math.max(0, a.lunge - dt * 3.4);
+      a.hp += (a.u.hp - a.hp) * Math.min(1, dt * 18);
+      a.trail += (a.u.hp - a.trail) * Math.min(1, dt * 3.2);
+      if (a.dead > 0 && a.u.hp <= 0) a.dead = Math.min(1, a.dead + dt * 2);
+      else if (a.u.hp > 0) a.dead = 0;
+    }
+    this.actors = this.actors.filter((a) => a.u.hero || a.dead < 1);
+    this.walk += ((coming > 14 ? 1 : 0) - this.walk) * Math.min(1, dt * 9);
+    this.scroll += this.walk * dt * 90;
+    this.actors.sort((a, b) => a.y - b.y);
+    this.draw();
+    const g = this.g, z = this.z, sh = this.shakeOn ? this.shake : 0;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
-    const sh = this.shakeOn ? this.shake : 0;
     const ox = Math.round((Math.random() - 0.5) * sh * z * 0.6), oy = Math.round((Math.random() - 0.5) * sh * z * 0.6);
     g.drawImage(this.low, ox, oy, this.W * z, this.H * z);
     g.setTransform(z, 0, 0, z, ox, oy);
-    this.light(s, b, mode);
+    this.light();
+    this.plates();
     this.effects(dt);
-    if (this.wipe > 0) {
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = Math.min(1, this.wipe * 1.6);
-      g.fillStyle = '#1b0f22';
-      g.fillRect(0, 0, this.cv.width, this.cv.height);
-      g.globalAlpha = 1;
-    }
-    void st;
+    if (this.white > 0 && this.shakeOn) { g.globalAlpha = Math.min(0.6, this.white); g.fillStyle = '#fff'; g.fillRect(-9, -9, this.W + 18, this.H + 18); g.globalAlpha = 1; }
   }
 
-  private backdrop(id: string, scroll: number, gy: number): void {
-    const l = land(id), g = this.lg, W = this.W;
+  private draw(): void {
+    const l = land(this.id), g = this.lg, W = this.W, gy = this.horizon, top = gy - 100;
     g.imageSmoothingEnabled = false;
-    const top = gy - 100;
     g.fillStyle = l.theme.sky[0];
     g.fillRect(0, 0, W, Math.max(0, top) + 1);
-    g.drawImage(l.sky, 0, 0, l.sky.width, l.sky.height, Math.round((W - Math.max(W, 230)) / 2), top, Math.max(W, 230), l.sky.height);
-    l.layers.forEach((c, k) => {
-      const x = -((scroll * [0.12, 0.28, 0.55][k]) % TILE);
-      for (let q = Math.floor(x); q < W; q += TILE) g.drawImage(c, q, top);
-    });
-    for (let q = -Math.floor(scroll % TILE); q < W; q += TILE) g.drawImage(l.ground, q, gy);
-    if (gy + 60 < this.H) { g.fillStyle = l.theme.ground[2]; g.fillRect(0, gy + 60, W, this.H); }
-  }
-  private shadow(x: number, y: number, w: number): void {
-    const g = this.lg;
-    g.fillStyle = 'rgba(20,8,30,0.32)';
-    g.beginPath();
-    g.ellipse(x, y, w, w * 0.22, 0, 0, 6.3);
-    g.fill();
-  }
-
-  private drawFight(dt: number, s: State, b: Battle): void {
-    const gy = this.groundY(), g = this.lg;
-    const id = REGIONS[regionOf(s.stage)].id;
-    if (id !== this.region) this.region = id;
-    const marching = !b.enemy && !b.frozen;
-    this.walk += ((marching ? 1 : 0) - this.walk) * Math.min(1, dt * 9);
-    this.scroll += this.walk * dt * 86;
-    this.backdrop(id, this.scroll, gy);
-
+    const sw = Math.max(W, 230);
+    g.drawImage(l.sky, 0, 0, l.sky.width, l.sky.height, Math.round((W - sw) / 2), top, sw, l.sky.height);
+    l.layers.forEach((c, k) => { for (let q = Math.floor(-((this.scroll * [0.12, 0.28, 0.55][k]) % TILE)); q < W; q += TILE) g.drawImage(c, q, top); });
+    // The ground is stretched away from the horizon so three rows of fighters have room to stand.
+    const room = this.H - gy;
+    for (let q = Math.floor(-(this.scroll % TILE)); q < W; q += TILE) g.drawImage(l.ground, 0, 0, TILE, 60, q, gy, TILE, Math.max(60, Math.round(room * 1.25)));
+    if (this.dark > 0.02) { g.fillStyle = `rgba(18,6,28,${this.dark * 0.62})`; g.fillRect(0, 0, W, this.H); }
     const fr = Math.floor(this.t * 5.2);
-    const order = s.team.map((_, i) => i).sort((p, q) => SLOTS[p][1] - SLOTS[q][1]);
-    for (const i of order) {
-      const cid = s.team[i], o = s.owned[cid];
-      const [x, y] = this.hero(i);
-      const lu = this.lunge[cid] ?? 0;
-      const f = frames(cid, formOf(o.lv), o.shiny ? 'gild' : 'own');
-      let img = f[(fr + i) % 4];
-      if (i === 0 && this.hurtT > 0.12) img = flash(img);
-      const hop = this.walk * Math.abs(Math.sin(this.t * 11 + i)) * 4;
-      const dx = Math.sin(lu * Math.PI) * 13;
-      this.shadow(x + dx, y, 12);
-      g.drawImage(img, Math.round(x + dx - img.width / 2), Math.round(y - hop - img.height + FOOT));
-    }
-
-    const e = b.enemy;
-    const [fx, fy] = this.foe();
-    if (e) {
-      this.enemyIn = Math.min(1, this.enemyIn + dt * 3.4);
-      const size = e.lord ? 1.6 : e.boss ? 1.32 : 1;
-      const f = frames(e.species, e.form, 'wild', Math.min(size, this.H < 110 ? 1.15 : 2));
-      let img = f[(fr + 2) % 4];
-      this.lastFoe = img;
-      if (this.enemyHit > 0.055) img = flash(img);
-      const inX = (1 - easeOut(this.enemyIn)) * 90;
-      const kb = this.enemyHit > 0 ? 3 : 0;
-      this.shadow(fx + inX, fy, 13 * size);
+    for (const a of this.actors) {
+      const u = a.u;
+      if (u.hero && a.dead >= 1) continue;
+      const f = frames(u.sp, u.form, u.hero ? (u.shiny ? 'gild' : 'own') : 'wild', a.size);
+      let img = f[u.broken === 2 ? 0 : (fr + u.uid) % 4];
+      if (a.hit > 0.07) img = flash(img);
+      const lu = Math.sin(Math.min(1, a.lunge) * Math.PI), walkHop = u.hero ? this.walk * Math.abs(Math.sin(this.t * 11 + a.hop)) * 4 : 0;
+      const x = Math.round(a.x + a.kick + lu * a.toX), y = Math.round(a.y + lu * a.toY - lu * 6);
+      g.fillStyle = 'rgba(20,8,30,0.34)';
+      g.beginPath();
+      g.ellipse(x, y, 13 * a.size, 3.4 * a.size, 0, 0, 6.3);
+      g.fill();
       g.save();
-      g.translate(Math.round(fx + inX + kb), Math.round(fy + FOOT));
-      g.scale(-1, 1);
-      g.drawImage(img, -Math.round(img.width / 2), -img.height);
+      g.translate(x, y + FOOT - walkHop);
+      if (!u.hero) g.scale(-1, 1);
+      if (u.broken === 2) g.rotate(0.12);
+      if (a.dead > 0) {
+        g.globalAlpha = 1 - a.dead;
+        for (let q = 0; q < img.height; q += 2) g.drawImage(img, 0, q, img.width, 2, Math.round(-img.width / 2 + Math.sin(q * 2.3) * a.dead * 26), q - img.height - a.dead * 14, img.width, 2);
+      } else g.drawImage(img, -Math.round(img.width / 2), -img.height);
       g.restore();
     }
-    const c = this.corpse;
-    if (c) {
-      c.t += dt * 2.6;
-      if (c.t >= 1) this.corpse = null;
-      else {
-        // Dissolve in horizontal slices that drift apart.
-        const img = c.img, x0 = Math.round(fx - img.width / 2), y0 = Math.round(fy + FOOT - img.height);
-        g.globalAlpha = 1 - c.t;
-        for (let q = 0; q < img.height; q += 2) {
-          const d = Math.sin(q * 2.3) * c.t * 26;
-          g.save();
-          g.translate(x0 + img.width + d, 0);
-          g.scale(-1, 1);
-          g.drawImage(img, 0, q, img.width, 2, 0, y0 + q - c.t * 14, img.width, 2);
-          g.restore();
-        }
-        g.globalAlpha = 1;
-      }
-    }
   }
-
-  /** Where building i stands. */
-  private plot(i: number): [number, number] {
-    const gy = this.groundY();
-    const x = [0.5, 0.17, 0.83, 0.33, 0.67, 0.09, 0.92, 0.5][i] * this.W;
-    const y = gy + [14, 12, 12, 3, 3, 0, 0, -4][i];
-    return [Math.round(x), y];
-  }
-  private drawHome(s: State): void {
-    const g = this.lg;
-    this.backdrop('home', 40 + Math.sin(this.t * 0.05) * 8, this.groundY());
-    const fr = Math.floor(this.t * 5);
-    const order = BUILDINGS.map((_, i) => i).sort((a, b) => this.plot(a)[1] - this.plot(b)[1]);
-    for (const i of order) {
-      const [x, y] = this.plot(i);
-      if (s.build[i] > 0) {
-        const img = building(BUILDINGS[i].id, tierOf(s.build[i]))[fr % 4];
-        this.shadow(x, y, 17);
-        g.drawImage(img, x - 36, y - 66);
-      } else if (i === 0 || s.build[i - 1] > 0) {
-        g.fillStyle = 'rgba(30,16,40,0.4)';
-        g.fillRect(x - 10, y - 2, 20, 2);
-        g.fillStyle = '#d8b98a';
-        for (const q of [-9, 8]) g.fillRect(x + q, y - 8, 1, 7);
-        g.fillRect(x - 9, y - 7, 18, 1);
-      }
-    }
-    s.team.forEach((id, i) => {
-      const o = s.owned[id];
-      const ph = this.t * (0.12 + i * 0.03) + i * 1.9;
-      const x = Math.round(this.W * (0.5 + 0.38 * Math.sin(ph))), y = this.groundY() + 17 + (i % 2) * 4;
-      const right = Math.cos(ph) > 0;
-      const img = frames(id, Math.min(1, formOf(o.lv)), o.shiny ? 'gild' : 'own', 0.6)[(fr + i) % 4];
-      this.shadow(x, y, 8);
-      g.save();
-      g.translate(x, y + FOOT - Math.abs(Math.sin(this.t * 7 + i)) * 2);
-      g.scale(right ? 1 : -1, 1);
-      g.drawImage(img, -Math.round(img.width / 2), -img.height);
-      g.restore();
-    });
-  }
-
-  /** Soft light on top of the pixels: the sun, hearth glow, surge aura, drifting motes. */
-  private light(s: State, b: Battle, mode: 'fight' | 'home'): void {
-    const g = this.g, W = this.W, H = this.H;
-    const th = land(mode === 'home' ? 'home' : this.region || 'cinder').theme;
+  private light(): void {
+    const g = this.g, th = land(this.id).theme;
     g.globalCompositeOperation = 'lighter';
-    if (th.sun) {
-      const gy = this.groundY();
-      const x = th.sun.x * W, y = gy - 100 + th.sun.y;
-      this.glow(x, y, 74 + this.beat * 7, th.sky[3], 0.26 + this.beat * 0.07);
-    }
-    if (mode === 'fight') {
-      const [hx, hy] = this.hero(0);
-      if (b.surgeT > 0) {
-        this.glow(hx - 10, hy - 18, 62 + Math.sin(this.t * 14) * 5, '#ffd23c', 0.55);
-        if (Math.random() < 0.6) this.bits.push({ x: hx - 40 + Math.random() * 60, y: hy, vx: 0, vy: -70 - Math.random() * 50, t: 0, life: 0.6, size: 1.6, color: '#ffe98a', home: false, glow: true });
-      }
-      const e = b.enemy;
-      if (e) {
-        const [fx, fy] = this.foe();
-        this.glow(fx, fy - 20, e.boss ? 58 : 36, EL_COLOR[e.el], (e.boss ? 0.34 : 0.2) + this.beat * 0.08);
-      }
-    } else {
-      for (let i = 0; i < 8; i++) if (s.build[i] > 0) { const [x, y] = this.plot(i); this.glow(x, y - 8, 22, ['#ff9a3c', '#8fdcff', '#d59bff', '#ffe14f', '#ff8b2e', '#ffd86b', '#ffbf45', '#ff7f90'][i], 0.26 + 0.08 * Math.sin(this.t * 3 + i)); }
+    if (th.sun) this.glow(th.sun.x * this.W, this.horizon - 100 + th.sun.y, 74, th.sky[3], 0.24);
+    for (const a of this.actors) {
+      if (a.dead) continue;
+      if (a.u.uid === this.chosen) this.glow(a.x, a.y - 14, 34, '#ffe9a0', 0.4 + 0.1 * Math.sin(this.t * 6));
+      if (a.u.hero && a.u.spirit >= 100) this.glow(a.x, a.y - 18, 30, EL_COLOR[a.u.el], 0.5 + 0.2 * Math.sin(this.t * 9));
+      if (a.u.intent === 'nova') this.glow(a.x, a.y - 24, 54 + 6 * Math.sin(this.t * 12), '#ff5a7a', 0.6);
+      if (a.u.uid === this.attacker) this.glow(a.x, a.y - 20, 40, '#ff8a8a', 0.55);
+      if (a.u.st.burn > 0 && Math.random() < 0.18) this.bits.push({ x: a.x + (Math.random() - 0.5) * 20, y: a.y - 6 - Math.random() * 20, vx: 0, vy: -30, t: 0, life: 0.5, size: 2, color: '#ff9a3c', g: -40 });
     }
     g.fillStyle = th.mote;
-    for (let i = 0; i < 16; i++) {
-      const x = (i * 47.3 + this.t * (5 + (i % 4) * 3) - this.scroll * 0.3 * (0.5 + (i % 3) * 0.3)) % W;
-      const y = (i * 31.7 - this.t * (4 + (i % 5) * 2.2)) % H;
+    for (let i = 0; i < 14; i++) {
+      const x = (i * 47.3 + this.t * (5 + (i % 4) * 3)) % this.W, y = (((i * 31.7 - this.t * (4 + (i % 5) * 2.2)) % this.H) + this.H) % this.H;
       g.globalAlpha = 0.28 + 0.24 * Math.sin(this.t * 2 + i * 1.7);
-      const q = 0.8 + (i % 3) * 0.45;
-      g.fillRect(x < 0 ? x + W : x, y < 0 ? y + H : y, q, q);
+      g.fillRect(x, y, 1.1, 1.1);
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   }
   private glow(x: number, y: number, r: number, color: string, a: number): void {
-    const g = this.g;
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const g = this.g, gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, color);
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.globalAlpha = a;
@@ -350,38 +371,138 @@ export class Scene {
     g.fillRect(x - r, y - r, r * 2, r * 2);
     g.globalAlpha = 1;
   }
+  private disc(x: number, y: number, r: number, el: El): void {
+    const g = this.g;
+    g.fillStyle = '#24132b';
+    g.beginPath(); g.arc(x, y, r + 0.7, 0, 6.3); g.fill();
+    g.fillStyle = EL_COLOR[el];
+    g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill();
+    const s = (r * 1.35) / 24;
+    g.save();
+    g.translate(x - 12 * s, y - 12 * s);
+    g.scale(s, s);
+    g.fillStyle = '#fff';
+    g.fill(glyphPath(el), 'evenodd');
+    g.restore();
+  }
+  private pill(x: number, y: number, w: number, h: number, color: string): void {
+    const g = this.g;
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect(x, y, w, h, h / 2);
+    g.fill();
+  }
+
+  /** Health, guard, weaknesses and what each Wraith is about to do. */
+  private plates(): void {
+    const g = this.g, f = this.f!;
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    const planning = f.phase === 'player';
+    const incoming = new Map<number, Ward[]>();
+    if (planning) for (const w of f.up) {
+      if (!w.intent || w.broken === 2) continue;
+      const d = INTENT[w.intent], one = f.aimOf(w);
+      for (const h of d.all && d.hits ? f.live : one ? [one] : []) incoming.set(h.uid, [...(incoming.get(h.uid) ?? []), w.wards[0]]);
+    }
+    for (const a of this.actors) {
+      const u = a.u;
+      if (a.dead || u.hp <= 0) continue;
+      const w = u.hero ? 30 : u.rank === 2 ? 58 : u.rank ? 42 : 34, x = Math.max(3, Math.min(this.W - w - 3, a.x - w / 2)), y = a.y + 3.5;
+      if (u.uid === this.target && planning) {
+        g.strokeStyle = '#fff';
+        g.lineWidth = 1.3;
+        g.setLineDash([5, 3.5]);
+        g.lineDashOffset = -this.t * 8;
+        g.beginPath(); g.ellipse(a.x, a.y, 18 * a.size, 5.4 * a.size, 0, 0, 6.3); g.stroke();
+        g.setLineDash([]);
+      }
+      this.pill(x - 1, y - 1, w + 2, 5.4, '#24132b');
+      if (a.trail > a.hp) this.pill(x, y, Math.max(3.4, (w * Math.min(u.max, a.trail)) / u.max), 3.4, '#fff1c9');
+      this.pill(x, y, Math.max(3.4, (w * a.hp) / u.max), 3.4, u.hero ? '#5fd07a' : '#ff5d5d');
+      if (u.shield > 0) this.pill(x, y, Math.max(3.4, w * Math.min(1, u.shield / u.max)), 1.6, '#bfeaff');
+      let sx = x;
+      if (!u.hero) {
+        const gw = Math.min(5, (w - 13) / u.guardMax);
+        for (let i = 0; i < u.guardMax; i++) {
+          const px = x + i * gw + 2, py = y + 7.6;
+          g.fillStyle = u.broken === 2 ? '#6d5a78' : i < u.guard ? '#dfe9ff' : 'rgba(36,19,43,.75)';
+          g.beginPath(); g.moveTo(px, py - 2.5); g.lineTo(px + 1.9, py); g.lineTo(px, py + 2.5); g.lineTo(px - 1.9, py); g.fill();
+        }
+        // What it fears stands to the right of its guard.
+        u.fears.forEach((el, i) => this.disc(x + w - 2 - i * 7.4, y + 8.4, 3.1, el));
+        sx = a.x + 15 * a.size;
+      } else sx = x + w + 4;
+      let sy = a.y - 6;
+      for (const [k, c, t] of [['burn', '#ff7a3c', '♨'], ['weak', '#8f7bd6', '↓'], ['expose', '#e0508a', '◎'], ['regen', '#4fc26b', '+'], ['taunt', '#e5a72c', '!']] as const) {
+        if (u.st[k] <= 0) continue;
+        this.pill(sx, sy - 3.4, 6.8, 6.8, '#24132b');
+        this.pill(sx + 0.6, sy - 2.8, 5.6, 5.6, c);
+        g.fillStyle = '#fff';
+        g.font = `800 5px ${FONT}`;
+        g.textAlign = 'center';
+        g.fillText(t, sx + 3.4, sy + 0.4);
+        sy -= 7.4;
+      }
+      const head = a.y - [42, 49, 55][u.form] * a.size + (u.hero ? 4 : 2);
+      if (u.mark) this.disc(a.x - 21 * a.size, a.y - 15 * a.size + Math.sin(this.t * 4) * 1.5, 4.6, u.mark);
+      if (u.hero) {
+        const inc = incoming.get(u.uid);
+        if (inc) inc.forEach((el, i) => { const ix = a.x + (i - (inc.length - 1) / 2) * 11; g.fillStyle = '#ff5d5d'; g.beginPath(); g.moveTo(ix - 3.4, head + 3); g.lineTo(ix + 3.4, head + 3); g.lineTo(ix, head + 8); g.fill(); this.disc(ix, head, 4.3, el); });
+      } else if (planning) this.intent(u, a.x, Math.max(this.roof, head));
+    }
+  }
+  private intent(u: Unit, x: number, y: number): void {
+    const g = this.g;
+    g.font = `800 6.4px ${FONT}`;
+    g.textAlign = 'left';
+    const it = u.intent;
+    const danger = it === 'nova' || it === 'charge';
+    const text = u.broken === 2 || !it ? 'Broken' : INTENT[it].hits ? `${INTENT[it].name} ${fmt(Math.max(1, u.atk * INTENT[it].pow * (u.st.weak ? 0.7 : 1)))}${INTENT[it].hits > 1 ? `×${INTENT[it].hits}` : ''}` : it === 'charge' ? 'Charging!' : INTENT[it].name;
+    const same = u.wards.every((q) => q === u.wards[0]), wards = !it || !INTENT[it].hits ? [] : same ? u.wards.slice(0, 1) : u.wards;
+    const tw = g.measureText(text).width, w = tw + 8 + wards.length * 8.4;
+    const px = Math.max(3, Math.min(this.W - w - 3, x - w / 2));
+    const bob = danger ? Math.sin(this.t * 9) * 1.2 : 0;
+    this.pill(px - 0.8, y - 6 + bob, w + 1.6, 11.6, danger ? '#ffd257' : '#24132b');
+    this.pill(px, y - 5.2 + bob, w, 10, it === null ? '#6d5a78' : danger ? '#a32537' : '#fff5e4');
+    wards.forEach((el, i) => this.disc(px + 5.2 + i * 8.4, y - 0.2 + bob, 3.6, el));
+    g.fillStyle = danger || !it ? '#fff' : '#24132b';
+    g.fillText(text, px + 4 + wards.length * 8.4, y + 0.5 + bob);
+  }
 
   private effects(dt: number): void {
     const g = this.g;
+    for (const s of this.slashes) {
+      s.t += dt * 4.6;
+      if (s.t >= 1) continue;
+      const L = (s.big ? 34 : 22) * easeOut(Math.min(1, s.t * 2.2)), w = (s.big ? 9 : 5.5) * (1 - s.t);
+      g.save();
+      g.translate(s.x, s.y);
+      g.rotate(s.a - 0.7);
+      for (const [c, k] of [[s.color, 1], ['#ffffff', 0.45]] as const) {
+        g.fillStyle = c;
+        g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -w * k * 1.6, L, 0); g.quadraticCurveTo(0, w * k * 0.5, -L, 0); g.fill();
+      }
+      g.restore();
+    }
+    this.slashes = this.slashes.filter((s) => s.t < 1);
     for (const r of this.rings) {
       r.t += dt * 2.4;
-      if (r.t >= 1) continue;
+      if (r.t >= 1 || r.t < 0) continue;
       g.globalAlpha = 1 - r.t;
       g.strokeStyle = r.color;
-      g.lineWidth = 3.4 * (1 - r.t) + 0.4;
-      g.beginPath();
-      g.arc(r.x, r.y, 6 + easeOut(r.t) * r.r, 0, 6.3);
-      g.stroke();
+      g.lineWidth = 4 * (1 - r.t) + 0.4;
+      g.beginPath(); g.arc(r.x, r.y, 6 + easeOut(r.t) * r.r, 0, 6.3); g.stroke();
     }
     this.rings = this.rings.filter((r) => r.t < 1);
     for (const p of this.bits) {
       p.t += dt;
-      if (p.t < 0) continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy += (p.home ? 190 : 150) * dt;
-      if (p.home && p.t > 0.42) {
-        // Loot flies up to the wallet.
-        const k = Math.min(1, (p.t - 0.42) * 7 * dt * 6);
-        p.x += (this.W * 0.16 - p.x) * k;
-        p.y += (-6 - p.y) * k;
-        p.vx *= 0.8;
-        p.vy *= 0.6;
-      }
+      p.vy += p.g * dt;
       g.globalAlpha = Math.max(0, 1 - Math.max(0, p.t / p.life - 0.6) / 0.4);
       g.fillStyle = p.color;
-      const q = p.size;
-      g.fillRect(p.x - q / 2, p.y - q / 2, q, q);
+      g.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
     }
     this.bits = this.bits.filter((p) => p.t < p.life);
     g.textAlign = 'center';
@@ -391,11 +512,12 @@ export class Scene {
       n.t += dt;
       const q = n.t / n.life;
       if (q >= 1) continue;
-      const pop = q < 0.14 ? 0.5 + (q / 0.14) * 0.75 : q < 0.26 ? 1.25 - ((q - 0.14) / 0.12) * 0.25 : 1;
-      const x = Math.max(16, Math.min(this.W - 16, n.x + n.vx * n.t)), y = Math.max(9, n.y - easeOut(q) * 17);
-      g.globalAlpha = q > 0.65 ? (1 - q) / 0.35 : 1;
+      const pop = q < 0.12 ? 0.4 + (q / 0.12) * 1.05 : q < 0.26 ? 1.45 - ((q - 0.12) / 0.14) * 0.45 : 1;
       g.font = `800 ${n.size * pop}px ${FONT}`;
-      g.lineWidth = n.size * 0.26;
+      const half = g.measureText(n.text).width / 2;
+      const x = Math.max(half + 3, Math.min(this.W - half - 3, n.x + n.vx * n.t)), y = Math.max(this.roof + n.size * 0.4, n.y - easeOut(q) * 15);
+      g.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1;
+      g.lineWidth = n.size * 0.28;
       g.strokeStyle = '#2a1230';
       g.strokeText(n.text, x, y);
       g.fillStyle = n.color;

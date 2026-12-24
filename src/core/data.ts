@@ -3,223 +3,339 @@
 export type Ward = 'ember' | 'tide' | 'bloom' | 'storm';
 export type El = Ward | 'hollow';
 export const WARDS: readonly Ward[] = ['ember', 'tide', 'bloom', 'storm'];
-
-/** Each ward button joins the fight at this stage, so newcomers start with two. */
-export const WARD_STAGE: Record<Ward, number> = { ember: 1, tide: 1, bloom: 4, storm: 9 };
-
 export const EL_NAME: Record<El, string> = { ember: 'Ember', tide: 'Tide', bloom: 'Bloom', storm: 'Storm', hollow: 'Hollow' };
-const BEATS: Record<Ward, Ward> = { ember: 'bloom', bloom: 'storm', storm: 'tide', tide: 'ember' };
-export const strongAgainst = (e: El): Ward | null => (e === 'hollow' ? null : BEATS[e]);
+/** Which element a Wraith of this element always fears. */
+export const FEARS: Record<Ward, Ward> = { ember: 'tide', tide: 'storm', storm: 'bloom', bloom: 'ember' };
 
-export function matchup(att: El, def: El): number {
-  if (att === 'hollow') return 1.5;
-  if (def === 'hollow') return 1;
-  if (BEATS[att] === def) return 1.5;
-  if (BEATS[def] === att) return 0.75;
-  return 1;
+// ---------------------------------------------------------------- modifiers: one vocabulary for skills, charms, boons, buildings and passives
+export type Mod =
+  | 'atk' | 'hp' | 'armor' | 'perfect' | 'counter' | 'react' | 'burn' | 'broken' | 'fresh' | 'low' | 'heal' | 'spirit' | 'regen' | 'leech' | 'thorns' | 'boss'
+  | 'crack' | 'focus' | 'focusMax' | 'startSpirit' | 'flask' | 'ultimate' | 'survive' | Ward
+  | 'essence' | 'timber' | 'stone' | 'build' | 'haste' | 'patrol' | 'xp' | 'key' | 'luck' | 'shiny' | 'trip' | 'bond' | 'builder' | 'worker';
+export type Mods = Partial<Record<Mod, number>>;
+/** [text, unit]. "#" is replaced by the value. */
+export const MOD_TEXT: Record<Mod, [string, 'pct' | 'flat' | 'hour']> = {
+  atk: ['# damage', 'pct'], hp: ['# health', 'pct'], armor: ['# less damage taken', 'pct'], perfect: ['# damage on Perfect strikes', 'pct'], counter: ['# counter damage', 'pct'],
+  react: ['# reaction power', 'pct'], burn: ['# burn damage', 'pct'], broken: ['# damage to broken foes', 'pct'], fresh: ['# damage to foes at full health', 'pct'], low: ['# damage below half health', 'pct'],
+  heal: ['# healing and shields', 'pct'], spirit: ['# spirit gained', 'pct'], regen: ['# health back each round', 'pct'], leech: ['# of damage returned as health', 'pct'], thorns: ['# of damage taken is thrown back', 'pct'], boss: ['# damage to bosses and elites', 'pct'],
+  crack: ['# guard removed by weakness hits', 'flat'], focus: ['# focus in the first round', 'flat'], focusMax: ['# maximum focus', 'flat'], startSpirit: ['# spirit at the start of a fight', 'flat'], flask: ['# flask per fight', 'flat'], ultimate: ['# ultimate power', 'pct'], survive: ['# time per fight, a lethal hit leaves 1 health', 'flat'],
+  ember: ['# Ember damage', 'pct'], tide: ['# Tide damage', 'pct'], bloom: ['# Bloom damage', 'pct'], storm: ['# Storm damage', 'pct'],
+  essence: ['# essence', 'pct'], timber: ['# timber', 'pct'], stone: ['# stone', 'pct'], build: ['# less build cost', 'pct'], haste: ['# less build time', 'pct'], patrol: ['# patrol and storage time', 'hour'], xp: ['# warden experience', 'pct'], key: ['# faster rift keys', 'pct'],
+  luck: ['# better rift luck', 'pct'], shiny: ['# Gilded chance', 'pct'], trip: ['# expedition rewards', 'pct'], bond: ['# damage and health per kind found', 'pct'], builder: ['# builder', 'flat'], worker: ['# worker bonus', 'pct'],
+};
+
+// ---------------------------------------------------------------- moves
+export type Status = 'burn' | 'weak' | 'expose' | 'regen' | 'taunt';
+export type Fx = [Status | 'shield' | 'heal' | 'focus' | 'spirit' | 'break' | 'leech' | 'cleanse', number];
+export type Aim = 'foe' | 'foes' | 'self' | 'ally' | 'team';
+export interface Move {
+  name: string;
+  cost: number;
+  /** Damage per hit, as a multiple of attack. */
+  pow: number;
+  hits: number;
+  aim: Aim;
+  fx: Fx[];
 }
+const m = (name: string, cost: number, pow: number, aim: Aim, fx: Fx[] = [], hits = 1): Move => ({ name, cost, pow, aim, fx, hits });
 
 // ---------------------------------------------------------------- creatures
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export const RARITIES: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
-export const RARITY: Record<Rarity, { name: string; odds: number; dps: number; color: string }> = {
-  common: { name: 'Common', odds: 0.62, dps: 1, color: '#a9b4b8' },
-  rare: { name: 'Rare', odds: 0.265, dps: 1.7, color: '#4fb3ff' },
-  epic: { name: 'Epic', odds: 0.09, dps: 3, color: '#c98bff' },
-  legendary: { name: 'Legendary', odds: 0.022, dps: 6, color: '#ffb43d' },
-  mythic: { name: 'Mythic', odds: 0.003, dps: 13, color: '#ff5f8a' },
+export const RARITY: Record<Rarity, { name: string; odds: number; stat: number; color: string }> = {
+  common: { name: 'Common', odds: 0.6, stat: 1, color: '#a9b4b8' },
+  rare: { name: 'Rare', odds: 0.28, stat: 1.12, color: '#4fb3ff' },
+  epic: { name: 'Epic', odds: 0.092, stat: 1.27, color: '#c98bff' },
+  legendary: { name: 'Legendary', odds: 0.025, stat: 1.45, color: '#ffb43d' },
+  mythic: { name: 'Mythic', odds: 0.003, stat: 1.7, color: '#ff5f8a' },
 };
-export const PITY = 50;
+export const PITY = 40;
 export const SHINY_ODDS = 0.02;
 
-/** What a creature adds on top of its damage while it is on the team. */
-export type Trait = 'dmg' | 'essence' | 'counter' | 'boss' | 'surge' | 'crit';
+export type Role = 'Striker' | 'Guardian' | 'Caster' | 'Mender';
+export const ROLE: Record<Role, { hp: number; atk: number; note: string }> = {
+  Striker: { hp: 0.88, atk: 1.18, note: 'High damage, fragile' },
+  Guardian: { hp: 1.4, atk: 0.82, note: 'Protects the team' },
+  Caster: { hp: 0.92, atk: 1.08, note: 'Hits many, sets up reactions' },
+  Mender: { hp: 1.08, atk: 0.86, note: 'Heals and shields' },
+};
+/** How a wild one of this kind behaves. */
+export type Habit = 'striker' | 'brute' | 'swarm' | 'hexer' | 'healer' | 'warder' | 'burner';
 export interface Species {
   id: string;
   name: string;
   el: El;
   rarity: Rarity;
-  trait: Trait;
-  power: number;
+  role: Role;
+  habit: Habit;
+  /** Passive: always on for itself, or for the whole team when aura is true. */
+  passive: { name: string; mods: Mods; aura: boolean };
+  moves: [Move, Move, Move];
   lore: string;
 }
-const s = (id: string, name: string, el: El, rarity: Rarity, trait: Trait, power: number, lore: string): Species => ({ id, name, el, rarity, trait, power, lore });
+const s = (id: string, name: string, el: El, rarity: Rarity, role: Role, habit: Habit, pn: string, mods: Mods, aura: boolean, moves: [Move, Move, Move], lore: string): Species =>
+  ({ id, name, el, rarity, role, habit, passive: { name: pn, mods, aura }, moves, lore });
 
 export const SPECIES: readonly Species[] = [
-  s('ashling', 'Ashling', 'ember', 'common', 'dmg', 0.1, 'A coal that refused to go out.'),
-  s('drippet', 'Drippet', 'tide', 'common', 'essence', 0.12, 'Carries one drop of the first sea.'),
-  s('sporeling', 'Sporeling', 'bloom', 'common', 'essence', 0.12, 'Grows wherever something has ended.'),
-  s('zephyrkin', 'Zephyrkin', 'storm', 'common', 'crit', 0.05, 'Mostly weather. Partly opinion.'),
-  s('kilnback', 'Kilnback', 'ember', 'rare', 'boss', 0.25, 'Bakes its own armour every winter.'),
-  s('mournmaw', 'Mournmaw', 'tide', 'rare', 'counter', 0.25, 'Its lantern shows you what you miss.'),
-  s('thornhide', 'Thornhide', 'bloom', 'rare', 'dmg', 0.18, 'Gentle, if you stay behind it.'),
-  s('galewisp', 'Galewisp', 'storm', 'rare', 'surge', 0.2, 'A kite whose owner never came back.'),
-  s('cindreaver', 'Cindreaver', 'ember', 'epic', 'crit', 0.1, 'Two blades, one grudge.'),
-  s('brinewraith', 'Brinewraith', 'tide', 'epic', 'essence', 0.3, 'The tide keeps what it is owed.'),
-  s('mossgrave', 'Mossgrave', 'bloom', 'epic', 'boss', 0.4, 'A headstone that got up to look for its name.'),
-  s('volthorn', 'Volthorn', 'storm', 'epic', 'surge', 0.35, 'Counts thunder in its shell.'),
-  s('pyrelich', 'Pyrelich', 'ember', 'legendary', 'dmg', 0.45, 'Last priest of a burned city.'),
-  s('sunkenlord', 'Sunkenlord', 'tide', 'legendary', 'boss', 0.7, 'Wears the temple that drowned it.'),
-  s('rotwarden', 'Rotwarden', 'bloom', 'legendary', 'essence', 0.6, 'Forests ask its permission to die.'),
-  s('tempestrix', 'Tempestrix', 'storm', 'legendary', 'counter', 0.7, 'Where it lands, the sky is over.'),
-  s('voidmoth', 'Voidmoth', 'hollow', 'mythic', 'dmg', 1, 'Drawn to the light at the end of things.'),
-  s('knellkeeper', 'Knellkeeper', 'hollow', 'mythic', 'surge', 1, 'It rings, and the world remembers to breathe.'),
+  s('ashling', 'Ashling', 'ember', 'common', 'Striker', 'striker', 'Stubborn Coal', { low: 0.35 }, false, [m('Cinder Nip', 1, 1, 'foe'), m('Flare Up', 2, 1.75, 'foe', [['burn', 2]]), m('Bonfire', 0, 1.6, 'foes', [['burn', 3]])], 'A coal that refused to go out.'),
+  s('drippet', 'Drippet', 'tide', 'common', 'Mender', 'healer', 'First Drop', { regen: 0.03 }, true, [m('Splash', 1, 0.95, 'foe'), m('Dew Veil', 2, 0, 'team', [['shield', 0.18]]), m('First Sea', 0, 0, 'team', [['heal', 0.35], ['cleanse', 1], ['regen', 2]])], 'Carries one drop of the first sea.'),
+  s('sporeling', 'Sporeling', 'bloom', 'common', 'Mender', 'hexer', 'Soft Landing', { heal: 0.2 }, false, [m('Spore Puff', 1, 0.95, 'foe'), m('Mending Cap', 2, 0, 'ally', [['heal', 0.4], ['cleanse', 1]]), m('Spore Cloud', 0, 1.1, 'foes', [['weak', 2]])], 'Grows wherever something has ended.'),
+  s('zephyrkin', 'Zephyrkin', 'storm', 'common', 'Striker', 'swarm', 'Early Bird', { fresh: 0.35 }, false, [m('Peck', 1, 0.52, 'foe', [], 2), m('Gust Dive', 2, 0.66, 'foe', [], 3), m('Squall', 0, 0.85, 'foes', [], 2)], 'Mostly weather. Partly opinion.'),
+  s('kilnback', 'Kilnback', 'ember', 'rare', 'Guardian', 'brute', 'Baked Shell', { armor: 0.15 }, false, [m('Headbutt', 1, 1.05, 'foe'), m('Kiln Wall', 2, 0, 'self', [['shield', 0.4], ['taunt', 1]]), m('Eruption', 0, 1.8, 'foes', [['break', 1]])], 'Bakes its own armour every winter.'),
+  s('mournmaw', 'Mournmaw', 'tide', 'rare', 'Striker', 'striker', 'Patient Lantern', { counter: 0.6 }, false, [m('Bite', 1, 1.05, 'foe'), m('Lure', 2, 1.5, 'foe', [['expose', 2]]), m('Swallow Light', 0, 3.4, 'foe', [['leech', 0.4]])], 'Its lantern shows you what you miss.'),
+  s('thornhide', 'Thornhide', 'bloom', 'rare', 'Guardian', 'warder', 'Old Thorns', { thorns: 0.35 }, false, [m('Shove', 1, 1, 'foe'), m('Bramble Stand', 2, 0, 'self', [['shield', 0.3], ['taunt', 1], ['regen', 2]]), m('Overgrowth', 0, 1.3, 'foes', [['weak', 1]])], 'Gentle, if you stay behind it.'),
+  s('galewisp', 'Galewisp', 'storm', 'rare', 'Mender', 'swarm', 'Tailwind', { spirit: 0.2 }, true, [m('Nick', 1, 1, 'foe'), m('Slipstream', 2, 0, 'team', [['spirit', 25]]), m('Updraft', 0, 1.1, 'foes', [['focus', 2]])], 'A kite whose owner never came back.'),
+  s('cindreaver', 'Cindreaver', 'ember', 'epic', 'Striker', 'swarm', 'One Grudge', { perfect: 0.25 }, false, [m('Twin Cut', 1, 0.55, 'foe', [], 2), m('Ember Waltz', 2, 0.68, 'foe', [['burn', 1]], 3), m('Grudge', 0, 1.25, 'foe', [], 3)], 'Two blades, one grudge.'),
+  s('brinewraith', 'Brinewraith', 'tide', 'epic', 'Caster', 'hexer', 'Undertow', { leech: 0.12 }, false, [m('Cold Hand', 1, 1, 'foe', [['weak', 1]]), m('Undertow', 2, 1.05, 'foes'), m('Owed to the Sea', 0, 1.7, 'foes', [['leech', 0.3]])], 'The tide keeps what it is owed.'),
+  s('mossgrave', 'Mossgrave', 'bloom', 'epic', 'Guardian', 'brute', 'Still Standing', { survive: 1 }, false, [m('Slab', 1, 1.05, 'foe'), m('Gravestone', 2, 0, 'self', [['shield', 0.45], ['taunt', 2]]), m('Wake the Buried', 0, 1.5, 'foes', [['heal', 0.25]])], 'A headstone that got up to look for its name.'),
+  s('volthorn', 'Volthorn', 'storm', 'epic', 'Caster', 'brute', 'Counting Thunder', { crack: 1 }, false, [m('Horn Spark', 1, 1.05, 'foe'), m('Thunder Count', 2, 1.45, 'foe', [['break', 2]]), m('Strike Twice', 0, 0.95, 'foes', [['break', 1]], 2)], 'Counts thunder in its shell.'),
+  s('pyrelich', 'Pyrelich', 'ember', 'legendary', 'Caster', 'burner', 'Last Priest', { burn: 0.5 }, true, [m('Candle', 1, 1, 'foe', [['burn', 1]]), m('Last Rites', 2, 1.05, 'foes', [['burn', 2]]), m('Burned City', 0, 2.1, 'foes', [['burn', 3], ['expose', 1]])], 'Last priest of a burned city.'),
+  s('sunkenlord', 'Sunkenlord', 'tide', 'legendary', 'Guardian', 'warder', 'Temple Weight', { armor: 0.12 }, true, [m('Trident', 1, 1.1, 'foe'), m('Temple Shell', 2, 0, 'team', [['shield', 0.24]]), m('Drowned Choir', 0, 1.6, 'foes', [['weak', 2], ['break', 1]])], 'Wears the temple that drowned it.'),
+  s('rotwarden', 'Rotwarden', 'bloom', 'legendary', 'Mender', 'healer', 'Deep Roots', { heal: 0.3 }, true, [m('Antler', 1, 1.05, 'foe'), m('Green Mercy', 2, 0, 'team', [['heal', 0.2], ['regen', 2]]), m('Leave to Die', 0, 2, 'foes', [['heal', 0.3]])], 'Forests ask its permission to die.'),
+  s('tempestrix', 'Tempestrix', 'storm', 'legendary', 'Striker', 'swarm', 'Eye of the Storm', { react: 0.4 }, true, [m('Talon', 1, 0.58, 'foe', [], 2), m('Stoop', 2, 1.9, 'foe', [['expose', 2]]), m('Sky Falls', 0, 0.8, 'foes', [], 3)], 'Where it lands, the sky is over.'),
+  s('voidmoth', 'Voidmoth', 'hollow', 'mythic', 'Striker', 'hexer', 'Drawn to Ends', { broken: 0.6 }, true, [m('Wing Dust', 1, 1.1, 'foe'), m('Drawn Light', 2, 2, 'foe', [['expose', 1]]), m('Last Lamp', 0, 1.6, 'foe', [], 3)], 'Drawn to the light at the end of things.'),
+  s('knellkeeper', 'Knellkeeper', 'hollow', 'mythic', 'Mender', 'warder', 'Heartbeat', { startSpirit: 40 }, true, [m('Toll', 1, 1.1, 'foe'), m('Second Breath', 2, 0, 'team', [['heal', 0.18], ['focus', 1]]), m('The Knell', 0, 2, 'foes', [['focus', 2], ['break', 2]])], 'It rings, and the world remembers to breathe.'),
 ];
 export const SP: Record<string, Species> = Object.fromEntries(SPECIES.map((x) => [x.id, x]));
+/** Levels at which a creature changes shape. */
+export const EVOLVE = [15, 40] as const;
+export const EVOLVE_MULT = 1.2;
+export const ULTIMATE_LEVEL = 5;
+export const MAX_LEVEL = 100;
+/** Copies needed to go from star n to n+1. */
+export const STAR_COST = [1, 2, 3, 5, 8, 12] as const;
+export const STAR_BONUS = 0.12;
 
-export const TRAIT_TEXT: Record<Trait, (v: string) => string> = {
-  dmg: (v) => `+${v} team damage`,
-  essence: (v) => `+${v} essence`,
-  counter: (v) => `+${v} counter damage on Perfect`,
-  boss: (v) => `+${v} damage to guardians`,
-  surge: (v) => `+${v} Surge charge`,
-  crit: (v) => `+${v} critical chance`,
+// ---------------------------------------------------------------- reactions: a hit on a mark of another element
+export type Reaction = 'steam' | 'wildfire' | 'blast' | 'renewal' | 'conduct' | 'quicken' | 'collapse';
+export const REACTION: Record<Reaction, { name: string; pair: [El, El]; text: string; color: string }> = {
+  steam: { name: 'Steam', pair: ['ember', 'tide'], text: '+50% damage and the foe is weakened', color: '#ffd9c2' },
+  wildfire: { name: 'Wildfire', pair: ['ember', 'bloom'], text: 'Burns every foe', color: '#ffb13d' },
+  blast: { name: 'Blast', pair: ['ember', 'storm'], text: '+100% damage', color: '#ffe14f' },
+  renewal: { name: 'Renewal', pair: ['tide', 'bloom'], text: 'Heals your whole team', color: '#9ff0b0' },
+  conduct: { name: 'Conduct', pair: ['tide', 'storm'], text: 'Shocks every foe and cracks their guard', color: '#9fe4ff' },
+  quicken: { name: 'Quicken', pair: ['bloom', 'storm'], text: 'Gives back 1 focus', color: '#e2f58a' },
+  collapse: { name: 'Collapse', pair: ['hollow', 'hollow'], text: '+80% damage and the foe is exposed', color: '#ff9fd0' },
+};
+export function reactionOf(mark: Ward | null, el: El): Reaction | null {
+  if (!mark || mark === el) return null;
+  if (el === 'hollow') return 'collapse';
+  return (Object.keys(REACTION) as Reaction[]).find((k) => REACTION[k].pair.includes(mark) && REACTION[k].pair.includes(el)) ?? null;
+}
+
+// ---------------------------------------------------------------- Wraith intents
+export type Intent = 'hit' | 'heavy' | 'sweep' | 'flurry' | 'charge' | 'nova' | 'mend' | 'wall' | 'hex' | 'scorch' | 'summon';
+export const INTENT: Record<Intent, { name: string; pow: number; hits: number; all: boolean; text: string }> = {
+  hit: { name: 'Attack', pow: 1, hits: 1, all: false, text: 'Attacks one creature' },
+  heavy: { name: 'Heavy blow', pow: 1.75, hits: 1, all: false, text: 'A hard blow to one creature' },
+  sweep: { name: 'Sweep', pow: 0.7, hits: 1, all: true, text: 'Hits your whole team' },
+  flurry: { name: 'Flurry', pow: 0.45, hits: 3, all: false, text: 'Three quick hits' },
+  charge: { name: 'Gathering power', pow: 0, hits: 0, all: false, text: 'Prepares a Nova. Break its guard to stop it!' },
+  nova: { name: 'Nova', pow: 1.7, hits: 1, all: true, text: 'A huge blast to your whole team' },
+  mend: { name: 'Mend', pow: 0, hits: 0, all: false, text: 'Heals the most wounded Wraith' },
+  wall: { name: 'Wall', pow: 0, hits: 0, all: true, text: 'Shields every Wraith' },
+  hex: { name: 'Hex', pow: 0.6, hits: 1, all: false, text: 'Attacks and weakens' },
+  scorch: { name: 'Scorch', pow: 0.6, hits: 1, all: false, text: 'Attacks and burns' },
+  summon: { name: 'Call', pow: 0, hits: 0, all: false, text: 'Calls another Wraith' },
+};
+export const HABIT: Record<Habit, Intent[]> = {
+  striker: ['hit', 'hit', 'heavy'],
+  brute: ['hit', 'charge', 'nova'],
+  swarm: ['flurry', 'hit'],
+  hexer: ['hex', 'hit', 'sweep'],
+  healer: ['hit', 'mend'],
+  warder: ['wall', 'heavy'],
+  burner: ['scorch', 'sweep'],
 };
 
-/** Levels at which a creature changes shape and triples in strength. */
-export const EVOLVE = [25, 75] as const;
-export const EVOLVE_MULT = 3;
-/** Copies needed to go from star n to n+1. */
-export const STAR_COST = [1, 2, 3, 5, 8, 12, 18, 25] as const;
-export const STAR_MULT = 1.6;
-
-// ---------------------------------------------------------------- regions
+// ---------------------------------------------------------------- the road
 export interface Region {
   id: string;
   name: string;
-  boss: string;
-  bossName: string;
   pool: string[];
+  boss: { species: string; name: string; pattern: Intent[]; trick: 'rage' | 'shift' | 'feint' | 'none'; calls: string; tip: string };
 }
-export const STAGES_PER_REGION = 10;
+export const PER_REGION = 10;
 export const REGIONS: readonly Region[] = [
-  { id: 'cinder', name: 'The Cinderwaste', boss: 'kilnback', bossName: 'Old Kilnmother', pool: ['ashling', 'drippet', 'kilnback', 'sporeling'] },
-  { id: 'reach', name: 'The Drowned Reach', boss: 'sunkenlord', bossName: 'The Sunken King', pool: ['drippet', 'mournmaw', 'zephyrkin', 'brinewraith'] },
-  { id: 'rot', name: 'The Rotwood', boss: 'rotwarden', bossName: 'Antlered Quiet', pool: ['sporeling', 'thornhide', 'mossgrave', 'ashling'] },
-  { id: 'span', name: 'The Howling Span', boss: 'tempestrix', bossName: 'Mother of Gales', pool: ['zephyrkin', 'galewisp', 'volthorn', 'drippet'] },
-  { id: 'pyre', name: 'The Pale Pyre', boss: 'pyrelich', bossName: 'The Ash Bishop', pool: ['cindreaver', 'mossgrave', 'kilnback', 'galewisp'] },
-  { id: 'hollow', name: 'The Hollow', boss: 'voidmoth', bossName: 'Mourne, the Hollowed', pool: ['brinewraith', 'cindreaver', 'volthorn', 'mossgrave'] },
+  { id: 'cinder', name: 'The Cinderwaste', pool: ['ashling', 'drippet', 'sporeling', 'kilnback'], boss: { species: 'kilnback', name: 'Old Kilnmother', pattern: ['scorch', 'charge', 'nova', 'summon'], trick: 'none', calls: 'ashling', tip: 'When she gathers power, break her guard before the Nova.' } },
+  { id: 'reach', name: 'The Drowned Reach', pool: ['drippet', 'mournmaw', 'zephyrkin', 'brinewraith'], boss: { species: 'sunkenlord', name: 'The Sunken King', pattern: ['sweep', 'heavy', 'wall', 'flurry'], trick: 'shift', calls: 'drippet', tip: 'His weakness changes every round. Look before you spend focus.' } },
+  { id: 'rot', name: 'The Rotwood', pool: ['sporeling', 'thornhide', 'mossgrave', 'ashling'], boss: { species: 'rotwarden', name: 'Antlered Quiet', pattern: ['hex', 'summon', 'sweep', 'mend', 'heavy'], trick: 'none', calls: 'sporeling', tip: 'It heals. Broken Wraiths cannot heal.' } },
+  { id: 'span', name: 'The Howling Span', pool: ['zephyrkin', 'galewisp', 'volthorn', 'drippet'], boss: { species: 'tempestrix', name: 'Mother of Gales', pattern: ['flurry', 'heavy', 'flurry', 'charge', 'nova'], trick: 'feint', calls: 'zephyrkin', tip: 'Her rings lie. The sign above her head never does.' } },
+  { id: 'pyre', name: 'The Pale Pyre', pool: ['cindreaver', 'mossgrave', 'kilnback', 'pyrelich'], boss: { species: 'pyrelich', name: 'The Ash Bishop', pattern: ['scorch', 'sweep', 'hex', 'charge', 'nova'], trick: 'rage', calls: 'cindreaver', tip: 'He grows stronger every round. Do not let it drag on.' } },
+  { id: 'hollow', name: 'The Hollow', pool: ['brinewraith', 'cindreaver', 'volthorn', 'thornhide', 'voidmoth'], boss: { species: 'voidmoth', name: 'Mourne, the Hollowed', pattern: ['flurry', 'hex', 'sweep', 'summon', 'charge', 'nova'], trick: 'feint', calls: 'brinewraith', tip: 'She uses every element and every trick you have seen.' } },
 ];
-export const regionOf = (stage: number): number => Math.floor((stage - 1) / STAGES_PER_REGION) % REGIONS.length;
-export const nightOf = (stage: number): number => Math.floor((stage - 1) / (STAGES_PER_REGION * REGIONS.length));
-export const isRegionBoss = (stage: number): boolean => stage % STAGES_PER_REGION === 0;
-export const WAVES = 6;
+export const regionOf = (stage: number): number => Math.floor((stage - 1) / PER_REGION) % REGIONS.length;
+export const nightOf = (stage: number): number => Math.floor((stage - 1) / (PER_REGION * REGIONS.length));
+export const stepOf = (stage: number): number => ((stage - 1) % PER_REGION) + 1;
+export type StageKind = 'fight' | 'elite' | 'boss';
+export const kindOf = (stage: number): StageKind => (stepOf(stage) === 10 ? 'boss' : stepOf(stage) === 5 || stepOf(stage) === 8 ? 'elite' : 'fight');
 
 // ---------------------------------------------------------------- sanctuary
+export type BuildId = 'hearth' | 'well' | 'grove' | 'quarry' | 'store' | 'garden' | 'yard' | 'forge' | 'library' | 'loom' | 'tower' | 'sEmber' | 'sTide' | 'sBloom' | 'sStorm';
 export interface Building {
+  id: BuildId;
+  name: string;
+  text: string;
+  /** Hearth level needed for the 1st, 2nd and 3rd copy. */
+  at: number[];
+  timber: number;
+  stone: number;
+  secs: number;
+  /** Effect per level on you and your team. */
+  mods: Mods;
+  /** Produces this per minute per level. */
+  makes: 'essence' | 'timber' | 'stone' | null;
+  rate: number;
+  /** Bonus (or penalty) for each neighbour of that kind. */
+  near: Partial<Record<BuildId, number>>;
+  /** Element that works best here, or null when nobody can work here. */
+  worker: Ward | null;
+}
+const b = (id: BuildId, name: string, text: string, at: number[], timber: number, stone: number, secs: number, x: Partial<Building> = {}): Building =>
+  ({ id, name, text, at, timber, stone, secs, mods: {}, makes: null, rate: 0, near: {}, worker: null, ...x });
+export const BUILDINGS: readonly Building[] = [
+  b('hearth', 'Hearth', 'The heart of the sanctuary. Raises the level limit of everything else.', [1], 70, 50, 100),
+  b('well', 'Moonwell', 'Draws essence up from below.', [1, 3, 6], 20, 10, 5, { makes: 'essence', rate: 2.5, near: { garden: 0.15, sTide: 0.2, loom: 0.15 }, worker: 'tide' }),
+  b('grove', 'Timber Grove', 'Grows back overnight.', [1, 2, 5], 15, 15, 5, { makes: 'timber', rate: 2, near: { well: 0.2, sBloom: 0.2, garden: 0.1 }, worker: 'bloom' }),
+  b('quarry', 'Quarry', 'Loud, dusty and very useful.', [1, 2, 5], 25, 5, 5, { makes: 'stone', rate: 1.6, near: { forge: 0.2, sStorm: 0.2 }, worker: 'storm' }),
+  b('store', 'Storehouse', 'Holds more timber and stone.', [2, 4], 50, 30, 15, { near: { grove: 0.15, quarry: 0.15 } }),
+  b('garden', 'Herb Garden', 'Fills your flasks and toughens your team.', [1], 35, 15, 10, { mods: { hp: 0.05 }, near: { well: 0.2, sBloom: 0.2, quarry: -0.2 }, worker: 'bloom' }),
+  b('yard', 'Proving Yard', 'Creatures spar here at dawn.', [2, 6], 50, 50, 20, { mods: { atk: 0.05 }, near: { forge: 0.2, sEmber: 0.2, hearth: 0.1 }, worker: 'ember' }),
+  b('forge', 'Ward Forge', 'Improves charms and sharpens your counters.', [3], 80, 120, 40, { mods: { counter: 0.08 }, near: { quarry: 0.2, sEmber: 0.2 }, worker: 'ember' }),
+  b('library', 'Echo Library', 'Each level teaches you 1 insight.', [3], 120, 80, 40, { mods: { xp: 0.06 }, near: { loom: 0.2, hearth: 0.1, forge: -0.15, quarry: -0.15 }, worker: 'tide' }),
+  b('loom', 'Rift Loom', 'Weaves rift keys and opens the Descent.', [2], 60, 60, 20, { mods: { key: 0.1 }, near: { library: 0.2, sStorm: 0.2 }, worker: 'storm' }),
+  b('tower', 'Watchtower', 'Sends expeditions and shoots during sieges.', [3], 100, 100, 40, { mods: { patrol: 0.5 }, near: { yard: 0.2, hearth: 0.1 }, worker: 'storm' }),
+  b('sEmber', 'Ember Shrine', 'A flame that never needs feeding.', [4], 160, 160, 60, { mods: { ember: 0.06 }, near: { library: 0.15, sStorm: 0.15, hearth: 0.1 } }),
+  b('sTide', 'Tide Shrine', 'The water in it rises with the moon.', [4], 160, 160, 60, { mods: { tide: 0.06 }, near: { library: 0.15, sBloom: 0.15, well: 0.1 } }),
+  b('sBloom', 'Bloom Shrine', 'Something has always just flowered.', [4], 160, 160, 60, { mods: { bloom: 0.06 }, near: { library: 0.15, sTide: 0.15, garden: 0.1 } }),
+  b('sStorm', 'Storm Shrine', 'Hums before you hear the thunder.', [4], 160, 160, 60, { mods: { storm: 0.06 }, near: { library: 0.15, sEmber: 0.15, tower: 0.1 } }),
+];
+export const BUILD: Record<BuildId, Building> = Object.fromEntries(BUILDINGS.map((x) => [x.id, x])) as Record<BuildId, Building>;
+export const COLS = 4;
+export const ROWS = 5;
+/** The order in which land is cleared as the Hearth grows. */
+export const LAND: readonly number[] = [9, 10, 5, 6, 13, 14, 8, 11, 4, 7, 12, 15, 1, 2, 17, 18, 0, 3, 16, 19];
+export const landAt = (hearth: number): number => Math.min(LAND.length, 4 + hearth * 2);
+export const MAX_BUILD = 10;
+
+export interface Trip {
+  name: string;
+  hours: number;
+  key: number;
+  charm: number;
+}
+export const TRIPS: readonly Trip[] = [
+  { name: 'Forage', hours: 0.5, key: 0, charm: 0 },
+  { name: 'Survey', hours: 2, key: 0.15, charm: 0.05 },
+  { name: 'Long trek', hours: 8, key: 0.75, charm: 0.3 },
+];
+
+// ---------------------------------------------------------------- charms
+export interface Charm {
   id: string;
   name: string;
-  cost: number;
-  prod: number;
-  text: string;
+  rarity: Rarity;
+  /** Per level. Whole-number effects do not grow with level. */
+  mods: Mods;
+  icon: string;
 }
-export const BUILDINGS: readonly Building[] = [
-  { id: 'hearth', name: 'Hearth', cost: 20, prod: 0.25, text: 'Somebody has to keep the fire.' },
-  { id: 'well', name: 'Moonwell', cost: 300, prod: 1.8, text: 'Draws essence up from below.' },
-  { id: 'garden', name: 'Spore Garden', cost: 4500, prod: 14, text: 'It glows. Do not ask why.' },
-  { id: 'loom', name: 'Storm Loom', cost: 75000, prod: 115, text: 'Weaves wind into something useful.' },
-  { id: 'forge', name: 'Ward Forge', cost: 1.4e6, prod: 1050, text: 'Every spark is worth collecting.' },
-  { id: 'library', name: 'Echo Library', cost: 3e7, prod: 11000, text: 'The dead talk. Someone writes it down.' },
-  { id: 'bell', name: 'Bell Tower', cost: 7.5e8, prod: 130000, text: 'Rings with the Knell, a little louder each day.' },
-  { id: 'heart', name: 'World Heart', cost: 2.2e10, prod: 1.8e6, text: 'You are rebuilding the thing that broke.' },
+export const FIXED: readonly Mod[] = ['crack', 'focus', 'focusMax', 'flask', 'survive', 'builder'];
+const c = (id: string, name: string, rarity: Rarity, icon: string, mods: Mods): Charm => ({ id, name, rarity, icon, mods });
+export const CHARMS: readonly Charm[] = [
+  c('fang', 'Chipped Fang', 'common', 'sword', { atk: 0.05 }),
+  c('bark', 'Bark Plate', 'common', 'shield', { hp: 0.08 }),
+  c('wick', 'Long Wick', 'common', 'flame', { burn: 0.15 }),
+  c('feather', 'Lucky Feather', 'common', 'crosshair', { fresh: 0.1 }),
+  c('bell', 'Cracked Bell', 'rare', 'shield', { counter: 0.18 }),
+  c('metronome', 'Metronome', 'rare', 'timer', { perfect: 0.07 }),
+  c('nectar', 'Night Nectar', 'rare', 'heart-handshake', { heal: 0.1, regen: 0.005 }),
+  c('prism', 'Storm Prism', 'rare', 'sparkles', { react: 0.12 }),
+  c('leech', 'Marsh Leech', 'epic', 'waves', { leech: 0.03, atk: 0.02 }),
+  c('pick', 'Guardbreaker', 'epic', 'hammer', { crack: 1, broken: 0.05 }),
+  c('drum', 'War Drum', 'epic', 'zap', { spirit: 0.08, ultimate: 0.05 }),
+  c('horn', 'Hunter Horn', 'epic', 'skull', { boss: 0.07 }),
+  c('ember', 'Undying Ember', 'legendary', 'flame', { survive: 1, low: 0.08 }),
+  c('hourglass', "Keeper's Hourglass", 'legendary', 'hourglass', { focus: 1, startSpirit: 5 }),
+  c('crown', 'Drowned Crown', 'legendary', 'layers', { atk: 0.05, hp: 0.05, armor: 0.01 }),
+  c('heartbeat', 'A Second Heartbeat', 'mythic', 'repeat', { perfect: 0.08, counter: 0.12, focusMax: 1 }),
 ];
-export const BUILD_GROWTH = 1.15;
-/** Every one of these levels doubles that building's output. */
-export const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000] as const;
+export const CHARM: Record<string, Charm> = Object.fromEntries(CHARMS.map((x) => [x.id, x]));
+
+// ---------------------------------------------------------------- boons (only during a Descent)
+export interface Boon {
+  id: string;
+  name: string;
+  mods: Mods;
+  big: boolean;
+}
+const o = (id: string, name: string, mods: Mods, big = false): Boon => ({ id, name, mods, big });
+export const BOONS: readonly Boon[] = [
+  o('b1', 'Sharp Night', { atk: 0.2 }), o('b2', 'Thick Skin', { hp: 0.25 }), o('b3', 'Clean Strikes', { perfect: 0.25 }), o('b4', 'Answering Bell', { counter: 0.6 }),
+  o('b5', 'Dry Season', { burn: 0.8 }), o('b6', 'Volatile Air', { react: 0.4 }), o('b7', 'Mercy Denied', { broken: 0.4 }), o('b8', 'First Blood', { fresh: 0.5 }),
+  o('b9', 'Slow Mending', { regen: 0.05 }), o('b10', 'Fervour', { spirit: 0.35 }), o('b11', 'Ember Oath', { ember: 0.4 }), o('b12', 'Tide Oath', { tide: 0.4 }),
+  o('b13', 'Bloom Oath', { bloom: 0.4 }), o('b14', 'Storm Oath', { storm: 0.4 }), o('b15', 'Hard Shell', { armor: 0.12 }), o('b16', 'Bramble Coat', { thorns: 0.4 }),
+  o('b17', 'Blood Price', { atk: 0.55, hp: -0.25 }, true), o('b18', 'Open Mind', { focusMax: 1, focus: 1 }, true), o('b19', 'Splitting Maul', { crack: 1 }, true), o('b20', 'Hungry Ghost', { leech: 0.12 }, true),
+  o('b21', 'Grand Finale', { ultimate: 0.8 }, true), o('b22', 'Borrowed Life', { survive: 1 }, true), o('b23', 'Glass Garden', { heal: 0.5, react: 0.3 }, true), o('b24', 'Spare Flask', { flask: 1, heal: 0.2 }, true),
+];
+export const BOON: Record<string, Boon> = Object.fromEntries(BOONS.map((x) => [x.id, x]));
 
 // ---------------------------------------------------------------- skill tree
-export type Kind =
-  | 'dmg' | 'crit' | 'critDmg' | 'boss' | 'bossTime' | 'slot'
-  | 'counter' | 'comboCap' | 'comboPow' | 'surge' | 'surgeDur' | 'surgePow' | 'keep' | 'double'
-  | 'essence' | 'build' | 'buildCost' | 'offEff' | 'offCap' | 'auto'
-  | 'xp' | 'key' | 'luck' | 'shiny' | 'bond' | 'dawn' | 'start'
-  | 'ember' | 'tide' | 'bloom' | 'storm';
-
-export type Unit = 'pct' | 'flat' | 'sec' | 'hour';
 export interface Node {
   id: string;
   br: Ward;
   name: string;
-  text: string;
-  kind: Kind;
-  per: number;
-  unit: Unit;
+  mods: Mods;
   max: number;
   cost: number;
   req: string | null;
-  /** Position on the map: ring (distance) and lane (-1, 0, 1 within the branch). */
+  icon: string;
   ring: number;
   lane: number;
 }
-const n = (id: string, br: Ward, name: string, text: string, kind: Kind, per: number, unit: Unit, max: number, cost: number, req: string | null, ring: number, lane: number): Node =>
-  ({ id, br, name, text, kind, per, unit, max, cost, req, ring, lane });
-
-export const BRANCH: Record<Ward, string> = { ember: 'Fury', tide: 'Rhythm', bloom: 'Harvest', storm: 'Fate' };
+const n = (id: string, br: Ward, name: string, icon: string, mods: Mods, max: number, cost: number, req: string | null, ring: number, lane: number): Node => ({ id, br, name, icon, mods, max, cost, req, ring, lane });
+export const BRANCH: Record<Ward, string> = { ember: 'Fury', tide: 'Rhythm', bloom: 'Haven', storm: 'Fate' };
 export const TREE: readonly Node[] = [
-  n('f1', 'ember', 'Kindling', 'Team damage', 'dmg', 0.1, 'pct', 10, 1, null, 1, 0),
-  n('f2', 'ember', 'Sharp Fangs', 'Critical chance', 'crit', 0.02, 'pct', 10, 1, 'f1', 2, -1),
-  n('f3', 'ember', 'Cruel Edge', 'Critical damage', 'critDmg', 0.2, 'pct', 10, 1, 'f2', 3, -1),
-  n('f4', 'ember', 'Ember Pact', 'Ember creatures deal more', 'ember', 0.2, 'pct', 10, 1, 'f1', 2, 0),
-  n('f5', 'ember', 'Giantfall', 'Damage to guardians', 'boss', 0.15, 'pct', 10, 1, 'f1', 2, 1),
-  n('f6', 'ember', 'Borrowed Time', 'Longer guardian timer', 'bossTime', 1, 'sec', 10, 2, 'f5', 3, 1),
-  n('f7', 'ember', 'Pack Hunt', 'Team damage', 'dmg', 0.2, 'pct', 10, 2, 'f4', 3, 0),
-  n('f8', 'ember', 'Fourth Bond', 'One more creature on your team', 'slot', 1, 'flat', 1, 20, 'f7', 4, 0),
-  n('f9', 'ember', 'Endless Fire', 'Team damage, forever', 'dmg', 0.08, 'pct', 999, 3, 'f8', 5, 0),
+  n('f1', 'ember', 'Kindling', 'sword', { atk: 0.03 }, 10, 1, null, 1, 0),
+  n('f2', 'ember', 'Weak Points', 'crosshair', { broken: 0.06 }, 8, 1, 'f1', 2, -1),
+  n('f3', 'ember', 'Splinter', 'hammer', { crack: 1 }, 1, 8, 'f2', 3, -1),
+  n('f4', 'ember', 'Volatile', 'flame', { react: 0.06 }, 10, 1, 'f1', 2, 0),
+  n('f5', 'ember', 'Giantfall', 'skull', { boss: 0.04 }, 10, 1, 'f1', 2, 1),
+  n('f6', 'ember', 'Slow Burn', 'flame', { burn: 0.12 }, 8, 1, 'f5', 3, 1),
+  n('f7', 'ember', 'Grand Entrance', 'zap', { ultimate: 0.08 }, 10, 2, 'f4', 3, 0),
+  n('f8', 'ember', 'Head Start', 'hourglass', { focus: 1 }, 1, 15, 'f7', 4, 0),
+  n('f9', 'ember', 'Endless Fire', 'infinity', { atk: 0.02 }, 999, 3, 'f8', 5, 0),
 
-  n('k1', 'tide', 'Steady Hand', 'Counter damage on Perfect', 'counter', 0.15, 'pct', 10, 1, null, 1, 0),
-  n('k2', 'tide', 'Long Memory', 'Higher combo limit', 'comboCap', 5, 'flat', 10, 1, 'k1', 2, -1),
-  n('k3', 'tide', 'Crescendo', 'Each combo point is worth more', 'comboPow', 0.002, 'pct', 10, 2, 'k2', 3, -1),
-  n('k4', 'tide', 'Tide Pact', 'Tide creatures deal more', 'tide', 0.2, 'pct', 10, 1, 'k1', 2, 0),
-  n('k5', 'tide', 'Rising Water', 'Surge charges faster', 'surge', 0.1, 'pct', 10, 1, 'k1', 2, 1),
-  n('k6', 'tide', 'High Tide', 'Surge lasts longer', 'surgeDur', 0.5, 'sec', 10, 2, 'k5', 3, 1),
-  n('k7', 'tide', 'Forgiving Bell', 'Keep more combo when you miss', 'keep', 0.05, 'pct', 8, 2, 'k4', 3, 0),
-  n('k8', 'tide', 'Second Heartbeat', 'Chance for a Perfect to counter twice', 'double', 0.05, 'pct', 10, 3, 'k7', 4, 0),
-  n('k9', 'tide', 'Endless Rhythm', 'Counter damage, forever', 'counter', 0.1, 'pct', 999, 3, 'k8', 5, 0),
+  n('k1', 'tide', 'Clean Hits', 'audio-waveform', { perfect: 0.04 }, 10, 1, null, 1, 0),
+  n('k2', 'tide', 'Riposte', 'swords', { counter: 0.12 }, 10, 1, 'k1', 2, -1),
+  n('k3', 'tide', 'Flowing Spirit', 'waves', { spirit: 0.04 }, 8, 2, 'k2', 3, -1),
+  n('k4', 'tide', 'Thick Hide', 'shield', { hp: 0.04 }, 10, 1, 'k1', 2, 0),
+  n('k5', 'tide', 'Soothing Water', 'heart-handshake', { heal: 0.05 }, 10, 1, 'k1', 2, 1),
+  n('k6', 'tide', 'Second Wind', 'repeat', { regen: 0.004 }, 8, 2, 'k5', 3, 1),
+  n('k7', 'tide', 'Steady Nerves', 'shield', { armor: 0.012 }, 10, 2, 'k4', 3, 0),
+  n('k8', 'tide', 'Deep Breath', 'plus', { focusMax: 1 }, 1, 15, 'k7', 4, 0),
+  n('k9', 'tide', 'Endless Rhythm', 'infinity', { hp: 0.02 }, 999, 3, 'k8', 5, 0),
 
-  n('h1', 'bloom', 'Gleaning', 'Essence from everything', 'essence', 0.1, 'pct', 10, 1, null, 1, 0),
-  n('h2', 'bloom', 'Tended Hearth', 'Building output', 'build', 0.15, 'pct', 10, 1, 'h1', 2, -1),
-  n('h3', 'bloom', 'Haggler', 'Buildings cost less', 'buildCost', 0.02, 'pct', 15, 1, 'h2', 3, -1),
-  n('h4', 'bloom', 'Bloom Pact', 'Bloom creatures deal more', 'bloom', 0.2, 'pct', 10, 1, 'h1', 2, 0),
-  n('h5', 'bloom', 'Sleepwalkers', 'Offline earnings rate', 'offEff', 0.05, 'pct', 10, 1, 'h1', 2, 1),
-  n('h6', 'bloom', 'Deep Night', 'Longer offline limit', 'offCap', 1, 'hour', 16, 1, 'h5', 3, 1),
-  n('h7', 'bloom', 'Instinct', 'Creatures ward attacks on their own', 'auto', 0.05, 'pct', 10, 2, 'h4', 3, 0),
-  n('h8', 'bloom', 'Old Growth', 'Building output', 'build', 0.3, 'pct', 10, 3, 'h7', 4, 0),
-  n('h9', 'bloom', 'Endless Harvest', 'Essence, forever', 'essence', 0.08, 'pct', 999, 3, 'h8', 5, 0),
+  n('h1', 'bloom', 'Gleaning', 'coins', { essence: 0.06 }, 10, 1, null, 1, 0),
+  n('h2', 'bloom', 'Green Hands', 'house', { timber: 0.08 }, 10, 1, 'h1', 2, -1),
+  n('h3', 'bloom', 'Quick Hammers', 'timer', { haste: 0.03 }, 10, 1, 'h2', 3, -1),
+  n('h4', 'bloom', 'Good Company', 'paw-print', { worker: 0.08 }, 10, 1, 'h1', 2, 0),
+  n('h5', 'bloom', 'Stonecutter', 'layers', { stone: 0.08 }, 10, 1, 'h1', 2, 1),
+  n('h6', 'bloom', 'Haggler', 'tag', { build: 0.02 }, 10, 1, 'h5', 3, 1),
+  n('h7', 'bloom', 'Night Watch', 'moon', { patrol: 1 }, 8, 1, 'h4', 3, 0),
+  n('h8', 'bloom', 'Another Pair of Hands', 'users', { builder: 1 }, 1, 12, 'h7', 4, 0),
+  n('h9', 'bloom', 'Endless Harvest', 'infinity', { essence: 0.04 }, 999, 3, 'h8', 5, 0),
 
-  n('l1', 'storm', 'Quick Study', 'Warden experience', 'xp', 0.08, 'pct', 10, 1, null, 1, 0),
-  n('l2', 'storm', 'Rift Sense', 'Rift keys arrive faster', 'key', 0.1, 'pct', 10, 1, 'l1', 2, -1),
-  n('l3', 'storm', 'Lucky Star', 'Better odds for Epic and above', 'luck', 0.05, 'pct', 10, 2, 'l2', 3, -1),
-  n('l4', 'storm', 'Storm Pact', 'Storm creatures deal more', 'storm', 0.2, 'pct', 10, 1, 'l1', 2, 0),
-  n('l5', 'storm', 'Kinship', 'Bigger bonus per creature found', 'bond', 0.01, 'pct', 10, 1, 'l1', 2, 1),
-  n('l6', 'storm', 'Strange Light', 'Chance of a Gilded creature', 'shiny', 0.005, 'pct', 10, 2, 'l5', 3, 1),
-  n('l7', 'storm', 'Long Dawn', 'More Dawn when you rekindle', 'dawn', 0.06, 'pct', 10, 2, 'l4', 3, 0),
-  n('l8', 'storm', 'Head Start', 'Start further in after rekindling', 'start', 3, 'flat', 8, 3, 'l7', 4, 0),
-  n('l9', 'storm', 'Endless Bond', 'Bonus per creature found, forever', 'bond', 0.004, 'pct', 999, 3, 'l8', 5, 0),
+  n('l1', 'storm', 'Quick Study', 'book-open', { xp: 0.05 }, 10, 1, null, 1, 0),
+  n('l2', 'storm', 'Rift Sense', 'key', { key: 0.06 }, 10, 1, 'l1', 2, -1),
+  n('l3', 'storm', 'Lucky Star', 'star', { luck: 0.04 }, 10, 2, 'l2', 3, -1),
+  n('l4', 'storm', 'Kinship', 'layers', { bond: 0.001 }, 10, 1, 'l1', 2, 0),
+  n('l5', 'storm', 'Trailblazer', 'flag', { trip: 0.08 }, 10, 1, 'l1', 2, 1),
+  n('l6', 'storm', 'Strange Light', 'sparkles', { shiny: 0.004 }, 10, 2, 'l5', 3, 1),
+  n('l7', 'storm', 'Spark of Will', 'zap', { startSpirit: 3 }, 10, 1, 'l4', 3, 0),
+  n('l8', 'storm', 'Deeper Pockets', 'plus', { flask: 1 }, 1, 15, 'l7', 4, 0),
+  n('l9', 'storm', 'Endless Bond', 'infinity', { bond: 0.0005 }, 999, 3, 'l8', 5, 0),
 ];
 export const NODE: Record<string, Node> = Object.fromEntries(TREE.map((x) => [x.id, x]));
-
-// ---------------------------------------------------------------- relics (bought with Dawn, kept forever)
-export interface Relic {
-  id: string;
-  name: string;
-  text: string;
-  kind: Kind;
-  per: number;
-  unit: Unit;
-  cost: number;
-  growth: number;
-}
-export const RELICS: readonly Relic[] = [
-  { id: 'ash', name: 'Phoenix Ash', text: 'Team damage', kind: 'dmg', per: 0.6, unit: 'pct', cost: 1, growth: 1.45 },
-  { id: 'husk', name: 'Golden Husk', text: 'Essence from everything', kind: 'essence', per: 0.5, unit: 'pct', cost: 1, growth: 1.45 },
-  { id: 'bell', name: 'Cracked Bell', text: 'Counter damage on Perfect', kind: 'counter', per: 0.35, unit: 'pct', cost: 2, growth: 1.5 },
-  { id: 'glass', name: "Keeper's Hourglass", text: 'Building output', kind: 'build', per: 0.6, unit: 'pct', cost: 2, growth: 1.5 },
-  { id: 'chain', name: 'Unbroken Chain', text: 'Higher combo limit', kind: 'comboCap', per: 5, unit: 'flat', cost: 3, growth: 1.7 },
-  { id: 'lantern', name: 'Moth Lantern', text: 'Stronger Surge', kind: 'surgePow', per: 0.4, unit: 'pct', cost: 4, growth: 1.7 },
-  { id: 'compass', name: 'Rift Compass', text: 'Rift keys arrive faster', kind: 'key', per: 0.2, unit: 'pct', cost: 3, growth: 1.7 },
-  { id: 'journal', name: "Wren's Journal", text: 'Warden experience', kind: 'xp', per: 0.25, unit: 'pct', cost: 2, growth: 1.6 },
-];
-export const REKINDLE_STAGE = 20;
 
 // ---------------------------------------------------------------- story
 export type Who = 'wren' | 'hale' | 'mourne' | 'you';
@@ -229,9 +345,9 @@ export interface Line {
 }
 export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You' };
 const l = (who: Who, text: string): Line => ({ who, text });
-/** Keys: "r0".."r5" on entering a region, "b0".."b5" after its lord falls, "rk" on the first rekindling. */
+/** Keys: "r0".."r5" on entering a region, "b0".."b5" after its lord falls, others when something opens. */
 export const STORY: Record<string, Line[]> = {
-  r0: [l('wren', 'You can hear it, can’t you? That slow beat. The Knell. The world’s heart, and it is failing.'), l('wren', 'Wraiths strike on the beat. So do we. Keep the rhythm and nothing can touch you.')],
+  r0: [l('wren', 'You can hear it, can’t you? That slow beat. The Knell. The world’s heart, and it is failing.'), l('wren', 'Wraiths always show what they mean to do. Read them, plan, and strike on the beat.')],
   b0: [l('wren', 'The Kilnmother was here before the city burned. She only wanted someone to put the fire out.'), l('you', 'I felt it. When she fell, the Knell got louder.'), l('wren', 'Good. Then it’s working. Go north, to the water.')],
   r1: [l('hale', 'Turn back, Warden. The drowned are quiet at last. You are only waking them.'), l('you', 'Who are you?'), l('hale', 'Someone who learned the same trick as you, and wondered if she should have.')],
   b1: [l('hale', 'You could have finished him. You bound him instead.'), l('you', 'He was holding the temple up. All this time.'), l('hale', '…I did not know that.')],
@@ -243,69 +359,8 @@ export const STORY: Record<string, Line[]> = {
   b4: [l('hale', 'I am coming with you to the Hollow. I would like to be wrong about her in person.')],
   r5: [l('mourne', 'Here is where it broke. Put your hand on the ground. Do you feel how tired it is?'), l('you', 'I do. I feel it getting up again every time.')],
   b5: [l('mourne', 'It… still beats. After all that.'), l('you', 'It isn’t healed. It’s held. Come and help hold it.'), l('hale', 'Three Wardens. That is a start.'), l('you', 'Night is falling again out there. Let’s go round once more.')],
-  rk: [l('you', 'The fire went out and I lit it again. Everything I knew, I still know.'), l('hale', 'That is all dawn is, Warden. Starting over with better hands.')],
+  base: [l('wren', 'This was a sanctuary once. Clear a spot, put something up. What you build here fights beside you out there.'), l('wren', 'Mind what stands next to what. A forge beside a library makes for poor reading.')],
+  siege: [l('hale', 'The Wraiths have found your fire. They will come here now, and they will come in numbers.'), l('you', 'Then we hold them at the gate.')],
+  deep: [l('wren', 'The Loom goes down further than I ever did. Take what it offers, and come back up.')],
 };
 
-// ---------------------------------------------------------------- goals: there is always exactly one next thing to do
-interface GoalView {
-  best: number;
-  build: number[];
-  owned: Record<string, { lv: number; star: number }>;
-  tree: Record<string, number>;
-  relics: Record<string, number>;
-  team: string[];
-  stats: { perfects: number; pulls: number; kills: number; surges: number; bestCombo: number; rekindles: number };
-}
-export interface Goal {
-  text: string;
-  need: number;
-  have: (s: GoalView) => number;
-  keys: number;
-  /** Essence reward, in minutes of current income. */
-  mins: number;
-  insight: number;
-}
-const g = (text: string, need: number, have: Goal['have'], keys: number, mins: number, insight = 0): Goal => ({ text, need, have, keys, mins, insight });
-const topLv = (s: GoalView): number => Math.max(...Object.values(s.owned).map((o) => o.lv));
-const topStar = (s: GoalView): number => Math.max(...Object.values(s.owned).map((o) => o.star));
-const sum = (r: Record<string, number>): number => Object.values(r).reduce((a, b) => a + b, 0);
-const found = (s: GoalView): number => Object.keys(s.owned).length;
-
-export const GOALS: readonly Goal[] = [
-  g('Land 3 Perfect wards', 3, (s) => s.stats.perfects, 0, 1),
-  g('Raise a creature to level 5', 5, topLv, 1, 1),
-  g('Open your first rift', 1, (s) => s.stats.pulls, 0, 2),
-  g('Light the Hearth', 1, (s) => s.build[0], 0, 2),
-  g('Reach stage 4', 4, (s) => s.best, 1, 2),
-  g('Put 2 creatures on your team', 2, (s) => s.team.length, 0, 2),
-  g('Learn a skill', 1, (s) => sum(s.tree), 1, 2),
-  g('Unleash a Surge', 1, (s) => s.stats.surges, 1, 3),
-  g('Hearth to level 10', 10, (s) => s.build[0], 0, 3),
-  g('Reach stage 7', 7, (s) => s.best, 2, 3),
-  g('Raise a creature to level 25', 25, topLv, 2, 4, 1),
-  g('Build the Moonwell', 1, (s) => s.build[1], 1, 4),
-  g('Defeat Old Kilnmother', 11, (s) => s.best, 3, 5, 1),
-  g('Reach a 30 combo', 30, (s) => s.stats.bestCombo, 1, 5),
-  g('Find 5 different creatures', 5, found, 2, 5),
-  g('Put 3 creatures on your team', 3, (s) => s.team.length, 1, 5),
-  g('Learn 8 skill ranks', 8, (s) => sum(s.tree), 2, 5),
-  g('Build the Spore Garden', 1, (s) => s.build[2], 1, 6),
-  g('Reach stage 15', 15, (s) => s.best, 3, 6),
-  g('Give a creature its first star', 1, topStar, 2, 6),
-  g('Land 150 Perfect wards', 150, (s) => s.stats.perfects, 2, 8, 1),
-  g('Moonwell to level 25', 25, (s) => s.build[1], 1, 8),
-  g('Reach stage 20', 20, (s) => s.best, 3, 8, 1),
-  g('Rekindle the world', 1, (s) => s.stats.rekindles, 5, 5, 2),
-  g('Own a relic', 1, (s) => sum(s.relics), 2, 5),
-  g('Build the Storm Loom', 1, (s) => s.build[3], 2, 8),
-  g('Reach stage 25', 25, (s) => s.best, 3, 10, 1),
-  g('Raise a creature to level 75', 75, topLv, 3, 10, 1),
-  g('Find 9 different creatures', 9, found, 3, 10),
-  g('Learn 30 skill ranks', 30, (s) => sum(s.tree), 3, 12),
-  g('Reach stage 31', 31, (s) => s.best, 4, 12, 1),
-  g('Build the Ward Forge', 1, (s) => s.build[4], 2, 12),
-  g('Own 8 relic levels', 8, (s) => sum(s.relics), 3, 12),
-  g('Land 750 Perfect wards', 750, (s) => s.stats.perfects, 4, 15, 2),
-  g('Reach stage 41', 41, (s) => s.best, 5, 15, 1),
-  g('Rekindle 5 times', 5, (s) => s.stats.rekindles, 5, 15, 2),
-];

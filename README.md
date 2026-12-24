@@ -1,15 +1,17 @@
 # WARDBOUND
 
-An idle creature RPG for phone and desktop. Your team fights by itself; you block on the beat to make it far stronger, and your sanctuary keeps earning while you are away.
+A turn-based creature RPG for phone and desktop. You choose who does what, and your timing decides how well it works. Between fights you lay out a sanctuary that makes your team stronger.
 
 **Play:** https://totalchi.github.io/Game/
 
 ## How to play
 
-- A ring closes in on a ward button. Tap that button when the ring lands.
-- Spend essence on the big button below the wards, or in the Creatures and Sanctuary tabs.
-- The bar in the scene shows your current goal. Tap it to go there or to claim it.
-- Keyboard: `1` to `4` or `A S D F` for wards, `Space` for Surge.
+- **Attack:** pick a creature and a move. Tap the button again when the ring lands on it for more damage.
+- **Defend:** above each Wraith you see what it will do. When it strikes, tap the ward of that element when the ring lands. A Perfect takes no damage and hits back.
+- **Combine:** every hit leaves a mark. Hit it with another element for a reaction.
+- **Break:** hits a Wraith fears remove its guard. Without guard it loses its turn and takes 50% more damage.
+- **Build:** tap a plot in the sanctuary. Neighbours and workers change what a building gives.
+- **Keyboard:** `1` `2` `3` for moves, `Tab` for the target, `E` to end the turn, `1` to `4` or `A S D F` for wards.
 
 On iPhone, choose Share, then Add to Home Screen to play full screen.
 
@@ -18,10 +20,10 @@ On iPhone, choose Share, then Add to Home Screen to play full screen.
 ```bash
 npm ci
 npm run dev      # local server
-npm test         # unit tests and balance check
+npm test         # rules, saves and simulated players
 npm run build    # type check and production build in dist/
 ```
 
-Every push deploys to GitHub Pages. See [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) for rules and structure. `docs/archive` describes the earlier version of the game.
+Every push deploys to GitHub Pages. See [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) for rules and structure. `docs/archive` describes earlier versions.
 
 Font: Baloo 2 (OFL). Icons: Lucide (ISC). Licences are in `public/licenses.txt`. All other art, sound and writing is original.
