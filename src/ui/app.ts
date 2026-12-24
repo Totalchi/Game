@@ -6,7 +6,7 @@ import * as A from '../core/actions';
 import * as R from '../core/roadside';
 import { guide, lacking } from './guide';
 import { claimGoal, goalAt, goalOf, guided, type Where } from '../core/goals';
-import type { Fight } from '../core/fight';
+import { debrief, type Fight } from '../core/fight';
 import { decode, encode, fresh, sanitize, type State } from '../core/state';
 import { clamp, dur, fmt } from '../core/num';
 import { clearToasts, h, icon, setText, sprite, toast, toggle } from './dom';
@@ -221,7 +221,7 @@ export class App {
     // The very first Wraith stands a little longer, so there is time to learn both halves of a fight.
     if (first) for (const f of fight.foes) { f.guard = f.guardMax = 6; f.hp = f.max *= 1.25; }
     this.enter(fight, kindOf(stage) === 'boss' ? bossOf(stage).name : `Stage ${stage}`, REGIONS[k].id + (nightOf(stage) % 2 ? '2' : ''), k + nightOf(stage), kindOf(stage) === 'boss', (won, f) => {
-      if (!won) { A.tally(this.s, f, false); return this.lost(() => this.fightStage(stage)); }
+      if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightStage(stage)); }
       const w = A.winStage(this.s, this.st, f, stage);
       this.refresh();
       this.snd.fanfare(true);
@@ -239,7 +239,7 @@ export class App {
     const k = regionOf(Math.max(1, this.s.best));
     this.enter(R.startShort(this.s, this.st), 'The shortcut', REGIONS[k].id, k, false, (won, f) => {
       const w = won ? R.winShort(this.s, f) : null;
-      if (!w) { A.tally(this.s, f, false); return this.lost(() => this.fightShort(), 'They were ready for you. The shortcut stays open, so you can come back stronger.'); }
+      if (!w) { A.tally(this.s, f, false); return this.lost(f, () => this.fightShort(), 'They were ready for you. The shortcut stays open, so you can come back stronger.'); }
       this.snd.fanfare(true);
       this.later(() => this.results('Out the other side', { essence: w.essence, timber: 0, stone: 0, keys: 1, insight: 0, xp: 0, charms: [w.charm], levels: 0 }, 0, 0, null));
       this.panels.road.show();
@@ -259,7 +259,7 @@ export class App {
   fightEcho(): void {
     if (this.battle.active || this.s.run) { if (this.s.run) toast('Return from the Descent first'); return; }
     this.speak(LESSON.before, () => this.enter(A.startEcho(this.s, this.st), 'One last lesson', 'hollow2', 5, true, (won, f) => {
-      if (!won) { A.tally(this.s, f, false); return this.lost(() => this.fightEcho(), '“Again,” says Wren. “You’re dropping your left.”'); }
+      if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightEcho(), '“Again,” says Wren. “You’re dropping your left.”'); }
       const fresh = A.winEcho(this.s, f);
       this.snd.fanfare(true);
       this.speak(LESSON.after, () => { if (fresh) toast('Wren’s walking stick: +15% damage on Perfect strikes, +10% spirit. And 5 rift keys and 10 insight.', 'gold'); });
@@ -269,7 +269,7 @@ export class App {
     if (!A.siegeReady(this.s)) { this.snd.deny(); toast(`Quiet for now. The next siege comes in ${dur(A.SIEGE_EVERY - this.s.siege)}.`); return; }
     if (this.s.run) return this.fightStage(1);
     this.enter(A.startSiege(this.s, this.st), 'Siege', 'home', 0, false, (won, f) => {
-      if (!won) { A.loseSiege(this.s, f); return this.lost(null, 'They broke through and left again. The next wave comes sooner, so you can try again soon.'); }
+      if (!won) { A.loseSiege(this.s, f); return this.lost(f, null, 'They broke through and left again. The next wave comes sooner, so you can try again soon.'); }
       const w = A.winSiege(this.s, this.st, f);
       this.snd.fanfare(true);
       this.later(() => this.results('The sanctuary holds', w.loot, 0, w.hurried, null));
@@ -307,10 +307,10 @@ export class App {
     if (guided(s) && (done || (g.do !== 'fight' && !lacking(this)))) return h('div', { class: 'two' }, again ? next('ghost') : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); if (done) this.claim(); else this.go(g.where); } }, done ? 'Claim goal' : 'Next goal'));
     return h('div', { class: 'two' }, h('button', { class: `btn ${again ? 'ghost' : ''}`, 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Map' : 'Continue'), again ? next('') : null);
   }
-  private lost(again: (() => void) | null, text = ''): void {
+  private lost(f: Fight, again: (() => void) | null, text = ''): void {
     this.snd.miss();
-    const kind = comfort(this.s);
-    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), h('p', {}, text || 'Nothing is lost. Raise levels, add a charm, build a Proving Yard, or bring the element your foes fear. Earlier stages still pay well.'),
+    const kind = comfort(this.s), d = debrief(f, this.s.opts.relax);
+    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), text ? h('p', {}, text) : null, h('p', { class: 'near' }, d.near), h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), h('p', { class: 'note' }, 'You lost nothing. Earlier stages still pay well.'),
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Back' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); again(); } }, 'Try again') : null))));
   }
   haul(title: string, l: A.Loot): void {
@@ -430,7 +430,7 @@ export class App {
       this.replace(fresh(Date.now()));
     });
     const st = s.stats;
-    this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), row('Music', 'music'), row('Sound effects', 'sfx'), row('Shake and flashes', 'shake'),
+    this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), row('Music', 'music'), row('Sound effects', 'sfx'), row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'),
       h('p', { class: 'facts' }, `${fmt(st.wins)} fights won. ${fmt(st.perfects)} Perfects. ${fmt(st.reactions)} reactions. ${fmt(st.breaks)} breaks. Furthest stage ${s.best}. ${dur(st.play)} played.`),
       h('h3', {}, 'Move your game to another device'), code,
       h('div', { class: 'two' },

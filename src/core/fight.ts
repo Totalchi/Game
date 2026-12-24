@@ -1,6 +1,6 @@
 import type { RegaliaId } from './regalia';
 import {
-  ALT, BIND_NEED, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, ECHO, bossOf, nightOf, kindOf, reactionOf, regionOf, stepOf,
+  ALT, BIND_NEED, EL_NAME, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, ECHO, bossOf, nightOf, kindOf, reactionOf, regionOf, stepOf,
   type El, type Fx, type Intent, type Mod, type Mods, type Move, type Reaction, type Status, type Trait, type Ward, type Boss,
 } from './data';
 import { formOf, grow, heroMods, heroStats, skinOf } from './calc';
@@ -104,6 +104,26 @@ export const PATIENCE = 14;
 /** Bonus on a strike, and what is left of a blow, by how well it was timed. */
 export const STRIKE: Record<Grade, number> = { perfect: 1.5, good: 1.2, miss: 1 };
 export const BLOCK: Record<Grade, number> = { perfect: 0, good: 0.5, miss: 1 };
+/**
+ * The numbers that decide how much a choice is worth. Kept together, because tests/lab.ts turns them one by one.
+ * docs/RESEARCH.md says how each was found and what it was before.
+ */
+export const RULES = {
+  /** What a creature that did not act takes of a blow, and whether it steps in front of the others. */
+  hold: 0.45, guard: 1,
+  /** Blows of its own element, and of the element it fears. */
+  resist: 0.5, fear: 1.3,
+  /** Strikes on something that fears you, on your own element, and with Hollow, which nothing resists. */
+  weak: 1.5, same: 0.5, hollow: 1,
+  /** What a trait lets through, and how hard a Broken Wraith is hit. */
+  trait: 0.33, broken: 2,
+  /** What a Perfect ward gives back: a blow, focus and a crack. */
+  counter: 0.55, focus: 1, crack: 1,
+  /** Healing and shields. */
+  heal: 1.5, shield: 1.6,
+  /** Health and attack of every Wraith: fights are shorter, and every round counts for more. */
+  tough: 0.8, fierce: 1.55,
+};
 
 export function seeded(seed: number): () => number {
   let a = seed >>> 0;
@@ -198,10 +218,10 @@ function foeUnit(f: Foe, r: () => number): Unit {
   const second = others[Math.floor(r() * others.length)];
   const fears: Ward[] = el === 'hollow' ? [second, others.filter((w) => w !== second)[Math.floor(r() * (others.length - 1))]] : [FEARS[el], second];
   const guard = f.rank === 2 ? 8 : f.rank === 1 ? 5 : f.stray ? 4 : f.lv < 3 ? 2 : 3;
-  const hp = (f.rank === 2 ? 1150 : f.rank === 1 ? 520 : 135) * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1);
+  const hp = (f.rank === 2 ? 1150 : f.rank === 1 ? 520 : 135) * RULES.tough * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1);
   return {
     ...blank(), hero: false, sp: f.sp, name: f.boss?.name ?? sp.name, form: f.rank === 2 ? 2 : f.rank === 1 ? 1 : f.lv > 30 ? 1 : 0, el, lv: f.lv, hp, max: hp,
-    atk: (f.rank === 2 ? 40 : f.rank === 1 ? 36 : 27) * k, guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), trick: f.boss?.trick ?? 'none', calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : {}),
+    atk: (f.rank === 2 ? 40 : f.rank === 1 ? 36 : 27) * RULES.fierce * k, guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), trick: f.boss?.trick ?? 'none', calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : {}),
     ...(f.stray ? { stray: true, tries: 2, shiny: f.stray.shiny, skin: f.stray.shiny ? 'gild' as const : 'own' as const } : {}),
   };
 }
@@ -228,6 +248,8 @@ export class Fight {
   /** The stray that was bound in this fight. */
   got: Unit | null = null;
   counts = { perfects: 0, parries: 0, reactions: 0, breaks: 0 };
+  /** What `debrief` looks at: strikes, those that hit a weakness or were resisted, wards, those that were missed, and single blows nobody stepped in front of. */
+  log = { hits: 0, weak: 0, dull: 0, wards: 0, missed: 0, blows: 0, open: 0 };
   readonly waves: Foe[][];
   readonly tower: number;
   private r: () => number;
@@ -268,6 +290,7 @@ export class Fight {
   }
   private startRound(): void {
     this.round++;
+    this.cover = null;
     this.phase = 'player';
     this.focus = Math.min(this.focusMax, this.carry + this.heroes.length);
     this.carry = 0;
@@ -303,10 +326,48 @@ export class Fight {
   might(f: Unit): number {
     return f.atk * (this.up.some((x) => x !== f && this.has(x, 'leader')) ? 1.5 : 1);
   }
-  /** Whom a Wraith will really hit: taunts and fainted creatures change that. */
+  /**
+   * Who steps in front of which blow. Creatures that held back while others acted cover for the rest, and share the work:
+   * every blow goes to the one that would have most health left after it.
+   */
+  private covers(): Map<number, number> {
+    const out = new Map<number, number>(), live = this.live, wait = live.filter((h) => !h.acted);
+    if (!RULES.guard || !wait.length || wait.length === live.length) return out;
+    const left = new Map(wait.map((h) => [h.uid, h.hp + h.shield]));
+    for (const f of this.up) {
+      if (!f.intent || f.broken === 2 || f.spent || INTENT[f.intent].all || !f.wards.length) continue;
+      const after = (h: Unit): number => left.get(h.uid)! - this.toll(f, h);
+      const h = wait.reduce((a, x) => (after(x) / x.max > after(a) / a.max ? x : a));
+      left.set(h.uid, after(h));
+      out.set(f.uid, h.uid);
+    }
+    return out;
+  }
+  /** What was promised at the end of the player's turn still holds when the blows fall. */
+  private cover: Map<number, number> | null = null;
+  guardOf(f: Unit): Unit | null {
+    const id = (this.cover ?? this.covers()).get(f.uid);
+    return this.live.find((h) => h.uid === id) ?? null;
+  }
+  /** The damage of the announced blow of a Wraith on a creature that misses every ward. */
+  private toll(f: Unit, t: Unit): number {
+    if (!f.intent) return 0;
+    let v = 0;
+    for (const w of f.wards) v += this.might(f) * INTENT[f.intent].pow * this.brace(t, w);
+    return v * (f.st.weak ? 0.7 : 1) * (t.st.expose ? 1.25 : 1) * (1 - Math.min(0.6, t.mods.armor ?? 0));
+  }
+  /** How well a creature takes a blow of this element, whatever the timing. */
+  brace(t: Unit, ward: Ward): number {
+    return (t.el === ward ? RULES.resist : t.el !== 'hollow' && FEARS[t.el] === ward ? RULES.fear : 1) * (t.acted ? 1 : RULES.hold);
+  }
+  /** What all announced blows together would cost this creature if every ward were missed. */
+  forecast(t: Unit): number {
+    return Math.max(0, this.up.reduce((v, f) => v + (f.intent && f.broken !== 2 && !f.spent && (INTENT[f.intent].all || this.aimOf(f) === t) ? this.toll(f, t) : 0), 0) - t.shield);
+  }
+  /** Whom a Wraith will really hit: taunts, guards and fainted creatures change that. */
   aimOf(f: Unit): Unit | null {
     if (!f.intent || INTENT[f.intent].hits === 0 || INTENT[f.intent].all) return null;
-    return this.live.find((h) => h.st.taunt > 0) ?? this.live.find((h) => h.uid === f.aim) ?? this.live[0] ?? null;
+    return this.live.find((h) => h.st.taunt > 0) ?? this.guardOf(f) ?? this.live.find((h) => h.uid === f.aim) ?? this.live[0] ?? null;
   }
 
   // ------------------------------------------------------------ the player's turn
@@ -361,7 +422,7 @@ export class Fight {
   }
   /** How a trait changes the damage of a move. */
   resist(f: Unit, i: number): number {
-    return (this.has(f, 'plated') && (i === 0 || i === 3)) || (this.has(f, 'nimble') && (i === 1 || i === 2)) || this.has(f, 'veiled') ? 0.5 : 1;
+    return (this.has(f, 'plated') && (i === 0 || i === 3)) || (this.has(f, 'nimble') && (i === 1 || i === 2)) || this.has(f, 'veiled') ? RULES.trait : 1;
   }
   /** What a creature has built up adds to this move. */
   surge(h: Unit, i: number): number {
@@ -394,9 +455,9 @@ export class Fight {
   private damage(h: Unit, f: Unit, pow: number, g: Grade, rnd: number): number {
     const m = h.mods;
     let k = STRIKE[g] + (g === 'perfect' ? m.perfect ?? 0 : 0);
-    k *= this.isWeak(h.el, f) ? 1.3 : h.el === f.el ? 0.7 : 1;
+    k *= h.el === 'hollow' && f.el !== 'hollow' ? RULES.hollow : this.isWeak(h.el, f) ? RULES.weak : h.el === f.el ? RULES.same : 1;
     if (h.el !== 'hollow') k *= 1 + (m[h.el] ?? 0);
-    if (f.broken) k *= 1.5 + (m.broken ?? 0);
+    if (f.broken) k *= RULES.broken + (m.broken ?? 0);
     if (f.st.expose) k *= 1.25;
     if (h.st.weak) k *= 0.7;
     if (f.hp >= f.max * 0.999) k *= 1 + (m.fresh ?? 0);
@@ -454,6 +515,9 @@ export class Fight {
     const weak = this.isWeak(h.el, f);
     const react = first ? reactionOf(f.mark, h.el) : null;
     if (react && this.has(f, 'veiled')) { f.trait = null; this.say(f, 'Veil torn!', TRAIT.veiled.color); }
+    this.log.hits++;
+    if (this.resist(f, i) < 1 || h.el === f.el) this.log.dull++;
+    else if (weak) this.log.weak++;
     let dmg = this.damage(h, f, pow * this.resist(f, i), g, 0.95 + this.r() * 0.1);
     if (g !== 'perfect' && first && this.has(f, 'spiked')) this.tick(h, h.max * 0.09, 'spikes');
     const rk = 1 + (h.mods.react ?? 0);
@@ -568,8 +632,8 @@ export class Fight {
       case 'break': for (const f of foes) this.crack(f, v); break;
       case 'regen': for (const a of allies) this.give(a, 'regen', v); break;
       case 'taunt': this.give(h, 'taunt', v); break;
-      case 'shield': for (const a of allies) { a.shield = Math.max(a.shield, a.max * v * q * (1 + (h.mods.heal ?? 0))); this.ev.push({ k: 'shield', u: a.uid }); } break;
-      case 'heal': for (const a of allies) this.heal(a, a.max * v * q, h); break;
+      case 'shield': for (const a of allies) { a.shield = Math.max(a.shield, a.max * v * q * RULES.shield * (1 + (h.mods.heal ?? 0))); this.ev.push({ k: 'shield', u: a.uid }); } break;
+      case 'heal': for (const a of allies) this.heal(a, a.max * v * q * RULES.heal, h); break;
       case 'leech': this.heal(h, h.max * v, h); break;
       case 'focus': this.addFocus(v); break;
       case 'spirit': for (const a of this.live) if (a !== h) this.gain(a, v * q); break;
@@ -618,6 +682,7 @@ export class Fight {
   // ------------------------------------------------------------ the Wraiths' turn
   endTurn(): void {
     if (this.phase !== 'player') return;
+    this.cover = this.covers();
     this.phase = 'enemy';
     this.carry = Math.min(2, this.focus);
     this.focus = 0;
@@ -682,6 +747,9 @@ export class Fight {
     const f = b.by, { ward, targets } = b.hits[i];
     const d = INTENT[b.intent];
     if (g === 'perfect') this.counts.parries++;
+    this.log.wards++;
+    if (g === 'miss') this.log.missed++;
+    if (i === 0 && !d.all) { this.log.blows++; if (targets[0]?.acted) this.log.open++; }
     for (const t of targets) {
       if (t.hp <= 0) continue;
       this.ev.push({ k: 'block', u: t.uid, grade: g, el: ward });
@@ -690,7 +758,7 @@ export class Fight {
         let dmg = this.might(f) * d.pow * BLOCK[g] * (0.94 + this.r() * 0.12) * (1 - Math.min(0.6, t.mods.armor ?? 0));
         if (f.st.weak) dmg *= 0.7;
         if (t.st.expose) dmg *= 1.25;
-        if (!t.acted) dmg *= 0.6;
+        dmg *= this.brace(t, ward);
         this.ev.push({ k: 'hit', u: t.uid, from: f.uid, dmg, grade: 'miss', weak: false, el: ward, shielded: t.shield > 0 });
         this.lose(t, dmg);
         if (t.mods.thorns) this.tick(f, dmg * t.mods.thorns, 'thorns');
@@ -702,13 +770,13 @@ export class Fight {
     if (g === 'perfect' && f.hp > 0) {
       const t = targets.filter((x) => x.hp > 0).reduce<Unit | null>((a, x) => (!a || x.atk * (1 + (x.mods.counter ?? 0)) > a.atk * (1 + (a.mods.counter ?? 0)) ? x : a), null);
       if (t) {
-        const dmg = t.atk * 0.55 * (1 + (t.mods.counter ?? 0)) * (d.hits > 1 ? 0.6 : 1) * (f.broken ? 1.5 : 1);
+        const dmg = t.atk * RULES.counter * (1 + (t.mods.counter ?? 0)) * (d.hits > 1 ? 0.6 : 1) * (f.broken ? 1.5 : 1);
         this.ev.push({ k: 'counter', u: f.uid, from: t.uid, dmg });
         this.lose(f, dmg);
         if (!this.parried) {
-          this.crack(f, 1);
-          this.carry = Math.min(this.focusMax, this.carry + 1);
-          this.ev.push({ k: 'focus', v: 1 });
+          this.crack(f, RULES.crack);
+          this.carry = Math.min(this.focusMax, this.carry + RULES.focus);
+          if (RULES.focus) this.ev.push({ k: 'focus', v: 1 });
           if (this.any('aegis')) for (const x of this.live) { x.shield = Math.max(x.shield, x.max * 0.08); this.ev.push({ k: 'shield', u: x.uid }); }
         }
         this.parried = true;
@@ -730,14 +798,33 @@ export class Fight {
   }
 }
 
+/** After a defeat: how close it was, and the one thing that would have helped most. Read from the fight itself, never a guess. */
+export function debrief(f: Fight, relaxed = false): { near: string; tip: string } {
+  const { hits, weak, dull, wards, missed, blows, open } = f.log, one = (n: number, of: number): string => `${n} of ${of}`;
+  const left = f.up.reduce((a, x) => a + x.hp, 0) / Math.max(1, f.foes.reduce((a, x) => a + x.max, 0)), last = f.wave === f.waves.length - 1;
+  const count = WARDS.map((w) => [w, f.up.filter((x) => x.fears.includes(w)).length] as const).sort((a, b) => b[1] - a[1]), fear = count[0][1] ? EL_NAME[count[0][0]] : '';
+  // How far each part was from good play, on one scale.
+  const list: [number, string][] = [
+    [wards < 4 ? 0 : (missed / wards - 0.25) * 1.6, `You missed ${one(missed, wards)} wards. Even a Good ward halves a blow.${relaxed ? '' : ' Relaxed timing in Settings gives you more time.'}`],
+    [hits < 5 ? 0 : (dull / hits - 0.15) * 1.5, `${one(dull, hits)} strikes were resisted. A red tag on a move means it does little: try another creature, move or target.`],
+    [hits < 5 ? 0 : 0.42 - weak / hits, `Only ${one(weak, hits)} strikes hit a weakness.${fear ? ` Whoever is left here fears ${fear}.` : ''} The signs under its health show what it fears.`],
+    [blows < 4 ? 0 : (open / blows - 0.6) * 0.8, `Nobody stood in front for ${one(open, blows)} blows. A creature that waits steps in front and takes less than half.`],
+  ];
+  const [score, tip] = list.reduce((a, b) => (b[0] > a[0] ? b : a));
+  return {
+    near: last && left < 0.25 ? `So close: ${Math.max(1, Math.round(left * 100))}% of their health was left.` : last ? 'You reached the last of them.' : `You fell in wave ${f.wave + 1} of ${f.waves.length}.`,
+    tip: score > 0.06 ? tip : 'You played this well. They are simply stronger: a few levels, a charm or a Proving Yard will do it.',
+  };
+}
+
 /** What a sensible but uninspired player would do. Used by the Auto button and by the balance tests. */
-export function autoPick(f: Fight): { h: Unit; i: number; t: Unit | null } | null {
+export function autoPick(f: Fight, allow: (h: Unit, i: number, t: Unit | null) => boolean = () => true): { h: Unit; i: number; t: Unit | null } | null {
   let best: { h: Unit; i: number; t: Unit | null } | null = null, top = 0;
   const live = f.live, hurt = live.reduce((a, h) => a + (1 - h.hp / h.max), 0) / Math.max(1, live.length);
   const danger = f.up.reduce((a, x) => a + (x.intent ? INTENT[x.intent].pow * INTENT[x.intent].hits * x.atk * (INTENT[x.intent].all ? live.length : 1) : 0), 0) / Math.max(1, live.reduce((a, h) => a + h.hp, 0));
   const ready = f.heroes.filter((h) => h.hp > 0 && !h.acted).length;
   for (const h of f.heroes) for (let i = 0; i < 4; i++) {
-    if (!f.canUse(h, i)) continue;
+    if (!f.canUse(h, i) || !allow(h, i, null)) continue;
     const mv = f.moveOf(h, i);
     // Leave focus for the others unless this is clearly better.
     const cost = i === 2 ? 0.4 : mv.cost + (mv.cost > 1 && f.focus < ready + 1 ? 0.35 : 0);
@@ -754,7 +841,7 @@ export function autoPick(f: Fight): { h: Unit; i: number; t: Unit | null } | nul
       if (v > top) { top = v; best = { h, i, t: null }; }
       continue;
     }
-    const aim = f.up.filter((x) => !x.spent);
+    const aim = f.up.filter((x) => !x.spent && allow(h, i, x));
     if (!aim.length) continue;
     for (const t of mv.aim === 'foes' ? [aim[0]] : aim) {
       let v = 0;

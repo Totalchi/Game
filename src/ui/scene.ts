@@ -1,6 +1,6 @@
 import { TRAIT } from '../core/data';
 import { INTENT, REACTION, type El, type Ward } from '../core/data';
-import type { Ev, Fight, Unit } from '../core/fight';
+import { RULES, type Ev, type Fight, type Unit } from '../core/fight';
 import { fmt } from '../core/num';
 import { isRegalia, type RegaliaId } from '../core/regalia';
 import { FOOT, flash, frameAt } from './creatures';
@@ -472,6 +472,11 @@ export class Scene {
       this.pill(x - 1, y - 1, w + 2, 5.4, '#24132b');
       if (a.trail > a.hp) this.pill(x, y, Math.max(3.4, (w * Math.min(u.max, a.trail)) / u.max), 3.4, '#fff1c9');
       this.pill(x, y, Math.max(3.4, (w * a.hp) / u.max), 3.4, u.hero ? '#5fd07a' : '#ff5d5d');
+      if (u.hero && planning) {
+        // The part of its health that is at stake if every coming ward is missed.
+        const cost = Math.min(a.hp, f.forecast(u)), px = (w * cost) / u.max;
+        if (px > 0.6) { g.globalAlpha = (cost >= a.hp ? 0.8 : 0.6) + 0.2 * Math.sin(this.t * 5); this.pill(x + Math.max(0, (w * a.hp) / u.max - px), y, Math.max(1.6, px), 3.4, cost >= a.hp ? '#ff4d4d' : '#ffb13d'); g.globalAlpha = 1; }
+      }
       if (u.shield > 0) this.pill(x, y, Math.max(3.4, w * Math.min(1, u.shield / u.max)), 1.6, '#bfeaff');
       let sx = x;
       if (!u.hero) {
@@ -510,7 +515,7 @@ export class Scene {
       if (u.mark) this.disc(a.x - 21 * a.size, a.y - 15 * a.size + Math.sin(this.t * 4) * 1.5, 4.6, u.mark);
       if (u.hero) {
         const inc = incoming.get(u.uid);
-        if (inc) inc.forEach((el, i) => { const ix = a.x + (i - (inc.length - 1) / 2) * 11; g.fillStyle = '#ff5d5d'; g.beginPath(); g.moveTo(ix - 3.4, head + 3); g.lineTo(ix + 3.4, head + 3); g.lineTo(ix, head + 8); g.fill(); this.disc(ix, head, 4.3, el); });
+        if (inc) inc.forEach((el, i) => { const ix = a.x + (i - (inc.length - 1) / 2) * 11; const k = f.brace(u, el) / (u.acted ? 1 : RULES.hold); g.fillStyle = k < 1 ? '#5fd07a' : k > 1 ? '#ff2f45' : '#ffb13d'; if (k !== 1) { g.beginPath(); g.arc(ix, head, 6, 0, 6.3); g.fill(); } g.beginPath(); g.moveTo(ix - 3.4, head + 3); g.lineTo(ix + 3.4, head + 3); g.lineTo(ix, head + 8); g.fill(); this.disc(ix, head, 4.3, el); });
       } else if (planning) this.intent(u, a.x, Math.max(this.roof, head));
     }
   }

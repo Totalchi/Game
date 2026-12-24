@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { powerOf, skinOf } from '../src/core/calc';
+import { winStage } from '../src/core/actions';
+import { calc, powerOf, skinOf } from '../src/core/calc';
+import { Fight, heroUnits, rehearse, seeded, stageWaves } from '../src/core/fight';
 import { SP, SPECIES } from '../src/core/data';
 import { canWear, dress, isRegalia, REGALIA } from '../src/core/regalia';
 import { decode, encode, fresh, own, sanitize } from '../src/core/state';
@@ -40,6 +42,23 @@ describe('regalia', () => {
       s.owned.ashling.look = r.id;
       expect(powerOf(s, 'ashling', {})).toBe(before);
     }
+  });
+  it('changes nothing at all in a fight: the same fight, dressed and undressed, ends the same to the last point of health', () => {
+    const play = (look: string | null): string => {
+      const s = fresh(NOW);
+      s.best = 120; s.team = ['ashling', 'drippet', 'sporeling'];
+      for (const id of s.team) { s.owned[id] = { ...own(24), mem: 3 }; }
+      SPECIES.slice(0, 12).forEach((x) => { s.owned[x.id] ??= { ...own(20), mem: 3 }; });
+      if (look) for (const id of s.team) expect(dress(s, id, look)).toBe(true);
+      const out: unknown[] = [];
+      for (const stage of [9, 14, 20]) {
+        const r = seeded(stage), f = new Fight({ heroes: heroUnits(s, calc(s).mods), waves: stageWaves(stage), flasks: 1, rnd: r });
+        out.push(rehearse(f, r), f.round, f.counts, f.log, f.heroes.map((h) => [h.hp, h.max, h.atk]), winStage(s, calc(s), f, stage, seeded(5)));
+      }
+      return JSON.stringify(out);
+    };
+    const plain = play(null);
+    for (const r of REGALIA) expect(play(r.id)).toBe(plain);
   });
   it('survives saving, and drops what was not earned or does not exist', () => {
     const s = start();

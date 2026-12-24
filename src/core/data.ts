@@ -98,19 +98,31 @@ export const SPECIES: readonly Species[] = [
   s('kilnback', 'Kilnback', 'ember', 'rare', 'Guardian', 'brute', 'Baked Shell', { armor: 0.15 }, false, [m('Headbutt', 1, 1.05, 'foe'), m('Kiln Wall', 2, 0, 'self', [['shield', 0.4], ['taunt', 1]]), m('Eruption', 0, 1.8, 'foes', [['break', 1]]), m('Shell Crack', 1, 0.8, 'foe', [['strip', 2], ['break', 1]])], 'Bakes its own armour every winter.'),
   s('mournmaw', 'Mournmaw', 'tide', 'rare', 'Striker', 'striker', 'Patient Lantern', { counter: 0.6 }, false, [m('Bite', 1, 1.05, 'foe'), m('Lure', 2, 1.5, 'foe', [['expose', 2]]), m('Swallow Light', 0, 3.4, 'foe', [['leech', 0.4]]), m('Hold Breath', 0, 0, 'self', [['flow', 3], ['shield', 0.2]])], 'Its lantern shows you what you miss.'),
   s('thornhide', 'Thornhide', 'bloom', 'rare', 'Guardian', 'warder', 'Old Thorns', { thorns: 0.35 }, false, [m('Shove', 1, 1, 'foe'), m('Bramble Stand', 2, 0, 'self', [['shield', 0.3], ['taunt', 1], ['regen', 2]]), m('Overgrowth', 0, 1.3, 'foes', [['weak', 1]]), m('Entangle', 1, 0.5, 'foe', [['stagger', 1]])], 'Gentle, if you stay behind it.'),
-  s('galewisp', 'Galewisp', 'storm', 'rare', 'Mender', 'swarm', 'Tailwind', { spirit: 0.2 }, true, [m('Nick', 1, 1, 'foe'), m('Slipstream', 2, 0, 'team', [['spirit', 25]]), m('Updraft', 0, 1.1, 'foes', [['focus', 2]]), m('Second Wind', 1, 0, 'ally', [['again', 1]])], 'A kite whose owner never came back.'),
+  s('galewisp', 'Galewisp', 'storm', 'rare', 'Mender', 'swarm', 'Tailwind', { spirit: 0.3 }, true, [m('Nick', 1, 1, 'foe'), m('Slipstream', 2, 0, 'team', [['spirit', 25]]), m('Updraft', 0, 1.1, 'foes', [['focus', 2]]), m('Second Wind', 1, 0, 'ally', [['again', 1]])], 'A kite whose owner never came back.'),
   s('cindreaver', 'Cindreaver', 'ember', 'epic', 'Striker', 'swarm', 'One Grudge', { perfect: 0.25 }, false, [m('Twin Cut', 1, 0.55, 'foe', [], 2), m('Ember Waltz', 2, 0.68, 'foe', [['burn', 1]], 3), m('Grudge', 0, 1.25, 'foe', [], 3), m('Settle the Score', 1, 0.9, 'foe', [['detonate', 2]])], 'Two blades, one grudge.'),
   s('brinewraith', 'Brinewraith', 'tide', 'epic', 'Caster', 'hexer', 'Undertow', { leech: 0.12 }, false, [m('Cold Hand', 1, 1, 'foe', [['weak', 1]]), m('Undertow', 2, 1.05, 'foes'), m('Owed to the Sea', 0, 1.7, 'foes', [['leech', 0.3]]), m('Rip Current', 1, 0.45, 'foes', [['strip', 1]])], 'The tide keeps what it is owed.'),
   s('mossgrave', 'Mossgrave', 'bloom', 'epic', 'Guardian', 'brute', 'Still Standing', { survive: 1 }, false, [m('Slab', 1, 1.05, 'foe'), m('Gravestone', 2, 0, 'self', [['shield', 0.45], ['taunt', 2]]), m('Wake the Buried', 0, 1.5, 'foes', [['heal', 0.25]]), m('Epitaph', 1, 0.8, 'foe', [['expose', 2]])], 'A headstone that got up to look for its name.'),
   s('volthorn', 'Volthorn', 'storm', 'epic', 'Caster', 'brute', 'Counting Thunder', { crack: 1 }, false, [m('Horn Spark', 1, 1.05, 'foe'), m('Thunder Count', 2, 1.45, 'foe', [['break', 2]]), m('Strike Twice', 0, 0.95, 'foes', [['break', 1]], 2), m('Static Field', 1, 0.4, 'foes', [['break', 1]])], 'Counts thunder in its shell.'),
   s('pyrelich', 'Pyrelich', 'ember', 'legendary', 'Caster', 'burner', 'Last Priest', { burn: 0.5 }, true, [m('Candle', 1, 1, 'foe', [['burn', 1]]), m('Last Rites', 2, 1.05, 'foes', [['burn', 2]]), m('Burned City', 0, 2.1, 'foes', [['burn', 3], ['expose', 1]]), m('Ashes to Ashes', 1, 0.4, 'foes', [['detonate', 2]])], 'Last priest of a burned city.'),
-  s('sunkenlord', 'Sunkenlord', 'tide', 'legendary', 'Guardian', 'warder', 'Temple Weight', { armor: 0.12 }, true, [m('Trident', 1, 1.1, 'foe'), m('Temple Shell', 2, 0, 'team', [['shield', 0.24]]), m('Drowned Choir', 0, 1.6, 'foes', [['weak', 2], ['break', 1]]), m('Anchor', 1, 0.7, 'foe', [['stagger', 1]])], 'Wears the temple that drowned it.'),
+  s('sunkenlord', 'Sunkenlord', 'tide', 'legendary', 'Guardian', 'warder', 'Temple Weight', { armor: 0.07 }, true, [m('Trident', 1, 1.1, 'foe'), m('Temple Shell', 2, 0, 'team', [['shield', 0.24]]), m('Drowned Choir', 0, 1.6, 'foes', [['weak', 2], ['break', 1]]), m('Anchor', 1, 0.7, 'foe', [['stagger', 1]])], 'Wears the temple that drowned it.'),
   s('rotwarden', 'Rotwarden', 'bloom', 'legendary', 'Mender', 'healer', 'Deep Roots', { heal: 0.3 }, true, [m('Antler', 1, 1.05, 'foe'), m('Green Mercy', 2, 0, 'team', [['heal', 0.2], ['regen', 2]]), m('Leave to Die', 0, 2, 'foes', [['heal', 0.3]]), m('Fallow', 1, 0, 'team', [['cleanse', 1], ['regen', 2], ['spirit', 12]])], 'Forests ask its permission to die.'),
   s('tempestrix', 'Tempestrix', 'storm', 'legendary', 'Striker', 'swarm', 'Eye of the Storm', { react: 0.4 }, true, [m('Talon', 1, 0.58, 'foe', [], 2), m('Stoop', 2, 1.9, 'foe', [['expose', 2]]), m('Sky Falls', 0, 0.8, 'foes', [], 3), m('Eye Contact', 1, 0.8, 'foe', [['strip', 2], ['break', 1]])], 'Where it lands, the sky is over.'),
-  s('voidmoth', 'Voidmoth', 'hollow', 'mythic', 'Striker', 'hexer', 'Drawn to Ends', { broken: 0.6 }, true, [m('Wing Dust', 1, 1.1, 'foe'), m('Drawn Light', 2, 2, 'foe', [['expose', 1]]), m('Last Lamp', 0, 1.6, 'foe', [], 3), m('Eclipse', 1, 1, 'foe', [['strip', 2], ['expose', 1]])], 'Drawn to the light at the end of things.'),
+  s('voidmoth', 'Voidmoth', 'hollow', 'mythic', 'Striker', 'hexer', 'Drawn to Ends', { broken: 0.35 }, true, [m('Wing Dust', 1, 1.1, 'foe'), m('Drawn Light', 2, 2, 'foe', [['expose', 1]]), m('Last Lamp', 0, 1.6, 'foe', [], 3), m('Eclipse', 1, 1, 'foe', [['strip', 2], ['expose', 1]])], 'Drawn to the light at the end of things.'),
   s('knellkeeper', 'Knellkeeper', 'hollow', 'mythic', 'Mender', 'warder', 'Heartbeat', { startSpirit: 40 }, true, [m('Toll', 1, 1.1, 'foe'), m('Second Breath', 2, 0, 'team', [['heal', 0.18], ['focus', 1]]), m('The Knell', 0, 2, 'foes', [['focus', 2], ['break', 2]]), m('Encore', 1, 0, 'ally', [['again', 1]])], 'It rings, and the world remembers to breathe.'),
   ...MORE,
 ];
+/**
+ * Small corrections to health and attack, so that a creature is worth what its rarity says and not more because of its moves.
+ * Measured: thousands of simulated fights with random teams, then a regression on who was in them (docs/RESEARCH.md).
+ */
+export const TUNE: Record<string, number> = {
+  acorling: 1.09, ashling: 1.15, aurorix: 0.89, brazehorn: 1.12, briarlynx: 1.06, brinewraith: 1.03, cindertail: 0.84, cindreaver: 0.93, dawncoil: 0.95, drippet: 1.17,
+  fathom: 0.84, firstseed: 1.22, fleecloud: 0.9, flueling: 1.15, forgehog: 1.17, galehound: 0.91, galewisp: 1.25, glassmanta: 1.08, hivebear: 1.08, jitterbug: 0.89,
+  kelpony: 1.25, kilnback: 1.04, maskerade: 0.85, mossgrave: 0.94, mournmaw: 1.11, nevercat: 0.74, nimbaleen: 1.12, orchantis: 1.11, otterby: 1.09, puffmane: 1.16,
+  pyrelich: 0.97, rimehare: 0.9, rotwarden: 1.18, scaldrake: 1.07, selkira: 1.18, spirewalker: 0.92, sporeling: 1.25, squibble: 0.79, strawking: 0.9, sunkenlord: 0.75,
+  tempestrix: 0.76, toastoad: 1.06, turnipup: 0.83, umbrat: 1.11, vaneling: 0.86, voidmoth: 0.74, volthorn: 0.73, waxwane: 1.25, willowmother: 1.25, wreckback: 0.79,
+  zephyrkin: 0.89,
+};
 /** Someone who can be met but never owned, so not in the collection. */
 export const ECHO_SP: Species = s('wrenecho', 'Wren', 'storm', 'mythic', 'Caster', 'striker', 'Old Habits', {}, false, [m('Tap', 1, 1, 'foe'), m('Lesson', 2, 1.8, 'foe'), m('Lecture', 0, 3, 'foes'), m('Joke', 1, 0.5, 'foe')], 'Still early for dinner.');
 export const SP: Record<string, Species> = Object.fromEntries([...SPECIES, ECHO_SP].map((x) => [x.id, x]));
@@ -180,11 +192,11 @@ export function reactionOf(mark: Ward | null, el: El): Reaction | null {
 // ---------------------------------------------------------------- Wraith traits: each one asks for a different answer
 export type Trait = 'plated' | 'nimble' | 'volatile' | 'spiked' | 'veiled' | 'vengeful' | 'leader';
 export const TRAIT: Record<Trait, { name: string; icon: string; text: string; color: string }> = {
-  plated: { name: 'Plated', icon: 'shield', text: 'Light moves do half damage. Hit it hard.', color: '#c3cbe0' },
-  nimble: { name: 'Nimble', icon: 'wind', text: 'Dodges heavy moves for half damage. Use light ones.', color: '#a9f0d8' },
+  plated: { name: 'Plated', icon: 'shield', text: 'Light moves do a third. Hit it hard.', color: '#c3cbe0' },
+  nimble: { name: 'Nimble', icon: 'wind', text: 'Heavy moves do a third. Use light ones.', color: '#a9f0d8' },
   volatile: { name: 'Volatile', icon: 'bomb', text: 'Blows up the other Wraiths when it falls.', color: '#ffb05c' },
   spiked: { name: 'Spiked', icon: 'triangle-alert', text: 'Hurts whoever hits it, unless a strike is Perfect.', color: '#ff9d95' },
-  veiled: { name: 'Veiled', icon: 'eye-off', text: 'Takes half damage until a reaction tears its veil.', color: '#d3a8ff' },
+  veiled: { name: 'Veiled', icon: 'eye-off', text: 'Takes a third until a reaction tears its veil.', color: '#d3a8ff' },
   vengeful: { name: 'Vengeful', icon: 'angry', text: 'Hits 60% harder for every Wraith that falls.', color: '#ff7b72' },
   leader: { name: 'Leader', icon: 'crown', text: 'The others hit 50% harder while it stands.', color: '#ffd86b' },
 };

@@ -10,15 +10,21 @@ Three decisions feed each other:
 
 ## Fights
 
+Why these numbers: [RESEARCH.md](RESEARCH.md).
+
 | Rule | Effect |
 | --- | --- |
 | Focus | One per creature each round. Moves cost 1 or 2. Two unused focus carry over. |
 | Attack timing | Miss ×1, Good ×1.2, Perfect ×1.5. |
 | Ward timing | Miss takes everything, Good half, Perfect nothing plus a counter, 1 focus and 1 guard. |
-| Guard | Only feared elements, reactions and Perfect wards remove it. At 0 the Wraith is Broken: it loses its turn and takes 50% more. |
+| Guard | Only feared elements, reactions and Perfect wards remove it. At 0 the Wraith is Broken: it loses its turn and takes double damage. |
 | Marks | Each hit leaves its element. A second element sets off one of seven reactions. |
 | Intentions | Always shown before you choose, with element, target and damage. |
-| Holding back | A creature that does not act takes 40% less damage. |
+| Holding back | A creature that does not act steps in front of the single blows meant for the others and takes 45% of them. Two that wait share the work. |
+| Elements | Hitting a weakness ×1.5, your own element ×0.5. Taking a blow of your own element ×0.5, of the element that beats you ×1.3. |
+| Forecast | The health at stake blinks before you choose, red when it is fatal. |
+| Relaxed timing | A setting: slower rings and 70% more room, without a penalty. |
+| Defeat | The game names the one thing in that fight that would have helped most. |
 | Ultimate | From level 5, when its spirit bar is full. Costs no focus. |
 
 ### Why the same move never works for long
@@ -147,6 +153,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 ## Promises
 
 - Rift odds are shown in the game. Legendary or better is guaranteed within a fixed number of rifts.
+- **Never pay to win.** Nothing that gives strength, speed, luck or tries is for sale: not for money, not for a bought currency, not for watching advertisements. A test plays whole fights with and without every skin and demands the same result.
 - Keys are never sold. Anything sold later is cosmetic. You always see exactly what you buy, on your own creature, before you buy it.
 - No energy, no lost progress after a defeat, no punishment for staying away.
 
@@ -168,6 +175,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/ui/fireside.ts`, `portraits.ts`, `wayside.ts`, `ledger.ts`, `watch.ts` | Campfire, splits, goals, weekly challenge |
 | `src/ui/road.ts`, `panels.ts`, `app.ts` | Map, other tabs, frame |
 | `tests/sim.ts` | Simulated players used to balance the game |
+| `tests/lab.ts`, `docs/RESEARCH.md` | What each part of a fight is worth, how that was measured, and why the rules are what they are |
 
 `src/core` knows nothing about the screen, so rules can be tested without a browser. Saves are rebuilt field by field, because a pasted save code can contain anything.
 

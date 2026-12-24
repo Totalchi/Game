@@ -114,7 +114,7 @@ export interface State {
   /** The creature Pim looks after. */
   friend: string | null;
   stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number; bounties: number };
-  opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean };
+  opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean; relax: boolean };
 }
 const TILES = COLS * ROWS;
 const NODES_EX = TREE.filter((n) => n.ex).map((n) => [n.id, n.ex!] as const);
@@ -128,7 +128,7 @@ export function fresh(now: number): State {
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
     patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0 },
-    opts: { music: true, sfx: true, shake: true, fast: false, auto: false },
+    opts: { music: true, sfx: true, shake: true, fast: false, auto: false, relax: false },
   };
 }
 

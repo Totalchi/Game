@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FEARS, FLOW_MAX, INTENT, TRAIT, type Trait, REACTION, REGIONS, SP, SPECIES, WARDS, reactionOf } from '../src/core/data';
 import { ALT, BIND_NEED, LEARN, PATHS, RARITIES } from '../src/core/data';
 import { calc, heroMods } from '../src/core/calc';
-import { BLOCK, Fight, PATIENCE, TRICK_REST, deepWaves, heroUnits, rehearse, seeded, siegeWaves, stageWaves } from '../src/core/fight';
+import { BLOCK, Fight, PATIENCE, RULES, debrief, TRICK_REST, deepWaves, heroUnits, rehearse, seeded, siegeWaves, stageWaves } from '../src/core/fight';
 import { fresh, own, type State } from '../src/core/state';
 
 const team = (ids: string[], lv = 20): State => {
@@ -84,7 +84,48 @@ describe('defending', () => {
   });
   it('protects creatures that did not act', () => {
     const run = (acted: boolean): number => { const f = duel(['ashling'], 'sporeling', 20, 0, seeded(9)); f.heroes[0].acted = acted; const hp = f.heroes[0].hp; enemyTurn(f, 'miss'); return hp - f.heroes[0].hp; };
-    expect(run(false)).toBeCloseTo(run(true) * 0.6, 3);
+    expect(run(false)).toBeCloseTo(run(true) * RULES.hold, 3);
+  });
+  it('lets a creature that waits step in front of the others, and picks the one that takes it best', () => {
+    const f = duel(['ashling', 'drippet', 'sporeling'], 'sporeling', 20, 0, seeded(3)), foe = f.foes[0], [a, d, s] = f.heroes;
+    foe.intent = 'hit'; foe.wards = ['bloom']; foe.aim = a.uid;
+    expect(f.aimOf(foe)).toBe(a);
+    a.acted = true;
+    expect(f.aimOf(foe)).toBe(s);
+    s.acted = true;
+    expect(f.aimOf(foe)).toBe(d);
+    d.acted = true;
+    expect(f.aimOf(foe)).toBe(a);
+    d.st.taunt = 1;
+    expect(f.aimOf(foe)).toBe(d);
+  });
+  it('shares the blows between creatures that wait, and keeps its word when they fall', () => {
+    const f = new Fight({ heroes: heroUnits(team(['ashling', 'drippet', 'sporeling'], 60), {}), waves: [[{ sp: 'mossgrave', lv: 60, rank: 0 }, { sp: 'mossgrave', lv: 60, rank: 0 }]], flasks: 0, rnd: seeded(3) }), [a, d, s] = f.heroes;
+    for (const x of f.foes) { x.intent = 'hit'; x.wards = ['storm']; x.el = 'storm'; }
+    a.acted = true;
+    const said = f.foes.map((x) => f.aimOf(x));
+    expect(new Set(said)).toEqual(new Set([d, s]));
+    f.endTurn();
+    for (const x of said) { const b = f.next(); if (!b || b === 'quiet') throw new Error('no blow'); expect(b.hits[0].targets).toEqual([x]); f.land(0, 'miss'); }
+  });
+  it('makes blows of its own element half as bad, and of the element it fears worse', () => {
+    const f = duel(['ashling', 'voidmoth'], 'sporeling'), [a, v] = f.heroes;
+    a.acted = v.acted = true;
+    expect(f.brace(a, 'ember')).toBe(RULES.resist);
+    expect(f.brace(a, 'tide')).toBe(RULES.fear);
+    expect(f.brace(a, 'bloom')).toBe(1);
+    for (const w of WARDS) expect(f.brace(v, w)).toBe(1);
+  });
+  it('forecasts what the coming blows would really cost', () => {
+    let n = 0;
+    for (let k = 0; k < 40; k++) {
+      const f = duel(['ashling', 'sporeling'], ['drippet', 'stillheron', 'zephyrkin'][k % 3], 40, 0, seeded(k)), hp = f.heroes.map((h) => h.hp);
+      f.heroes[k % 2].acted = true;
+      const said = f.heroes.map((h) => f.forecast(h));
+      enemyTurn(f, 'miss');
+      f.heroes.forEach((h, i) => { if (h.hp <= 0 || h.st.burn) return; n++; expect(Math.abs(hp[i] - h.hp - said[i])).toBeLessThan(said[i] * 0.09 + 0.01); });
+    }
+    expect(n).toBeGreaterThan(20);
   });
   it('sends taunted Wraiths to the right creature', () => {
     const f = duel(['ashling', 'drippet'], 'sporeling');
@@ -116,7 +157,7 @@ describe('whole fights', () => {
     expect(f.phase).toBe('won');
   });
   it('reward good timing and the right elements', () => {
-    const wins = (ids: string[], p: number, g: number): number => Array.from({ length: 30 }, (_, i) => { const r = seeded(i); return rehearse(new Fight({ heroes: heroUnits(team(ids, 16), {}), waves: stageWaves(10), flasks: 1, rnd: r }), r, p, g); }).filter(Boolean).length;
+    const wins = (ids: string[], p: number, g: number): number => Array.from({ length: 30 }, (_, i) => { const r = seeded(i); return rehearse(new Fight({ heroes: heroUnits(team(ids, 14), {}), waves: stageWaves(10), flasks: 1, rnd: r }), r, p, g); }).filter(Boolean).length;
     const mix = ['ashling', 'drippet', 'sporeling'];
     expect(wins(mix, 0.8, 0.18)).toBeGreaterThan(wins(mix, 0.1, 0.4) + 5);
   });
@@ -149,9 +190,9 @@ describe('variety', () => {
     for (const q of Object.values(TRAIT)) expect(q.text.length).toBeGreaterThan(10);
   });
   it('makes armour shrug off light moves and nimble ones dodge heavy moves', () => {
-    expect(deals('plated', 0) / deals(null, 0)).toBeCloseTo(0.5, 1);
+    expect(deals('plated', 0) / deals(null, 0)).toBeCloseTo(RULES.trait, 1);
     expect(deals('plated', 1) / deals(null, 1)).toBeCloseTo(1, 1);
-    expect(deals('nimble', 1) / deals(null, 1)).toBeCloseTo(0.5, 1);
+    expect(deals('nimble', 1) / deals(null, 1)).toBeCloseTo(RULES.trait, 1);
     expect(deals('nimble', 0) / deals(null, 0)).toBeCloseTo(1, 1);
   });
   it('tears a veil with a reaction, and only with a reaction', () => {
@@ -271,5 +312,32 @@ describe('growing', () => {
     const g = go({ aegis: 1 });
     enemyTurn(g, 'perfect');
     expect(g.heroes.every((h) => h.shield > 0)).toBe(true);
+  });
+});
+
+describe('after a defeat', () => {
+  const lose = (log: Partial<Fight['log']>): ReturnType<typeof debrief> => { const f = duel(['ashling', 'drippet'], 'sporeling'); Object.assign(f.log, { hits: 20, weak: 9, dull: 2, wards: 20, missed: 4, blows: 10, open: 5 }, log); return debrief(f); };
+  it('names the one thing that would have helped most', () => {
+    expect(lose({ missed: 14 }).tip).toMatch(/14 of 20 wards/);
+    expect(lose({ dull: 12, weak: 6 }).tip).toMatch(/resisted/);
+    expect(lose({ weak: 1 }).tip).toMatch(/weakness.*fears/);
+    expect(lose({ open: 10 }).tip).toMatch(/in front/);
+    expect(lose({}).tip).toMatch(/played this well/);
+  });
+  it('mentions relaxed timing only to someone who does not use it yet', () => {
+    const f = duel(['ashling'], 'sporeling'); Object.assign(f.log, { wards: 20, missed: 15 });
+    expect(debrief(f).tip).toMatch(/Relaxed/);
+    expect(debrief(f, true).tip).not.toMatch(/Relaxed/);
+  });
+  it('counts along with real fights', () => {
+    let seen = 0;
+    for (let n = 0; n < 30; n++) {
+      const r = seeded(n), f = new Fight({ heroes: heroUnits(team(['ashling', 'drippet', 'sporeling'], 8), {}), waves: stageWaves(12), flasks: 0, rnd: r });
+      if (rehearse(f, r, 0.1, 0.4)) continue;
+      const { hits, weak, dull, wards, missed, blows, open } = f.log, d = debrief(f);
+      expect(weak + dull).toBeLessThanOrEqual(hits); expect(missed).toBeLessThanOrEqual(wards); expect(open).toBeLessThanOrEqual(blows); expect(wards).toBeGreaterThan(0);
+      expect(d.near + d.tip).not.toMatch(/NaN|undefined|Infinity/); seen++;
+    }
+    expect(seen).toBeGreaterThan(20);
   });
 });

@@ -256,11 +256,12 @@ const BASICS = [
   'Tap the button again when the ring lands. The better your timing, the harder the hit.',
   'Blue dots are focus. Moves cost 1 or 2, and every creature gives you 1 each round.',
   'Their turn: tap the sign of their element when the ring lands. A Perfect takes no damage.',
-  'A creature that does not act guards, and takes less damage.',
+  'You do not have to use everyone. A creature that waits steps in front of the others and takes less than half of a blow.',
+  'Creatures shrug off half of a blow of their own element, and take 30% more from the element that beats them. So choose who waits.',
 ];
 export function wheel(app: App): void {
   app.snd.tap();
-  app.openModal(app.sheet('wheel', h('h2', {}, 'How fights work'), h('ul', { class: 'basics' }, ...BASICS.map((x) => h('li', {}, x))), h('h2', {}, 'Elements'), h('p', {}, 'Every Wraith fears two elements, shown under its health. Hits it fears do 30% more and remove guard.'),
+  app.openModal(app.sheet('wheel', h('h2', {}, 'How fights work'), h('ul', { class: 'basics' }, ...BASICS.map((x) => h('li', {}, x))), h('h2', {}, 'Elements'), h('p', {}, 'Every Wraith fears two elements, shown under its health. Hits it fears do 50% more and remove guard. Hits of its own element do half. Hollow is feared by all, but does no extra damage.'),
     h('div', { class: 'pairs' }, ...WARDS.map((w) => h('div', {}, glyph(FEARS[w]), h('span', {}, 'beats'), glyph(w)))),
     h('h2', {}, 'Reactions'), h('p', {}, 'Each hit leaves a mark of its element. Hit a marked foe with another element to set off a reaction. It also removes 1 guard.'),
     ...(Object.keys(REACTION) as Reaction[]).map((k) => { const r = REACTION[k]; return h('div', { class: 'reaction' }, ...(k === 'collapse' ? [glyph('hollow')] : [glyph(r.pair[0]), glyph(r.pair[1])]), h('b', { style: `color:${r.color}` }, r.name), h('span', {}, k === 'collapse' ? `Hollow on any mark. ${r.text}` : r.text)); }),

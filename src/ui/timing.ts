@@ -24,6 +24,8 @@ export class Timing {
   private h = 1;
   private dpr = 1;
   mode: 'off' | 'strike' | 'ward' = 'off';
+  /** Relaxed timing makes the moment that counts this much longer. */
+  ease = 1;
   /** Hold the ring at the moment of landing until the player taps. Used by the first lessons. */
   hold = false;
   held = false;
@@ -72,10 +74,10 @@ export class Timing {
       this.finish('perfect', ward);
       return;
     }
-    if (off < -IDLE_MS) return;
+    if (off < -IDLE_MS * this.ease) return;
     if (c.ward && ward !== c.el) return this.finish('miss', ward, 'Wrong ward');
     const a = Math.abs(off);
-    this.finish(a <= PERFECT_MS ? 'perfect' : a <= GOOD_MS ? 'good' : 'miss', ward, a > GOOD_MS ? 'Too early' : '');
+    this.finish(a <= PERFECT_MS * this.ease ? 'perfect' : a <= GOOD_MS * this.ease ? 'good' : 'miss', ward, a > GOOD_MS * this.ease ? 'Too early' : '');
   }
   private finish(g: Grade, ward: Ward | null, text = ''): void {
     const c = this.cue!;
@@ -101,7 +103,7 @@ export class Timing {
     if (c && gap > 0.25) { c.land += gap * 1000; c.born += gap * 1000; }
     if (c) {
       if (this.hold && now >= c.land) { c.land = now; c.born = now - 900; this.held = true; }
-      else if (now > c.land + (this.auto ? 0 : GOOD_MS)) this.finish(this.auto ? this.auto() : 'miss', null);
+      else if (now > c.land + (this.auto ? 0 : GOOD_MS * this.ease)) this.finish(this.auto ? this.auto() : 'miss', null);
     }
     this.press = Math.max(0, this.press - dt * 7);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -148,9 +150,9 @@ export class Timing {
   private ring(c: Cue, now: number): void {
     const g = this.g, total = c.land - c.born, left = c.land - now, q = 1 - left / total;
     const el = c.fake && q < 0.55 ? c.fake : c.el;
-    const [x, y, R] = this.place(el), near = Math.abs(left) < PERFECT_MS;
+    const [x, y, R] = this.place(el), near = Math.abs(left) < PERFECT_MS * this.ease;
     const r = R + Math.max(-5, (left / 900) * Math.min(120, R * 1.9));
-    g.globalAlpha = Math.min(1, q * 5) * (left < 0 ? Math.max(0, 1 + left / 260) : 1);
+    g.globalAlpha = Math.min(1, q * 5) * (left < 0 ? Math.max(0, 1 + left / (260 * this.ease)) : 1);
     g.strokeStyle = near ? '#fff' : '#fff3d6';
     g.lineWidth = near ? 8 : 5;
     this.circle(x, y, r);

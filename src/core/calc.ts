@@ -1,6 +1,6 @@
 import type { RegaliaId } from './regalia';
 import {
-  BUILD, CHARM, COLS, EVOLVE, EVOLVE_MULT, FIXED, MAX_BUILD, MAX_LEVEL, NODE, PATHS, RARITIES, RARITY, ROLE, ROWS, SP, STAR_BONUS, TREE, landAt,
+  BUILD, CHARM, COLS, EVOLVE, EVOLVE_MULT, FIXED, MAX_BUILD, MAX_LEVEL, NODE, PATHS, RARITIES, RARITY, ROLE, ROWS, SP, STAR_BONUS, TREE, TUNE, landAt,
   type BuildId, type Mod, type Mods,
 } from './data';
 import type { Plot, State } from './state';
@@ -154,7 +154,7 @@ export function heroMods(s: State, id: string, team: string[], global: Mods, boo
 }
 export function baseStats(s: State, id: string): { hp: number; atk: number } {
   const o = s.owned[id], sp = SP[id];
-  const k = grow(o.lv) * RARITY[sp.rarity].stat * Math.pow(EVOLVE_MULT, formOf(o.lv)) * (1 + STAR_BONUS * o.star) * (o.shiny ? 1.1 : 1);
+  const k = grow(o.lv) * RARITY[sp.rarity].stat * Math.pow(EVOLVE_MULT, formOf(o.lv)) * (1 + STAR_BONUS * o.star) * (o.shiny ? 1.1 : 1) * (TUNE[id] ?? 1);
   return { hp: 100 * k * ROLE[sp.role].hp, atk: 20 * k * ROLE[sp.role].atk };
 }
 export function heroStats(s: State, id: string, m: Mods): { hp: number; atk: number } {
