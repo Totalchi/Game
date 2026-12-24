@@ -1,4 +1,4 @@
-import { REGIONS } from '../core/data';
+import { NIGHT2, REGIONS } from '../core/data';
 import { TASKS, TIER_KEYS, TRACKS, TROPHIES, bountyHave, claimBounty, claimTier, payOf, tierReady, trophyLv, type Bounty } from '../core/book';
 import { claimGoal, goalAt } from '../core/goals';
 import { fmt } from '../core/num';
@@ -54,5 +54,5 @@ export function trophySheet(app: App, i: number): void {
   app.snd.tap();
   if (!n) return toast(`Something of ${b.name.replace(/^The /, 'the ')} could stand here`);
   app.openModal(app.sheet('memory', h('div', { class: 'glow' }, sprite(frames(b.species, 2, n > 1 ? 'gild' : 'wild')[0])), h('h2', {}, x.name), h('p', { class: 'tale' }, x.text), h('p', { class: 'gain' }, modText(Object.fromEntries(Object.entries(x.mods).map(([k, v]) => [k, v * n])))),
-    h('small', {}, n > 1 ? `You beat ${b.name.replace(/^The /, 'the ')} twice.` : 'It gains a golden edge, and doubles, when you win here again in the second night.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
+    h('small', {}, n > 1 ? `Won from ${b.name.replace(/^The /, 'the ')}, and gilded by ${NIGHT2[i].name.replace(/^The /, 'the ')}.` : 'It gains a golden edge, and doubles, when you win here again in the second night.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
 }

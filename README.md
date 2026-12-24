@@ -12,6 +12,9 @@ A turn-based creature RPG for phone and desktop. You choose who does what, and y
 - **Break:** hits a Wraith fears remove its guard. Without guard it loses its turn and takes 50% more damage.
 - **Vary:** light moves build up strength, heavy moves spend it, and each creature has a trick for the right moment. Some Wraiths have a trait, such as Plated or Nimble, that needs another answer.
 - **Build:** tap a plot in the sanctuary. Neighbours and workers change what a building gives.
+- **Catch:** a paw print on the road marks a stray. Bring it low, then time three rings to bind it.
+- **Meet people:** the campfire in the sanctuary is where they talk, trade and hand out work. Creatures you fight beside remember who they were.
+- **Come back for:** splits in the road, bounties, a second night after stage 60, and a new Long Watch every week.
 - **Keyboard:** `1` to `4` for moves, `Tab` for the target, `E` to end the turn, `1` to `4` or `A S D F` for wards.
 
 On iPhone, choose Share, then Add to Home Screen to play full screen.

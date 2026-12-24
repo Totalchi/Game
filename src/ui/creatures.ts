@@ -226,12 +226,24 @@ const LOOK: Record<string, Look> = {
   } },
 };
 
+// Someone you know, leaning on a stick.
+LOOK.wrenecho = { pal: ['#3f7a6c', '#e9e2d4', '#b98a6a', '#ffe9a0', '#2a1a22'], draw: (p, _f, b, w) => {
+  const y = -b * 0.6;
+  p.limb(-4, -6, -5, 0, 4, 4, D, { t: 1 }); p.limb(4, -6, 5, 0, 4, 4, D, { t: 1 });
+  p.poly([[-12, -2 + y], [-9, -22 + y], [-4, -27 + y], [5, -27 + y], [9, -22 + y], [12, -2 + y]], A); p.poly([[-3, -3 + y], [-1, -22 + y], [2, -22 + y], [3, -3 + y]], A, { d: -1 });
+  p.ell(0, -32 + y, 9.5, 9.5, A); p.ell(2, -31 + y, 7, 7.4, C, { t: 2 }); p.poly([[-5, -33 + y], [-3, -39 + y], [4, -40 + y], [8, -36 + y], [2, -36 + y]], B);
+  p.poly([[-3, -28 + y], [-1, -19 + y], [4, -16 + y + w * 0.4], [8, -20 + y], [8, -28 + y], [5, -26 + y], [1, -25 + y]], B);
+  p.eye(1, -32 + y, E, D, 2); p.eye(6, -32 + y, E, D, 2);
+  p.limb(-9, -20 + y, -13, -11 + y, 3.6, 3.2, A); p.limb(9, -20 + y, 16, -17 + y, 3.6, 3.2, A); p.ell(17, -17 + y, 2.4, 2.4, C, { t: 2 });
+  p.limb(17, 0, 18 + w * 0.3, -33 + y, 1.8, 1.8, D, { t: 3 }); p.ell(18 + w * 0.3, -35 + y, 3.4, 3.4, E, { soft: true, t: 4 });
+} };
+
 const FRAMES = 4;
 const cache = new Map<string, HTMLCanvasElement[]>();
 
 /** The second evolution path burns in another colour. */
 const ACCENT: Record<El, [string, string]> = { ember: ['#4fc4ff', '#d9f6ff'], tide: ['#ff9ad0', '#ffe3f2'], bloom: ['#ffb03d', '#fff0b8'], storm: ['#b88cff', '#f0e2ff'], hollow: ['#7dffe0', '#e6fff8'] };
-export type Skin = 'own' | 'gild' | 'alt' | 'wild';
+export type Skin = 'own' | 'gild' | 'alt' | 'wild' | 'night';
 /** Wild Wraiths are drained of colour and lit from inside; Gilded ones have turned to gold. */
 function palette(cols: string[], skin: Skin, el: El): Ramp[] {
   if (skin === 'alt') return cols.map((c, i) => ramp(i === 2 || i === 3 ? ACCENT[el][i - 2] : c));
@@ -239,10 +251,10 @@ function palette(cols: string[], skin: Skin, el: El): Ramp[] {
     const r = ramp(c);
     if (skin === 'own') return r;
     const lum = (q: number[]): number => q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15;
-    const k = skin === 'gild' ? 0.72 : i === 2 || i === 3 ? 0.1 : 0.42;
+    const k = skin === 'gild' ? 0.72 : skin === 'night' ? (i === 2 || i === 3 ? 0.55 : 0.66) : i === 2 || i === 3 ? 0.1 : 0.42;
     return r.map((q) => {
       const l = lum(q) / 255;
-      const to = skin === 'gild' ? [80 + 190 * l, 40 + 190 * l, 30 + 90 * l * l] : [40 + 150 * l, 34 + 130 * l, 66 + 160 * l];
+      const to = skin === 'gild' ? [80 + 190 * l, 40 + 190 * l, 30 + 90 * l * l] : skin === 'night' ? (i === 2 || i === 3 ? [150 + 105 * l, 215 + 40 * l, 255] : [18 + 110 * l, 34 + 150 * l, 82 + 185 * l]) : [40 + 150 * l, 34 + 130 * l, 66 + 160 * l];
       return [q[0] + (to[0] - q[0]) * k, q[1] + (to[1] - q[1]) * k, q[2] + (to[2] - q[2]) * k].map((v) => Math.max(0, Math.min(255, v))) as [number, number, number];
     });
   });
@@ -262,7 +274,7 @@ export function frames(id: string, form: number, skin: Skin = 'own', size = 1): 
       const p = new Pix(w, h, pal);
       p.view(w / 2, h - FOOT, [0.8, 1, 1.1][form] * size);
       look.draw(p, form, Math.sin(a) * 0.9, Math.cos(a) * 1.1);
-      f.push(p.bake(skin === 'wild' ? [22, 10, 40] : [24, 12, 32]));
+      f.push(p.bake(skin === 'wild' || skin === 'night' ? [22, 10, 40] : [24, 12, 32]));
     }
     cache.set(key, f);
   }

@@ -1,4 +1,4 @@
-import { CHARM, EL_NAME, REGIONS, RARITY, SP, WARDS, regionOf } from '../core/data';
+import { CHARM, EL_NAME, REGIONS, RARITY, SP, WARDS, nightOf, regionOf } from '../core/data';
 import * as R from '../core/roadside';
 import { BLESSINGS, BLESS_FIGHTS, WAYS, type WayId } from '../core/ways';
 import { STOCK_EVERY } from '../core/roadside';
@@ -19,7 +19,7 @@ export function wayPic(way: WayId, region: number, sp: string): HTMLCanvasElemen
   if (c) return c;
   c = document.createElement('canvas');
   c.width = W; c.height = H;
-  const g = c.getContext('2d')!, l = land(REGIONS[region].id), r = seeded(region * 7 + way.length), ink = '#24132b';
+  const g = c.getContext('2d')!, l = land(REGIONS[region % 6].id + (region > 5 ? '2' : '')), r = seeded(region * 7 + way.length), ink = '#24132b';
   g.imageSmoothingEnabled = false;
   g.drawImage(l.sky, 0, 0, l.sky.width, l.sky.height, -20, -52, 230, l.sky.height);
   l.layers.forEach((x, k) => g.drawImage(x, -70 - k * 26, -56));
@@ -32,13 +32,13 @@ export function wayPic(way: WayId, region: number, sp: string): HTMLCanvasElemen
   if (way === 'wraith') { glow(50, 46, 34, 'rgba(255,240,190,.55)'); shade(52, 55, 18); beast(sp, 0, 'own', 52, 55, 0.62, 0.22); for (let k = 0; k < 9; k++) { g.fillStyle = k % 2 ? '#4b7a44' : '#35593a'; g.fillRect(8 + k * 11 + Math.floor(r() * 5), 52 + Math.floor(r() * 5), 2, 6); } }
   if (way === 'trader') { shade(38, 56, 24); box(18, 32, 40, 17, '#8a5230', '#b5743f'); g.fillStyle = ink; g.beginPath(); g.moveTo(14, 32); g.lineTo(20, 14); g.lineTo(56, 14); g.lineTo(62, 32); g.fill(); for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#f0e2c4' : '#a5477f'; g.beginPath(); g.moveTo(16 + k * 7.4, 31); g.lineTo(21 + k * 5.7, 15); g.lineTo(26.7 + k * 5.7, 15); g.lineTo(23.4 + k * 7.4, 31); g.fill(); } for (const x of [27, 50]) { g.fillStyle = ink; g.beginPath(); g.arc(x, 51, 7, 0, 6.3); g.fill(); g.fillStyle = '#c58a4c'; g.beginPath(); g.arc(x, 51, 5, 0, 6.3); g.fill(); g.fillStyle = '#5b351f'; g.beginPath(); g.arc(x, 51, 3, 0, 6.3); g.fill(); } g.fillStyle = '#ffd34f'; for (const x of [18, 32, 46, 59]) g.fillRect(x, 33, 3, 4); who('quill', 78, 56); }
   if (way === 'ruin') { shade(52, 56, 26); for (const x of [30, 68]) { box(x, 16, 8, 40, '#8e879c', '#b9b3c6'); g.fillStyle = '#655e75'; for (let k = 0; k < 4; k++) g.fillRect(x + 1 + Math.floor(r() * 4), 22 + k * 8, 3, 1); } box(26, 11, 54, 7, '#8e879c', '#c4bfd0'); box(39, 21, 28, 35, '#3c2a5a', '#5a4186'); glow(53, 38, 22, 'rgba(180,140,255,.55)'); g.fillStyle = '#e8d5ff'; g.beginPath(); g.arc(53, 37, 5, 0, 6.3); g.fill(); g.fillStyle = '#6a4aa8'; g.beginPath(); g.arc(53, 37, 3, 0, 6.3); g.fill(); g.fillStyle = '#4d8a4a'; g.fillRect(27, 12, 9, 3); g.fillRect(29, 15, 2, 8); g.fillRect(72, 13, 6, 2); }
-  if (way === 'short') { g.fillStyle = 'rgba(40,6,24,.45)'; g.fillRect(0, 0, W, H); const p = REGIONS[region].pool; for (const [k, x, z] of [[p.length - 1, 74, 0.62], [p.length - 2, 30, 0.6], [p.length - 1, 52, 0.86]] as const) { shade(x, 56, 15); beast(p[k], 1, 'wild', x, 56, z); } glow(52, 34, 46, 'rgba(255,60,60,.22)'); }
+  if (way === 'short') { g.fillStyle = 'rgba(40,6,24,.45)'; g.fillRect(0, 0, W, H); const p = REGIONS[region % 6].pool; for (const [k, x, z] of [[p.length - 1, 74, 0.62], [p.length - 2, 30, 0.6], [p.length - 1, 52, 0.86]] as const) { shade(x, 56, 15); beast(p[k], 1, 'wild', x, 56, z); } glow(52, 34, 46, 'rgba(255,60,60,.22)'); }
   if (way === 'shrine') { shade(52, 56, 20); box(36, 49, 32, 7, '#7d7790', '#a7a1b8'); box(42, 20, 20, 29, '#8e879c', '#c4bfd0'); g.fillStyle = ink; g.beginPath(); g.moveTo(39, 20); g.lineTo(52, 8); g.lineTo(65, 20); g.fill(); g.fillStyle = '#a7a1b8'; g.beginPath(); g.moveTo(42, 19); g.lineTo(52, 10); g.lineTo(62, 19); g.fill(); g.fillStyle = '#ffe58a'; for (let k = 0; k < 8; k++) { const q = [4, 6, 8, 8, 8, 10, 12, 14][k]; g.fillRect(52 - q / 2, 26 + k * 1.5, q, 2); } g.fillRect(50, 40, 4, 3); glow(52, 33, 34, 'rgba(255,225,130,.6)'); for (const x of [37, 65]) { g.fillStyle = '#fff3d0'; g.fillRect(x, 44, 3, 5); g.fillStyle = '#ff9a3c'; g.fillRect(x + 1, 41, 1, 3); } }
   if (way === 'camp') { g.fillStyle = 'rgba(18,8,46,.42)'; g.fillRect(0, 0, W, H); glow(52, 48, 44, 'rgba(255,170,70,.75)'); g.fillStyle = ink; g.fillRect(43, 53, 18, 4); g.fillStyle = '#8a5230'; g.fillRect(44, 54, 16, 2); for (const [col, w, hh] of [['#d8401f', 11, 15], ['#ff8a2a', 8, 11], ['#ffd34f', 5, 7], ['#fff3c4', 2, 3]] as const) { g.fillStyle = col; for (let k = 0; k < hh; k++) { const q = Math.max(1, Math.round(w * (1 - (k / hh) ** 1.6))); g.fillRect(Math.round(52 - q / 2), 53 - k, q, 1); } } who('you', 80, 58, true); g.save(); g.filter = 'brightness(.45)'; who('ilse', 24, 58); g.restore(); }
   pics.set(key, c);
   return c;
 }
-const pic = (app: App, w: WayId): HTMLCanvasElement => wayPic(w, regionOf(Math.max(1, app.s.best)), R.ditchWho(app.s));
+const pic = (app: App, w: WayId): HTMLCanvasElement => wayPic(w, regionOf(Math.max(1, app.s.best)) + (nightOf(Math.max(1, app.s.best)) % 2) * 6, R.ditchWho(app.s));
 
 /** The choice itself: two pictures, one road each. */
 export function forkCard(app: App, redraw: () => void): HTMLElement[] {

@@ -1,4 +1,5 @@
-import { ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, STORY, WHO, kindOf, nightOf, regionOf, type Line } from '../core/data';
+import { endWatch, startWatch, weekOf } from '../core/weekly';
+import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, STORY, WHO, kindOf, nightOf, regionOf, type Line } from '../core/data';
 import { calc, formOf, skinOf, levelOf, xpNeed, type Stats } from '../core/calc';
 import * as A from '../core/actions';
 import * as R from '../core/roadside';
@@ -16,7 +17,7 @@ import { roadPanel } from './road';
 import { claimable, fillBounties } from '../core/book';
 import { ledger } from './ledger';
 import { askEnding, quote } from './fireside';
-import { comfort } from '../core/tale';
+import { LESSON, comfort } from '../core/tale';
 import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, type Panel } from './panels';
 
 const KEY = 'wardbound.v6';
@@ -214,14 +215,14 @@ export class App {
     const fight = A.startStage(this.s, this.st, stage), first = stage === 1 && this.s.best === 0;
     // The very first Wraith stands a little longer, so there is time to learn both halves of a fight.
     if (first) for (const f of fight.foes) { f.guard = f.guardMax = 6; f.hp = f.max *= 1.25; }
-    this.enter(fight, kindOf(stage) === 'boss' ? REGIONS[k].boss.name : `Stage ${stage}`, REGIONS[k].id, k + nightOf(stage), kindOf(stage) === 'boss', (won, f) => {
+    this.enter(fight, kindOf(stage) === 'boss' ? bossOf(stage).name : `Stage ${stage}`, REGIONS[k].id + (nightOf(stage) % 2 ? '2' : ''), k + nightOf(stage), kindOf(stage) === 'boss', (won, f) => {
       if (!won) { A.tally(this.s, f, false); return this.lost(() => this.fightStage(stage)); }
       const w = A.winStage(this.s, this.st, f, stage);
       this.refresh();
       this.snd.fanfare(true);
       const more = stage + 1 <= this.s.best + 1 && !(w.first && STORY[`s${stage}`]), last = stage % PER_REGION === 0;
       this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, more && !(last && w.first) ? () => this.fightStage(stage + 1) : null));
-      if (w.first && last && nightOf(stage) === 0) { this.tell(`b${k}`); if (k === 5) askEnding(this); this.tell(`r${k + 1}`); }
+      if (w.first && last) { const n = stage / PER_REGION; this.tell(`b${n - 1}`); if (stage === 60) askEnding(this); if (w.guest) { const g = w.guest; this.later(() => boundSheet(this, g)); } this.tell(`r${n}`); }
       if (w.first) this.tell(`s${stage}`);
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
       if (w.first && stage === 10) this.tell('siege');
@@ -238,6 +239,26 @@ export class App {
       this.later(() => this.results('Out the other side', { essence: w.essence, timber: 0, stone: 0, keys: 1, insight: 0, xp: 0, charms: [w.charm], levels: 0 }, 0, 0, null));
       this.panels.road.show();
     });
+  }
+  fightWatch(team: string[]): void {
+    if (this.battle.active || this.s.run) return;
+    const n = weekOf(Date.now());
+    this.enter(startWatch(n, team), 'The Long Watch', 'span2', 3, false, (_won, f) => {
+      const w = endWatch(this.s, f);
+      if (w.waves) this.snd.fanfare(w.record); else this.snd.miss();
+      this.later(() => this.openModal(this.sheet('results', h('h2', {}, `${w.waves} wave${w.waves === 1 ? '' : 's'} held`), h('p', {}, w.record && w.waves ? 'Your best watch ever.' : `Best this week: ${this.s.week.best}.`), ...w.prizes.map((p) => h('p', { class: 'keyline' }, icon('gift'), `You got ${p}`)), w.charm ? h('div', { class: 'charm won' }, icon(CHARM[w.charm].icon), h('b', {}, CHARM[w.charm].name), h('small', {}, 'Charm')) : null,
+        h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Done'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); this.fightWatch(team); } }, 'Again')))));
+    });
+  }
+  /** Behind the torn page. */
+  fightEcho(): void {
+    if (this.battle.active || this.s.run) { if (this.s.run) toast('Return from the Descent first'); return; }
+    this.speak(LESSON.before, () => this.enter(A.startEcho(this.s, this.st), 'One last lesson', 'hollow2', 5, true, (won, f) => {
+      if (!won) { A.tally(this.s, f, false); return this.lost(() => this.fightEcho(), '“Again,” says Wren. “You’re dropping your left.”'); }
+      const fresh = A.winEcho(this.s, f);
+      this.snd.fanfare(true);
+      this.speak(LESSON.after, () => { if (fresh) toast('Wren’s walking stick: +15% damage on Perfect strikes, +10% spirit. And 5 rift keys and 10 insight.', 'gold'); });
+    }));
   }
   fightSiege(): void {
     if (!A.siegeReady(this.s)) { this.snd.deny(); toast(`Quiet for now. The next siege comes in ${dur(A.SIEGE_EVERY - this.s.siege)}.`); return; }

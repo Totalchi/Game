@@ -1,6 +1,6 @@
 import {
-  ALT, BIND_NEED, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, kindOf, reactionOf, regionOf, stepOf,
-  type El, type Fx, type Intent, type Mod, type Mods, type Move, type Reaction, type Status, type Trait, type Ward,
+  ALT, BIND_NEED, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, ECHO, bossOf, nightOf, kindOf, reactionOf, regionOf, stepOf,
+  type El, type Fx, type Intent, type Mod, type Mods, type Move, type Reaction, type Status, type Trait, type Ward, type Boss,
 } from './data';
 import { formOf, grow, heroMods, heroStats, skinOf } from './calc';
 import type { State } from './state';
@@ -14,7 +14,7 @@ export interface Unit {
   form: number;
   shiny: boolean;
   /** Palette to draw it with. */
-  skin: 'own' | 'gild' | 'alt' | 'wild';
+  skin: 'own' | 'gild' | 'alt' | 'wild' | 'night';
   moves: readonly Move[];
   el: El;
   lv: number;
@@ -63,10 +63,13 @@ export interface Unit {
 export interface Foe {
   trait?: Trait | null;
   stray?: { shiny: boolean };
+  /** Second night: another trait at half health, and moonlight instead of ash. */
+  next?: Trait | null;
+  night?: boolean;
   sp: string;
   lv: number;
   rank: 0 | 1 | 2;
-  boss?: (typeof REGIONS)[number]['boss'];
+  boss?: Boss;
 }
 export type Ev =
   | { k: 'round'; n: number }
@@ -113,12 +116,22 @@ export function seeded(seed: number): () => number {
 
 // ---------------------------------------------------------------- who stands in the way
 const SLOPE = 2.1;
-export const stageLevel = (stage: number): number => 1 + (stage - 1) * SLOPE;
+/** Levels stop at the last Hearth, so after the first night the road climbs far more gently: strength then comes from stars, skills and charms. */
+const LATE_SLOPE = 0.65;
+export const stageLevel = (stage: number): number => 1 + (Math.min(stage, 60) - 1) * SLOPE + Math.max(0, stage - 60) * LATE_SLOPE;
 const traitPool = (region: number): Trait[] => TRAITS.slice(0, region + 1).flat();
 /** Elites stand last, so a trait about the others would mean nothing. */
 const elite = (q: Trait | null): Trait | null => (q === 'volatile' || q === 'vengeful' ? 'plated' : q);
 /** The Wraiths of a stage are always the same, so a team can be planned for them. */
 export function stageWaves(stage: number): Foe[][] {
+  const waves = dayWaves(stage);
+  if (!nightOf(stage)) return waves;
+  // The old ones are cleverer: elites and now and then an ordinary one change their trait halfway.
+  const r = seeded(stage * 53 + 5), turn: Trait[] = ['plated', 'nimble', 'spiked', 'veiled'];
+  for (const f of waves.flat()) { f.night = true; const q = turn[Math.floor(r() * 4)]; if (!f.boss && f.trait && q !== f.trait && (f.rank || r() < 0.35)) f.next = q; }
+  return waves;
+}
+function dayWaves(stage: number): Foe[][] {
   const r = seeded(stage * 7919 + 13), reg = REGIONS[regionOf(stage)], step = stepOf(stage), kind = kindOf(stage), lv = stageLevel(stage);
   const early = stage <= PER_REGION;
   const pool = reg.pool.slice(0, Math.min(reg.pool.length, early ? 2 + Math.floor(step / 3) : reg.pool.length));
@@ -129,7 +142,7 @@ export function stageWaves(stage: number): Foe[][] {
   const pack = (n: number): Foe[] => { const seen: (Trait | null)[] = []; return Array.from({ length: n }, () => { const sp = pick(); let q = mark(); if (q && seen.includes(q)) q = null; seen.push(q); return { sp, lv, rank: 0 as const, trait: n < 2 && (q === 'volatile' || q === 'vengeful' || q === 'leader') ? null : q }; }); };
   if (stage === 3) return [[{ sp: 'sporeling', lv, rank: 0 }, { sp: 'drippet', lv, rank: 0 }], [{ sp: 'ashling', lv, rank: 0, trait: 'plated' }]];
   if (stage === 4) return [[{ sp: 'ashling', lv, rank: 0, trait: 'volatile' }, { sp: 'sporeling', lv, rank: 0 }, { sp: 'drippet', lv, rank: 0 }]];
-  if (kind === 'boss') return [[{ sp: reg.boss.species, lv: lv + 1, rank: 2, boss: reg.boss }]];
+  if (kind === 'boss') return [[{ sp: bossOf(stage).species, lv: lv + 1, rank: 2, boss: bossOf(stage) }]];
   if (kind === 'elite') return [pack(stage < 6 ? 1 : 2), [{ sp: reg.pool[reg.pool.length - 1 - (step === 8 ? 1 : 0)], lv, rank: 1, trait: elite(mark(true)) }, ...pack(stage < 10 ? 0 : 1)]];
   if (stage === 1) return [[{ sp: 'sporeling', lv: 1, rank: 0 }]];
   if (stage === 2) return [[{ sp: 'ashling', lv: 1, rank: 0 }, { sp: 'sporeling', lv: 1, rank: 0 }]];
@@ -141,6 +154,7 @@ export function shortcutWaves(stage: number, seed: number): Foe[][] {
   const foe = (rank: 0 | 1): Foe => ({ sp: pool[Math.floor(r() * pool.length)], lv, rank, trait: rank ? elite(traits[Math.floor(r() * traits.length)]) : null });
   return [[foe(1), foe(0)], [foe(1), foe(1)]];
 }
+export const echoWaves = (lv: number): Foe[][] => [[{ sp: ECHO.species, lv, rank: 2, boss: ECHO, night: true }]];
 export function siegeWaves(level: number, n: number): Foe[][] {
   const r = seeded(n * 104729 + 7), all = REGIONS.flatMap((x) => x.pool), pool = traitPool(1 + n);
   const pack = (k: number, rank: 0 | 1 = 0): Foe[] => Array.from({ length: k }, () => ({ sp: all[Math.floor(r() * all.length)], lv: level, rank, trait: r() < 0.45 ? pool[Math.floor(r() * pool.length)] : null }));
@@ -186,7 +200,7 @@ function foeUnit(f: Foe, r: () => number): Unit {
   const hp = (f.rank === 2 ? 1150 : f.rank === 1 ? 520 : 135) * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1);
   return {
     ...blank(), hero: false, sp: f.sp, name: f.boss?.name ?? sp.name, form: f.rank === 2 ? 2 : f.rank === 1 ? 1 : f.lv > 30 ? 1 : 0, el, lv: f.lv, hp, max: hp,
-    atk: (f.rank === 2 ? 40 : f.rank === 1 ? 36 : 27) * k, guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), trick: f.boss?.trick ?? 'none', calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? null,
+    atk: (f.rank === 2 ? 40 : f.rank === 1 ? 36 : 27) * k, guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), trick: f.boss?.trick ?? 'none', calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : {}),
     ...(f.stray ? { stray: true, tries: 2, shiny: f.stray.shiny, skin: f.stray.shiny ? 'gild' as const : 'own' as const } : {}),
   };
 }
@@ -648,7 +662,7 @@ export class Fight {
     } else if (it === 'wall') {
       for (const x of this.up) { x.shield = Math.max(x.shield, x.max * (x.rank ? 0.08 : 0.2)); this.ev.push({ k: 'shield', u: x.uid }); }
     } else if (it === 'summon') {
-      const n = foeUnit({ sp: f.calls ?? f.sp, lv: f.lv, rank: 0 }, this.r);
+      const n = foeUnit({ sp: f.calls ?? f.sp, lv: f.lv, rank: 0, night: f.skin === 'night' }, this.r);
       this.foes = [...this.up, n];
       this.ev.push({ k: 'summon', u: n.uid });
     }

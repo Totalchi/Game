@@ -5,7 +5,7 @@ import {
 import type { Plot, State } from './state';
 import { TRACKS, TROPHIES, trophyLv } from './book';
 import { BLESSINGS } from './ways';
-import { BOND_BONUS, BREWS, ENDING } from './tale';
+import { STICK, BOND_BONUS, BREWS, ENDING } from './tale';
 
 /** Every level, for you and for the Wraiths, multiplies health and attack by this. */
 export const GROWTH = 1.075;
@@ -87,6 +87,7 @@ export function calc(s: State): Stats {
   if (bless) add(mods, bless.mods);
   for (const x of TRACKS) if (s.book[x.id]) add(mods, x.mods, s.book[x.id]);
   TROPHIES.forEach((x, i) => { const n = trophyLv(s, i); if (n) add(mods, x.mods, n); });
+  if (s.echo) add(mods, STICK);
   const extra = mods.worker ?? 0;
   const rate = { essence: 0, timber: 0, stone: 0 };
   let store = 0, tower = 0;

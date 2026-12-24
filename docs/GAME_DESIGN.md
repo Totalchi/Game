@@ -95,6 +95,25 @@ After first wins at steps 2, 4, 6 and 9 of a region (from stage 6), and later on
 | An old shrine | One of three blessings with a drawback, for 12 fights |
 | A stranger’s fire | Eight meetings with two answers each |
 
+## The second night
+
+- Stages 61 to 120 pass through the same six places under a cold moon. The landscape, the Wraiths and the story are new. These are the oldest ones, who could not be heard before the Knell beat again.
+- Six new bosses (`NIGHT2`) each ask for something else: the Duellist feints, the Drowned Choir calls and heals, Grandmother Bramble punishes sloppy strikes, the Unsent Thunder gathers power every other round, the Ferryman changes his weakness and the First Bell does a bit of everything.
+- Elites, and about a third of the ordinary Wraiths with a trait, change that trait at half health.
+- Hearth 10 is the last one, so levels stop. The road climbs gently after stage 60 (`LATE_SLOPE`); strength then comes from stars, skills, charms and the book.
+- Clearing stage 120 brings a Knellkeeper home, the rarest kind there is. After that the nights alternate without an end.
+
+### The torn page
+
+Whoever hears all of Wren's journal and twelve memories finds a page that was torn out. It leads to one last fight, always a little above your own best stage. It pays once: a walking stick that makes Perfect strikes stronger for good.
+
+### The Long Watch
+
+- From stage 15. Every week (Monday, UTC) there is one rule and six borrowed creatures, the same for everybody. You pick three and hold out for up to 25 waves.
+- Your own collection does not matter, so a new player and an old one play the same puzzle.
+- Prizes at 5, 9 and 13 waves, once a week. Weeks differ in rule, never in prizes, so missing one costs nothing special.
+- Scores stay on the device. An online ranking needs a server and protection against cheating.
+
 ## Sanctuary
 
 Twenty plots that open with the Hearth. The Hearth also sets the highest level for creatures and buildings.
@@ -131,8 +150,12 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/actions.ts` | Everything a player can do, time passing |
 | `src/core/state.ts` | Save format, checks, migration |
 | `src/core/goals.ts` | The goal bar |
+| `src/core/tale.ts`, `book.ts` | People, talks, memories, the hidden lesson; tracks, bounties, trophies |
+| `src/core/ways.ts`, `roadside.ts` | Splits in the road |
+| `src/core/weekly.ts` | The Long Watch |
 | `src/ui/battle.ts`, `scene.ts`, `timing.ts` | Battle flow, drawing, rings |
 | `src/ui/yard.ts`, `home.ts` | Sanctuary drawing and actions |
+| `src/ui/fireside.ts`, `portraits.ts`, `wayside.ts`, `ledger.ts`, `watch.ts` | Campfire, splits, goals, weekly challenge |
 | `src/ui/road.ts`, `panels.ts`, `app.ts` | Map, other tabs, frame |
 | `tests/sim.ts` | Simulated players used to balance the game |
 

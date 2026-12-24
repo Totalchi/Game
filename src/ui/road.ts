@@ -1,4 +1,6 @@
-import { PER_REGION, RARITY, REGIONS, SP, TRAIT, type Trait, kindOf, nightOf, regionOf, stepOf } from '../core/data';
+import { PRIZES, WATCH_AT, sync } from '../core/weekly';
+import { watchSheet } from './watch';
+import { bossOf, PER_REGION, RARITY, REGIONS, SP, TRAIT, type Trait, kindOf, nightOf, regionOf, stepOf } from '../core/data';
 import * as A from '../core/actions';
 import { rehearse, seeded, stageWaves } from '../core/fight';
 import { clamp, dur, fmt } from '../core/num';
@@ -19,8 +21,9 @@ export function roadPanel(app: App): Panel {
   const name = h('b', {}), sub = h('small', {}), back = h('button', { class: 'step', 'aria-label': 'Previous region', onclick: () => turn(-1) }, icon('chevron-right', 'flip')), next = h('button', { class: 'step', 'aria-label': 'Next region', onclick: () => turn(1) }, icon('chevron-right'));
   const chestText = h('b', {}), chestSub = h('small', {}), chest = h('button', { class: 'chest', onclick: () => app.claimPatrol() }, icon('gift'), h('span', {}, chestText, chestSub));
   const siegeText = h('small', {}), siege = h('button', { class: 'chest siege', onclick: () => app.fightSiege() }, icon('castle'), h('span', {}, h('b', {}, 'Siege'), siegeText));
+  const watchText = h('small', {}), watch = h('button', { class: 'chest watch', onclick: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }, icon('moon'), h('span', {}, h('b', {}, 'The Long Watch'), watchText));
   const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' });
-  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, h('div', { class: 'two extras' }, chest, siege));
+  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, h('div', { class: 'two extras' }, chest, siege), watch);
   let page = 0, sel = 1, sig = '';
   const lead = (): number => app.s.best + 1;
   const signature = (): string => JSON.stringify([app.s.best, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
@@ -41,7 +44,7 @@ export function roadPanel(app: App): Panel {
   function draw(): void {
     const s = app.s, first = page * PER_REGION + 1, reg = REGIONS[regionOf(first)], night = nightOf(first);
     sig = signature();
-    paint(reg.id);
+    paint(reg.id + (night % 2 ? '2' : ''));
     setText(name, reg.name);
     const got = Array.from({ length: PER_REGION }, (_, i) => A.countStars(s.stars[first - 1 + i])).reduce((a, x) => a + x, 0);
     setText(sub, `${night ? `Night ${night + 1}, ` : ''}${got} of ${PER_REGION * 3} stars`);
@@ -60,7 +63,7 @@ export function roadPanel(app: App): Panel {
     nodes.replaceChildren(svg, ...SPOT.map(([x, y], i) => {
       const st = first + i, kind = kindOf(st), open = st <= lead(), c = A.countStars(s.stars[st - 1]);
       return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''}`, style: `left:${x}%;top:${y}%`, 'aria-label': `Stage ${st}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } sel = st; app.snd.tap(); draw(); } },
-        kind === 'boss' ? sprite(frames(reg.boss.species, 2, 'wild')[0]) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null, A.strayAt(s, st) ? h('i', { class: 'paw' }, icon('paw-print')) : null);
+        kind === 'boss' ? sprite(frames(bossOf(st).species, 2, night ? 'night' : 'wild')[0]) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null, A.strayAt(s, st) ? h('i', { class: 'paw' }, icon('paw-print')) : null);
     }));
     toggle(strays, 'none', !s.strays.length);
     strays.replaceChildren(...s.strays.map((x) => h('button', { class: x.st === sel ? 'on' : '', style: `--c:${RARITY[SP[x.sp].rarity].color}`, onclick: () => { page = Math.floor((x.st - 1) / PER_REGION); sel = x.st; app.snd.tap(); draw(); } }, sprite(frames(x.sp, 0, x.shiny ? 'gild' : 'own')[0]), h('span', {}, h('b', {}, `${x.shiny ? 'Gilded ' : ''}${SP[x.sp].name}`), h('small', {}, `Stray at stage ${x.st}`)))));
@@ -72,10 +75,10 @@ export function roadPanel(app: App): Panel {
     update();
   }
   function stage(): void {
-    const s = app.s, kind = kindOf(sel), reg = REGIONS[regionOf(sel)], waves = stageWaves(sel), have = s.stars[sel - 1] ?? 0, isNew = sel > s.best;
+    const s = app.s, kind = kindOf(sel), waves = stageWaves(sel), have = s.stars[sel - 1] ?? 0, isNew = sel > s.best;
     const foes = [...new Map(waves.flat().map((f) => [`${f.sp}${f.rank}`, f])).values()];
     const el2 = [...new Set(waves.flat().map((f) => SP[f.sp].el))];
-    const kinds = [...new Set(waves.flat().flatMap((f): (Trait | null | undefined)[] => f.boss?.traits ?? [f.trait]))].filter((q): q is Trait => !!q);
+    const kinds = [...new Set(waves.flat().flatMap((f): (Trait | null | undefined)[] => f.boss?.traits ?? [f.trait, f.next]))].filter((q): q is Trait => !!q);
     // Fight it a few times behind the scenes with ordinary timing, so the estimate is honest.
     let wins = 0;
     for (let k = 0; k < 7; k++) { const r = seeded(sel * 31 + k); if (rehearse(A.startStage(s, app.st, sel, r), r)) wins++; }
@@ -87,8 +90,8 @@ export function roadPanel(app: App): Panel {
       if (keys) firstWin.push(`${keys} rift key${keys > 1 ? 's' : ''}`);
       if (kind !== 'fight') firstWin.push('a charm');
     }
-    card.replaceChildren(...[h('div', { class: 'schead' }, h('div', {}, h('h2', {}, kind === 'boss' ? reg.boss.name : `Stage ${sel}${kind === 'elite' ? ', elite' : ''}`), h('small', {}, `${waves.length > 1 ? `${waves.length} waves` : '1 wave'}${firstWin.length ? `. First win: ${firstWin.join(' and ')}` : ''}`)), h('span', { class: `odds ${cls}` }, odds)),
-      h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(frames(f.sp, f.rank, 'wild')[0]), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? reg.boss.tip : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
+    card.replaceChildren(...[h('div', { class: 'schead' }, h('div', {}, h('h2', {}, kind === 'boss' ? bossOf(sel).name : `Stage ${sel}${kind === 'elite' ? ', elite' : ''}`), h('small', {}, `${waves.length > 1 ? `${waves.length} waves` : '1 wave'}${firstWin.length ? `. First win: ${firstWin.join(' and ')}` : ''}`)), h('span', { class: `odds ${cls}` }, odds)),
+      h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(frames(f.sp, f.rank, f.night ? 'night' : 'wild')[0]), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? bossOf(sel).tip : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
       kinds.length ? h('div', { class: 'traits' }, ...kinds.map((q) => h('div', {}, icon(TRAIT[q].icon), h('b', { style: `color:${TRAIT[q].color}` }, TRAIT[q].name), h('span', {}, TRAIT[q].text)))) : null,
       h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(sel)} rounds`)),
       h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), isNew ? 'Fight' : 'Fight again')].flatMap((x) => (x ? [x] : [])));
@@ -106,6 +109,9 @@ export function roadPanel(app: App): Panel {
     setText(chestText, s.best ? `Patrol chest` : 'Patrol chest');
     setText(chestSub, !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence`);
     toggle(chest, 'can', s.patrol >= 600);
+    toggle(watch, 'none', s.best < WATCH_AT);
+    sync(s, Date.now());
+    setText(watchText, s.week.got >= 3 ? `Best this week: ${s.week.best} waves` : s.week.best ? `This week ${s.week.best} waves, next prize at ${PRIZES[s.week.got].at}` : 'A new weekly challenge with borrowed creatures');
     toggle(siege, 'none', !A.siegeOpen(s));
     toggle(siege, 'can', A.siegeReady(s));
     setText(siegeText, A.siegeReady(s) ? 'At the gate!' : `In ${dur(A.SIEGE_EVERY - s.siege)}`);

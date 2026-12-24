@@ -17,7 +17,7 @@ export interface Person {
 const told = (s: State, k: string): boolean => s.seen.includes(k);
 export const PEOPLE: readonly Person[] = [
   { id: 'wren', job: 'Your teacher', here: (s) => s.best >= 1 && s.best < 30, idle: ['Sit. The road will still be there in a minute.', 'I used to run up that hill. Now I look at it and we understand each other.', 'Listen first. Then hit it.'] },
-  { id: 'journal', job: 'Left on the bench', here: (s) => s.best >= 30, idle: ['The pages smell of smoke and peppermint.', '“If you are reading this for the third time, go outside.”', 'A pressed leaf falls out. Nothing is written about it.'] },
+  { id: 'journal', job: 'Left on the bench', here: (s) => s.best >= 30, idle: ['The pages smell of smoke and peppermint.', '“If you are reading this for the third time, go outside.”', 'A pressed leaf falls out. Nothing is written about it.', 'You can see exactly where a page is missing. It would open for someone who listens to old stories.'] },
   { id: 'rook', job: 'Smith', here: (s) => s.best >= 6, idle: ['If it’s bent, bring it. If it’s broken, bring it faster.', 'I don’t name my hammers. That one’s called Judith.', 'Good steel sings. Bad steel also sings, but you won’t like the song.'] },
   { id: 'pim', job: 'Looks after creatures', here: (s) => s.stats.bound >= 1 || s.best >= 12, idle: ['Do Wraiths get hiccups?', 'I’m not small. Everything here is just really tall.', 'I drew you! That’s your arm. That’s also your arm.'] },
   { id: 'bram', job: 'Captain of the gate', here: (s) => s.best >= BRAM_AT, idle: ['Gate’s shut. Gate’s open. That’s the whole job, and I love it.', 'I’ve a list. I’ve always a list.', 'You’re late. Or I’m early. Either way, one of us is standing in the rain.'] },
@@ -27,6 +27,14 @@ export const PEOPLE: readonly Person[] = [
   { id: 'mourne', job: 'Learning to sleep', here: (s) => s.ending === 1, idle: ['Quiet is different when somebody else is in it.', 'Your fire is crooked. Leave it.', 'I slept for an hour. It was enormous.'] },
   { id: 'lantern', job: 'Mourne left it here', here: (s) => s.ending === 2, idle: ['It burns low and steady.', 'Someone has wiped the glass. Nobody admits to it.', 'If you stand close, it almost hums.'] },
 ];
+/** The torn page turns up for someone who listened to everyone. */
+export const pageOpen = (s: State): boolean => s.best >= 60 && Object.values(s.owned).reduce((a, o) => a + o.mem, 0) >= 12 && ['cj1', 'cj2', 'cj3', 'cj4', 'cj5'].every((k) => told(s, k));
+/** What you carry after the last lesson. */
+export const STICK: Mods = { perfect: 0.15, spirit: 0.1 };
+export const LESSON: { before: Line[]; after: Line[] } = {
+  before: [l('you', 'Wren?'), l('wren', 'Took you long enough. I tore that page out so nobody would find me here. Then I left the book where you’d find it. I’m not a complicated man.'), l('wren', 'Right. One last lesson. Don’t hold back, I’ll know.')],
+  after: [l('wren', 'There. …That was better than I ever did it.'), l('you', 'So what’s the lesson?'), l('wren', 'There isn’t one. I just wanted to see you again.'), l('wren', 'Take the stick. You’ll want something to lean on, one day, when somebody young asks you a lot of questions.')],
+};
 export const peopleHere = (s: State): Person[] => PEOPLE.filter((p) => p.here(s));
 
 export interface Talk {
@@ -56,6 +64,8 @@ export const TALKS: readonly Talk[] = [
   t('j3', 'journal', (s) => s.best >= 41, [l('journal', '“What do you call a Wraith with no arms? Whatever you like, it can’t stop you.”'), l('you', 'These are the jokes.'), l('journal', '“I know. But you’re reading them, so I’ve still got it.”')], { insight: 1 }),
   t('j4', 'journal', (s) => s.best >= 47, [l('journal', '“There is a new one. Can’t hold a stick straight. Asks questions of the trees.”'), l('journal', '“I have decided to teach them. I have decided not to say how little time there is.”'), l('you', 'I knew, Wren.')]),
   t('j5', 'journal', (s) => s.best >= 55, [l('journal', '“If it ever stops, wait. I never had the nerve to try it. But I have wondered every night.”'), l('journal', 'The next page has been torn out very neatly.')], { keys: 1 }),
+  t('j6', 'journal', pageOpen, [l('journal', 'Something is stuck in the binding that was not there before. A torn page, folded very small.'), l('journal', '“If you’re reading this you’ve listened to a lot of old stories. Good. Come and find me where the road stops. Bring everyone.”')]),
+  t('j7', 'journal', (s) => s.echo, [l('journal', 'On the inside of the cover, in fresh ink: “Good.”')]),
   // Rook
   t('r1', 'rook', (s) => s.best >= 6, [l('rook', 'You the Warden? I’m Rook. Your gate squeaks, so I fixed it, so now I live here.'), l('you', 'Is that how it works?'), l('rook', 'Always has. Bring me spare charms and I’ll recast them. Three old ones make one better one.')]),
   t('r2', 'rook', (s) => levelOf(s, 'forge') > 0, [l('rook', 'A forge. A real one. Give me a moment, I’ve got something in my eye.'), l('you', 'Smoke?'), l('rook', 'Obviously smoke.')], { insight: 1 }),

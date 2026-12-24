@@ -109,7 +109,9 @@ export const SPECIES: readonly Species[] = [
   s('voidmoth', 'Voidmoth', 'hollow', 'mythic', 'Striker', 'hexer', 'Drawn to Ends', { broken: 0.6 }, true, [m('Wing Dust', 1, 1.1, 'foe'), m('Drawn Light', 2, 2, 'foe', [['expose', 1]]), m('Last Lamp', 0, 1.6, 'foe', [], 3), m('Eclipse', 1, 1, 'foe', [['strip', 2], ['expose', 1]])], 'Drawn to the light at the end of things.'),
   s('knellkeeper', 'Knellkeeper', 'hollow', 'mythic', 'Mender', 'warder', 'Heartbeat', { startSpirit: 40 }, true, [m('Toll', 1, 1.1, 'foe'), m('Second Breath', 2, 0, 'team', [['heal', 0.18], ['focus', 1]]), m('The Knell', 0, 2, 'foes', [['focus', 2], ['break', 2]]), m('Encore', 1, 0, 'ally', [['again', 1]])], 'It rings, and the world remembers to breathe.'),
 ];
-export const SP: Record<string, Species> = Object.fromEntries(SPECIES.map((x) => [x.id, x]));
+/** Someone who can be met but never owned, so not in the collection. */
+export const ECHO_SP: Species = s('wrenecho', 'Wren', 'storm', 'mythic', 'Caster', 'striker', 'Old Habits', {}, false, [m('Tap', 1, 1, 'foe'), m('Lesson', 2, 1.8, 'foe'), m('Lecture', 0, 3, 'foes'), m('Joke', 1, 0.5, 'foe')], 'Still early for dinner.');
+export const SP: Record<string, Species> = Object.fromEntries([...SPECIES, ECHO_SP].map((x) => [x.id, x]));
 /** A second move for every slot, learned at the levels in LEARN. The player picks one of the two. */
 export const LEARN = [10, 20, 50, 30] as const;
 export const ALT: Record<string, [Move, Move, Move, Move]> = {
@@ -227,6 +229,19 @@ export const REGIONS: readonly Region[] = [
   { id: 'pyre', name: 'The Pale Pyre', pool: ['cindreaver', 'mossgrave', 'kilnback', 'pyrelich'], boss: { species: 'pyrelich', name: 'The Ash Bishop', pattern: ['scorch', 'sweep', 'hex', 'charge', 'nova'], trick: 'rage', calls: 'cindreaver', tip: 'He grows stronger every round. Do not let it drag on.', traits: ['plated', 'nimble'] } },
   { id: 'hollow', name: 'The Hollow', pool: ['brinewraith', 'cindreaver', 'volthorn', 'thornhide', 'voidmoth'], boss: { species: 'voidmoth', name: 'Mourne, the Hollowed', pattern: ['flurry', 'hex', 'sweep', 'summon', 'charge', 'nova'], trick: 'feint', calls: 'brinewraith', tip: 'She uses every element and every trick you have seen.', traits: ['veiled', 'plated'] } },
 ];
+export type Boss = Region['boss'];
+/** The second night. These are the oldest ones: nobody heard them until the Knell beat again. */
+export const NIGHT2: readonly Boss[] = [
+  { species: 'cindreaver', name: 'The Duellist', pattern: ['heavy', 'flurry', 'heavy', 'charge', 'nova'], trick: 'feint', calls: 'kilnback', tip: 'Feints before every real blow. Trust the sign above the head, not the ring.', traits: ['nimble', 'vengeful'] },
+  { species: 'mournmaw', name: 'The Drowned Choir', pattern: ['summon', 'sweep', 'mend', 'sweep', 'charge', 'nova'], trick: 'none', calls: 'brinewraith', tip: 'It calls singers and heals them. Break it before the Nova, and hit them all at once.', traits: ['leader', 'veiled'] },
+  { species: 'thornhide', name: 'Grandmother Bramble', pattern: ['wall', 'heavy', 'hex', 'wall', 'sweep'], trick: 'none', calls: 'sporeling', tip: 'Her thorns hurt you unless a strike is Perfect. Burns do not mind thorns.', traits: ['spiked', 'plated'] },
+  { species: 'volthorn', name: 'The Unsent Thunder', pattern: ['charge', 'nova', 'flurry', 'charge', 'nova'], trick: 'rage', calls: 'galewisp', tip: 'It gathers power every other round and grows angrier. Save focus to break its guard.', traits: ['plated', 'nimble'] },
+  { species: 'brinewraith', name: 'The Ferryman', pattern: ['hex', 'scorch', 'heavy', 'summon', 'sweep'], trick: 'shift', calls: 'mournmaw', tip: 'His weakness changes every round, and he weakens and burns. Bring someone who cleanses.', traits: ['veiled', 'spiked'] },
+  { species: 'knellkeeper', name: 'The First Bell', pattern: ['sweep', 'wall', 'flurry', 'summon', 'charge', 'nova'], trick: 'shift', calls: 'voidmoth', tip: 'It rings in every element. Watch what it fears, every single round.', traits: ['plated', 'veiled'] },
+];
+/** Behind the torn page. */
+export const ECHO: Boss = { species: 'wrenecho', name: 'Wren', pattern: ['flurry', 'heavy', 'sweep', 'flurry', 'charge', 'nova'], trick: 'feint', calls: 'ashling', tip: 'Everything you know, you know from here.', traits: ['nimble', 'veiled'] };
+export const bossOf = (stage: number): Boss => (nightOf(stage) % 2 ? NIGHT2 : REGIONS.map((x) => x.boss))[regionOf(stage)];
 export const regionOf = (stage: number): number => Math.floor((stage - 1) / PER_REGION) % REGIONS.length;
 export const nightOf = (stage: number): number => Math.floor((stage - 1) / (PER_REGION * REGIONS.length));
 export const stepOf = (stage: number): number => ((stage - 1) % PER_REGION) + 1;
@@ -433,6 +448,32 @@ export const STORY: Record<string, Line[]> = {
   b4: [l('hale', 'I am coming with you to the Hollow. I would like to be wrong about her in person.')],
   r5: [l('mourne', 'Here is where it broke. Put your hand on the ground. Do you feel how tired it is?'), l('you', 'I do. I feel it getting up again every time.')],
   b5: [l('mourne', 'It… still beats. After all that.'), l('mourne', 'It is in your hands now. You can hold it, as Wren did, until your hands give out.'), l('mourne', 'Or you can let it rest, once, and see if it starts again by itself. I was always too afraid to find out.'), l('hale', 'I cannot tell you which. Nobody can.')],
+  // The second night.
+  r6: [l('hale', 'The Knell beats. And still the road went dark at dusk. I do not understand it.'), l('pim', 'They’re not angry this time. Listen. It’s more like knocking.'), l('you', 'Who is it?'), l('hale', 'The oldest ones, I think. Nobody ever came for them, because nobody could hear them. Now they can hear us.')],
+  b6: [l('you', 'You have been standing here a long time.'), l('hale', 'A duel. Forty years ago, at dawn. The other one never came, and nobody told them it was over.'), l('you', 'I came. It’s over. You can go home.')],
+  r7: [l('you', 'There is singing in the water.'), l('hale', 'There was a choir here. The sea came in the middle of a hymn. They did not want to stop before the end.')],
+  b7: [l('hale', 'Do you know the last line?'), l('you', 'No.'), l('hale', 'I do. Give me a moment. I have not sung in thirty years.')],
+  r8: [l('pim', 'Hale says there was a playground here. Before the brambles.'), l('you', 'Someone let it grow over.'), l('pim', 'Or someone put it away safe.')],
+  b8: [l('you', 'It’s all still here. The swing. The slide. She grew over it so nothing could break it.'), l('pim', 'Can I…?'), l('you', 'I think that’s what she kept it for.')],
+  r9: [l('hale', 'This village prayed for dry weather, every year, for a hundred years. And every year the thunder turned around and went home.'), l('you', 'Where did it all go?'), l('hale', 'Look up.')],
+  b9: [l('you', 'It just wanted to rain.'), l('hale', 'Then let it. Put up your hood, Warden. Or don’t.')],
+  r10: [l('you', 'There’s a boat here. In the ash. There’s no water for miles.'), l('hale', 'He rowed them all across, one by one, when the city burned. He would not take a coin. Nobody ever asked who would row him.')],
+  b10: [l('you', 'Sit down. I’ll row.'), l('hale', 'There is no water, Warden.'), l('you', 'He doesn’t mind. Look at him.')],
+  r11: [l('pim', 'It’s the first one. The first bell, from before there were Wardens.'), l('hale', 'It rang once for everyone who was ever born. Nobody taught it how.'), l('you', 'And who rang for the bell?')],
+  b11: [l('you', 'It isn’t fighting us. It’s calling the roll. It wants to know if anyone is still there.'), l('pim', 'I’ve got a spoon.'), l('rook', 'I’ve got an anvil.'), l('ilse', 'I’ve no idea what it sounds like, love, but I can feel it from here. Again.'), l('you', 'Everyone, then. Once, all together.'), l('hale', '…There. That one was for you. Come home.')],
+  r12: [l('hale', 'It is getting dark again.'), l('bram', 'Course it is. It’s evening. That’s what it does.'), l('pim', 'We could go round once more. To see if everyone’s all right. I’ll bring sandwiches.')],
+  s63: [l('you', 'They step aside, some of them. They let us look first.'), l('hale', 'You have a reputation, Warden. I never had one of those. I was only punctual.')],
+  s67: [l('bram', 'Message from the gate. There’s a man there, tall, blue coat. Won’t come in. Says he’s only looking.'), l('you', 'Looking for what?'), l('bram', 'I asked. He showed me how high, with his hand.')],
+  s74: [l('pim', 'Bram says there’s a man. He says he has a patch on his elbow.'), l('you', 'Do you want to go and see?'), l('pim', 'What if I don’t remember him?'), l('you', 'Then he can tell you.')],
+  s78: [l('hale', 'I sang in a choir once. I was asked to stand at the back.'), l('you', 'And?'), l('hale', 'And I stood at the back. I have always been very good at instructions.')],
+  s84: [l('pim', 'He had a drawing in his pocket. It was all soft from being folded. I made it. I don’t remember making it.'), l('pim', 'It’s of him. That’s his arm. That’s also his arm.')],
+  s87: [l('rook', 'The blue coat fellow asked if there was work. I said, can you hold a lamp? He’s been holding it for three nights.'), l('rook', 'Turns out he just wanted to stand where he could see the little one sleep.')],
+  s94: [l('pim', 'He told me my whole name. It’s Pimpernel. That’s a flower. I’m a FLOWER.'), l('you', 'Do you remember it?'), l('pim', 'No. But I like it. We’re starting again from the beginning. He says he doesn’t mind, it was a good beginning.')],
+  s98: [l('ilse', 'It rained on my washing. First time in years. I stood there like a fool and let it.')],
+  s103: [l('you', 'What will you do when it’s over, Hale?'), l('hale', 'I had not planned for an over.'), l('hale', 'I might get a second chair.')],
+  s107: [l('quill', 'I had a coin from the Ferryman once. Tried to pay him. He folded it into a little boat and gave it back.'), l('quill', 'Only thing on the cart that’s not for sale.')],
+  s113: [l('you', 'I keep hearing Wren’s stick on the stones behind us.'), l('hale', 'So do I. I have decided not to turn around. It is nicer that way.')],
+  s117: [l('pim', 'If it rings for everybody who’s born, did it ring for me?'), l('hale', 'Yes.'), l('pim', 'What did it sound like?'), l('hale', 'Like a spoon on a pan, I should think.')],
   // Along the way, after a stage is cleared for the first time.
   s4: [l('you', 'That last one looked at me before it fell. As if it knew me.'), l('wren', 'They were all somebody’s something. A hearth, a song, a dog. The Knell held them together. It’s letting go.')],
   s7: [l('wren', 'Smell that? Bread, under all this ash.'), l('wren', 'She’s close. Be kind, if you can. If you can’t, be quick.')],

@@ -125,6 +125,15 @@ export const THEMES: Record<string, Theme> = {
   home: T(['#23395c', '#5d7f9c', '#f0b483', '#ffe6ae'], { x: 0.2, y: 50, r: 15, c: '#fff6cf' }, ['#7d9a8a', '#4f7668', '#2f5550'], ['#8fae58', '#5b8447', '#2f5440'], '#ffe08a', homes),
 };
 
+/** The same places under a cold moon. */
+export const themeOf = (id: string): Theme => {
+  if (THEMES[id]) return THEMES[id];
+  const a = THEMES[id.replace(/2$/, '')] ?? THEMES.home, css = (c: RGB): string => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
+  const cool = (c: string, k: number, dark: number): string => { const q = hex(c), l = (q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15) / 255; return css(mix(q, [30 + 120 * l, 60 + 150 * l, 120 + 135 * l], k).map((v) => v * dark) as RGB); };
+  const n: Theme = { ...a, sky: ['#070b22', cool(a.sky[1], 0.75, 0.42), cool(a.sky[2], 0.7, 0.55), cool(a.sky[3], 0.6, 0.78)], sun: { x: 1 - (a.sun?.x ?? 0.3), y: 34, r: 12, c: '#f2f6ff' }, layers: a.layers.map((c, i) => cool(c, 0.62, [0.62, 0.55, 0.5][i])) as Theme['layers'], ground: a.ground.map((c, i) => cool(c, 0.5, [0.7, 0.62, 0.55][i])) as Theme['ground'], mote: '#bfe4ff' };
+  THEMES[id] = n;
+  return n;
+};
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export interface Land {
   sky: HTMLCanvasElement;
@@ -223,8 +232,8 @@ function paintGround(t: Theme, seed: number): HTMLCanvasElement {
 export function land(id: string): Land {
   let l = lands.get(id);
   if (!l) {
-    const theme = THEMES[id];
-    const seed = id.length * 97 + id.charCodeAt(0);
+    const theme = themeOf(id), base = id.replace(/2$/, '');
+    const seed = base.length * 97 + base.charCodeAt(0);
     l = { theme, sky: paintSky(theme), layers: [0, 1, 2].map((k) => paintLayer(theme, k, seed)), ground: paintGround(theme, seed) };
     lands.set(id, l);
   }

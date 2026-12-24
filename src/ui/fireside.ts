@@ -1,4 +1,4 @@
-import { CHARM, CHARMS, REGIONS, RARITIES, RARITY, SP, STORY, WHO, type Line, type Who } from '../core/data';
+import { bossOf, CHARM, CHARMS, REGIONS, RARITIES, RARITY, SP, STORY, WHO, type Line, type Who } from '../core/data';
 import * as A from '../core/actions';
 import { BREWS, BREW_FIGHTS, ENDING, MEMORY, PEOPLE, endTalk, talkOf } from '../core/tale';
 import { formOf, skinOf } from '../core/calc';
@@ -22,12 +22,13 @@ export function visit(app: App, who: Who): void {
     const g = [x.gift?.keys && `${x.gift.keys} rift key${x.gift.keys > 1 ? 's' : ''}`, x.gift?.insight && `${x.gift.insight} insight`].filter(Boolean);
     if (g.length) { app.snd.fanfare(); toast(`${WHO[who]} gave you ${g.join(' and ')}`, 'gold'); }
     app.refresh();
+    if (x.id === 'cj6') personSheet(app, who);
   });
 }
 function personSheet(app: App, who: Who): void {
   const p = PEOPLE.find((x) => x.id === who)!, line = pick(p.idle);
   const close = h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close');
-  const kids = who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'Open Pim’s book'), ...friend(app)] : who === 'bram' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'See the list')] : who === 'hale' || who === 'journal' ? tales(app) : [];
+  const kids = who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'Open Pim’s book'), ...friend(app)] : who === 'bram' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'See the list')] : who === 'hale' || who === 'journal' ? [...(who === 'journal' && app.s.seen.includes('cj6') ? [h('button', { class: 'btn', onclick: () => { app.closeModal(); app.fightEcho(); } }, app.s.echo ? 'Visit the torn page again' : 'Unfold the torn page')] : []), ...tales(app)] : [];
   app.snd.tap();
   app.openModal(app.sheet('person', h('div', { class: 'who' }, sprite(portrait(who)), h('div', {}, h('b', {}, WHO[who]), h('small', {}, p.job), h('p', {}, line))), ...kids, close));
 }
@@ -63,7 +64,7 @@ function friend(app: App): HTMLElement[] {
 /** Read any part of the story again. */
 function tales(app: App): HTMLElement[] {
   const s = app.s, order = Object.keys(STORY).filter((k) => /^[rbs]\d+$/.test(k) && s.seen.includes(k));
-  const name = (k: string): string => { const n = Number(k.slice(1)); return k[0] === 's' ? `Stage ${n}` : k[0] === 'r' ? `Into the ${REGIONS[n % REGIONS.length].name.replace(/^The /, '')}` : `After ${REGIONS[n].boss.name.replace(/^The /, 'the ')}`; };
+  const name = (k: string): string => { const n = Number(k.slice(1)); return k[0] === 's' ? `Stage ${n}` : k[0] === 'r' ? `${n >= 6 ? `Night ${Math.floor(n / 6) + 1}: into` : 'Into'} the ${REGIONS[n % REGIONS.length].name.replace(/^The /, '')}` : `After ${bossOf(n * 10 + 10).name.replace(/^The /, 'the ')}`; };
   const at = (k: string): number => { const n = Number(k.slice(1)); return k[0] === 's' ? n : k[0] === 'r' ? n * 10 + 0.5 : n * 10 + 10; };
   return [h('h3', {}, 'The story so far'), h('div', { class: 'tales' }, ...order.sort((a, b) => at(a) - at(b)).map((k) => h('button', { onclick: () => app.speak(STORY[k]) }, name(k))), s.ending ? h('button', { onclick: () => app.speak(ENDING[s.ending - 1].lines) }, ENDING[s.ending - 1].name) : null)];
 }

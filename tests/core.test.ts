@@ -8,6 +8,10 @@ import { BLESS_FIGHTS, MEETINGS, type WayId } from '../src/core/ways';
 import { calc, hearthOf, heroMods, landCount, levelCap, makeRate, nearBonus, workerBonus } from '../src/core/calc';
 import { rehearse, seeded } from '../src/core/fight';
 import { GOALS, claimGoal, goalAt } from '../src/core/goals';
+import { NIGHT2, REGIONS, bossOf } from '../src/core/data';
+import { LESSON, pageOpen } from '../src/core/tale';
+import { PRIZES, TWISTS, WATCH_WAVES, endWatch, lent, startWatch, sync, watchWaves, weekOf } from '../src/core/weekly';
+import { stageWaves } from '../src/core/fight';
 import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
 
 const NOW = 1.7e12;
@@ -405,5 +409,65 @@ describe('growth', () => {
   });
   it('tells a story for every region and boss', () => {
     for (let i = 0; i < 6; i++) { expect(STORY[`r${i}`]?.length).toBeGreaterThan(0); expect(STORY[`b${i}`]?.length).toBeGreaterThan(0); }
+  });
+});
+
+describe('the second night', () => {
+  it('has its own bosses and its own story, and leaves the first night alone', () => {
+    for (let i = 0; i < 6; i++) {
+      expect(bossOf(i * 10 + 10)).toBe(REGIONS[i].boss);
+      expect(bossOf(i * 10 + 70)).toBe(NIGHT2[i]);
+      expect(bossOf(i * 10 + 130)).toBe(REGIONS[i].boss);
+      expect(stageWaves(i * 10 + 70).slice(-1)[0][0].boss!.name).toBe(NIGHT2[i].name);
+      expect(STORY[`r${i + 6}`]?.length).toBeGreaterThan(0); expect(STORY[`b${i + 6}`]?.length).toBeGreaterThan(0);
+    }
+    expect(stageWaves(33).flat().some((f) => f.night || f.next)).toBe(false);
+    expect(stageWaves(68).flat().every((f) => f.night)).toBe(true);
+    expect(stageWaves(68)).toEqual(stageWaves(68));
+  });
+  it('sends a Knellkeeper home with you, once', () => {
+    const s = rich(); s.best = 119; s.stars = Array(119).fill(1);
+    const f = A.startStage(s, calc(s), 120, seeded(1)); f.phase = 'won';
+    expect(A.winStage(s, calc(s), f, 120, seeded(1)).guest?.id).toBe('knellkeeper');
+    expect(s.owned.knellkeeper).toBeTruthy();
+    const again = A.startStage(s, calc(s), 120, seeded(1)); again.phase = 'won';
+    expect(A.winStage(s, calc(s), again, 120, seeded(1)).guest).toBeNull();
+  });
+  it('hides one last lesson that pays once', () => {
+    const s = rich(); s.best = 60; s.stars = Array(60).fill(1);
+    expect(pageOpen(s)).toBe(false);
+    for (const x of SPECIES.slice(0, 4)) s.owned[x.id] = { ...own(20), mem: 3 };
+    s.seen.push('cj1', 'cj2', 'cj3', 'cj4', 'cj5');
+    expect(pageOpen(s)).toBe(true);
+    const f = A.startEcho(s, calc(s), seeded(2)), keys = s.keys, before = calc(s).mods.perfect ?? 0;
+    expect(f.foes[0].name).toBe('Wren'); f.phase = 'won';
+    expect(A.winEcho(s, f)).toBe(true); expect(A.winEcho(s, f)).toBe(false);
+    expect(s.keys).toBe(keys + 5); expect(calc(s).mods.perfect ?? 0).toBeGreaterThan(before);
+    expect(decode(encode(s), NOW)!.echo).toBe(true); expect(LESSON.after.length).toBeGreaterThan(0);
+    expect(SPECIES.some((x) => x.id === 'wrenecho')).toBe(false);
+    expect(sanitize({ ...JSON.parse(JSON.stringify(s)), owned: { ...s.owned, wrenecho: own(5) }, team: ['wrenecho'] }, NOW)!.owned.wrenecho).toBeUndefined();
+  });
+});
+
+describe('the Long Watch', () => {
+  it('is the same for everyone in a week and always playable', () => {
+    for (let w = 2900; w < 2960; w++) {
+      const six = lent(w), roles = six.map((id) => SP[id].role);
+      expect(new Set(six).size).toBe(6); expect(roles).toContain('Mender'); expect(roles).toContain('Guardian');
+      expect(lent(w)).toEqual(six); expect(watchWaves(w)).toEqual(watchWaves(w)); expect(watchWaves(w).length).toBe(WATCH_WAVES);
+    }
+    expect(TWISTS.length).toBe(8);
+    expect(weekOf(Date.UTC(2026, 0, 5))).toBe(weekOf(Date.UTC(2026, 0, 11, 23)));
+    expect(weekOf(Date.UTC(2026, 0, 12))).toBe(weekOf(Date.UTC(2026, 0, 11)) + 1);
+  });
+  it('pays each prize once a week and keeps the best', () => {
+    const s = rich(); sync(s, NOW);
+    const w = s.week.n, go = (waves: number): string[] => { const f = startWatch(w, lent(w).slice(0, 3), seeded(3)); f.wave = waves; f.phase = 'lost'; return endWatch(s, f, seeded(4)).prizes; };
+    const keys = s.keys;
+    expect(go(2)).toEqual([]); expect(go(9).length).toBe(2); expect(go(9)).toEqual([]); expect(go(20).length).toBe(1);
+    expect(s.keys).toBe(keys + 4); expect(s.week.top).toBe(20); expect(PRIZES[PRIZES.length - 1].at).toBeLessThan(WATCH_WAVES);
+    expect(decode(encode(s), NOW)).toEqual(s);
+    sync(s, NOW + 7 * 864e5); expect(s.week).toEqual({ n: w + 1, best: 0, got: 0, top: 20 });
+    expect(Object.keys(s.owned)).toEqual(Object.keys(rich().owned));
   });
 });

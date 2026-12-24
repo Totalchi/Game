@@ -3,7 +3,7 @@ import {
   type BuildId, type Mods, type Rarity,
 } from './data';
 import { add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
-import { Fight, deepWaves, heroUnits, siegeWaves, stageLevel, stageWaves } from './fight';
+import { Fight, echoWaves, deepWaves, heroUnits, siegeWaves, stageLevel, stageWaves } from './fight';
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREW_FIGHTS, BREWS } from './tale';
 import { own, type Plot, type State, type Stray } from './state';
@@ -72,7 +72,7 @@ export const countStars = (v: number | undefined): number => (v ? [1, 2, 4].filt
 export const totalStars = (s: State): number => s.stars.reduce((a, x) => a + countStars(x), 0);
 
 /** Book a won stage. Every victory also pushes the building work forward. */
-export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () => number = Math.random): { loot: Loot; first: boolean; stars: number; hurried: number } {
+export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () => number = Math.random): { loot: Loot; first: boolean; stars: number; hurried: number; guest: Pull | null } {
   const first = stage > s.best, kind = kindOf(stage), step = stepOf(stage);
   const got = starsFor(f, stage), had = s.stars[stage - 1] ?? 0, fresh = countStars(got | had) - countStars(had);
   const k = (first ? 3 : 1) * (kind === 'boss' ? 2.5 : kind === 'elite' ? 1.6 : 1);
@@ -91,7 +91,9 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
   split(s, stage, first, rnd);
   const after = calc(s);
   give(s, after, l);
-  return { loot: l, first, stars: got, hurried: hurry(s) };
+  // At the end of the second night the First Bell comes home with you.
+  const guest = first && stage === 120 ? welcome(s, 'knellkeeper', false) : null;
+  return { loot: l, first, stars: got, hurried: hurry(s), guest };
 }
 export function tally(s: State, f: Fight, won: boolean): void {
   if (won) s.stats.wins++;
@@ -132,6 +134,16 @@ function smell(s: State, st: Stats, rnd: () => number): void {
   for (const x of from) { q -= STRAY_WEIGHT[x.rarity]; sp = x; if (q < 0) break; }
   s.strays.push({ st: at, sp: sp.id, shiny: rnd() < SHINY_ODDS * 2 + (st.mods.shiny ?? 0) });
   while (s.strays.length > STRAY_MAX) s.strays.shift();
+}
+/** One last lesson, always as hard as you are far. */
+export const startEcho = (s: State, st: Stats, rnd?: () => number): Fight => new Fight({ heroes: heroUnits(s, st.mods), waves: echoWaves(stageLevel(Math.max(62, s.best + 2))), flasks: st.flasks, rnd });
+export function winEcho(s: State, f: Fight): boolean {
+  tally(s, f, true);
+  if (s.echo) return false;
+  s.echo = true;
+  s.keys += 5;
+  s.insight += 10;
+  return true;
 }
 /** Welcome a bound stray. It is yours at once, whether or not the fight is won. */
 export function tame(s: State, stage: number, id: string, shiny: boolean): Pull {

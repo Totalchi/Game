@@ -1,6 +1,6 @@
 import { TASKS, TASK_IDS, TRACKS, type Bounty, type Task } from './book';
 import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
-import { BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
+import { ECHO, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
 
 export interface Owned {
   lv: number;
@@ -96,6 +96,10 @@ export interface State {
   /** Bram's three open tasks, and how many were ever handed out. */
   bounties: Bounty[];
   paid: number;
+  /** The Long Watch: this week, best run, prizes paid, and the best ever. */
+  week: { n: number; best: number; got: number; top: number };
+  /** Whether the last lesson behind the torn page was learned. */
+  echo: boolean;
   /** The creature Pim looks after. */
   friend: string | null;
   stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number; bounties: number };
@@ -111,7 +115,7 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, book: {}, bounties: [], paid: 0,
+    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0 },
     opts: { music: true, sfx: true, shake: true, fast: false, auto: false },
   };
@@ -165,7 +169,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   const tree = rec(r.tree);
   for (const id of Object.keys(tree)) if (has(NODE, id)) s.tree[id] = int(tree[id], 0, 0, NODE[id].max);
   for (const a of NODES_EX) if (s.tree[a[0]] && s.tree[a[1]]) delete s.tree[a[1]];
-  s.strays = list(r.strays).map(rec).filter((x) => has(SP, x.sp) && int(x.st, 0) >= 1 && int(x.st, 0) <= s.best && kindOf(int(x.st, 0)) === 'fight').slice(0, STRAY_MAX).map((x) => ({ st: int(x.st, 1), sp: x.sp as string, shiny: x.shiny === true }));
+  s.strays = list(r.strays).map(rec).filter((x) => has(SP, x.sp) && x.sp !== ECHO.species && int(x.st, 0) >= 1 && int(x.st, 0) <= s.best && kindOf(int(x.st, 0)) === 'fight').slice(0, STRAY_MAX).map((x) => ({ st: int(x.st, 1), sp: x.sp as string, shiny: x.shiny === true }));
   s.ending = s.best >= 60 ? int(r.ending, 0, 0, 2) : 0;
   const brew = rec(r.brew);
   if (['root', 'pepper', 'clear'].includes(String(brew.id)) && int(brew.left, 0) > 0) s.brew = { id: String(brew.id), left: int(brew.left, 1, 1, 10) };
@@ -176,6 +180,9 @@ export function sanitize(raw: unknown, now: number): State | null {
   s.steps = int(r.steps, 0);
   const shop = rec(r.shop);
   s.shop = { n: int(shop.n, -1, -1), got: Array.isArray(shop.got) ? shop.got.filter((x): x is number => [0, 1, 2, 3].includes(x as number)).slice(0, 4) : [], lv: int(shop.lv, 1, 1) };
+  const week = rec(r.week);
+  s.week = { n: int(week.n, 0), best: int(week.best, 0, 0, 25), got: int(week.got, 0, 0, 3), top: int(week.top, 0, 0, 25) };
+  s.echo = r.echo === true && s.best >= 60;
   const book = rec(r.book);
   for (const x of TRACKS) { const n = int(book[x.id], 0, 0, x.tiers.length); if (n) s.book[x.id] = n; }
   s.paid = int(r.paid, 0);
@@ -199,7 +206,7 @@ function readOwned(s: State, r: Rec): void {
   const owned = rec(r.owned);
   const out: Record<string, Owned> = {};
   for (const id of Object.keys(owned)) {
-    if (!has(SP, id)) continue;
+    if (!has(SP, id) || id === ECHO.species) continue;
     const o = rec(owned[id]);
     out[id] = { lv: int(o.lv, 1, 1, MAX_LEVEL), star: int(o.star, 0, 0, STAR_COST.length), copies: int(o.copies, 0), shiny: o.shiny === true, charms: [], kit: [0, 1, 2, 3].map((i) => int(list(o.kit)[i], 0, 0, 1)), path: int(o.path, 0, 0, 2), bond: int(o.bond, 0), mem: int(o.mem, 0, 0, 3) };
   }
