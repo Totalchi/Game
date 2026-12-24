@@ -1,3 +1,4 @@
+import { MORE_MEMORY } from './bestiary';
 import type { Line, Mods, Who } from './data';
 import { hearthOf, levelOf } from './calc';
 import type { State } from './state';
@@ -26,6 +27,7 @@ export const PEOPLE: readonly Person[] = [
   { id: 'quill', job: 'Trader', here: (s) => s.seen.includes('quill') || s.best >= 16, idle: ['Everything on this cart has a story. Some of them are true.', 'I don’t haggle. I sigh. It works better.', 'If it’s broken, it’s antique. If it’s whole, it’s suspicious.'] },
   { id: 'mourne', job: 'Learning to sleep', here: (s) => s.ending === 1, idle: ['Quiet is different when somebody else is in it.', 'Your fire is crooked. Leave it.', 'I slept for an hour. It was enormous.'] },
   { id: 'lantern', job: 'Mourne left it here', here: (s) => s.ending === 2, idle: ['It burns low and steady.', 'Someone has wiped the glass. Nobody admits to it.', 'If you stand close, it almost hums.'] },
+  { id: 'jory', job: 'Used to be lucky', here: (s) => s.best >= 7, idle: ['Three dice, three lanterns. The rest is nerves.', 'I don’t take stakes. I know what’s at the end of that road, I’ve got a house there.', 'The dice don’t remember the last throw. I do, but I’m working on it.', 'Stopping is also a move. Took me thirty years to learn that one.'] },
 ];
 /** The torn page turns up for someone who listened to everyone. */
 export const pageOpen = (s: State): boolean => s.best >= 60 && Object.values(s.owned).reduce((a, o) => a + o.mem, 0) >= 12 && ['cj1', 'cj2', 'cj3', 'cj4', 'cj5'].every((k) => told(s, k));
@@ -66,6 +68,12 @@ export const TALKS: readonly Talk[] = [
   t('j5', 'journal', (s) => s.best >= 55, [l('journal', '“If it ever stops, wait. I never had the nerve to try it. But I have wondered every night.”'), l('journal', 'The next page has been torn out very neatly.')], { keys: 1 }),
   t('j6', 'journal', pageOpen, [l('journal', 'Something is stuck in the binding that was not there before. A torn page, folded very small.'), l('journal', '“If you’re reading this you’ve listened to a lot of old stories. Good. Come and find me where the road stops. Bring everyone.”')]),
   t('j7', 'journal', (s) => s.echo, [l('journal', 'On the inside of the cover, in fresh ink: “Good.”')]),
+  // Jory
+  t('o1', 'jory', (s) => s.best >= 7, [l('jory', 'Sit, sit. I’m Jory. Three dice, no stakes.'), l('you', 'No stakes?'), l('jory', 'I used to play for stakes. I had a boat, once. And a brother who’d speak to me.'), l('jory', 'Now I play for the sound they make. Win fights and you earn a game. You can’t lose anything you walked in with. House rule.')]),
+  t('o2', 'jory', (s) => s.best >= 17, [l('you', 'Do you always stop at the right moment?'), l('jory', 'Never have. The trick is to be all right with it afterwards.')]),
+  t('o3', 'jory', (s) => s.best >= 28, [l('jory', 'I wrote my brother. Told him about the fire, and the frog that makes toast.'), l('you', 'Did he write back?'), l('jory', 'It’s a long road for a letter. I’m not putting money on it. That’s a joke. That’s the whole joke.')]),
+  t('o4', 'jory', (s) => s.best >= 43, [l('jory', 'He wrote back. One line: “Do you still have the dice?”'), l('you', 'What will you say?'), l('jory', 'That I do. And that nobody pays to throw them any more.')], { insight: 1 }),
+  t('o5', 'jory', (s) => s.best >= 58, [l('jory', 'My brother’s coming when the road’s open. So. You’d best go and open the road.'), l('jory', 'No pressure. I’m told I’m terrible at odds. But I like yours.')], { keys: 1 }),
   // Rook
   t('r1', 'rook', (s) => s.best >= 6, [l('rook', 'You the Warden? I’m Rook. Your gate squeaks, so I fixed it, so now I live here.'), l('you', 'Is that how it works?'), l('rook', 'Always has. Bring me spare charms and I’ll recast them. Three old ones make one better one.')]),
   t('r2', 'rook', (s) => levelOf(s, 'forge') > 0, [l('rook', 'A forge. A real one. Give me a moment, I’ve got something in my eye.'), l('you', 'Smoke?'), l('rook', 'Obviously smoke.')], { insight: 1 }),
@@ -191,4 +199,5 @@ export const MEMORY: Record<string, [string, string, string]> = {
   tempestrix: ['There was a nest at the top of the world with one egg in it.', 'It never hatched. It sat on it through four hundred storms, and then it became the storm, so it could hold it better.', 'It lets the small ones sleep under its wing. It pretends not to notice. So do they.'],
   voidmoth: ['It came to a window where someone was reading by the last of a candle.', 'They read aloud, though they were alone, so that the moth could hear how the story ended.', 'The candle went out one page too soon. It has been looking for that last page. It thinks you might be it.'],
   knellkeeper: ['Before the first Warden there was a bell with no one to ring it.', 'It learned to swing by itself, very slightly, whenever something in the world was born.', 'It rang for you. It remembers the hour. It was raining, and somebody was laughing.'],
+  ...MORE_MEMORY,
 };

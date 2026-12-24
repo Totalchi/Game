@@ -138,7 +138,8 @@ Twenty plots that open with the Hearth. The Hearth also sets the highest level f
 
 - 60 story stages in six regions, then the same road at night, without end.
 - The Descent: floors without end, one gift out of three after each floor, wounds stay.
-- 18 creatures in five rarities, stars from copies, Gilded colours.
+- 60 creatures in five rarities (16, 16, 12, 10, 6), stars from copies, Gilded colours. See “Sixty creatures”.
+- Jory’s dice: a press-your-luck game without stakes. See “Jory’s dice”.
 - 16 charms, 36 skills, 45 goals followed by endless ones.
 
 Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 to 22 minutes of play and finish the story after 14 to 25 days.
@@ -169,3 +170,23 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `tests/sim.ts` | Simulated players used to balance the game |
 
 `src/core` knows nothing about the screen, so rules can be tested without a browser. Saves are rebuilt field by field, because a pasted save code can contain anything.
+
+## Sixty creatures
+
+- `src/core/bestiary.ts` holds the 42 that joined the first 18. A **kit** (four per role) decides how one fights, its element adds the flavour (burn, weaken, leech, break, expose), and the passive, names, line and three memories are its own. Every element has every role.
+- `src/ui/menagerie.ts` draws them: three forms and four idle frames each, all made of shapes. Lists only draw one frame (`still`); the other three are drawn when a creature has to move.
+- **Album:** six regions of ten (`KIN`). A full page pays 5 rift keys once and +5% damage and health for good.
+- **Wish:** with 16 commons a certain one would take very long, so the player may name one. When its rarity comes up, half the time it is that one. The odds sheet says so.
+- The bonus per kind counts in full for the first 18 and for a third after that, so a big collection helps but never decides a fight.
+
+## Jory’s dice
+
+The wish was for something with the thrill of slots or dice. Slot machines and betting push a game into adult ratings and, in some countries, into gambling law, even with play money. So the thrill is kept and the bet is gone:
+
+- **No stake.** Every fifth win earns a game (from stage 7, 20 can wait). Games cannot be bought, with anything. The only thing at risk is the pot of the game itself.
+- **Three dice, three lanterns.** A sign is 1 point, a Star 2. Three the same (Stars count as anything): 5 extra and a lantern lights again. Three Stars: straight to the top. A skull puts out a lantern; when all three are out the pot is gone, and Jory still pays a little essence.
+- **Six prizes** at 5, 11, 18, 26, 36 and 50 points: essence, goods, insight, a rift key, a key with a charm, and at the top a creature you have not met.
+- **Honest:** the exact risk of the next throw is always shown, and a test checks it against 60,000 throws. A throw is saved before it is shown, so reloading changes nothing.
+- Measured: someone who stops when one lantern is left goes home empty-handed 1 in 5 times and reaches the top 1 in 14 times. Always throwing on reaches it 1 in 7 times and loses the pot the other 6.
+- Before a store release: declare it in the age-rating questionnaire. If games could ever be bought for money, directly or through another currency, this would have to go.
+

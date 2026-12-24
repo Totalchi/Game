@@ -37,7 +37,13 @@ export class Pix {
     this.oy = base;
   }
   private X = (x: number): number => this.ox + x * this.sx;
-  private Y = (y: number): number => this.oy + y * this.sx;
+  private Y = (y: number): number => this.oy + (y - this.lift) * this.sx;
+  private lift = 0;
+  /** Everything drawn after this floats v units higher. */
+  up(v: number): this {
+    this.lift = v;
+    return this;
+  }
   private put(x: number, y: number, mat: number, tone: number): void {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     const i = y * this.w + x;

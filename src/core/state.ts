@@ -1,6 +1,8 @@
+import { DICE_MAX, FACES, LANTERNS, TOP, freshDice, type Dice } from './dice';
 import { TASKS, TASK_IDS, TRACKS, type Bounty, type Task } from './book';
 import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
-import { ECHO, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
+import { ECHO, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
+import { KIN } from './bestiary';
 
 export interface Owned {
   lv: number;
@@ -100,6 +102,12 @@ export interface State {
   week: { n: number; best: number; got: number; top: number };
   /** Whether the last lesson behind the torn page was learned. */
   echo: boolean;
+  /** Who you hope to meet in the rift. */
+  wish: string | null;
+  /** Regions whose ten creatures were all found, and paid for. */
+  sets: string[];
+  /** Jory's dice. */
+  dice: Dice;
   /** The creature Pim looks after. */
   friend: string | null;
   stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number; bounties: number };
@@ -115,7 +123,7 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
+    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0 },
     opts: { music: true, sfx: true, shake: true, fast: false, auto: false },
   };
@@ -192,6 +200,12 @@ export function sanitize(raw: unknown, now: number): State | null {
     s.bounties.push({ k, need: int(b.need, TASKS[k].need[1], ...TASKS[k].need), from: int(b.from, 0), pay: b.pay as Bounty['pay'] });
   }
   s.friend = has(s.owned, r.friend) ? r.friend : null;
+  s.wish = has(SP, r.wish) && r.wish !== ECHO.species ? r.wish : null;
+  s.sets = REGIONS.map((x) => x.id).filter((id) => list(r.sets).includes(id) && KIN[id].every((k) => s.owned[k]));
+  if (r.dice) {
+    const d = rec(r.dice), on = d.on === true;
+    s.dice = { left: int(d.left, 0, 0, DICE_MAX), n: int(d.n, 0, 0, 4), on, pts: on ? int(d.pts, 0, 0, TOP) : 0, out: on ? int(d.out, 0, 0, LANTERNS - 1) : 0, last: list(d.last).slice(0, 3).map((x) => int(x, 0, 0, FACES - 1)) };
+  }
   const run = rec(r.run);
   if (int(run.floor, 0) > 0) {
     const boon = (v: unknown): string[] => list(v).filter((x): x is string => has(BOON, x)).slice(0, 400);

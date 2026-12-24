@@ -1,7 +1,7 @@
 import { EL_NAME, FLOW, FLOW_MAX, INTENT, REACTION, SP, TRAIT, ULTIMATE_LEVEL, type Fx, type Move } from '../core/data';
 import { autoPick, type Ev, type Fight, type Grade, type Unit } from '../core/fight';
 import { fmt } from '../core/num';
-import { frames } from './creatures';
+import { still } from './creatures';
 import { h, icon, setText, sprite, toggle } from './dom';
 import { Scene } from './scene';
 import { EL_COLOR, EL_DARK } from './theme';
@@ -141,7 +141,7 @@ export class BattleView {
     this.heroCards = f.heroes.map((u, i) => {
       const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {}), flow = h('span', { class: 'flow', title: FLOW[SP[u.sp].role].name }, ...Array.from({ length: FLOW_MAX }, () => h('i', {})));
       const el = h('button', { class: 'hero', style: `--c:${EL_COLOR[u.el]};--d:${EL_DARK[u.el]}`, 'aria-label': u.name, onclick: () => { if (u.hp > 0 && !this.busy) { this.sel = i; this.app.snd.tap(); this.refresh(); } } },
-        h('span', { class: 'hpic' }, sprite(frames(u.sp, u.form, u.skin)[0])), h('span', { class: 'hinfo' }, h('b', {}, u.name), h('span', { class: 'bar hpbar' }, hp), h('span', { class: 'bar spbar' }, sp), num), flow, tag);
+        h('span', { class: 'hpic' }, sprite(still(u.sp, u.form, u.skin))), h('span', { class: 'hinfo' }, h('b', {}, u.name), h('span', { class: 'bar hpbar' }, hp), h('span', { class: 'bar spbar' }, sp), num), flow, tag);
       return { u, el, hp, num, sp, tag, flow };
     });
     e.heroes.replaceChildren(...this.heroCards.map((c) => c.el));

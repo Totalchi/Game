@@ -9,7 +9,7 @@ import type { Fight } from '../core/fight';
 import { decode, encode, fresh, sanitize, type State } from '../core/state';
 import { clamp, dur, fmt } from '../core/num';
 import { clearToasts, h, icon, setText, sprite, toast, toggle } from './dom';
-import { frames } from './creatures';
+import { still } from './creatures';
 import { portrait } from './portraits';
 import { Sound } from './audio';
 import { BattleView } from './battle';
@@ -396,7 +396,7 @@ export class App {
   private evolved(id: string): void {
     const o = this.s.owned[id], f = formOf(o.lv), skin = skinOf(o);
     this.snd.fanfare(true);
-    this.openModal(this.sheet('evo', h('div', { class: 'rays' }), h('div', { class: 'evos' }, sprite(frames(id, f - 1, skin)[0], 'was'), sprite(frames(id, f, skin)[0], 'is')), h('h2', {}, `${SP[id].name} evolved`), h('p', {}, `20% more health and damage, and ${SP[id].passive.name} grew stronger.`), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Beautiful')));
+    this.openModal(this.sheet('evo', h('div', { class: 'rays' }), h('div', { class: 'evos' }, sprite(still(id, f - 1, skin), 'was'), sprite(still(id, f, skin), 'is')), h('h2', {}, `${SP[id].name} evolved`), h('p', {}, `20% more health and damage, and ${SP[id].passive.name} grew stronger.`), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Beautiful')));
   }
   private welcomeBack(): void {
     const a = A.comeBack(this.s, this.st, Date.now());

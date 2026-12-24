@@ -4,9 +4,10 @@ import { BREWS, BREW_FIGHTS, ENDING, MEMORY, PEOPLE, endTalk, talkOf } from '../
 import { formOf, skinOf } from '../core/calc';
 import { fmt } from '../core/num';
 import { h, icon, sprite, toast } from './dom';
-import { frames } from './creatures';
+import { still } from './creatures';
 import { portrait } from './portraits';
 import { creatureSheet, face, modText } from './panels';
+import { diceSheet } from './dice';
 import { ledger } from './ledger';
 import { wares } from './wayside';
 import type { App } from './app';
@@ -28,7 +29,7 @@ export function visit(app: App, who: Who): void {
 function personSheet(app: App, who: Who): void {
   const p = PEOPLE.find((x) => x.id === who)!, line = pick(p.idle);
   const close = h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close');
-  const kids = who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'Open Pim’s book'), ...friend(app)] : who === 'bram' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'See the list')] : who === 'hale' || who === 'journal' ? [...(who === 'journal' && app.s.seen.includes('cj6') ? [h('button', { class: 'btn', onclick: () => { app.closeModal(); app.fightEcho(); } }, app.s.echo ? 'Visit the torn page again' : 'Unfold the torn page')] : []), ...tales(app)] : [];
+  const kids = who === 'jory' ? [h('button', { class: 'btn', 'data-go': true, onclick: () => diceSheet(app) }, app.s.dice.left || app.s.dice.on ? 'Play' : 'See the dice')] : who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'Open Pim’s book'), ...friend(app)] : who === 'bram' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'See the list')] : who === 'hale' || who === 'journal' ? [...(who === 'journal' && app.s.seen.includes('cj6') ? [h('button', { class: 'btn', onclick: () => { app.closeModal(); app.fightEcho(); } }, app.s.echo ? 'Visit the torn page again' : 'Unfold the torn page')] : []), ...tales(app)] : [];
   app.snd.tap();
   app.openModal(app.sheet('person', h('div', { class: 'who' }, sprite(portrait(who)), h('div', {}, h('b', {}, WHO[who]), h('small', {}, p.job), h('p', {}, line))), ...kids, close));
 }
@@ -73,7 +74,7 @@ function tales(app: App): HTMLElement[] {
 export function memorySheet(app: App, id: string, k: number, fresh = false): void {
   const o = app.s.owned[id];
   if (fresh) app.snd.fanfare(true); else app.snd.tap();
-  app.openModal(app.sheet('memory', h('div', { class: 'glow' }, sprite(frames(id, formOf(o.lv), skinOf(o))[0])), h('h2', {}, `${SP[id].name} remembers`), h('p', { class: 'tale' }, MEMORY[id][k]),
+  app.openModal(app.sheet('memory', h('div', { class: 'glow' }, sprite(still(id, formOf(o.lv), skinOf(o)))), h('h2', {}, `${SP[id].name} remembers`), h('p', { class: 'tale' }, MEMORY[id][k]),
     h('small', {}, `Memory ${k + 1} of 3${fresh ? '. You got 1 insight, and it fights a little harder for you.' : ''}`), h('button', { class: 'btn', 'data-go': true, onclick: () => creatureSheet(app, id) }, k === 2 && fresh ? 'Thank you' : 'Continue')));
 }
 

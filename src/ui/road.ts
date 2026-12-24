@@ -4,7 +4,9 @@ import { bossOf, PER_REGION, RARITY, REGIONS, SP, TRAIT, type Trait, kindOf, nig
 import * as A from '../core/actions';
 import { rehearse, seeded, stageWaves } from '../core/fight';
 import { clamp, dur, fmt } from '../core/num';
-import { frames } from './creatures';
+import { still } from './creatures';
+import { DICE_AT } from '../core/dice';
+import { diceLine, diceSheet } from './dice';
 import { h, icon, setText, sprite, toast, toggle } from './dom';
 import { glyph, type Panel } from './panels';
 import { TILE, land } from './world';
@@ -22,8 +24,9 @@ export function roadPanel(app: App): Panel {
   const chestText = h('b', {}), chestSub = h('small', {}), chest = h('button', { class: 'chest adv', onclick: () => app.claimPatrol() }, icon('gift'), h('span', {}, chestText, chestSub));
   const siegeText = h('small', {}), siege = h('button', { class: 'chest siege', onclick: () => app.fightSiege() }, icon('castle'), h('span', {}, h('b', {}, 'Siege'), siegeText));
   const watchText = h('small', {}), watch = h('button', { class: 'chest watch', onclick: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }, icon('moon'), h('span', {}, h('b', {}, 'The Long Watch'), watchText));
+  const diceText = h('small', {}), dice = h('button', { class: 'chest dicebtn', onclick: () => diceSheet(app) }, icon('dices'), h('span', {}, h('b', {}, 'Jory’s dice'), diceText));
   const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' });
-  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, h('div', { class: 'two extras' }, chest, siege), watch);
+  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, h('div', { class: 'two extras' }, chest, siege), dice, watch);
   let page = 0, sel = 1, sig = '';
   const lead = (): number => app.s.best + 1;
   const signature = (): string => JSON.stringify([app.s.best, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
@@ -63,10 +66,10 @@ export function roadPanel(app: App): Panel {
     nodes.replaceChildren(svg, ...SPOT.map(([x, y], i) => {
       const st = first + i, kind = kindOf(st), open = st <= lead(), c = A.countStars(s.stars[st - 1]);
       return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''}`, style: `left:${x}%;top:${y}%`, 'aria-label': `Stage ${st}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } sel = st; app.snd.tap(); draw(); } },
-        kind === 'boss' ? sprite(frames(bossOf(st).species, 2, night ? 'night' : 'wild')[0]) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null, A.strayAt(s, st) ? h('i', { class: 'paw' }, icon('paw-print')) : null);
+        kind === 'boss' ? sprite(still(bossOf(st).species, 2, night ? 'night' : 'wild')) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null, A.strayAt(s, st) ? h('i', { class: 'paw' }, icon('paw-print')) : null);
     }));
     toggle(strays, 'none', !s.strays.length);
-    strays.replaceChildren(...s.strays.map((x) => h('button', { class: x.st === sel ? 'on' : '', style: `--c:${RARITY[SP[x.sp].rarity].color}`, onclick: () => { page = Math.floor((x.st - 1) / PER_REGION); sel = x.st; app.snd.tap(); draw(); } }, sprite(frames(x.sp, 0, x.shiny ? 'gild' : 'own')[0]), h('span', {}, h('b', {}, `${x.shiny ? 'Gilded ' : ''}${SP[x.sp].name}`), h('small', {}, `Stray at stage ${x.st}`)))));
+    strays.replaceChildren(...s.strays.map((x) => h('button', { class: x.st === sel ? 'on' : '', style: `--c:${RARITY[SP[x.sp].rarity].color}`, onclick: () => { page = Math.floor((x.st - 1) / PER_REGION); sel = x.st; app.snd.tap(); draw(); } }, sprite(still(x.sp, 0, x.shiny ? 'gild' : 'own')), h('span', {}, h('b', {}, `${x.shiny ? 'Gilded ' : ''}${SP[x.sp].name}`), h('small', {}, `Stray at stage ${x.st}`)))));
     fork.replaceChildren(...forkCard(app, draw));
     toggle(fork, 'none', !s.fork);
     setText(aid, helpers(app));
@@ -91,7 +94,7 @@ export function roadPanel(app: App): Panel {
       if (kind !== 'fight') firstWin.push('a charm');
     }
     card.replaceChildren(...[h('div', { class: 'schead' }, h('div', {}, h('h2', {}, kind === 'boss' ? bossOf(sel).name : `Stage ${sel}${kind === 'elite' ? ', elite' : ''}`), h('small', {}, `${waves.length > 1 ? `${waves.length} waves` : '1 wave'}${firstWin.length ? `. First win: ${firstWin.join(' and ')}` : ''}`)), h('span', { class: `odds ${cls}` }, odds)),
-      h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(frames(f.sp, f.rank, f.night ? 'night' : 'wild')[0]), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? bossOf(sel).tip : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
+      h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank, f.night ? 'night' : 'wild')), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? bossOf(sel).tip : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
       kinds.length ? h('div', { class: 'traits' }, ...kinds.map((q) => h('div', {}, icon(TRAIT[q].icon), h('b', { style: `color:${TRAIT[q].color}` }, TRAIT[q].name), h('span', {}, TRAIT[q].text)))) : null,
       h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(sel)} rounds`)),
       h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), isNew ? 'Fight' : 'Fight again')].flatMap((x) => (x ? [x] : [])));
@@ -109,6 +112,9 @@ export function roadPanel(app: App): Panel {
     setText(chestText, s.best ? `Patrol chest` : 'Patrol chest');
     setText(chestSub, !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence`);
     toggle(chest, 'can', s.patrol >= 600);
+    toggle(dice, 'none', s.best < DICE_AT);
+    toggle(dice, 'can', s.dice.left > 0 || s.dice.on);
+    setText(diceText, diceLine(app));
     toggle(watch, 'none', s.best < WATCH_AT);
     sync(s, Date.now());
     setText(watchText, s.week.got >= 3 ? `Best this week: ${s.week.best} waves` : s.week.best ? `This week ${s.week.best} waves, next prize at ${PRIZES[s.week.got].at}` : 'A new weekly challenge with borrowed creatures');

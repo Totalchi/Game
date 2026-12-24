@@ -1,3 +1,5 @@
+import { KIN } from './bestiary';
+import { earnThrow } from './dice';
 import {
   BOONS, BOON, BUILD, LAND, CHARM, CHARMS, MAX_BUILD, NODE, PITY, RARITIES, RARITY, SHINY_ODDS, SPECIES, SP, STAR_COST, STRAY_EVERY, STRAY_MAX, STRAY_WEIGHT, REGIONS, TREE, LEARN, TRIPS, kindOf, regionOf, stepOf,
   type BuildId, type Mods, type Rarity,
@@ -96,7 +98,7 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
   return { loot: l, first, stars: got, hurried: hurry(s), guest };
 }
 export function tally(s: State, f: Fight, won: boolean): void {
-  if (won) s.stats.wins++;
+  if (won) { s.stats.wins++; earnThrow(s); }
   else s.stats.losses++;
   if (s.brew && --s.brew.left <= 0) s.brew = null;
   if (s.bless && --s.bless.left <= 0) s.bless = null;
@@ -333,10 +335,28 @@ export function openRift(s: State, st: Stats, rnd: () => number = Math.random): 
   // The very first rifts always bring someone new, so the third team place is never empty.
   if (s.stats.pulls < 2) pool = SPECIES.filter((x) => !s.owned[x.id] && x.rarity === (s.stats.pulls ? 'rare' : 'common'));
   if (!pool.length) pool = SPECIES.filter((x) => x.rarity === rarity);
-  const sp = pool[Math.floor(rnd() * pool.length)];
+  // With sixty kinds around, a wish keeps the one you are after within reach.
+  const wished = pool.find((x) => x.id === s.wish);
+  const sp = wished && rnd() < WISH ? wished : pool[Math.floor(rnd() * pool.length)];
   const shiny = rnd() < SHINY_ODDS + (st.mods.shiny ?? 0);
   s.stats.pulls++;
   return welcome(s, sp.id, shiny);
+}
+
+/** When a rift brings the rarity of your wish, this is the chance that it is the one you wished for. */
+export const WISH = 0.5;
+export function setWish(s: State, id: string | null): void {
+  s.wish = id && SPECIES.some((x) => x.id === id) ? id : null;
+}
+/** The album: six regions of ten. A full page pays once and makes everyone stronger for good. */
+export const SET_KEYS = 5, SET_BONUS = 0.05;
+export const setHave = (s: State, region: string): number => KIN[region].filter((id) => s.owned[id]).length;
+export const setReady = (s: State, region: string): boolean => !s.sets.includes(region) && setHave(s, region) === KIN[region].length;
+export function claimSet(s: State, region: string): boolean {
+  if (!setReady(s, region)) return false;
+  s.sets.push(region);
+  s.keys += SET_KEYS;
+  return true;
 }
 
 // ---------------------------------------------------------------- skills

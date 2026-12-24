@@ -1,5 +1,5 @@
 const raw = import.meta.glob(
-  '/node_modules/lucide-static/icons/{heart,leaf,message-circle-more,wind,bomb,triangle-alert,eye-off,angry,crown,hammer,map,gift,flask-round,chevrons-right,tree-pine,mountain,move,footprints,castle,clock,telescope,arrow-down-to-line,sword,crosshair,flame,skull,timer,users,shield,audio-waveform,waves,repeat,coins,house,tag,moon,hourglass,paw-print,book-open,key,star,sparkles,heart-handshake,flag,infinity,settings,lock,swords,trophy,zap,chevron-right,arrow-up,check,plus,x,layers}.svg',
+  '/node_modules/lucide-static/icons/{dices,wand-sparkles,heart,leaf,message-circle-more,wind,bomb,triangle-alert,eye-off,angry,crown,hammer,map,gift,flask-round,chevrons-right,tree-pine,mountain,move,footprints,castle,clock,telescope,arrow-down-to-line,sword,crosshair,flame,skull,timer,users,shield,audio-waveform,waves,repeat,coins,house,tag,moon,hourglass,paw-print,book-open,key,star,sparkles,heart-handshake,flag,infinity,settings,lock,swords,trophy,zap,chevron-right,arrow-up,check,plus,x,layers}.svg',
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
 const ICONS: Record<string, string> = {};

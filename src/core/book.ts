@@ -9,11 +9,11 @@ export interface Track { id: string; name: string; unit: string; icon: string; t
 export const TIER_KEYS = [1, 1, 2, 2, 4] as const;
 const t = (id: string, name: string, unit: string, icon: string, tiers: number[], mods: Mods, have: Track['have']): Track => ({ id, name, unit, icon, tiers, mods, have });
 export const TRACKS: readonly Track[] = [
-  t('kinds', 'New friends', 'kinds found', 'paw-print', [4, 8, 12, 16, 18], { atk: 0.02, hp: 0.02 }, (s) => owned(s).length),
+  t('kinds', 'New friends', 'kinds found', 'paw-print', [4, 10, 20, 35, 55], { atk: 0.02, hp: 0.02 }, (s) => owned(s).length),
   t('strays', 'Open hands', 'strays bound', 'heart-handshake', [1, 5, 15, 35, 70], { stray: 0.08 }, (s) => s.stats.bound),
-  t('grown', 'All grown up', 'fully evolved', 'arrow-up', [1, 4, 8, 13, 18], { hp: 0.03 }, (s) => owned(s).filter((o) => formOf(o.lv) >= 2).length),
-  t('gold', 'Something shiny', 'Gilded creatures', 'crown', [1, 3, 6, 11, 18], { luck: 0.04 }, (s) => owned(s).filter((o) => o.shiny).length),
-  t('mem', 'Bedtime stories', 'memories heard', 'heart', [1, 6, 15, 32, 54], { spirit: 0.03 }, (s) => owned(s).reduce((a, o) => a + o.mem, 0)),
+  t('grown', 'All grown up', 'fully evolved', 'arrow-up', [1, 4, 8, 16, 30], { hp: 0.03 }, (s) => owned(s).filter((o) => formOf(o.lv) >= 2).length),
+  t('gold', 'Something shiny', 'Gilded creatures', 'crown', [1, 3, 6, 12, 24], { luck: 0.04 }, (s) => owned(s).filter((o) => o.shiny).length),
+  t('mem', 'Bedtime stories', 'memories heard', 'heart', [1, 6, 15, 40, 100], { spirit: 0.03 }, (s) => owned(s).reduce((a, o) => a + o.mem, 0)),
   t('perf', 'Exactly on time', 'Perfects', 'crosshair', [100, 500, 2000, 6000, 15000], { perfect: 0.03 }, (s) => s.stats.perfects),
   t('stars', 'Counting stars', 'stars', 'star', [20, 60, 120, 180, 300], { atk: 0.03 }, (s) => totalStars(s)),
   t('siege', 'The gate holds', 'sieges won', 'castle', [1, 10, 25, 60, 120], { boss: 0.03 }, (s) => s.stats.sieges),

@@ -1,18 +1,7 @@
 import { SP, type El } from '../core/data';
 import { Pix, ramp, silhouette, type Pt, type Ramp } from './pixel';
-
-/** Every creature faces right, stands on y = 0 and is about 34 units tall. Forms 0-2 are its evolutions. */
-type Draw = (p: Pix, f: number, b: number, w: number) => void;
-interface Look {
-  pal: string[];
-  draw: Draw;
-}
-// Palette slots: 0 body, 1 second, 2 accent/glow, 3 bright (eyes, sparks), 4 dark
-const A = 0, B = 1, C = 2, E = 3, D = 4;
-const flame = (p: Pix, x: number, y: number, s: number, w: number): void => {
-  p.poly([[x - 3 * s, y], [x - 3.4 * s, y - 4 * s], [x - 1 * s + w, y - 6 * s], [x + w * 1.6, y - 11 * s], [x + 2 * s + w, y - 6 * s], [x + 3.4 * s, y - 3 * s], [x + 2.6 * s, y]], C, { soft: true });
-  p.poly([[x - 1.6 * s, y], [x - 1.4 * s, y - 3 * s], [x + w, y - 6.5 * s], [x + 1.6 * s, y - 2.6 * s], [x + 1.4 * s, y]], E, { soft: true, t: 4 });
-};
+import { A, B, C, D, E, flame, type Look } from './look';
+import { MORE_LOOK } from './menagerie';
 
 const LOOK: Record<string, Look> = {
   // A lump of coal with a hearth in its belly and two wick ears.
@@ -238,6 +227,8 @@ LOOK.wrenecho = { pal: ['#3f7a6c', '#e9e2d4', '#b98a6a', '#ffe9a0', '#2a1a22'], 
   p.limb(17, 0, 18 + w * 0.3, -33 + y, 1.8, 1.8, D, { t: 3 }); p.ell(18 + w * 0.3, -35 + y, 3.4, 3.4, E, { soft: true, t: 4 });
 } };
 
+Object.assign(LOOK, MORE_LOOK);
+
 const FRAMES = 4;
 const cache = new Map<string, HTMLCanvasElement[]>();
 
@@ -260,24 +251,26 @@ function palette(cols: string[], skin: Skin, el: El): Ramp[] {
   });
 }
 
-/** Four idle frames, drawn once and kept. The feet sit FOOT pixels above the bottom edge. */
-export function frames(id: string, form: number, skin: Skin = 'own', size = 1): HTMLCanvasElement[] {
+function bake(id: string, form: number, skin: Skin, size: number, i: number): HTMLCanvasElement {
+  const look = LOOK[id] ?? LOOK.ashling, a = (i / FRAMES) * Math.PI * 2;
+  const w = Math.ceil(80 * size), h = Math.ceil(64 * size) + FOOT;
+  const p = new Pix(w, h, palette(look.pal, skin, SP[id]?.el ?? 'ember'));
+  p.view(w / 2, h - FOOT, [0.8, 1, 1.1][form] * size);
+  look.draw(p, form, Math.sin(a) * 0.9, Math.cos(a) * 1.1);
+  return p.bake(skin === 'wild' || skin === 'night' ? [22, 10, 40] : [24, 12, 32]);
+}
+/** One picture for lists and buttons. The other three frames are only drawn once somebody has to move. */
+export function still(id: string, form: number, skin: Skin = 'own', size = 1): HTMLCanvasElement {
   const key = `${id}|${form}|${skin}|${size}`;
   let f = cache.get(key);
-  if (!f) {
-    const look = LOOK[id] ?? LOOK.ashling;
-    const pal = palette(look.pal, skin, SP[id]?.el ?? 'ember');
-    const w = Math.ceil(80 * size), h = Math.ceil(64 * size) + FOOT;
-    f = [];
-    for (let i = 0; i < FRAMES; i++) {
-      const a = (i / FRAMES) * Math.PI * 2;
-      const p = new Pix(w, h, pal);
-      p.view(w / 2, h - FOOT, [0.8, 1, 1.1][form] * size);
-      look.draw(p, form, Math.sin(a) * 0.9, Math.cos(a) * 1.1);
-      f.push(p.bake(skin === 'wild' || skin === 'night' ? [22, 10, 40] : [24, 12, 32]));
-    }
-    cache.set(key, f);
-  }
+  if (!f) cache.set(key, (f = [bake(id, form, skin, size, 0)]));
+  return f[0];
+}
+/** Four idle frames, drawn once and kept. The feet sit FOOT pixels above the bottom edge. */
+export function frames(id: string, form: number, skin: Skin = 'own', size = 1): HTMLCanvasElement[] {
+  still(id, form, skin, size);
+  const f = cache.get(`${id}|${form}|${skin}|${size}`)!;
+  while (f.length < FRAMES) f.push(bake(id, form, skin, size, f.length));
   return f;
 }
 const flashes = new Map<HTMLCanvasElement, HTMLCanvasElement>();

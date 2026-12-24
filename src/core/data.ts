@@ -1,4 +1,5 @@
 /** Everything tunable about the game world. No logic, no DOM. */
+import { MORE, MORE_ALT } from './bestiary';
 
 export type Ward = 'ember' | 'tide' | 'bloom' | 'storm';
 export type El = Ward | 'hollow';
@@ -108,6 +109,7 @@ export const SPECIES: readonly Species[] = [
   s('tempestrix', 'Tempestrix', 'storm', 'legendary', 'Striker', 'swarm', 'Eye of the Storm', { react: 0.4 }, true, [m('Talon', 1, 0.58, 'foe', [], 2), m('Stoop', 2, 1.9, 'foe', [['expose', 2]]), m('Sky Falls', 0, 0.8, 'foes', [], 3), m('Eye Contact', 1, 0.8, 'foe', [['strip', 2], ['break', 1]])], 'Where it lands, the sky is over.'),
   s('voidmoth', 'Voidmoth', 'hollow', 'mythic', 'Striker', 'hexer', 'Drawn to Ends', { broken: 0.6 }, true, [m('Wing Dust', 1, 1.1, 'foe'), m('Drawn Light', 2, 2, 'foe', [['expose', 1]]), m('Last Lamp', 0, 1.6, 'foe', [], 3), m('Eclipse', 1, 1, 'foe', [['strip', 2], ['expose', 1]])], 'Drawn to the light at the end of things.'),
   s('knellkeeper', 'Knellkeeper', 'hollow', 'mythic', 'Mender', 'warder', 'Heartbeat', { startSpirit: 40 }, true, [m('Toll', 1, 1.1, 'foe'), m('Second Breath', 2, 0, 'team', [['heal', 0.18], ['focus', 1]]), m('The Knell', 0, 2, 'foes', [['focus', 2], ['break', 2]]), m('Encore', 1, 0, 'ally', [['again', 1]])], 'It rings, and the world remembers to breathe.'),
+  ...MORE,
 ];
 /** Someone who can be met but never owned, so not in the collection. */
 export const ECHO_SP: Species = s('wrenecho', 'Wren', 'storm', 'mythic', 'Caster', 'striker', 'Old Habits', {}, false, [m('Tap', 1, 1, 'foe'), m('Lesson', 2, 1.8, 'foe'), m('Lecture', 0, 3, 'foes'), m('Joke', 1, 0.5, 'foe')], 'Still early for dinner.');
@@ -133,6 +135,7 @@ export const ALT: Record<string, [Move, Move, Move, Move]> = {
   tempestrix: [m('Downdraft', 1, 0.8, 'foe', [['break', 1]]), m('Wingbeat', 2, 0.55, 'foes', [], 2), m('Eye Opens', 0, 3.5, 'foe', [['expose', 2]]), m('Slip the Wind', 0, 0, 'self', [['flow', 2], ['shield', 0.1]])],
   voidmoth: [m('Moth Kiss', 1, 0.95, 'foe', [['leech', 0.05]]), m('Dust Storm', 2, 1.1, 'foes'), m('Lights Out', 0, 1.8, 'foes', [['strip', 2]]), m('Flutter', 0, 0, 'self', [['flow', 3]])],
   knellkeeper: [m('Small Bell', 1, 0.57, 'foe', [], 2), m('Bronze Voice', 2, 1.05, 'foes', [['weak', 1]]), m('Every Heart', 0, 0, 'team', [['heal', 0.35], ['spirit', 50]]), m('Hold the Note', 1, 0, 'foe', [['stagger', 1]])],
+  ...MORE_ALT,
 };
 /** At its first evolution a creature takes one of two paths. The second evolution doubles it. */
 export interface Path { name: string; text: string; mods: Mods }
@@ -222,12 +225,12 @@ export interface Region {
 }
 export const PER_REGION = 10;
 export const REGIONS: readonly Region[] = [
-  { id: 'cinder', name: 'The Cinderwaste', pool: ['ashling', 'drippet', 'sporeling', 'kilnback'], boss: { species: 'kilnback', name: 'Old Kilnmother', pattern: ['scorch', 'charge', 'nova', 'summon'], trick: 'none', calls: 'ashling', tip: 'When she gathers power, break her guard before the Nova.', traits: ['plated', 'spiked'] } },
-  { id: 'reach', name: 'The Drowned Reach', pool: ['drippet', 'mournmaw', 'zephyrkin', 'brinewraith'], boss: { species: 'sunkenlord', name: 'The Sunken King', pattern: ['sweep', 'heavy', 'wall', 'flurry'], trick: 'shift', calls: 'drippet', tip: 'His weakness changes every round. Look before you spend focus.', traits: ['veiled', 'nimble'] } },
-  { id: 'rot', name: 'The Rotwood', pool: ['sporeling', 'thornhide', 'mossgrave', 'ashling'], boss: { species: 'rotwarden', name: 'Antlered Quiet', pattern: ['hex', 'summon', 'sweep', 'mend', 'heavy'], trick: 'none', calls: 'sporeling', tip: 'It heals. Broken Wraiths cannot heal.', traits: ['spiked', 'veiled'] } },
-  { id: 'span', name: 'The Howling Span', pool: ['zephyrkin', 'galewisp', 'volthorn', 'drippet'], boss: { species: 'tempestrix', name: 'Mother of Gales', pattern: ['flurry', 'heavy', 'flurry', 'charge', 'nova'], trick: 'feint', calls: 'zephyrkin', tip: 'Her rings lie. The sign above her head never does.', traits: ['nimble', 'spiked'] } },
-  { id: 'pyre', name: 'The Pale Pyre', pool: ['cindreaver', 'mossgrave', 'kilnback', 'pyrelich'], boss: { species: 'pyrelich', name: 'The Ash Bishop', pattern: ['scorch', 'sweep', 'hex', 'charge', 'nova'], trick: 'rage', calls: 'cindreaver', tip: 'He grows stronger every round. Do not let it drag on.', traits: ['plated', 'nimble'] } },
-  { id: 'hollow', name: 'The Hollow', pool: ['brinewraith', 'cindreaver', 'volthorn', 'thornhide', 'voidmoth'], boss: { species: 'voidmoth', name: 'Mourne, the Hollowed', pattern: ['flurry', 'hex', 'sweep', 'summon', 'charge', 'nova'], trick: 'feint', calls: 'brinewraith', tip: 'She uses every element and every trick you have seen.', traits: ['veiled', 'plated'] } },
+  { id: 'cinder', name: 'The Cinderwaste', pool: ['ashling', 'drippet', 'sporeling', 'wickmouse', 'acorling', 'jitterbug', 'toastoad', 'flueling', 'forgehog', 'kilnback'], boss: { species: 'kilnback', name: 'Old Kilnmother', pattern: ['scorch', 'charge', 'nova', 'summon'], trick: 'none', calls: 'ashling', tip: 'When she gathers power, break her guard before the Nova.', traits: ['plated', 'spiked'] } },
+  { id: 'reach', name: 'The Drowned Reach', pool: ['drippet', 'otterby', 'acorling', 'squibble', 'zephyrkin', 'buoyling', 'mournmaw', 'stillheron', 'wreckback', 'brinewraith'], boss: { species: 'sunkenlord', name: 'The Sunken King', pattern: ['sweep', 'heavy', 'wall', 'flurry'], trick: 'shift', calls: 'drippet', tip: 'His weakness changes every round. Look before you spend focus.', traits: ['veiled', 'nimble'] } },
+  { id: 'rot', name: 'The Rotwood', pool: ['sporeling', 'ashling', 'bumbleaf', 'stillheron', 'turnipup', 'forgehog', 'thornhide', 'fleecloud', 'waxwane', 'briarlynx', 'puffmane', 'hivebear', 'willowmother', 'mossgrave'], boss: { species: 'rotwarden', name: 'Antlered Quiet', pattern: ['hex', 'summon', 'sweep', 'mend', 'heavy'], trick: 'none', calls: 'sporeling', tip: 'It heals. Broken Wraiths cannot heal.', traits: ['spiked', 'veiled'] } },
+  { id: 'span', name: 'The Howling Span', pool: ['zephyrkin', 'drippet', 'fleecloud', 'puffmane', 'vaneling', 'glassmanta', 'galewisp', 'scaldrake', 'galehound', 'umbrat', 'coilback', 'nimbaleen', 'cragbolt', 'volthorn'], boss: { species: 'tempestrix', name: 'Mother of Gales', pattern: ['flurry', 'heavy', 'flurry', 'charge', 'nova'], trick: 'feint', calls: 'zephyrkin', tip: 'Her rings lie. The sign above her head never does.', traits: ['nimble', 'spiked'] } },
+  { id: 'pyre', name: 'The Pale Pyre', pool: ['kilnback', 'mossgrave', 'cindertail', 'rimehare', 'cindreaver', 'orchantis', 'scaldrake', 'brazehorn', 'pyrelich'], boss: { species: 'pyrelich', name: 'The Ash Bishop', pattern: ['scorch', 'sweep', 'hex', 'charge', 'nova'], trick: 'rage', calls: 'cindreaver', tip: 'He grows stronger every round. Do not let it drag on.', traits: ['plated', 'nimble'] } },
+  { id: 'hollow', name: 'The Hollow', pool: ['brinewraith', 'cindreaver', 'volthorn', 'thornhide', 'kelpony', 'glassmanta', 'maskerade', 'nevercat', 'voidmoth'], boss: { species: 'voidmoth', name: 'Mourne, the Hollowed', pattern: ['flurry', 'hex', 'sweep', 'summon', 'charge', 'nova'], trick: 'feint', calls: 'brinewraith', tip: 'She uses every element and every trick you have seen.', traits: ['veiled', 'plated'] } },
 ];
 export type Boss = Region['boss'];
 /** The second night. These are the oldest ones: nobody heard them until the Knell beat again. */
@@ -427,12 +430,12 @@ export const TREE: readonly Node[] = [
 export const NODE: Record<string, Node> = Object.fromEntries(TREE.map((x) => [x.id, x]));
 
 // ---------------------------------------------------------------- story
-export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern';
+export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern' | 'jory';
 export interface Line {
   who: Who;
   text: string;
 }
-export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You', rook: 'Rook', pim: 'Pim', ilse: 'Ilse', bram: 'Bram', quill: 'Quill', journal: 'Wren’s journal', lantern: 'Mourne’s lantern' };
+export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You', rook: 'Rook', pim: 'Pim', ilse: 'Ilse', bram: 'Bram', quill: 'Quill', jory: 'Jory', journal: 'Wren’s journal', lantern: 'Mourne’s lantern' };
 const l = (who: Who, text: string): Line => ({ who, text });
 /** Keys: "r0".."r5" on entering a region, "b0".."b5" after its lord falls, others when something opens. */
 export const STORY: Record<string, Line[]> = {

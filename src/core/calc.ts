@@ -74,10 +74,12 @@ export const treeMods = (s: State): Mods => {
   return m;
 };
 
+/** The first 18 kinds count in full, the ones after that for a third: a big collection helps, but never decides a fight. */
+export const bondOf = (kinds: number): number => Math.min(18, kinds) + Math.max(0, kinds - 18) / 3;
+
 export function calc(s: State): Stats {
   const mods = treeMods(s);
-  const kinds = Object.keys(s.owned).length;
-  const bond = kinds * (0.01 + (mods.bond ?? 0));
+  const bond = bondOf(Object.keys(s.owned).length) * (0.01 + (mods.bond ?? 0)) + s.sets.length * 0.05;
   add(mods, { atk: bond, hp: bond });
   if (mods.homefire) { const w = s.base.filter((p) => p?.worker).length * 0.02; add(mods, { atk: w, hp: w }); }
   if (s.ending) add(mods, ENDING[s.ending - 1].mods);

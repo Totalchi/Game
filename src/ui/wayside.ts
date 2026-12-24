@@ -5,7 +5,7 @@ import { STOCK_EVERY } from '../core/roadside';
 import { dur, fmt } from '../core/num';
 import { hurrySecs } from '../core/actions';
 import { h, icon, sprite, toast } from './dom';
-import { frames } from './creatures';
+import { still } from './creatures';
 import { figure } from './portraits';
 import { glyph, modText } from './panels';
 import { land, seeded } from './world';
@@ -27,7 +27,7 @@ export function wayPic(way: WayId, region: number, sp: string): HTMLCanvasElemen
   const shade = (x: number, y: number, w: number): void => { g.fillStyle = 'rgba(20,8,30,.35)'; g.beginPath(); g.ellipse(x, y, w, w * 0.24, 0, 0, 6.3); g.fill(); };
   const box = (x: number, y: number, w: number, hh: number, a: string, b: string): void => { g.fillStyle = ink; g.fillRect(x - 1, y - 1, w + 2, hh + 2); g.fillStyle = a; g.fillRect(x, y, w, hh); g.fillStyle = b; g.fillRect(x, y, w, 2); g.fillRect(x, y, 2, hh); };
   const glow = (x: number, y: number, q: number, col: string): void => { const d = g.createRadialGradient(x, y, 1, x, y, q); d.addColorStop(0, col); d.addColorStop(1, 'transparent'); g.fillStyle = d; g.fillRect(0, 0, W, H); };
-  const beast = (id: string, form: number, skin: 'wild' | 'own', x: number, y: number, size: number, tilt = 0): void => { const i = frames(id, form, skin, size)[0]; g.save(); g.translate(x, y); g.rotate(tilt); g.scale(-1, 1); g.drawImage(i, -Math.round(i.width / 2), -i.height + 4); g.restore(); };
+  const beast = (id: string, form: number, skin: 'wild' | 'own', x: number, y: number, size: number, tilt = 0): void => { const i = still(id, form, skin, size); g.save(); g.translate(x, y); g.rotate(tilt); g.scale(-1, 1); g.drawImage(i, -Math.round(i.width / 2), -i.height + 4); g.restore(); };
   const who = (w: Parameters<typeof figure>[0], x: number, y: number, flip = false): void => { const i = figure(w, 0); shade(x, y, 7); g.save(); g.translate(x, y + 2); if (flip) g.scale(-1, 1); g.drawImage(i, -13, -i.height); g.restore(); };
   if (way === 'wraith') { glow(50, 46, 34, 'rgba(255,240,190,.55)'); shade(52, 55, 18); beast(sp, 0, 'own', 52, 55, 0.62, 0.22); for (let k = 0; k < 9; k++) { g.fillStyle = k % 2 ? '#4b7a44' : '#35593a'; g.fillRect(8 + k * 11 + Math.floor(r() * 5), 52 + Math.floor(r() * 5), 2, 6); } }
   if (way === 'trader') { shade(38, 56, 24); box(18, 32, 40, 17, '#8a5230', '#b5743f'); g.fillStyle = ink; g.beginPath(); g.moveTo(14, 32); g.lineTo(20, 14); g.lineTo(56, 14); g.lineTo(62, 32); g.fill(); for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#f0e2c4' : '#a5477f'; g.beginPath(); g.moveTo(16 + k * 7.4, 31); g.lineTo(21 + k * 5.7, 15); g.lineTo(26.7 + k * 5.7, 15); g.lineTo(23.4 + k * 7.4, 31); g.fill(); } for (const x of [27, 50]) { g.fillStyle = ink; g.beginPath(); g.arc(x, 51, 7, 0, 6.3); g.fill(); g.fillStyle = '#c58a4c'; g.beginPath(); g.arc(x, 51, 5, 0, 6.3); g.fill(); g.fillStyle = '#5b351f'; g.beginPath(); g.arc(x, 51, 3, 0, 6.3); g.fill(); } g.fillStyle = '#ffd34f'; for (const x of [18, 32, 46, 59]) g.fillRect(x, 33, 3, 4); who('quill', 78, 56); }

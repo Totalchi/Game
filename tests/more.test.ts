@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import * as A from '../src/core/actions';
+import { HOME_OF, KIN } from '../src/core/bestiary';
+import { bondOf, calc } from '../src/core/calc';
+import { ALT, MOD_TEXT, RARITIES, REGIONS, SP, SPECIES, WARDS, type Role } from '../src/core/data';
+import { DICE_EVERY, DICE_MAX, FACES, HOLLOW, LANTERNS, RUNGS, STAR, TOP, luckOf, prizeAt, risk, rungOf, takePot, throwDice } from '../src/core/dice';
+import { seeded } from '../src/core/fight';
+import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
+import { MEMORY } from '../src/core/tale';
+
+const NOW = 1_700_000_000_000;
+const at = (best: number): State => { const s = fresh(NOW); s.best = best; s.stars = Array(best).fill(7); return s; };
+/** Feeds exact dice faces. */
+const faces = (...f: number[]) => { let i = 0; return (): number => (f[i++ % f.length] + 0.5) / FACES; };
+
+describe('sixty creatures', () => {
+  it('are all different and all complete', () => {
+    expect(SPECIES).toHaveLength(60);
+    expect(new Set(SPECIES.map((x) => x.id)).size).toBe(60);
+    expect(new Set(SPECIES.map((x) => x.name)).size).toBe(60);
+    expect(new Set(SPECIES.map((x) => x.lore)).size).toBe(60);
+    expect(new Set(SPECIES.map((x) => x.passive.name)).size).toBe(60);
+    for (const x of SPECIES) {
+      expect(ALT[x.id], x.id).toHaveLength(4);
+      for (const m of [...x.moves, ...ALT[x.id]]) expect(m.name, x.id).toBeTruthy();
+      expect(MEMORY[x.id].every((t) => t.length > 20)).toBe(true);
+      for (const k of Object.keys(x.passive.mods)) expect(MOD_TEXT).toHaveProperty(k);
+    }
+  });
+  it('give every element every role, and fewer the rarer they are', () => {
+    for (const el of WARDS) for (const role of ['Striker', 'Guardian', 'Caster', 'Mender'] as Role[]) expect(SPECIES.some((x) => x.el === el && x.role === role), `${el} ${role}`).toBe(true);
+    const n = RARITIES.map((r) => SPECIES.filter((x) => x.rarity === r).length);
+    expect(n).toEqual([16, 16, 12, 10, 6]);
+  });
+  it('each have one home on an album page of ten, and every region has its own', () => {
+    expect(Object.keys(KIN).sort()).toEqual(REGIONS.map((r) => r.id).sort());
+    for (const k of Object.keys(KIN)) expect(KIN[k]).toHaveLength(10);
+    for (const x of SPECIES) expect(HOME_OF[x.id], x.id).toBeTruthy();
+    for (const r of REGIONS) { expect(new Set(r.pool).size).toBe(r.pool.length); for (const id of r.pool) expect(SP[id], id).toBeDefined(); expect(new Set(r.pool.map((id) => SP[id].el)).size).toBeGreaterThan(2); }
+  });
+  it('make a big collection help without letting it decide fights', () => {
+    expect(bondOf(18)).toBe(18);
+    expect(bondOf(60)).toBeLessThan(33);
+  });
+  it('pay a full page once', () => {
+    const s = at(30);
+    expect(A.claimSet(s, 'reach')).toBe(false);
+    for (const id of KIN.reach) s.owned[id] = own();
+    const keys = s.keys, atk = calc(s).mods.atk ?? 0;
+    expect(A.claimSet(s, 'reach')).toBe(true);
+    expect(A.claimSet(s, 'reach')).toBe(false);
+    expect(s.keys).toBe(keys + A.SET_KEYS);
+    expect((calc(s).mods.atk ?? 0) - atk).toBeCloseTo(A.SET_BONUS);
+    expect(decode(encode(s), NOW)!.sets).toEqual(['reach']);
+    delete s.owned.selkira;
+    expect(decode(encode(s), NOW)!.sets).toEqual([]);
+  });
+  it('bring the one you wish for about half the time', () => {
+    const s = at(30), r = seeded(5), st = calc(s);
+    s.stats.pulls = 9;
+    A.setWish(s, 'fleecloud');
+    let commons = 0, hits = 0;
+    for (let i = 0; i < 4000; i++) { s.keys = 1; const p = A.openRift(s, st, r)!; if (p.rarity === 'common') { commons++; if (p.id === 'fleecloud') hits++; } }
+    expect(hits / commons).toBeGreaterThan(0.48);
+    expect(hits / commons).toBeLessThan(0.58);
+    A.setWish(s, 'wrenecho');
+    expect(s.wish).toBe(null);
+  });
+});
+
+describe('Jory’s dice', () => {
+  it('cost nothing but the game you earned, and never take anything away', () => {
+    const r = seeded(9);
+    for (let n = 0; n < 300; n++) {
+      const s = at(7 + (n % 60));
+      s.dice.left = 1;
+      const had = [s.essence, s.timber, s.stone, s.keys, s.insight, Object.keys(s.owned).length];
+      let guard = 0;
+      while (guard++ < 60) { const t = throwDice(s, r); if (!t || t.bust) break; if (r() < 0.2 && takePot(s, r)) break; }
+      if (s.dice.on) takePot(s, r);
+      [s.essence, s.timber, s.stone, s.keys, s.insight, Object.keys(s.owned).length].forEach((x, i) => expect(x).toBeGreaterThanOrEqual(had[i]));
+      expect(s.dice.left).toBe(0);
+    }
+  });
+  it('are earned by winning, up to a limit', () => {
+    const s = at(10), f = A.startStage(s, calc(s), 1);
+    s.dice.left = 0;
+    for (let i = 0; i < DICE_EVERY; i++) A.tally(s, f, true);
+    A.tally(s, f, false);
+    expect(s.dice.left).toBe(1);
+    for (let i = 0; i < DICE_EVERY * 30; i++) A.tally(s, f, true);
+    expect(s.dice.left).toBe(DICE_MAX);
+  });
+  it('count signs, Stars, threes and lanterns', () => {
+    expect([luckOf([0, 0, 0]), luckOf([1, STAR, 1]), luckOf([STAR, STAR, STAR]), luckOf([0, 1, STAR]), luckOf([STAR, STAR, HOLLOW])]).toEqual(['triple', 'triple', 'stars', null, null]);
+    const s = at(10);
+    expect(throwDice(s, faces(0, 1, HOLLOW))).toMatchObject({ pts: 2, bust: false });
+    expect(s.dice.out).toBe(1);
+    expect(throwDice(s, faces(2, 2, STAR))).toMatchObject({ pts: 9, luck: 'triple' });
+    expect(s.dice.out).toBe(0);
+    throwDice(s, faces(HOLLOW, HOLLOW, 1));
+    expect(throwDice(s, faces(HOLLOW, 1, 1))).toMatchObject({ bust: true });
+    expect(s.dice).toMatchObject({ on: false, pts: 0, out: 0 });
+    expect(takePot(s)).toBe(null);
+  });
+  it('tell the truth about the risk', () => {
+    const r = seeded(3);
+    for (let out = 0; out < LANTERNS; out++) {
+      let bust = 0;
+      for (let i = 0; i < 20000; i++) { const s = at(10); s.dice = { left: 0, n: 0, on: true, pts: 1, out, last: [] }; if (throwDice(s, r)!.bust) bust++; }
+      expect(Math.abs(bust / 20000 - risk(out))).toBeLessThan(0.012);
+    }
+  });
+  it('get better with every rung, and bring someone new at the top', () => {
+    const s = at(20);
+    for (let i = 1; i < RUNGS.length; i++) expect(RUNGS[i]).toBeGreaterThan(RUNGS[i - 1]);
+    expect([rungOf(0), rungOf(5), rungOf(TOP)]).toEqual([0, 1, RUNGS.length]);
+    expect(prizeAt(s, 4).keys).toBe(1);
+    throwDice(s, faces(STAR));
+    expect(s.dice.pts).toBe(TOP);
+    expect(throwDice(s, faces(0))).toBe(null);
+    const p = takePot(s, seeded(1))!;
+    expect(p.guest!.isNew).toBe(true);
+    for (const x of SPECIES) s.owned[x.id] ??= own();
+    s.dice.left = 1;
+    throwDice(s, faces(STAR));
+    expect(takePot(s, seeded(1))!.guest!.isNew).toBe(false);
+  });
+  it('survive a damaged or tampered save', () => {
+    const s = at(20);
+    for (const dice of [null, 5, { left: 1e9, n: -4, on: true, pts: 900, out: 77, last: [99, 'x', null, 4, 4] }, { on: 'yes', pts: 30 }]) {
+      const q = sanitize({ ...JSON.parse(JSON.stringify(s)), dice, wish: 'wrenecho', sets: ['reach', 'x', 3] }, NOW)!;
+      expect(q.dice.left).toBeLessThanOrEqual(DICE_MAX);
+      expect(q.dice.pts).toBeLessThanOrEqual(TOP);
+      expect(q.dice.out).toBeLessThan(LANTERNS);
+      expect(q.dice.last.every((x) => x >= 0 && x < FACES)).toBe(true);
+      expect(q.wish).toBe(null);
+      expect(q.sets).toEqual([]);
+    }
+    s.dice = { left: 2, n: 3, on: true, pts: 12, out: 2, last: [1, 2, 5] };
+    expect(decode(encode(s), NOW)!.dice).toEqual(s.dice);
+  });
+});

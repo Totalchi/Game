@@ -1,5 +1,6 @@
 import * as A from '../src/core/actions';
-import { BUILDINGS, FEARS, INTENT, TREE, type BuildId, type Ward } from '../src/core/data';
+import { takePot, throwDice } from '../src/core/dice';
+import { REGIONS, BUILDINGS, FEARS, INTENT, TREE, type BuildId, type Ward } from '../src/core/data';
 import { calc, hearthOf, levelCap, powerOf } from '../src/core/calc';
 import { Fight, autoPick, seeded, type Grade } from '../src/core/fight';
 import * as R from '../src/core/roadside';
@@ -40,6 +41,8 @@ export function manage(s: State, r: () => number): void {
   fillBounties(s, r);
   for (let i = 2; i >= 0; i--) claimBounty(s, i, r);
   for (const x of TRACKS) while (claimTier(s, x.id));
+  while (s.dice.on || (s.dice.left > 0 && s.best >= 7)) { if (s.dice.on && (s.dice.pts >= 50 || (s.dice.out === 2 && s.dice.pts >= 5))) takePot(s, r); else if (!throwDice(s, r)) break; }
+  for (const x of REGIONS) A.claimSet(s, x.id);
   let st = calc(s);
   while (s.keys > 0 && !s.run) A.openRift(s, st, r);
   st = calc(s);

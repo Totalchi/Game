@@ -331,7 +331,8 @@ describe('the long and the short goals', () => {
   it('pay every page once, and make you a little stronger', () => {
     for (const x of TRACKS) { expect(x.tiers).toHaveLength(TIER_KEYS.length); for (let i = 1; i < 5; i++) expect(x.tiers[i]).toBeGreaterThan(x.tiers[i - 1]); expect(x.tiers[0]).toBeGreaterThan(0); }
     expect(TRACK.kinds.tiers[4]).toBeLessThanOrEqual(SPECIES.length);
-    expect(TRACK.mem.tiers[4]).toBe(SPECIES.length * 3);
+    expect(TRACK.mem.tiers[4]).toBeLessThanOrEqual(SPECIES.length * 3);
+    for (const k of ['grown', 'gold']) expect(TRACK[k].tiers[4]).toBeLessThanOrEqual(SPECIES.length);
     const s = fresh(NOW);
     expect(claimTier(s, 'perf')).toBe(0);
     expect(claimTier(s, 'nope')).toBe(0);

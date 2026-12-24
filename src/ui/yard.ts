@@ -4,7 +4,7 @@ import { bankCap, formOf, landCount, neighbours, skinOf, type Stats } from '../c
 import { bestTile, nearFor } from '../core/actions';
 import type { State } from '../core/state';
 import { fmt } from '../core/num';
-import { FOOT, frames, type Skin } from './creatures';
+import { FOOT, frames, still, type Skin } from './creatures';
 import { building, seeded, tierOf } from './world';
 import { peopleHere, talkOf } from '../core/tale';
 import { figure } from './portraits';
@@ -194,7 +194,7 @@ export class Yard {
     g.fillStyle = 'rgba(20,8,30,.3)'; g.beginPath(); g.ellipse(x, y + 1, 10, 2.5, 0, 0, 6.3); g.fill();
     g.fillStyle = '#24132b'; g.fillRect(x - 9, y - 8, 18, 9); g.fillStyle = gold ? '#e0a22e' : '#8e879c'; g.fillRect(x - 8, y - 7, 16, 7); g.fillStyle = gold ? '#ffe08a' : '#c4bfd0'; g.fillRect(x - 8, y - 7, 16, 2);
     if (!n) return;
-    const img = frames(REGIONS[i].boss.species, 2, gold ? 'gild' : 'wild', 0.3)[0];
+    const img = still(REGIONS[i].boss.species, 2, gold ? 'gild' : 'wild', 0.3);
     g.drawImage(img, x - Math.round(img.width / 2), y - 7 - img.height + Math.round(FOOT * 0.3));
   }
   private fire(x: number, y: number): void {
