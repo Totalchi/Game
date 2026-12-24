@@ -148,6 +148,12 @@ export class Sound {
     [0, 7, 12, 19].forEach((k, i) => this.tone(N(12 + k), t + i * 0.035, 0.3, 0.2, 'sawtooth', this.sfx, 1.5));
     this.hiss(t, 0.4, 0.4, 2200, this.sfx);
   }
+  /** Resonance reaches a higher tier. */
+  rise(tier: number): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime;
+    [0, 4, 7, 12].slice(0, tier + 1).forEach((k, i) => this.tone(N(19 + tier * 2 + k), t + i * 0.055, 0.34, 0.2, 'triangle', this.sfx));
+  }
   shatter(): void {
     if (!this.on) return;
     const t = this.ac!.currentTime;

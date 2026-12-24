@@ -113,11 +113,15 @@ export interface State {
   dice: Dice;
   /** The creature Pim looks after. */
   friend: string | null;
+  /** How this player taps: share of Perfects, share of Goods, and how many ms late on average. Only used to be honest about odds and fair to slow screens. */
+  hand: [number, number, number];
   stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number; bounties: number };
   opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean; relax: boolean };
 }
 const TILES = COLS * ROWS;
 const NODES_EX = TREE.filter((n) => n.ex).map((n) => [n.id, n.ex!] as const);
+/** The most ms a screen may be early or (twice that) late. */
+export const LAG = 35;
 export const own = (lv = 1, shiny = false): Owned => ({ lv, star: 0, copies: 0, shiny, charms: [], kit: [0, 0, 0, 0], path: 0, bond: 0, mem: 0 });
 
 export function fresh(now: number): State {
@@ -127,6 +131,7 @@ export function fresh(now: number): State {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
     patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
+    hand: [0.5, 0.35, 0],
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0 },
     opts: { music: true, sfx: true, shake: true, fast: false, auto: false, relax: false },
   };
@@ -233,7 +238,9 @@ function readOwned(s: State, r: Rec): void {
 }
 function readCommon(s: State, r: Rec): void {
   s.seen = list(r.seen).filter((x): x is string => typeof x === 'string').slice(0, 800);
-  const st = rec(r.stats), o = rec(r.opts);
+  const st = rec(r.stats), o = rec(r.opts), q = list(r.hand);
+  s.hand = [num(q[0], 0.5, 0, 1), num(q[1], 0.35, 0, 1), num(q[2], 0, -LAG, LAG * 2)];
+  s.hand[1] = Math.min(s.hand[1], 1 - s.hand[0]);
   for (const k of Object.keys(s.stats) as (keyof State['stats'])[]) s.stats[k] = num(st[k], 0);
   for (const k of Object.keys(s.opts) as (keyof State['opts'])[]) s.opts[k] = typeof o[k] === 'boolean' ? (o[k] as boolean) : s.opts[k];
 }

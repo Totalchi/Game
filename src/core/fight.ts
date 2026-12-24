@@ -99,6 +99,7 @@ export type Ev =
   | { k: 'summon'; u: number }
   | { k: 'bind'; u: number; ok: boolean; left: number }
   | { k: 'flee'; u: number }
+  | { k: 'hum'; tier: number; up: boolean }
   | { k: 'end'; won: boolean };
 
 export const FOCUS_MAX = 5;
@@ -106,6 +107,14 @@ export const FOCUS_MAX = 5;
 export const TRICK_REST = 3;
 /** After this many rounds the Wraiths grow stronger every round. */
 export const PATIENCE = 14;
+/**
+ * Resonance: how well a fight is going, from 0 to 100. Good moments raise it, sloppy ones cost some, and it fades a little
+ * every round, so stalling earns nothing. When you win it decides the spoils. It never makes anyone stronger.
+ */
+export const HUM = { strike: 5, ward: 7, react: 5, break: 12, kill: 5, miss: -5, open: -12, dull: -3, faint: -30, fade: 0.8, tiers: [30, 60, 85], pay: [1, 1.25, 1.5, 2] };
+export const humTier = (v: number): number => HUM.tiers.filter((t) => v >= t).length;
+/** What the spoils of a won fight are multiplied by. */
+export const spoils = (f: Fight): number => (f.auto ? 1 : HUM.pay[humTier(f.hum)]);
 /** Bonus on a strike, and what is left of a blow, by how well it was timed. */
 export const STRIKE: Record<Grade, number> = { perfect: 1.5, good: 1.2, miss: 1 };
 export const BLOCK: Record<Grade, number> = { perfect: 0, good: 0.5, miss: 1 };
@@ -141,10 +150,10 @@ export function seeded(seed: number): () => number {
 }
 
 // ---------------------------------------------------------------- who stands in the way
-const SLOPE = 2.1;
+/** Levels per stage, and the extra ones that make up the first climb: from stage `from` to `full` the road rises above that line. */
+export const ROAD = { slope: 1.55, late: 0.75, lift: 13, from: 2, full: 10 };
 /** Levels stop at the last Hearth, so after the first night the road climbs far more gently: strength then comes from stars, skills and charms. */
-const LATE_SLOPE = 0.75;
-export const stageLevel = (stage: number): number => 1 + (Math.min(stage, 60) - 1) * SLOPE + Math.max(0, stage - 60) * LATE_SLOPE;
+export const stageLevel = (stage: number): number => 1 + (Math.min(stage, 60) - 1) * ROAD.slope + Math.max(0, stage - 60) * ROAD.late + ROAD.lift * Math.max(0, Math.min(1, (stage - ROAD.from) / (ROAD.full - ROAD.from)));
 const traitPool = (region: number): Trait[] => TRAITS.slice(0, region + 1).flat();
 /** Elites stand last, so a trait about the others would mean nothing. */
 const elite = (q: Trait | null): Trait | null => (q === 'volatile' || q === 'vengeful' ? 'plated' : q);
@@ -168,7 +177,8 @@ function dayWaves(stage: number): Foe[][] {
   const pack = (n: number): Foe[] => { const seen: (Trait | null)[] = []; return Array.from({ length: n }, () => { const sp = pick(); let q = mark(); if (q && seen.includes(q)) q = null; seen.push(q); return { sp, lv, rank: 0 as const, trait: n < 2 && (q === 'volatile' || q === 'vengeful' || q === 'leader') ? null : q }; }); };
   if (stage === 3) return [[{ sp: 'sporeling', lv, rank: 0 }, { sp: 'drippet', lv, rank: 0 }], [{ sp: 'ashling', lv, rank: 0, trait: 'plated' }]];
   if (stage === 4) return [[{ sp: 'ashling', lv, rank: 0, trait: 'volatile' }, { sp: 'sporeling', lv, rank: 0 }, { sp: 'drippet', lv, rank: 0 }]];
-  if (kind === 'boss') return [[{ sp: bossOf(stage).species, lv: lv + 1, rank: 2, boss: bossOf(stage) }]];
+  // The very first boss stands a little lower: a wall, not a cliff.
+  if (kind === 'boss') return [[{ sp: bossOf(stage).species, lv: early ? lv - 4 : lv + 1, rank: 2, boss: bossOf(stage) }]];
   if (kind === 'elite') return [pack(stage < 6 ? 1 : 2), [{ sp: reg.pool[reg.pool.length - 1 - (step === 8 ? 1 : 0)], lv, rank: 1, trait: elite(mark(true)) }, ...pack(stage < 10 ? 0 : 1)]];
   if (stage === 1) return [[{ sp: 'sporeling', lv: 1, rank: 0 }]];
   if (stage === 2) return [[{ sp: 'ashling', lv: 1, rank: 0 }, { sp: 'sporeling', lv: 1, rank: 0 }]];
@@ -176,7 +186,7 @@ function dayWaves(stage: number): Foe[][] {
 }
 /** The dangerous shortcut: one wave less, but everything in it is stronger. */
 export function shortcutWaves(stage: number, seed: number): Foe[][] {
-  const r = seeded(seed * 131 + stage), pool = REGIONS[regionOf(stage)].pool, lv = stageLevel(stage) + 1 + Math.floor(stage / 20), traits = traitPool(regionOf(stage) + 1);
+  const r = seeded(seed * 131 + stage), pool = REGIONS[regionOf(stage)].pool, lv = Math.max(1, stageLevel(stage) - 3), traits = traitPool(regionOf(stage) + 1);
   const foe = (rank: 0 | 1): Foe => ({ sp: pool[Math.floor(r() * pool.length)], lv, rank, trait: rank ? elite(traits[Math.floor(r() * traits.length)]) : null });
   return [[foe(1), foe(0)], [foe(1), foe(1)]];
 }
@@ -216,17 +226,19 @@ export function heroUnits(s: State, global: Mods, boons: Mods = {}, hp?: Record<
     return { ...blank(), hero: true, sp: id, name: SP[id].name, form: formOf(o.lv), shiny: o.shiny, skin: skinOf(o), moves: movesOf(o.lv, id, o.kit), el: SP[id].el, lv: o.lv, hp: v.hp * (hp?.[id] ?? 1), max: v.hp, atk: v.atk, mods: m, spirit: Math.min(100, m.startSpirit ?? 0), lives: m.survive ?? 0 };
   });
 }
+/** Health and attack at level 1 of an ordinary Wraith, an elite and a boss. The first levels are gentler: `soft` of that at level 1, all of it from level `hard`. */
+export const BODY = { hp: [210, 560, 1050], atk: [70, 66, 48], soft: 0.55, hard: 14 };
 function foeUnit(f: Foe, r: () => number): Unit {
-  const sp = SP[f.sp], k = grow(f.lv);
+  const sp = SP[f.sp], k = grow(f.lv) * Math.min(1, BODY.soft + ((1 - BODY.soft) * (f.lv - 1)) / (BODY.hard - 1));
   const el = sp.el;
   const others = WARDS.filter((w) => w !== el && (el === 'hollow' || w !== FEARS[el]));
   const second = others[Math.floor(r() * others.length)];
   const fears: Ward[] = el === 'hollow' ? [second, others.filter((w) => w !== second)[Math.floor(r() * (others.length - 1))]] : [FEARS[el], second];
   const guard = f.boss?.guard ?? (f.rank === 2 ? 8 : f.rank === 1 ? 5 : f.stray ? 4 : f.lv < 3 ? 2 : 3);
-  const hp = (f.rank === 2 ? 1150 : f.rank === 1 ? 520 : 135) * RULES.tough * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1) * (f.boss?.heft ?? 1);
+  const hp = BODY.hp[f.rank] * RULES.tough * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1) * (f.boss?.heft ?? 1);
   return {
     ...blank(), hero: false, sp: f.sp, name: f.boss?.name ?? sp.name, form: f.rank === 2 ? 2 : f.rank === 1 ? 1 : f.lv > 30 ? 1 : 0, el, lv: f.lv, hp, max: hp,
-    atk: (f.rank === 2 ? 40 : f.rank === 1 ? 36 : 27) * RULES.fierce * k * (f.boss?.heft ?? 1), guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), law: f.boss?.law ?? null, calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : {}),
+    atk: BODY.atk[f.rank] * RULES.fierce * k * (f.boss?.heft ?? 1), guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), law: f.boss?.law ?? null, calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : {}),
     ...(f.stray ? { stray: true, tries: 2, shiny: f.stray.shiny, skin: f.stray.shiny ? 'gild' as const : 'own' as const } : {}),
   };
 }
@@ -250,6 +262,10 @@ export class Fight {
   flasks: number;
   fainted = 0;
   ev: Ev[] = [];
+  /** Whether Auto had a hand in this fight. */
+  auto = false;
+  /** Resonance, see HUM. */
+  hum = 0;
   /** The stray that was bound in this fight. */
   got: Unit | null = null;
   counts = { perfects: 0, parries: 0, reactions: 0, breaks: 0 };
@@ -342,6 +358,7 @@ export class Fight {
   }
   private startRound(): void {
     this.round++;
+    if (this.round > 1) this.stir(this.hum * (HUM.fade - 1));
     this.cover = null;
     this.phase = 'player';
     this.focus = Math.min(this.focusMax, this.carry + this.heroes.length);
@@ -550,10 +567,18 @@ export class Fight {
     }
     return mv.hits;
   }
+  /** Raise or lower the resonance. */
+  private stir(v: number): void {
+    const was = humTier(this.hum);
+    this.hum = Math.max(0, Math.min(100, this.hum + v));
+    const now = humTier(this.hum);
+    if (now !== was) this.ev.push({ k: 'hum', tier: now, up: now > was });
+  }
   strike(g: Grade): void {
     const c = this.cur;
     if (!c) return;
     const { h, mv, i } = c;
+    if (g !== 'good') this.stir((g === 'perfect' ? HUM.strike : HUM.miss) / mv.hits);
     if (g === 'perfect') {
       this.counts.perfects++;
       if (h.mods.echo && this.counts.perfects % 3 === 0) this.addFocus(1);
@@ -590,7 +615,7 @@ export class Fight {
     const react = first ? reactionOf(f.mark, h.el) : null;
     if (react && this.has(f, 'veiled')) { f.trait = null; this.say(f, 'Veil torn!', TRAIT.veiled.color); }
     this.log.hits++;
-    if (this.resist(f, i) < 1 || h.el === f.el) this.log.dull++;
+    if (this.resist(f, i) < 1 || h.el === f.el) { this.log.dull++; this.stir(HUM.dull / (this.cur?.mv.hits ?? 1)); }
     else if (weak) this.log.weak++;
     const law = f.law ? this.law : null, bent = this.bent(h, f, i, this.cur?.used);
     if (bent !== 1 || law === 'names' || law === 'tides') this.judged(bent < 1);
@@ -609,6 +634,7 @@ export class Fight {
     if (react) {
       f.mark = null;
       this.counts.reactions++;
+      this.stir(HUM.react);
       for (const x of this.live) if (SP[x.sp].role === 'Caster') this.build(x, 1);
       this.ev.push({ k: 'react', u: f.uid, r: react });
       this.crack(f, 1);
@@ -649,6 +675,7 @@ export class Fight {
     u.hp = 0;
     u.shield = 0;
     if (u.hero) this.fainted++;
+    this.stir(u.hero ? HUM.faint : HUM.kill);
     this.ev.push({ k: 'faint', u: u.uid });
     if (u.hero) return;
     for (const x of this.up) if (this.has(x, 'vengeful')) { x.atk *= 1.6; this.say(x, 'Furious!', TRAIT.vengeful.color); }
@@ -680,6 +707,7 @@ export class Fight {
     f.step += it === 'charge' ? 2 : 1;
     f.intent = null;
     this.counts.breaks++;
+    this.stir(HUM.break);
     this.ev.push({ k: 'break', u: f.uid });
     if (this.any('domino')) for (const x of this.up) if (x !== f) this.crack(x, 1);
   }
@@ -842,13 +870,15 @@ export class Fight {
     if (g === 'perfect') this.counts.parries++;
     this.log.wards++;
     if (g === 'miss') this.log.missed++;
+    if (g !== 'good') this.stir((g === 'perfect' ? HUM.ward : HUM.open) / b.hits.length);
     if (i === 0 && !d.all) { this.log.blows++; if (targets[0]?.acted) this.log.open++; }
     for (const t of targets) {
       if (t.hp <= 0) continue;
       this.ev.push({ k: 'block', u: t.uid, grade: g, el: ward });
       if (i === 0 && SP[t.sp].role === 'Guardian') this.build(t, 1);
-      if (g !== 'perfect') {
-        let dmg = this.might(f) * d.pow * BLOCK[g] * (0.94 + this.r() * 0.12) * (1 - Math.min(0.6, t.mods.armor ?? 0));
+      const through = g === 'perfect' ? d.pierce ?? 0 : BLOCK[g];
+      if (through > 0) {
+        let dmg = this.might(f) * d.pow * through * (0.94 + this.r() * 0.12) * (1 - Math.min(0.6, t.mods.armor ?? 0));
         if (f.st.weak) dmg *= 0.7;
         if (t.st.expose) dmg *= 1.25;
         dmg *= this.brace(t, ward);
@@ -857,8 +887,8 @@ export class Fight {
         if (t.mods.thorns) this.tick(f, dmg * t.mods.thorns, 'thorns');
         if (g === 'miss' && b.intent === 'hex') this.give(t, 'weak', 2);
         if (g === 'miss' && b.intent === 'scorch') { t.burnDmg = f.atk * 0.25; this.give(t, 'burn', 2); }
-        this.gain(t, 6);
-      } else this.gain(t, 12);
+      }
+      this.gain(t, g === 'perfect' ? 12 : 6);
     }
     if (g === 'perfect' && f.hp > 0) {
       const t = targets.filter((x) => x.hp > 0).reduce<Unit | null>((a, x) => (!a || x.atk * (1 + (x.mods.counter ?? 0)) > a.atk * (1 + (a.mods.counter ?? 0)) ? x : a), null);

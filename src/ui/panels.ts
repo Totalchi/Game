@@ -5,7 +5,7 @@ import {
 } from '../core/data';
 import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, nextForm, passiveMods, powerOf, skinOf } from '../core/calc';
 import * as A from '../core/actions';
-import { deepWaves, movesOf } from '../core/fight';
+import { HUM, deepWaves, humTier, movesOf, type Fight } from '../core/fight';
 import { dur, fmt, pct } from '../core/num';
 import { h, hold, icon, setText, sprite, toast, toggle } from './dom';
 import { still } from './creatures';
@@ -256,8 +256,10 @@ const BASICS = [
   'Your turn: pick a creature, then a move. The bubble above a Wraith shows what it will do next.',
   'Tap the button again when the ring lands. The better your timing, the harder the hit.',
   'Blue dots are focus. Moves cost 1 or 2, and every creature gives you 1 each round.',
-  'Their turn: tap the sign of their element when the ring lands. A Perfect takes no damage.',
+  'Their turn: tap the sign of their element when the ring lands. A Perfect takes no damage. Only of a heavy blow or a Nova a third still gets through.',
   'You do not have to use everyone. A creature that waits steps in front of the others and takes less than half of a blow.',
+  'Perfects, reactions and breaks build Resonance, the bar under the fight. It sinks a little every round, and falls when you miss or lose a creature. Where it stands when you win decides the spoils: up to double.',
+  'Auto can gather for you on stages you have won yourself. It earns no stars and no Resonance.',
   'Creatures shrug off half of a blow of their own element, and take 30% more from the element that beats them. So choose who waits.',
 ];
 export function wheel(app: App): void {
@@ -398,6 +400,12 @@ export function skillsPanel(app: App): Panel {
 export function lootRow(l: Partial<A.Loot>): HTMLElement {
   const bit = (ic: HTMLElement, v: number | undefined, name: string): HTMLElement | null => (v && v >= 1 ? h('span', { 'aria-label': name }, ic, h('b', {}, `+${fmt(v < 100 ? Math.round(v) : v)}`), h('small', {}, name === 'keys' && v < 2 ? 'key' : name)) : null);
   return h('div', { class: 'loot' }, bit(h('span', { class: 'gem sm' }), l.essence, 'essence'), bit(icon('tree-pine', 'timber'), l.timber, 'timber'), bit(icon('mountain', 'stone'), l.stone, 'stone'), bit(icon('key', 'key'), l.keys, 'keys'), bit(icon('sparkles', 'ins'), l.insight, 'insight'));
+}
+/** What Resonance added to a win, and what built it. */
+export function spoilsRow(f: Fight): HTMLElement {
+  if (f.auto) return h('p', { class: 'note' }, 'Auto gathered this for you. Fight it yourself for stars, and for up to double with Resonance.');
+  const t = humTier(f.hum), c = f.counts, bits = ([[c.perfects + c.parries, 'Perfect'], [c.reactions, 'reaction'], [c.breaks, 'break']] as const).filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`);
+  return h('div', { class: `spoils t${t}` }, h('b', {}, `×${HUM.pay[t]}`), h('span', {}, h('strong', {}, t === 3 ? 'Full resonance' : t ? 'Resonance' : 'No Resonance'), h('small', {}, `${bits.join(', ')}${bits.length ? '. ' : ''}${t === 3 ? 'Double spoils!' : `Finish with a fuller bar for ×${HUM.pay[t + 1]}.`}`)));
 }
 export function deepPanel(app: App): Panel {
   const el = h('div', { class: 'pane deep' });

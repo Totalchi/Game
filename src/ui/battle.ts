@@ -1,12 +1,13 @@
 import { EL_NAME, FEARS, FLOW, FLOW_MAX, INTENT, REACTION, SP, TRAIT, ULTIMATE_LEVEL, type Fx, type Move } from '../core/data';
-import { autoPick, RULES, type Ev, type Fight, type Grade, type Unit } from '../core/fight';
+import { autoPick, HUM, humTier, RULES, type Ev, type Fight, type Grade, type Unit } from '../core/fight';
+import { feel, late } from '../core/actions';
 import { LAW, lawLine, lawMark, lawTag, type Law } from '../core/laws';
 import { fmt } from '../core/num';
 import { still } from './creatures';
 import { h, icon, setText, sprite, toggle } from './dom';
 import { Scene } from './scene';
 import { EL_COLOR, EL_DARK } from './theme';
-import { Timing } from './timing';
+import { Timing, windows } from './timing';
 import { glyph } from './panels';
 import type { App } from './app';
 
@@ -22,6 +23,10 @@ export interface Job {
   /** Teach the basics during this fight. */
   lesson: number;
   stage: number;
+  /** Whether Auto may help here: only where you have won by hand before. */
+  auto: boolean;
+  /** Whether Resonance raises the spoils of this fight. */
+  pays: boolean;
   done: (won: boolean, f: Fight) => void;
 }
 const FX_TEXT: Record<Fx[0], (v: number) => string> = {
@@ -60,6 +65,9 @@ export class BattleView {
     e.auto = h('button', { class: 'bchip', onclick: () => this.opt('auto') }, icon('repeat'), 'Auto');
     e.fast = h('button', { class: 'bchip', onclick: () => this.opt('fast') }, icon('chevrons-right'), 'Fast');
     e.banner = h('div', { class: 'banner' });
+    e.humFill = h('i', {});
+    e.humPay = h('b', {});
+    e.hum = h('div', { class: 'hum', role: 'status', 'aria-label': 'Resonance' }, h('span', { class: 'humbar' }, e.humFill, ...HUM.tiers.map((t) => h('u', { style: `left:${t}%` }))), h('span', { class: 'humtag' }, icon('audio-waveform'), h('span', {}, 'Spoils'), e.humPay));
     e.bindNote = h('small', {});
     e.bindName = h('b', {});
     e.bind = h('button', { class: 'bind', onclick: () => this.ask({ k: 'bind' }) }, icon('heart-handshake'), h('span', {}, e.bindName, e.bindNote));
@@ -84,11 +92,12 @@ export class BattleView {
     }
     e.cmd = h('div', { class: 'cmd' }, h('div', { class: 'cmdrow' }, e.pips, e.flask, e.end), e.moves, pad);
     this.el = h('div', { class: 'battle' }, h('section', { class: 'bstage' }, cv,
-      h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.banner, e.bind, e.coach),
+      h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.banner, e.hum, e.bind, e.coach),
     h('section', { class: 'bpanel' }, e.law, e.hint, e.heroes, e.cmd));
     this.scene = new Scene(cv, () => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top);
     this.timing = new Timing(pad);
     this.timing.onTap = () => app.snd.unlock();
+    this.timing.onOff = (ms) => { if (!app.s.opts.relax) late(app.s, ms); this.timing.lag = app.s.hand[2]; };
     cv.addEventListener('pointerdown', (ev) => {
       const u = this.scene.pick(ev.clientX, ev.clientY);
       if (!u || !this.job) return;
@@ -108,7 +117,16 @@ export class BattleView {
     this.scene.resize();
     this.timing.resize();
   }
+  /** Auto is playing right now. */
+  private get auto(): boolean {
+    return !!this.job?.auto && this.app.s.opts.auto;
+  }
   private opt(k: 'auto' | 'fast'): void {
+    if (k === 'auto' && this.job && !this.job.auto) {
+      this.app.snd.deny();
+      this.coach(this.job.stage > 0 && this.job.stage <= this.app.s.best ? 'A stray wants to be bound by hand. No Auto here.' : this.job.stage > 0 ? 'Win this stage yourself first. After that Auto can gather here for you.' : 'This one is yours to fight. Auto only gathers where you have won before.');
+      return;
+    }
     this.app.s.opts[k] = !this.app.s.opts[k];
     // Someone who switches Auto on in the middle of a lesson does not want to be waited for.
     if (k === 'auto' && this.app.s.opts.auto && this.timing.busy) { this.timing.hold = false; this.timing.auto ??= () => 'good'; }
@@ -157,6 +175,12 @@ export class BattleView {
     this.measure();
     this.scene.shakeOn = this.app.shakeOn;
     this.timing.ease = this.app.s.opts.relax ? 1.7 : 1;
+    this.timing.span = windows(job.stage, job.region);
+    this.timing.lag = this.app.s.hand[2];
+    toggle(e.auto, 'locked', !job.auto);
+    e.auto.replaceChildren(icon(job.auto ? 'repeat' : 'lock'), 'Auto');
+    e.hum.className = `hum${f.hum ? '' : ' t0'}`;
+    toggle(e.hum, 'none', job.lesson === 1 || !job.pays);
     this.scene.start(f, job.land);
     this.target = f.up[0]?.uid ?? 0;
     this.flow = this.script();
@@ -185,7 +209,7 @@ export class BattleView {
   }
   /** Three rings, each a little quicker. */
   private *binding(u: Unit): Flow {
-    const f = this.job!.fight, o = this.app.s.opts, need = f.bindNeed(u), got: Grade[] = [];
+    const f = this.job!.fight, need = f.bindNeed(u), got: Grade[] = [];
     this.timing.mode = 'strike';
     this.timing.strikeAt = [this.timing.cv.clientWidth / 2, 0];
     this.refresh();
@@ -196,7 +220,7 @@ export class BattleView {
     for (let k = 0; k < 3; k++) {
       this.coach(`Bind ${u.name}: ${score()} of ${need}. Perfect gives 2, Good gives 1.`);
       let g: Grade | null = null;
-      this.timing.auto = o.auto ? () => (Math.random() < 0.7 ? 'good' : 'miss') : null;
+      this.timing.auto = this.auto ? () => (Math.random() < 0.7 ? 'good' : 'miss') : null;
       this.timing.start(u.el, [820, 640, 520][k] * this.slow, (x) => { g = x; });
       yield () => g !== null;
       got.push(g!);
@@ -240,7 +264,7 @@ export class BattleView {
     this.finish(f.phase === 'won');
   }
   private *mine(): Flow {
-    const f = this.job!.fight, o = this.app.s.opts;
+    const f = this.job!.fight;
     this.timing.mode = 'off';
     this.scene.attacker = 0;
     const round = f.round;
@@ -251,7 +275,7 @@ export class BattleView {
       this.refresh();
       this.teach();
       if (!f.canAct && !this.stray() && !(f.flasks > 0 && f.live.some((u) => u.hp < u.max * 0.6))) { yield 0.35; this.busy = true; f.endTurn(); yield* this.play(); return; }
-      if (o.auto) {
+      if (this.auto) {
         yield 0.22;
         if (!this.want && this.stray()) this.want = { k: 'bind' };
         if (!this.want) {
@@ -261,7 +285,7 @@ export class BattleView {
           if (!p) this.want = { k: 'end' };
           else { this.sel = f.heroes.indexOf(p.h); if (p.t && !p.t.hero) this.target = p.t.uid; this.want = { k: 'move', i: p.i }; }
         }
-      } else yield () => this.want !== null || o.auto;
+      } else yield () => this.want !== null || this.auto;
       const w = this.want as Want | null;
       if (!w) continue;
       this.want = null;
@@ -288,19 +312,19 @@ export class BattleView {
     this.coach('');
     this.refresh();
     this.timing.mode = 'strike';
-    if (i === 2) { this.scene.dim(true); this.app.snd.surge(); this.scene.grand = true; const grand = !(o.auto && o.fast) && this.scene.entrance(u.uid); this.banner(mv.name, grand ? 'ult low' : 'ult'); if (grand) this.app.snd.regal(); yield grand ? 1.05 : 0.75; }
+    if (i === 2) { this.scene.dim(true); this.app.snd.surge(); this.scene.grand = true; const grand = !(this.auto && o.fast) && this.scene.entrance(u.uid); this.banner(mv.name, grand ? 'ult low' : 'ult'); if (grand) this.app.snd.regal(); yield grand ? 1.05 : 0.75; }
     f.take();
     for (let k = 0; k < n; k++) {
       if (mv.pow > 0 && !f.up.length) { f.strike('miss'); continue; }
       const aim = targets.find((x) => !x.hero && x.hp > 0) ?? f.up[0] ?? targets[0];
       let g: Grade | null = null;
-      const lesson = this.job!.lesson === 1 && !o.auto && !this.taught.has('strike');
+      const lesson = this.job!.lesson === 1 && !this.auto && !this.taught.has('strike'), ms = (k ? 430 : 640) * this.sway * (this.auto && o.fast ? 0.6 : 1) * this.slow;
       this.timing.hold = lesson;
       if (lesson) this.coach('Now tap again, right when the ring lands on the circle.');
-      this.timing.auto = o.auto ? () => (Math.random() < 0.6 ? 'good' : 'miss') : null;
-      this.timing.start(u.el, (k ? 430 : 640) * (o.auto && o.fast ? 0.6 : 1) * this.slow, (x) => { g = x; });
+      this.timing.auto = this.auto ? () => (Math.random() < 0.6 ? 'good' : 'miss') : null;
+      this.timing.start(u.el, ms, (x) => { g = x; });
       // Lunge a little before the ring lands, so the hit and the tap meet.
-      yield Math.max(0.05, (k ? 0.43 : 0.64) * (o.auto && o.fast ? 0.6 : 1) * this.slow - 0.14);
+      yield Math.max(0.05, ms / 1000 - 0.14);
       this.scene.lungeAt(u.uid, mv.pow || mv.aim === 'foe' ? aim.uid : u.uid);
       yield () => g !== null;
       if (lesson) { if (g !== 'miss') this.taught.add('strike'); this.timing.hold = false; this.coach(g === 'miss' ? 'Too early. Wait until the ring lands.' : ''); this.timing.clear(); }
@@ -316,7 +340,12 @@ export class BattleView {
   }
   /** Rings come slower with relaxed timing. Auto does not need that. */
   private get slow(): number {
-    return this.app.s.opts.relax && !this.app.s.opts.auto ? 1.3 : 1;
+    return this.app.s.opts.relax && !this.auto ? 1.3 : 1;
+  }
+  /** No two rings take equally long, so you have to look instead of count. The first stages keep a steady beat. */
+  private get sway(): number {
+    const j = this.job!;
+    return j.stage > 0 && j.stage < 4 ? 1 : 1 + (Math.random() - 0.5) * (0.3 + Math.min(5, j.region) * 0.05);
   }
   private nextHero(): void {
     const f = this.job!.fight, n = f.heroes.length;
@@ -353,15 +382,15 @@ export class BattleView {
       const all = INTENT[b.intent].all;
       setText(this.e.hint, `${b.by.name}: ${INTENT[b.intent].name}${all ? ' on your whole team' : b.hits[0].targets[0] ? ` on your ${b.hits[0].targets[0].name}` : ''}`);
       if (b.intent === 'nova') { this.scene.dim(true); this.banner('Nova', 'boss'); this.app.snd.surge(); yield 0.5; }
-      const lesson = this.job!.lesson === 1 && !o.auto && !this.taught.has('ward');
+      const lesson = this.job!.lesson === 1 && !this.auto && !this.taught.has('ward');
       const base = Math.max(720, 1000 - this.job!.region * 45);
       for (let i = 0; i < b.hits.length && f.blow === b; i++) {
         const x = b.hits[i];
         let g: Grade | null = null;
         this.timing.hold = lesson;
         if (lesson) this.coach(`Now it attacks with ${EL_NAME[x.ward]}. Tap the sign inside the ring when the ring lands.`);
-        this.timing.auto = o.auto ? () => (Math.random() < 0.5 ? 'good' : 'miss') : null;
-        const ms = (i ? 520 : base) * (o.auto && o.fast ? 0.6 : 1) * this.slow;
+        this.timing.auto = this.auto ? () => (Math.random() < 0.5 ? 'good' : 'miss') : null;
+        const ms = (i ? 520 : base) * this.sway * (this.auto && o.fast ? 0.6 : 1) * this.slow;
         this.timing.start(x.ward, ms, (q) => { g = q; });
         yield ms / 1000 - 0.17;
         const t = x.targets.find((q) => q.hp > 0);
@@ -383,6 +412,7 @@ export class BattleView {
   }
   private sound(g: Grade, mine: boolean): void {
     const snd = this.app.snd;
+    if (!this.auto && !this.timing.hold) feel(this.app.s, g);
     if (g === 'perfect') { snd.perfect(this.job!.fight.counts.perfects + this.job!.fight.counts.parries); if (this.app.shakeOn && 'vibrate' in navigator) navigator.vibrate(18); }
     else if (g === 'good') snd.good();
     else if (!mine) snd.miss();
@@ -413,6 +443,16 @@ export class BattleView {
       case 'bind': return 0.3;
       case 'skip': return 0.35;
       case 'say': return 0.28;
+      case 'hum': {
+        if (f.auto) return 0;
+        const t = this.e.hum;
+        t.className = `hum t${e.tier}`;
+        void t.offsetWidth;
+        t.classList.add(e.up ? 'up' : 'dip');
+        if (e.up) snd.rise(e.tier); else return 0;
+        if (e.tier === 3) { this.banner('Full resonance', 'ult low'); return 0.25; }
+        return 0.1;
+      }
       case 'wave':
         [...this.e.waves.children].length !== f.waves.length && this.e.waves.replaceChildren(...f.waves.map(() => h('i', {})));
         [...this.e.waves.children].forEach((c, i) => { toggle(c, 'done', i < e.n); toggle(c, 'now', i === e.n); });
@@ -457,6 +497,7 @@ export class BattleView {
     // A new trait is worth a word the first time it stands in front of you.
     const q = f.up.find((x) => x.trait && !s.seen.includes('t' + x.trait));
     if (q) { say(q.trait!, `${q.name} is ${TRAIT[q.trait!].name}. ${TRAIT[q.trait!].text}`); return; }
+    if (best > 1 && best < 12 && f.hum >= 12 && !f.auto && say('hum', 'Perfects, reactions and breaks build Resonance, the bar below the fight. The higher it stands when you win, the more you earn: up to double.')) return;
     if (best > 2 && f.round > 1 && u.flow > 0 && !s.seen.includes('t' + SP[u.sp].role)) { say(SP[u.sp].role, `${u.name} is building ${FLOW[SP[u.sp].role].name}. ${FLOW[SP[u.sp].role].text}`); return; }
     if (best > 1 && f.round > 1 && f.canUse(u, 3) && say('trick', `${f.moveOf(u, 3).name} is a trick: ${moveText(f.moveOf(u, 3)) || 'a different kind of move'}. Tricks rest for a few rounds, so save them for the right moment.`)) return;
     if (f.up.some((x) => x.intent === 'charge')) say('charge', 'It is gathering power for a Nova. Break its guard to stop it!');
@@ -471,9 +512,12 @@ export class BattleView {
     const j = this.job, e = this.e;
     if (!j) return;
     const f = j.fight, u = f.heroes[this.sel], t = f.unit(this.target), mine = f.phase === 'player' && !this.busy;
+    if (this.auto && !f.auto) { f.auto = true; toggle(e.hum, 'off', true); }
+    e.humFill.style.transform = `scaleX(${f.hum / 100})`;
+    if (!f.auto) setText(e.humPay, `×${HUM.pay[humTier(f.hum)]}`);
     this.scene.target = this.target;
     this.scene.chosen = f.phase === 'player' ? u?.uid ?? 0 : 0;
-    toggle(e.auto, 'on', this.app.s.opts.auto);
+    toggle(e.auto, 'on', this.auto);
     toggle(e.fast, 'on', this.app.s.opts.fast);
     for (const c of this.heroCards) {
       toggle(c.el, 'sel', mine && c.u === u);

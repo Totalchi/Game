@@ -137,6 +137,36 @@ A level is worth 7.5%, so understanding a law is worth about a level and a half.
 
 **What this does not show.** The effect is not certain for three laws: Old Kilnmother, Antlered Quiet and Grandmother Bramble lie within the error. The planner is careful but not clever, and no person has played these fights yet. Whether a law is fun is the question that matters, and only players can answer it.
 
+## Why it was too easy
+
+A player finished the first region without a single creature fainting, and could leave everything to Auto. The simulation said the game was fine. It was wrong, for three reasons.
+
+1. **The hands were too weak.** The balance was tuned on a player who hits 40% Perfect. The window was ±78 ms, so someone who is off by 45 ms on average hits about 90%. Now there are three kinds of hands (off by 30, 45 and 70 ms) against the real windows.
+2. **Levels stood still.** Teams were at the level cap 98% of the time, with millions of essence unused. A reward that buys nothing is not a reward.
+3. **Fighting paid 2 to 11%** of all essence from the second day on. The wells and patrols did the rest.
+
+The same simulated hands (70% Perfect, an hour a day) in both versions. Stages 1 to 20 with eight careers, the rest with three:
+
+| | Before | After |
+| --- | --- | --- |
+| Stages 5 to 9: won at the first try | 100% | 90% |
+| Stages 5 to 9: wins with a fainted creature | 0% | 18% |
+| Stages 5 to 9: Auto wins a new stage | 100% | 19% |
+| First boss: won at the first try | 100% | 50% |
+| Stages 11 to 30: Auto wins a new stage | 65% | 1% |
+| Stages 11 to 30: wins with a fainted creature | 3% | 31% |
+| Stages 31 to 60: won at the first try | 63% | 42% |
+| Hours to finish the story | 9.6 | 15.1 |
+
+Fights now bring in 35 to 75% of all essence, depending on the region, and the level cap hardly ever binds.
+
+**What others do.** These come from search summaries; the pages themselves were not opened.
+
+- Perfect windows: [fluXis uses about ±49 ms](https://mintlify.wiki/InventiveRhythm/fluXis/gameplay/scoring) at middle difficulty. Players put the parry in Clair Obscur at [about 150 ms in all](https://steamcommunity.com/app/1903340/discussions/0/592895604607169113/?l=swedish).
+- Auto after a first win by hand: [Reverse: 1999 works that way](https://www.gamezebo.com/walkthroughs/reverse-1999-auto-battle/), and [auto-battle as the core of a game is criticised](https://medium.com/ggdigest/auto-battling-your-way-to-victory-is-not-a-good-design-109937a1f236).
+
+**What this does not show.** How precisely people tap on a phone was assumed, not measured: no usable study was found. The first real numbers will come from `hand` in the saves of players. If someone taps better than ±30 ms, the game is still easier for them than this table says.
+
 ## Never pay to win
 
 This is a rule, not a preference. Nothing that gives strength, speed, luck or tries will ever be for sale, not for money, not for a currency that can be bought, and **not for watching advertisements either**: that is paying with time.
@@ -162,4 +192,4 @@ What to expect: in [GameAnalytics' figures](https://investgame.net/wp-content/up
 
 1. **Let ten people play** and count: where do they stop, how many rings do they miss, do they ever hold a creature back?
 2. **Team ideas.** Passives mostly add percentages. A few that change how a team is played (burn teams, guard teams, one big blow) would give sixty creatures more meaning.
-3. **Show skill.** A clean fight now pays the same as a sloppy one apart from the stars. A page with your best fights would reward it without giving power.
+3. **Show skill.** Resonance now pays for a clean fight. A page with your best fights would honour it too, without giving power.

@@ -31,7 +31,7 @@ export function lent(week: number): string[] {
 export function watchWaves(week: number): Foe[][] {
   const r = seeded(week * 104651 + 3), all = REGIONS.flatMap((x) => x.pool), trait = twistOf(week).trait, some: Trait[] = ['plated', 'nimble', 'spiked', 'veiled'];
   return Array.from({ length: WATCH_WAVES }, (_, i) => {
-    const lv = 34 + i * 3.4, foe = (rank: 0 | 1): Foe => ({ sp: all[Math.floor(r() * all.length)], lv, rank, night: true, trait: trait ?? (r() < 0.4 ? some[Math.floor(r() * 4)] : null) });
+    const lv = 28 + i * 3.4, foe = (rank: 0 | 1): Foe => ({ sp: all[Math.floor(r() * all.length)], lv, rank, night: true, trait: trait ?? (r() < 0.4 ? some[Math.floor(r() * 4)] : null) });
     return i % 5 === 4 ? [foe(1), foe(0)] : Array.from({ length: i < 2 ? 2 : 3 }, () => foe(0));
   });
 }

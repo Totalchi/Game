@@ -1,7 +1,7 @@
 import { CHARM, CHARMS, FEARS, RARITIES, SPECIES, WARDS, kindOf, type Ward } from './data';
 import { gainCharm, hurrySecs, rollCharm, stageEssence, stageGoods, strayAt, tally } from './actions';
 import type { Stats } from './calc';
-import { Fight, heroUnits, seeded, shortcutWaves } from './fight';
+import { Fight, heroUnits, seeded, shortcutWaves, spoils } from './fight';
 import type { State } from './state';
 import { BLESSINGS, BLESS_FIGHTS, DITCH, MEETINGS, type Bless, type Meeting, type Reply, type WayId } from './ways';
 
@@ -65,7 +65,7 @@ export function startShort(s: State, st: Stats, rnd?: () => number): Fight {
 }
 export function winShort(s: State, f: Fight, rnd: () => number = Math.random): { charm: string; essence: number } | null {
   if (!on(s, 'short') || f.phase !== 'won') return null;
-  const charm = rollCharm(s, rnd), essence = stageEssence(at(s)) * 8;
+  const charm = rollCharm(s, rnd), essence = stageEssence(at(s)) * 16 * spoils(f);
   gainCharm(s, charm);
   s.keys++;
   s.essence += essence;

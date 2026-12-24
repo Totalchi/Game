@@ -121,11 +121,13 @@ export function calc(s: State): Stats {
   st.power = s.team.reduce((a, id) => a + powerOf(s, id, mods), 0);
   return st;
 }
+/** Essence that comes in by itself: growth per Moonwell level, and what a patrol and a siege pay in wins on your furthest stage (per hour, per siege). Fighting has to stay the main source. */
+export const IDLE = { well: 0.95, patrol: 0.8, siege: 5 };
 /** Per minute. */
 export function makeRate(s: State, i: number, p: Plot, mods: Mods): number {
   const d = BUILD[p.b];
   if (!d.makes || p.lv < 1) return 0;
-  return d.rate * p.lv * Math.pow(1.4, p.lv - 1) * plotMult(s, i, p, mods.worker ?? 0) * (1 + (mods[d.makes] ?? 0));
+  return d.rate * p.lv * Math.pow(d.makes === 'essence' ? IDLE.well : 1.4, p.lv - 1) * plotMult(s, i, p, mods.worker ?? 0) * (1 + (mods[d.makes] ?? 0));
 }
 export const bankCap = (s: State, i: number, p: Plot, st: Stats): number => makeRate(s, i, p, st.mods) * 60 * st.hours;
 
@@ -165,7 +167,9 @@ export function powerOf(s: State, id: string, global: Mods): number {
   const v = heroStats(s, id, heroMods(s, id, [id], global));
   return v.hp / 10 + v.atk / 2;
 }
+/** What a level costs. Steeper than what a stage pays, so that essence stays worth fighting for. */
+export const COST = { base: 38, growth: 1.18 };
 export function levelCost(id: string, lv: number): number {
-  return Math.round(12 * (1 + 0.25 * RARITIES.indexOf(SP[id].rarity)) * Math.pow(1.115, lv - 1));
+  return Math.round(COST.base * (1 + 0.25 * RARITIES.indexOf(SP[id].rarity)) * Math.pow(COST.growth, lv - 1));
 }
 export const xpNeed = (lvl: number): number => 25 * Math.pow(lvl, 1.45);

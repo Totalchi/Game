@@ -16,7 +16,7 @@ Why these numbers: [RESEARCH.md](RESEARCH.md).
 | --- | --- |
 | Focus | One per creature each round. Moves cost 1 or 2. Two unused focus carry over. |
 | Attack timing | Miss ×1, Good ×1.2, Perfect ×1.5. |
-| Ward timing | Miss takes everything, Good half, Perfect nothing plus a counter, 1 focus and 1 guard. |
+| Ward timing | Miss takes everything, Good half, Perfect nothing plus a counter, 1 focus and 1 guard. Of a heavy blow and a Nova 35% goes through even a Perfect, so those ask for a choice: break it first, or decide who stands there. |
 | Guard | Only feared elements, reactions and Perfect wards remove it. At 0 the Wraith is Broken: it loses its turn and takes double damage. |
 | Marks | Each hit leaves its element. A second element sets off one of seven reactions. |
 | Intentions | Always shown before you choose, with element, target and damage. |
@@ -39,6 +39,31 @@ Four rules push against repetition. `tests/fight.test.ts` covers them under "var
 | Patience | From round 15 the Wraiths grow 12% stronger every round, so waiting is not a plan. |
 
 Bosses start with one trait and take on another at half health.
+
+### Danger
+
+A fight has to be able to go wrong. These are the targets, for hands that hit 70% Perfect. `tests/worth.test.ts` and `tests/pacing.test.ts` guard them.
+
+| Where | Won at the first try | Wins in which someone faints |
+| --- | --- | --- |
+| Stages 1 to 4 | nearly always | nearly never |
+| Stages 5 to 9 | about 90% | about one in five |
+| The first boss | about half | about one in four |
+| After that | 40 to 80% | a third to a half |
+
+- **The road** (`ROAD`): 1.55 levels per stage, plus 13 levels spread over stages 2 to 10. The first boss stands four levels lower.
+- **Wraiths** (`BODY`): health and attack per rank. The first levels are softer.
+- **The rings** (`windows` in `timing.ts`): a Perfect is ±78 ms in the first three stages, ±60 after that and ±48 from the sixth region. Relaxed timing makes that 1.7 times as long. No two rings take equally long, so counting does not work.
+- **Slow screens** cost nothing. The game measures how late a player taps on average and moves the landing along, by at most 70 ms. It is kept in the save as `hand`, together with the share of Perfects. The stage card uses that share to say how hard a stage is *for you*.
+- Nothing adapts in secret: Wraiths do not get weaker when you lose.
+
+### Resonance: fighting well pays
+
+Perfects, reactions and breaks fill a bar under the fight. A miss, a weak strike or a fainted creature empties it, and every round a fifth fades. Where it stands at the moment you win decides the spoils: ×1, ×1.25 (30), ×1.5 (60) or ×2 (85). It never makes anyone stronger. The numbers are in `HUM`. It counts on the road, in sieges and on the shortcut.
+
+### Auto gathers, it does not conquer
+
+Auto only works on stages you have won yourself, and on floors of the Descent you have reached before. Not at a stage with a stray, a siege, the shortcut, Wren or the Long Watch. It earns no stars and no Resonance. After a win on an old stage the main button is Again.
 
 ### Every boss has a law
 
@@ -229,8 +254,8 @@ The first evening is generous, after that every rare find is an event. Measured 
 | Where from | Commons and Rares only from places already reached. Epics and better from anywhere. |
 | Rift keys | About 50 on the first day, then about 15 to 20 a day |
 | Gilded | 0.8%, twice that for strays |
-| Main story (stage 60) | 9 to 14 days |
-| Second night (stage 120) | 6 to 8 weeks |
+| Main story (stage 60) | 8 to 17 days, depending on how well you tap |
+| Second night (stage 120) | 3 to 5 weeks |
 | All Legendaries, wishing each time | about 6 weeks |
 | Every creature, wishing each time | about 11 months |
 

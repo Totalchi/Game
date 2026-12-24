@@ -83,9 +83,9 @@ export function roadPanel(app: App): Panel {
     const foes = [...new Map(waves.flat().map((f) => [`${f.sp}${f.rank}`, f])).values()];
     const el2 = [...new Set(waves.flat().map((f) => SP[f.sp].el))];
     const kinds = [...new Set(waves.flat().flatMap((f): (Trait | null | undefined)[] => f.boss?.traits ?? [f.trait, f.next]))].filter((q): q is Trait => !!q);
-    // Fight it a few times behind the scenes with ordinary timing, so the estimate is honest.
+    // Fight it a few times behind the scenes with the timing this player really has, so the estimate is honest.
     let wins = 0;
-    for (let k = 0; k < 7; k++) { const r = seeded(sel * 31 + k); if (rehearse(A.startStage(s, app.st, sel, r), r)) wins++; }
+    for (let k = 0; k < 7; k++) { const r = seeded(sel * 31 + k); if (rehearse(A.startStage(s, app.st, sel, r), r, s.hand[0], s.hand[1])) wins++; }
     const [odds, cls] = wins >= 7 ? ['Easy', 'o0'] : wins >= 4 ? ['Fair', 'o1'] : wins >= 1 ? ['Hard', 'o2'] : ['Very hard', 'o3'];
     const star = (on: boolean, text: string): HTMLElement => h('span', { class: on ? 'on' : '' }, icon('star'), text);
     const firstWin: string[] = [];

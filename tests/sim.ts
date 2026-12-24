@@ -9,7 +9,11 @@ import { claimGoal } from '../src/core/goals';
 import { fresh, type State } from '../src/core/state';
 
 export interface Skill { perfect: number; good: number }
-export const SKILLS: Record<'pro' | 'mid' | 'new' | 'afk', Skill> = { pro: { perfect: 0.75, good: 0.22 }, mid: { perfect: 0.4, good: 0.45 }, new: { perfect: 0.15, good: 0.45 }, afk: { perfect: 0, good: 0 } };
+/**
+ * How often a player hits a ring. Taken from hands that are off by 70, 45 or 30 ms on average (and a little late), against the
+ * windows in src/ui/timing.ts, with a few wrong wards on top. `auto` is what the Auto button does.
+ */
+export const SKILLS: Record<'pro' | 'mid' | 'new' | 'auto' | 'afk', Skill> = { pro: { perfect: 0.88, good: 0.1 }, mid: { perfect: 0.7, good: 0.24 }, new: { perfect: 0.48, good: 0.36 }, auto: { perfect: 0, good: 0.57 }, afk: { perfect: 0, good: 0 } };
 /** Play a fight to the end. Returns the seconds a person would need for it. */
 export function playFight(f: Fight, k: Skill, r: () => number): number {
   const g = (): Grade => { const x = r(); return x < k.perfect ? 'perfect' : x < k.perfect + k.good ? 'good' : 'miss'; };

@@ -20,7 +20,7 @@ import { claimable, fillBounties } from '../core/book';
 import { ledger } from './ledger';
 import { askEnding, quote } from './fireside';
 import { LESSON, comfort } from '../core/tale';
-import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, wheel, type Panel } from './panels';
+import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, wheel, type Panel } from './panels';
 
 const KEY = 'wardbound.v6';
 const OLD_KEYS = ['wardbound.v5', 'wardbound.save.v4'];
@@ -194,12 +194,12 @@ export class App {
   }
 
   // ------------------------------------------------------------ fights
-  private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, lesson = 0, stage = 0): void {
+  private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, more: { lesson?: number; stage?: number; auto?: boolean; pays?: boolean } = {}): void {
     clearToasts();
     this.snd.surge();
     this.music = { region, fight: true, boss };
     document.body.classList.add('fighting');
-    this.battle.start({ fight, title, land, region, boss, lesson, stage, done: (won, f) => {
+    this.battle.start({ fight, title, land, region, boss, lesson: 0, stage: 0, auto: false, pays: false, ...more, done: (won, f) => {
       this.music = { region: regionOf(this.s.best + 1), fight: false, boss: false };
       document.body.classList.remove('fighting');
       done(won, f);
@@ -226,12 +226,12 @@ export class App {
       this.refresh();
       this.snd.fanfare(true);
       const more = stage + 1 <= this.s.best + 1 && !(w.first && STORY[`s${stage}`]), last = stage % PER_REGION === 0;
-      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, more && !(last && w.first) ? () => this.fightStage(stage + 1) : null));
+      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, w.first ? (more && !last ? () => this.fightStage(stage + 1) : null) : () => this.fightStage(stage), '', f, !w.first));
       if (w.first && last) { const n = stage / PER_REGION; this.tell(`b${n - 1}`); if (stage === 60) askEnding(this); if (w.guest) { const g = w.guest; this.later(() => boundSheet(this, g)); } this.tell(`r${n}`); }
       if (w.first) this.tell(`s${stage}`);
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
       if (w.first && stage === 10) this.tell('siege');
-    }, first ? 1 : 0, stage);
+    }, { lesson: first ? 1 : 0, stage, auto: A.mayAuto(this.s, stage), pays: true });
   }
   /** The dangerous shortcut from a split in the road. */
   fightShort(): void {
@@ -241,9 +241,9 @@ export class App {
       const w = won ? R.winShort(this.s, f) : null;
       if (!w) { A.tally(this.s, f, false); return this.lost(f, () => this.fightShort(), 'They were ready for you. The shortcut stays open, so you can come back stronger.'); }
       this.snd.fanfare(true);
-      this.later(() => this.results('Out the other side', { essence: w.essence, timber: 0, stone: 0, keys: 1, insight: 0, xp: 0, charms: [w.charm], levels: 0 }, 0, 0, null));
+      this.later(() => this.results('Out the other side', { essence: w.essence, timber: 0, stone: 0, keys: 1, insight: 0, xp: 0, charms: [w.charm], levels: 0 }, 0, 0, null, '', f));
       this.panels.road.show();
-    });
+    }, { pays: true });
   }
   fightWatch(team: string[]): void {
     if (this.battle.active || this.s.run) return;
@@ -272,8 +272,8 @@ export class App {
       if (!won) { A.loseSiege(this.s, f); return this.lost(f, null, 'They broke through and left again. The next wave comes sooner, so you can try again soon.'); }
       const w = A.winSiege(this.s, this.st, f);
       this.snd.fanfare(true);
-      this.later(() => this.results('The sanctuary holds', w.loot, 0, w.hurried, null));
-    });
+      this.later(() => this.results('The sanctuary holds', w.loot, 0, w.hurried, null, '', f));
+    }, { pays: true });
   }
   fightDeep(): void {
     const run = this.s.run;
@@ -281,7 +281,7 @@ export class App {
     const land = REGIONS[Math.floor((run.floor - 1) / 5 + 5) % REGIONS.length].id;
     this.enter(A.startDeep(this.s, this.st), `Floor ${run.floor}`, land, 5, run.floor % 10 === 0, (won, f) => {
       if (won) { A.winDeep(this.s, f); this.snd.fanfare(); this.panels.deep.show(); } else { A.tally(this.s, f, false); this.endDeep(true); }
-    });
+    }, { auto: run.floor <= this.s.deep });
   }
   endDeep(fell: boolean): void {
     if (!this.s.run) return;
@@ -291,19 +291,19 @@ export class App {
     this.later(() => this.results(fell ? `You fell on floor ${r.floors + 1}` : 'Back in the light', r.loot, 0, 0, null, r.record && r.floors ? `New record: floor ${r.floors}` : `Floors cleared: ${r.floors}`));
     if (this.tab === 'deep') this.panels.deep.show();
   }
-  private results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = ''): void {
+  private results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = '', f: Fight | null = null, same = false): void {
     this.openModal(this.sheet('results', h('h2', {}, title),
       stars ? h('div', { class: 'bigstars' }, ...[1, 2, 4].map((b, i) => h('span', { class: stars & b ? 'on' : '', style: `animation-delay:${0.15 + i * 0.18}s` }, icon('star')))) : null,
-      stars ? h('p', { class: 'note' }, [stars & 2 ? null : 'Next time: let nobody faint', stars & 4 ? null : 'Next time: be faster'].filter(Boolean).join('. ') || 'All three stars!') : null,
-      note ? h('p', {}, note) : null, lootRow(l),
+      stars && !f?.auto ? h('p', { class: 'note' }, [stars & 2 ? null : 'Next time: let nobody faint', stars & 4 ? null : 'Next time: be faster'].filter(Boolean).join('. ') || 'All three stars!') : null,
+      note ? h('p', {}, note) : null, lootRow(l), f && this.s.best > 1 ? spoilsRow(f) : null,
       ...l.charms.map((c) => h('div', { class: 'charm won' }, icon(CHARM[c].icon), h('b', {}, CHARM[c].name), h('small', {}, 'Charm'))),
       l.levels ? h('p', { class: 'keyline' }, icon('sparkles'), `Warden level ${this.s.lvl}`) : null,
       hurried ? h('p', { class: 'note' }, `Your builders got ${dur(hurried)} ahead.`) : null,
-      this.after(again)));
+      this.after(again, same)));
   }
   /** What to do after a win. New players are sent past their goal first, so levels and buildings are not missed. */
-  private after(again: (() => void) | null): HTMLElement {
-    const s = this.s, g = goalAt(s.goal), done = g.have(s) >= g.need, next = (cls: string): HTMLElement => h('button', { class: `btn ${cls}`, 'data-go': !cls, onclick: () => { this.closeModal(); again!(); } }, 'Next stage');
+  private after(again: (() => void) | null, same = false): HTMLElement {
+    const s = this.s, g = goalAt(s.goal), done = g.have(s) >= g.need, next = (cls: string): HTMLElement => h('button', { class: `btn ${cls}`, 'data-go': !cls, onclick: () => { this.closeModal(); again!(); } }, same ? 'Again' : 'Next stage');
     if (guided(s) && (done || (g.do !== 'fight' && !lacking(this)))) return h('div', { class: 'two' }, again ? next('ghost') : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); if (done) this.claim(); else this.go(g.where); } }, done ? 'Claim goal' : 'Next goal'));
     return h('div', { class: 'two' }, h('button', { class: `btn ${again ? 'ghost' : ''}`, 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Map' : 'Continue'), again ? next('') : null);
   }

@@ -4,11 +4,11 @@ import {
   BOONS, BOON, BUILD, LAND, CHARM, CHARMS, MAX_BUILD, NODE, PITY, RARITIES, RARITY, SHINY_ODDS, SPECIES, SP, STAR_COST, STRAY_EVERY, STRAY_MAX, STRAY_WEIGHT, REGIONS, TREE, LEARN, TRIPS, kindOf, regionOf, stepOf,
   type BuildId, type Mods, type Rarity,
 } from './data';
-import { add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
-import { Fight, echoWaves, deepWaves, heroUnits, siegeWaves, stageLevel, stageWaves } from './fight';
+import { IDLE, add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
+import { Fight, echoWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves } from './fight';
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREW_FIGHTS, BREWS } from './tale';
-import { own, type Plot, type State, type Stray } from './state';
+import { LAG, own, type Plot, type State, type Stray } from './state';
 
 export interface Loot {
   essence: number;
@@ -59,6 +59,8 @@ export function rollCharm(s: State, rnd: () => number): string {
 
 // ---------------------------------------------------------------- the road
 export const stageEssence = (stage: number): number => 10 * Math.pow(1.1, stage - 1);
+/** What a win pays, in `stageEssence`: again, and the first time. */
+export const WAGE = { again: 3, first: 6 };
 export const stageGoods = (stage: number): number => 7 * Math.pow(1.085, stage - 1);
 export const parRounds = (stage: number): number => (kindOf(stage) === 'boss' ? 14 : kindOf(stage) === 'elite' ? 11 : stage < 3 ? 5 : 9);
 
@@ -66,6 +68,18 @@ export function startStage(s: State, st: Stats, stage: number, rnd?: () => numbe
   const waves = stageWaves(stage), x = strayAt(s, stage);
   if (x) { const last = waves[waves.length - 1]; last[0] = { sp: x.sp, lv: last[0].lv, rank: 0, stray: { shiny: x.shiny } }; }
   return new Fight({ heroes: heroUnits(s, st.mods), waves, flasks: st.flasks, rnd });
+}
+/** Auto walks only where you have won yourself, and a stray wants to be bound by hand. */
+export const mayAuto = (s: State, stage: number): boolean => stage > 0 && stage <= s.best && !strayAt(s, stage);
+/** Remember how a ring was hit, slowly. */
+export function feel(s: State, g: 'perfect' | 'good' | 'miss'): void {
+  const h = s.hand;
+  h[0] += ((g === 'perfect' ? 1 : 0) - h[0]) * 0.02;
+  h[1] += ((g === 'good' ? 1 : 0) - h[1]) * 0.02;
+}
+/** And how many ms late it was, on top of what is already allowed for. */
+export function late(s: State, off: number): void {
+  s.hand[2] = Math.max(-LAG, Math.min(LAG * 2, s.hand[2] + off * 0.06));
 }
 export function starsFor(f: Fight, stage: number): number {
   return 1 | (f.fainted === 0 ? 2 : 0) | (f.round <= parRounds(stage) ? 4 : 0);
@@ -76,10 +90,11 @@ export const totalStars = (s: State): number => s.stars.reduce((a, x) => a + cou
 /** Book a won stage. Every victory also pushes the building work forward. */
 export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () => number = Math.random): { loot: Loot; first: boolean; stars: number; hurried: number; guest: Pull | null } {
   const first = stage > s.best, kind = kindOf(stage), step = stepOf(stage);
-  const got = starsFor(f, stage), had = s.stars[stage - 1] ?? 0, fresh = countStars(got | had) - countStars(had);
-  const k = (first ? 3 : 1) * (kind === 'boss' ? 2.5 : kind === 'elite' ? 1.6 : 1);
+  // Auto gathers, but it does not impress anyone.
+  const got = f.auto ? 1 : starsFor(f, stage), had = s.stars[stage - 1] ?? 0, fresh = countStars(got | had) - countStars(had);
+  const k = (first ? 3 : 1) * (kind === 'boss' ? 2.5 : kind === 'elite' ? 1.6 : 1) * spoils(f), e = (k * (first ? WAGE.first / 3 : WAGE.again));
   const l = loot({
-    essence: stageEssence(stage) * k * (1 + (st.mods.essence ?? 0)), timber: stageGoods(stage) * k * (1 + (st.mods.timber ?? 0)), stone: stageGoods(stage) * 0.8 * k * (1 + (st.mods.stone ?? 0)),
+    essence: stageEssence(stage) * e * (1 + (st.mods.essence ?? 0)), timber: stageGoods(stage) * k * (1 + (st.mods.timber ?? 0)), stone: stageGoods(stage) * 0.8 * k * (1 + (st.mods.stone ?? 0)),
     xp: (8 + stage * 2) * (kind === 'fight' ? 1 : 2) * (first ? 1.5 : 1), insight: Math.max(0, fresh - (had ? 0 : 1)),
   });
   if (first) {
@@ -476,7 +491,7 @@ const nearAll = (s: State, i: number): number => nearBonus(s, i, s.base[i]!.b) +
 /** Per hour, from the furthest stage you have cleared. */
 export function patrolRate(s: State, st: Stats): { essence: number; timber: number; stone: number } {
   const b = Math.max(1, s.best);
-  return { essence: stageEssence(b) * 7 * (1 + (st.mods.essence ?? 0)), timber: stageGoods(b) * 5 * (1 + (st.mods.timber ?? 0)), stone: stageGoods(b) * 4 * (1 + (st.mods.stone ?? 0)) };
+  return { essence: stageEssence(b) * IDLE.patrol * (1 + (st.mods.essence ?? 0)), timber: stageGoods(b) * 5 * (1 + (st.mods.timber ?? 0)), stone: stageGoods(b) * 4 * (1 + (st.mods.stone ?? 0)) };
 }
 export function claimPatrol(s: State, st: Stats, rnd: () => number = Math.random): Loot | null {
   if (s.patrol < 60) return null;
@@ -516,16 +531,15 @@ export function claimTrip(s: State, st: Stats, i: number, rnd: () => number = Ma
 export const SIEGE_EVERY = 6 * 3600;
 export const siegeOpen = (s: State): boolean => s.best >= 10;
 export const siegeReady = (s: State): boolean => siegeOpen(s) && s.siege >= SIEGE_EVERY;
-export const siegeLevel = (s: State): number => stageLevel(s.best) * 0.9 - 2;
+export const siegeLevel = (s: State): number => Math.max(1, stageLevel(s.best) * 0.93 - 2);
 export function startSiege(s: State, st: Stats, rnd?: () => number): Fight {
   return new Fight({ heroes: heroUnits(s, st.mods), waves: siegeWaves(siegeLevel(s), s.stats.sieges), flasks: st.flasks, tower: st.tower, rnd });
 }
 export function winSiege(s: State, st: Stats, f: Fight, rnd: () => number = Math.random): { loot: Loot; hurried: number } {
-  const r = patrolRate(s, st);
   tally(s, f, true);
   s.siege = 0;
   s.stats.sieges++;
-  const l = loot({ essence: r.essence * 4, timber: st.cap * 0.25, stone: st.cap * 0.2, keys: 2, xp: (8 + s.best * 2) * 4 });
+  const l = loot({ essence: stageEssence(Math.max(1, s.best)) * IDLE.siege * (1 + (st.mods.essence ?? 0)) * spoils(f), timber: st.cap * 0.25, stone: st.cap * 0.2, keys: 2, xp: (8 + s.best * 2) * 4 });
   if (rnd() < 0.5) l.charms.push(rollCharm(s, rnd));
   give(s, st, l);
   return { loot: l, hurried: hurry(s) };
