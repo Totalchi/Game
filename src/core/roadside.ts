@@ -1,6 +1,7 @@
 import { CHARM, CHARMS, FEARS, RARITIES, SPECIES, WARDS, kindOf, type Ward } from './data';
 import { gainCharm, hurrySecs, rollCharm, stageEssence, stageGoods, strayAt, tally } from './actions';
 import type { Stats } from './calc';
+import { discount } from './folk';
 import { Fight, heroUnits, seeded, shortcutWaves, spoils } from './fight';
 import type { State } from './state';
 import { BLESSINGS, BLESS_FIGHTS, DITCH, MEETINGS, type Bless, type Meeting, type Reply, type WayId } from './ways';
@@ -95,6 +96,7 @@ export function answer(s: State, i: 0 | 1): Reply | null {
   if (!on(s, 'camp')) return null;
   const m = meeting(s), a = m.replies[i];
   if (!s.seen.includes(m.id)) s.seen.push(m.id);
+  s.stats.met++;
   s.insight += a.insight ?? 0;
   s.keys += a.keys ?? 0;
   if (a.bond) for (const id of s.team) s.owned[id].bond += a.bond;
@@ -110,13 +112,13 @@ export interface Ware { id: 'key' | 'page' | 'charm' | 'whistle' | 'cart'; name:
 export function stock(s: State): Ware[] {
   const n = Math.floor(s.stats.wins / STOCK_EVERY);
   if (s.shop.n !== n) s.shop = { n, got: [], lv: at(s) };
-  const r = seeded(n * 977 + 31), e = stageEssence(s.shop.lv), g = stageGoods(s.shop.lv);
+  const r = seeded(n * 977 + 31), g = stageGoods(s.shop.lv), off = discount(s), e = stageEssence(s.shop.lv);
   const q = r(), want = q < 0.6 ? 'rare' : q < 0.93 ? 'epic' : 'legendary', list = CHARMS.filter((c) => c.rarity === want), c = list[Math.floor(r() * list.length)];
   return [
-    n % 2 ? { id: 'page', name: 'A torn page', text: '2 insight', icon: 'book-open', pay: 'essence', cost: Math.round(e * 24) } : { id: 'key', name: 'A rift key', text: 'Slightly bent. Works fine.', icon: 'key', pay: 'essence', cost: Math.round(e * 22) },
-    { id: 'charm', name: c.name, text: `${want[0].toUpperCase()}${want.slice(1)} charm`, icon: c.icon, pay: 'stone', cost: Math.round(g * 14 * RARITIES.indexOf(CHARM[c.id].rarity)), charm: c.id },
-    { id: 'whistle', name: 'Tin whistle', text: 'A stray comes closer', icon: 'paw-print', pay: 'timber', cost: Math.round(g * 12) },
-    { id: 'cart', name: 'A load of timber and stone', text: `${Math.round(g * 9)} of each`, icon: 'tree-pine', pay: 'essence', cost: Math.round(e * 9) },
+    n % 2 ? { id: 'page', name: 'A torn page', text: '2 insight', icon: 'book-open', pay: 'essence', cost: Math.round(e * 24 * off) } : { id: 'key', name: 'A rift key', text: 'Slightly bent. Works fine.', icon: 'key', pay: 'essence', cost: Math.round(e * 22 * off) },
+    { id: 'charm', name: c.name, text: `${want[0].toUpperCase()}${want.slice(1)} charm`, icon: c.icon, pay: 'stone', cost: Math.round(g * 14 * off * RARITIES.indexOf(CHARM[c.id].rarity)), charm: c.id },
+    { id: 'whistle', name: 'Tin whistle', text: 'A stray comes closer', icon: 'paw-print', pay: 'timber', cost: Math.round(g * 12 * off) },
+    { id: 'cart', name: 'A load of timber and stone', text: `${Math.round(g * 9)} of each`, icon: 'tree-pine', pay: 'essence', cost: Math.round(e * 9 * off) },
   ];
 }
 export function buy(s: State, st: Stats, i: number): boolean {
@@ -129,6 +131,7 @@ export function buy(s: State, st: Stats, i: number): boolean {
   }
   s[w.pay] -= w.cost;
   s.shop.got.push(i);
+  s.stats.buys++;
   if (w.id === 'key') s.keys++;
   if (w.id === 'page') s.insight += 2;
   if (w.charm) gainCharm(s, w.charm);

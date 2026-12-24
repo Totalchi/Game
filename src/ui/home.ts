@@ -7,10 +7,11 @@ import { building, tierOf } from './world';
 import { Yard } from './yard';
 import { face, glyph, lootRow, modText, type Panel } from './panels';
 import { WHO } from '../core/data';
-import { newTalks, peopleHere } from '../core/tale';
+import { peopleHere } from '../core/tale';
+import { newsOf, waiting } from '../core/folk';
 import { TROPHIES } from '../core/book';
 import { trophySheet } from './ledger';
-import { visit } from './fireside';
+import { doing, folkList, visit } from './fireside';
 import { goalAt, guided } from '../core/goals';
 import type { App } from './app';
 
@@ -22,8 +23,8 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
   const el = h('div', { class: 'pane home' });
   const cv = h('canvas', { class: 'yard', 'aria-label': 'Your sanctuary' });
   const builders = h('span', { class: 'chipline' }), all = h('button', { class: 'btn', onclick: () => collectAll() }, 'Collect all');
-  const card = h('div', { class: 'plotcard' }), trips = h('div', { class: 'tripbox' }), folk = h('div', { class: 'folk' });
-  el.append(h('div', { class: 'yardbox' }, h('div', { class: 'ground' }, cv, folk)), h('div', { class: 'bar' }, builders, all), card, trips);
+  const card = h('div', { class: 'plotcard' }), trips = h('div', { class: 'tripbox' }), folk = h('div', { class: 'folk' }), fire = h('div', { class: 'byfire' });
+  el.append(h('div', { class: 'yardbox' }, h('div', { class: 'ground' }, cv, folk)), h('div', { class: 'bar' }, builders, all), card, fire, trips);
   const yard = new Yard(cv, (i) => tap(i));
   const drawFolk = (): void => folk.replaceChildren(...yard.spots(app.s).map((p) => h('button', { style: `left:${p.x * 100}%;top:${p.y * 100}%`, 'aria-label': `Talk to ${WHO[p.who]}${p.news ? ', something new' : ''}`, onclick: () => visit(app, p.who) })), ...(app.s.best >= 10 ? TROPHIES.map((x, i) => h('button', { class: 'tro', style: `left:${yard.trophyX(i) * 100}%`, 'aria-label': `Trophy: ${x.name}`, onclick: () => trophySheet(app, i) })) : []));
   let sig = '', live: (() => void)[] = [];
@@ -58,7 +59,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     yard.sel = at >= 0 ? at : g.do === 'build' ? A.bestTile(s, g.b) : -1;
   }
   let led = -1;
-  const signature = (): string => { const s = app.s; return JSON.stringify([s.goal, yard.sel, yard.moving, landCount(s), s.base.map((p) => p && [p.b, p.lv, p.left > 0, p.worker]), s.trips.map((t) => [t.id, t.left <= 0]), s.team, Object.keys(s.owned).length, peopleHere(s).map((p) => p.id), newTalks(s)]); };
+  const signature = (): string => { const s = app.s; return JSON.stringify([s.goal, yard.sel, yard.moving, landCount(s), s.base.map((p) => p && [p.b, p.lv, p.left > 0, p.worker]), s.trips.map((t) => [t.id, t.left <= 0]), s.team, Object.keys(s.owned).length, peopleHere(s).map((p) => [p.id, newsOf(s, p.id), doing(app, p.id)])]); };
   const price = (c: { timber: number; stone: number; secs: number }): HTMLElement => {
     const t = h('span', {}, icon('tree-pine', 'timber'), fmt(c.timber)), q = h('span', {}, icon('mountain', 'stone'), fmt(c.stone));
     live.push(() => { toggle(t, 'short', app.s.timber < c.timber); toggle(q, 'short', app.s.stone < c.stone); });
@@ -91,6 +92,8 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     else if (p) building_(i);
     else if (i >= 0) options(i);
     else overview();
+    toggle(fire, 'none', s.best < 4);
+    fire.replaceChildren(h('div', { class: 'bar' }, h('h2', {}, 'By the fire'), h('small', {}, 'Tap someone to talk')), ...folkList(app));
     showTrips();
     sig = signature();
     update();
@@ -200,7 +203,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     el, show, update, frame: (dt) => yard.frame(dt, app.s, app.st),
     badge: () => {
       const s = app.s, st = app.st;
-      if (newTalks(s)) return newTalks(s) > 1 ? newTalks(s) : 1;
+      if (waiting(s)) return waiting(s);
       if (s.trips.some((t) => t.left <= 0) || s.base.some((p, i) => p && BUILD[p.b].makes && p.bank > 5 && p.bank >= bankCap(s, i, p, st) * 0.9)) return 1;
       return A.busyBuilders(s) < st.builders && (s.base.some((p, i) => p && A.canUpgrade(s, st, i) === 'ok') || BUILDINGS.some((b) => { const t = A.bestTile(s, b.id); return t >= 0 && A.canBuild(s, st, t, b.id) === 'ok'; })) ? 1 : 0;
     },

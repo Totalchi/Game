@@ -445,69 +445,21 @@ export const TREE: readonly Node[] = [
 export const NODE: Record<string, Node> = Object.fromEntries(TREE.map((x) => [x.id, x]));
 
 // ---------------------------------------------------------------- story
-export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern' | 'jory';
+export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern' | 'jory' | 'tam' | 'wraith';
 export interface Line {
   who: Who;
   text: string;
+  /** Which creature speaks, and under what name, for a "wraith". */
+  sp?: string;
+  as?: string;
+  /** Only said when this was seen or chosen before. */
+  if?: string;
+  /** A question to the player. */
+  ask?: Reply[];
 }
-export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You', rook: 'Rook', pim: 'Pim', ilse: 'Ilse', bram: 'Bram', quill: 'Quill', jory: 'Jory', journal: 'Wren’s journal', lantern: 'Mourne’s lantern' };
-const l = (who: Who, text: string): Line => ({ who, text });
-/** Keys: "r0".."r5" on entering a region, "b0".."b5" after its lord falls, others when something opens. */
-export const STORY: Record<string, Line[]> = {
-  r0: [l('wren', 'You can hear it, can’t you? That slow beat. The Knell. The world’s heart, and it is failing.'), l('wren', 'You are a Warden now. Your creatures fight beside you. The Wraiths ahead are what the Knell lost its grip on.'), l('wren', 'Walk the road and calm them, one by one. I’ll show you how. Come.')],
-  b0: [l('wren', 'The Kilnmother was here before the city burned. She only wanted someone to put the fire out.'), l('you', 'I felt it. When she fell, the Knell got louder.'), l('wren', 'Good. Then it’s working. Go north, to the water.')],
-  r1: [l('hale', 'Turn back, Warden. The drowned are quiet at last. You are only waking them.'), l('you', 'Who are you?'), l('hale', 'Someone who learned the same trick as you, and wondered if she should have.')],
-  b1: [l('hale', 'You could have finished him. You bound him instead.'), l('you', 'He was holding the temple up. All this time.'), l('hale', '…I did not know that.')],
-  r2: [l('wren', 'Slow down in the Rotwood. Things grow back here, but never as what they were.'), l('wren', 'I’m a bit like that myself lately.')],
-  b2: [l('you', 'Wren? Wren, the beat is steady. You can rest.'), l('wren', 'It is, isn’t it. Listen to that. You carry it now.'), l('wren', 'Keep my journal. The jokes are at the back.')],
-  r3: [l('hale', 'Wren taught me too, you know. A long time ago.'), l('hale', 'Mourne was the best of us. She heard the Knell so clearly she could not sleep. Now she wants it to stop.')],
-  b3: [l('mourne', 'You are very loud, little Warden.'), l('you', 'So stop me.'), l('mourne', 'I don’t need to. Everything stops. I am only asking it to be gentle.')],
-  r4: [l('hale', 'The Pale Pyre. They burned their own names here so that no one would have to grieve them.'), l('you', 'It didn’t work.'), l('hale', 'No. It never does.')],
-  b4: [l('hale', 'I am coming with you to the Hollow. I would like to be wrong about her in person.')],
-  r5: [l('mourne', 'Here is where it broke. Put your hand on the ground. Do you feel how tired it is?'), l('you', 'I do. I feel it getting up again every time.')],
-  b5: [l('mourne', 'It… still beats. After all that.'), l('mourne', 'It is in your hands now. You can hold it, as Wren did, until your hands give out.'), l('mourne', 'Or you can let it rest, once, and see if it starts again by itself. I was always too afraid to find out.'), l('hale', 'I cannot tell you which. Nobody can.')],
-  // The second night.
-  r6: [l('hale', 'The Knell beats. And still the road went dark at dusk. I do not understand it.'), l('pim', 'They’re not angry this time. Listen. It’s more like knocking.'), l('you', 'Who is it?'), l('hale', 'The oldest ones, I think. Nobody ever came for them, because nobody could hear them. Now they can hear us.')],
-  b6: [l('you', 'You have been standing here a long time.'), l('hale', 'A duel. Forty years ago, at dawn. The other one never came, and nobody told them it was over.'), l('you', 'I came. It’s over. You can go home.')],
-  r7: [l('you', 'There is singing in the water.'), l('hale', 'There was a choir here. The sea came in the middle of a hymn. They did not want to stop before the end.')],
-  b7: [l('hale', 'Do you know the last line?'), l('you', 'No.'), l('hale', 'I do. Give me a moment. I have not sung in thirty years.')],
-  r8: [l('pim', 'Hale says there was a playground here. Before the brambles.'), l('you', 'Someone let it grow over.'), l('pim', 'Or someone put it away safe.')],
-  b8: [l('you', 'It’s all still here. The swing. The slide. She grew over it so nothing could break it.'), l('pim', 'Can I…?'), l('you', 'I think that’s what she kept it for.')],
-  r9: [l('hale', 'This village prayed for dry weather, every year, for a hundred years. And every year the thunder turned around and went home.'), l('you', 'Where did it all go?'), l('hale', 'Look up.')],
-  b9: [l('you', 'It just wanted to rain.'), l('hale', 'Then let it. Put up your hood, Warden. Or don’t.')],
-  r10: [l('you', 'There’s a boat here. In the ash. There’s no water for miles.'), l('hale', 'He rowed them all across, one by one, when the city burned. He would not take a coin. Nobody ever asked who would row him.')],
-  b10: [l('you', 'Sit down. I’ll row.'), l('hale', 'There is no water, Warden.'), l('you', 'He doesn’t mind. Look at him.')],
-  r11: [l('pim', 'It’s the first one. The first bell, from before there were Wardens.'), l('hale', 'It rang once for everyone who was ever born. Nobody taught it how.'), l('you', 'And who rang for the bell?')],
-  b11: [l('you', 'It isn’t fighting us. It’s calling the roll. It wants to know if anyone is still there.'), l('pim', 'I’ve got a spoon.'), l('rook', 'I’ve got an anvil.'), l('ilse', 'I’ve no idea what it sounds like, love, but I can feel it from here. Again.'), l('you', 'Everyone, then. Once, all together.'), l('hale', '…There. That one was for you. Come home.')],
-  r12: [l('hale', 'It is getting dark again.'), l('bram', 'Course it is. It’s evening. That’s what it does.'), l('pim', 'We could go round once more. To see if everyone’s all right. I’ll bring sandwiches.')],
-  s63: [l('you', 'They step aside, some of them. They let us look first.'), l('hale', 'You have a reputation, Warden. I never had one of those. I was only punctual.')],
-  s67: [l('bram', 'Message from the gate. There’s a man there, tall, blue coat. Won’t come in. Says he’s only looking.'), l('you', 'Looking for what?'), l('bram', 'I asked. He showed me how high, with his hand.')],
-  s74: [l('pim', 'Bram says there’s a man. He says he has a patch on his elbow.'), l('you', 'Do you want to go and see?'), l('pim', 'What if I don’t remember him?'), l('you', 'Then he can tell you.')],
-  s78: [l('hale', 'I sang in a choir once. I was asked to stand at the back.'), l('you', 'And?'), l('hale', 'And I stood at the back. I have always been very good at instructions.')],
-  s84: [l('pim', 'He had a drawing in his pocket. It was all soft from being folded. I made it. I don’t remember making it.'), l('pim', 'It’s of him. That’s his arm. That’s also his arm.')],
-  s87: [l('rook', 'The blue coat fellow asked if there was work. I said, can you hold a lamp? He’s been holding it for three nights.'), l('rook', 'Turns out he just wanted to stand where he could see the little one sleep.')],
-  s94: [l('pim', 'He told me my whole name. It’s Pimpernel. That’s a flower. I’m a FLOWER.'), l('you', 'Do you remember it?'), l('pim', 'No. But I like it. We’re starting again from the beginning. He says he doesn’t mind, it was a good beginning.')],
-  s98: [l('ilse', 'It rained on my washing. First time in years. I stood there like a fool and let it.')],
-  s103: [l('you', 'What will you do when it’s over, Hale?'), l('hale', 'I had not planned for an over.'), l('hale', 'I might get a second chair.')],
-  s107: [l('quill', 'I had a coin from the Ferryman once. Tried to pay him. He folded it into a little boat and gave it back.'), l('quill', 'Only thing on the cart that’s not for sale.')],
-  s113: [l('you', 'I keep hearing Wren’s stick on the stones behind us.'), l('hale', 'So do I. I have decided not to turn around. It is nicer that way.')],
-  s117: [l('pim', 'If it rings for everybody who’s born, did it ring for me?'), l('hale', 'Yes.'), l('pim', 'What did it sound like?'), l('hale', 'Like a spoon on a pan, I should think.')],
-  // Along the way, after a stage is cleared for the first time.
-  s4: [l('you', 'That last one looked at me before it fell. As if it knew me.'), l('wren', 'They were all somebody’s something. A hearth, a song, a dog. The Knell held them together. It’s letting go.')],
-  s7: [l('wren', 'Smell that? Bread, under all this ash.'), l('wren', 'She’s close. Be kind, if you can. If you can’t, be quick.')],
-  s14: [l('you', 'There are bells under the water.'), l('hale', 'You are not the first Warden to walk here with an open mouth. Close it. Listen for the one that is out of time.')],
-  s17: [l('hale', 'He was king of three streets and a fish market. He was very good at it.'), l('hale', 'When the sea came, he counted everyone twice.')],
-  s23: [l('wren', 'My knees say rain. My ears say nothing at all, which is new.'), l('you', 'We can go back.'), l('wren', 'We can’t. But it’s nice of you to lie.')],
-  s27: [l('wren', 'I was going to give you a speech here. I had it all ready.'), l('wren', 'It went: you’re doing fine.')],
-  s33: [l('you', 'It’s heavier than I thought.'), l('hale', 'Yes.'), l('you', 'How did Wren laugh so much?'), l('hale', 'I believe that was how.')],
-  s37: [l('mourne', 'I can hear you counting. One, two, one, two. Does it not make you tired?'), l('you', 'All the time.'), l('mourne', '…At least you are honest. Wren never was.')],
-  s43: [l('hale', 'They thought that if nobody remembered them, nobody would hurt.'), l('you', 'Pyrelich remembers. It says the names while it burns.'), l('hale', 'Then somebody should tell it to rest its voice. We can carry some.')],
-  s47: [l('mourne', 'Turn around. Please. I am asking, not threatening.'), l('mourne', 'I have done such a lot of threatening. I am so tired of the sound of me.')],
-  s52: [l('hale', 'This is where the three of us stood, the first time. Wren made a joke. Mourne laughed too early.'), l('hale', 'I told them both to be serious. I would give a great deal to take that back.')],
-  s54: [l('you', 'It’s so quiet I can hear my own heart.'), l('mourne', 'That is not yours.')],
-  s57: [l('hale', 'I had a whole list of things to say to her.'), l('you', 'And now?'), l('hale', 'Now it is mostly “hello”.')],
-  base: [l('wren', 'This was a sanctuary once. Clear a spot, put something up. What you build here fights beside you out there.'), l('wren', 'Mind what stands next to what. A forge beside a library makes for poor reading.')],
-  siege: [l('hale', 'The Wraiths have found your fire. They will come here now, and they will come in numbers.'), l('you', 'Then we hold them at the gate.')],
-  deep: [l('wren', 'The Loom goes down further than I ever did. Take what it offers, and come back up.')],
-};
-
+export interface Reply {
+  id: string;
+  say: string;
+  then: Line[];
+}
+export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You', rook: 'Rook', pim: 'Pim', ilse: 'Ilse', bram: 'Bram', quill: 'Quill', jory: 'Jory', tam: 'Tam', journal: 'Wren’s journal', lantern: 'Mourne’s lantern', wraith: 'A Wraith' };

@@ -1,4 +1,6 @@
-import { DICE_MAX, FACES, LANTERNS, TOP, freshDice, type Dice } from './dice';
+import { DICE_EVERY, DICE_MAX, FACES, LANTERNS, TOP, freshDice, type Dice } from './dice';
+import { FOLK, HEARTS } from './folk';
+import { catchUp, cleanName } from './saga';
 import { TASKS, TASK_IDS, TRACKS, type Bounty, type Task } from './book';
 import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
 import { ECHO, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
@@ -78,6 +80,12 @@ export interface State {
   run: Run | null;
   deep: number;
   goal: number;
+  /** Which list of goals and story this save has met. */
+  gv: number;
+  /** Your own name, once you have it back. */
+  name: string;
+  /** Per person by the fire: hearts, and the errand they asked for. */
+  folk: Record<string, { n: number; from: number; on: boolean }>;
   seen: string[];
   pity: number;
   tut: number;
@@ -115,10 +123,12 @@ export interface State {
   friend: string | null;
   /** How this player taps: share of Perfects, share of Goods, and how many ms late on average. Only used to be honest about odds and fair to slow screens. */
   hand: [number, number, number];
-  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number; bounties: number };
+  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number; bounties: number; games: number; brews: number; buys: number; met: number };
   opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean; relax: boolean };
 }
 const TILES = COLS * ROWS;
+/** Goals that were added in between later on: where, so that an older save keeps its place. */
+const GV = 1, NEW_GOALS: readonly number[] = [15, 17];
 const NODES_EX = TREE.filter((n) => n.ex).map((n) => [n.id, n.ex!] as const);
 /** The most ms a screen may be early or (twice that) late. */
 export const LAG = 35;
@@ -130,9 +140,9 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
+    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     hand: [0.5, 0.35, 0],
-    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0 },
+    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0, games: 0, brews: 0, buys: 0, met: 0 },
     opts: { music: true, sfx: true, shake: true, fast: false, auto: false, relax: false },
   };
 }
@@ -188,7 +198,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   s.strays = list(r.strays).map(rec).filter((x) => has(SP, x.sp) && x.sp !== ECHO.species && int(x.st, 0) >= 1 && int(x.st, 0) <= s.best && kindOf(int(x.st, 0)) === 'fight').slice(0, STRAY_MAX).map((x) => ({ st: int(x.st, 1), sp: x.sp as string, shiny: x.shiny === true }));
   s.ending = s.best >= 60 ? int(r.ending, 0, 0, 2) : 0;
   const brew = rec(r.brew);
-  if (['root', 'pepper', 'clear'].includes(String(brew.id)) && int(brew.left, 0) > 0) s.brew = { id: String(brew.id), left: int(brew.left, 1, 1, 10) };
+  if (['root', 'pepper', 'clear'].includes(String(brew.id)) && int(brew.left, 0) > 0) s.brew = { id: String(brew.id), left: int(brew.left, 1, 1, 10 + 2 * HEARTS) };
   const bless = rec(r.bless);
   if (BLESSINGS.some((b) => b.id === bless.id) && int(bless.left, 0) > 0) s.bless = { id: String(bless.id), left: int(bless.left, 1, 1, BLESS_FIGHTS) };
   const fork = rec(r.fork), way = (v: unknown): v is WayId => (WAY_IDS as readonly unknown[]).includes(v);
@@ -213,7 +223,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   s.sets = REGIONS.map((x) => x.id).filter((id) => list(r.sets).includes(id) && KIN[id].every((k) => s.owned[k]));
   if (r.dice) {
     const d = rec(r.dice), on = d.on === true;
-    s.dice = { left: int(d.left, 0, 0, DICE_MAX), n: int(d.n, 0, 0, 4), on, pts: on ? int(d.pts, 0, 0, TOP) : 0, out: on ? int(d.out, 0, 0, LANTERNS - 1) : 0, last: list(d.last).slice(0, 3).map((x) => int(x, 0, 0, FACES - 1)) };
+    s.dice = { left: int(d.left, 0, 0, DICE_MAX), n: int(d.n, 0, 0, DICE_EVERY - 1), on, pts: on ? int(d.pts, 0, 0, TOP) : 0, out: on ? int(d.out, 0, 0, LANTERNS - 1) : 0, last: list(d.last).slice(0, 3).map((x) => int(x, 0, 0, FACES - 1)) };
   }
   const run = rec(r.run);
   if (int(run.floor, 0) > 0) {
@@ -223,6 +233,16 @@ export function sanitize(raw: unknown, now: number): State | null {
     if (Object.values(hp).some((x) => x > 0)) s.run = { floor: int(run.floor, 1, 1, 1e4), lv: num(run.lv, 1, 1, 1e4), hp, boons: boon(run.boons), offer: boon(run.offer).slice(0, 3), flasks: int(run.flasks, 0, 0, 9) };
   }
   readCommon(s, r);
+  s.name = s.best >= 120 ? cleanName(r.name) : '';
+  const folk = rec(r.folk);
+  for (const k of Object.keys(FOLK)) {
+    const f = rec(folk[k]), n = int(f.n, 0, 0, FOLK[k as keyof typeof FOLK]!.errands.length);
+    if (n || f.on === true) s.folk[k] = { n, from: int(f.from, 0), on: f.on === true && n < FOLK[k as keyof typeof FOLK]!.errands.length };
+  }
+  if (int(r.gv, 0) < GV) {
+    for (const at of NEW_GOALS) if (s.goal >= at) s.goal++;
+    if (s.best) catchUp(s);
+  }
   return s;
 }
 function readOwned(s: State, r: Rec): void {

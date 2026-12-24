@@ -1,5 +1,6 @@
 import { RARITIES, SPECIES } from './data';
 import { gainCharm, rollCharm, stageEssence, stageGoods, welcome, type Pull } from './actions';
+import { diceEvery } from './folk';
 import type { State } from './state';
 
 /**
@@ -25,7 +26,7 @@ export const TOP = RUNGS[RUNGS.length - 1];
 export const rungOf = (pts: number): number => RUNGS.filter((x) => pts >= x).length;
 
 export function earnThrow(s: State): void {
-  if (s.best < DICE_AT || s.dice.left >= DICE_MAX || ++s.dice.n < DICE_EVERY) return;
+  if (s.best < DICE_AT || s.dice.left >= DICE_MAX || ++s.dice.n < diceEvery(s)) return;
   s.dice.n = 0;
   s.dice.left++;
 }
@@ -56,6 +57,7 @@ export function throwDice(s: State, rnd: () => number = Math.random): Throw | nu
     Object.assign(d, { on: false, pts: 0, out: 0 });
     const consolation = Math.round(stageEssence(Math.max(1, s.best)));
     s.essence += consolation;
+    s.stats.games++;
     return { faces, pts: 0, luck: null, bust: true, consolation };
   }
   for (const x of faces) d.pts += x === HOLLOW ? 0 : x === STAR ? 2 : 1;
@@ -80,6 +82,7 @@ export function prizeAt(s: State, rung: number): Prize {
 export function takePot(s: State, rnd: () => number = Math.random): Prize | null {
   const d = s.dice, rung = rungOf(d.pts);
   if (!d.on || !rung) return null;
+  s.stats.games++;
   Object.assign(d, { on: false, pts: 0, out: 0 });
   const p = prizeAt(s, rung);
   s.essence += p.essence; s.timber += p.goods; s.stone += p.goods; s.insight += p.insight; s.keys += p.keys;

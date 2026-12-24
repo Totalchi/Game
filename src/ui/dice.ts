@@ -1,5 +1,6 @@
 import { CHARM, SP, SPECIES, WARDS } from '../core/data';
 import * as K from '../core/dice';
+import { diceEvery } from '../core/folk';
 import { fmt } from '../core/num';
 import { h, icon, toast } from './dom';
 import { boundSheet, glyph } from './panels';
@@ -33,7 +34,7 @@ export function diceSheet(app: App): void {
     lamps.setAttribute('aria-label', `${K.LANTERNS - d.out} of ${K.LANTERNS} lanterns lit`);
     lamps.setAttribute('role', 'img');
     ladder.replaceChildren(...K.RUNGS.map((x, i) => h('div', { class: `${i < rung ? 'got' : ''} ${i === rung - 1 ? 'now' : ''}` }, h('b', {}, String(x)), h('span', {}, prizeText(app, i + 1)))).reverse());
-    say.textContent = text ?? (d.on ? `${d.pts} points. ${next ? `${next - d.pts} more for the next prize.` : ''}` : d.left ? 'A sign is 1 point, a Star 2. Three the same: 5 extra and a lantern back. Three Stars: straight to the top.' : `Win fights to earn a game: ${K.DICE_EVERY - d.n} more to go.`);
+    say.textContent = text ?? (d.on ? `${d.pts} points. ${next ? `${next - d.pts} more for the next prize.` : ''}` : d.left ? 'A sign is 1 point, a Star 2. Three the same: 5 extra and a lantern back. Three Stars: straight to the top.' : `Win fights to earn a game: ${Math.max(1, diceEvery(app.s) - d.n)} more to go.`);
     odds.textContent = d.on && d.pts < K.TOP ? `Next throw: ${pctOf(K.risk(d.out))} chance that the last lantern goes out.` : d.on ? 'You reached the top!' : 'A skull puts out a lantern. All three out? Then the pot is gone, and nothing else.';
     const roll = h('button', { class: `btn ${rung && d.on && d.pts < K.TOP ? 'ghost' : ''}`, 'data-go': true, onclick: () => go() }, d.on ? 'Throw again' : `Throw (${d.left} left)`);
     const take = h('button', { class: 'btn', onclick: stop }, `Take it: ${rung ? prizeText(app, rung) : ''}`);
@@ -80,7 +81,7 @@ export function diceSheet(app: App): void {
     if (!p) return;
     app.refresh();
     app.persist();
-    if (p.guest) { app.closeModal(); boundSheet(app, p.guest); return; }
+    if (p.guest) { const g = p.guest; app.close(() => boundSheet(app, g)); return; }
     app.snd.fanfare(rung >= 4);
     toast(`Jory pays you ${p.charms.length ? what.replace('a charm', CHARM[p.charms[0]].name) : what}`, 'gold');
     draw(rung >= 4 ? '“Beautifully stopped,” says Jory.' : '“Safe is a word I should have learned sooner,” says Jory.');
@@ -91,5 +92,5 @@ export function diceSheet(app: App): void {
   draw();
 }
 /** Shown on the road once Jory has moved in. */
-export const diceLine = (app: App): string => { const d = app.s.dice; return d.on ? `A game is waiting at ${d.pts} points` : d.left ? `${d.left} game${d.left > 1 ? 's' : ''} earned` : `${K.DICE_EVERY - d.n} more win${K.DICE_EVERY - d.n > 1 ? 's' : ''} for the next game`; };
+export const diceLine = (app: App): string => { const d = app.s.dice; return d.on ? `A game is waiting at ${d.pts} points` : d.left ? `${d.left} game${d.left > 1 ? 's' : ''} earned` : `${Math.max(1, diceEvery(app.s) - d.n)} more win${Math.max(1, diceEvery(app.s) - d.n) > 1 ? 's' : ''} for the next game`; };
 export const wishName = (app: App): string => (app.s.wish ? (app.s.owned[app.s.wish] ? SP[app.s.wish].name : 'someone you have not met') : '');

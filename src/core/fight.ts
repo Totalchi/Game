@@ -151,7 +151,7 @@ export function seeded(seed: number): () => number {
 
 // ---------------------------------------------------------------- who stands in the way
 /** Levels per stage, and the extra ones that make up the first climb: from stage `from` to `full` the road rises above that line. */
-export const ROAD = { slope: 1.55, late: 0.75, lift: 13, from: 2, full: 10 };
+export const ROAD = { slope: 1.6, late: 0.75, lift: 13, from: 2, full: 10 };
 /** Levels stop at the last Hearth, so after the first night the road climbs far more gently: strength then comes from stars, skills and charms. */
 export const stageLevel = (stage: number): number => 1 + (Math.min(stage, 60) - 1) * ROAD.slope + Math.max(0, stage - 60) * ROAD.late + ROAD.lift * Math.max(0, Math.min(1, (stage - ROAD.from) / (ROAD.full - ROAD.from)));
 const traitPool = (region: number): Trait[] => TRAITS.slice(0, region + 1).flat();

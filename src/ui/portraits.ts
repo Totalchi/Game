@@ -2,7 +2,8 @@ import type { Who } from '../core/data';
 import { Pix, ramp } from './pixel';
 
 const cache = new Map<string, HTMLCanvasElement>();
-const PAL: Record<Who, string[]> = {
+/** A Wraith is drawn from its creature, not from here. */
+const PAL: Record<Exclude<Who, 'wraith'>, string[]> = {
   // skin, cloth, hair, light, dark
   wren: ['#b98a6a', '#3f7a6c', '#e9e2d4', '#ffd86b', '#2a1a22'],
   hale: ['#7a4e3c', '#d9d2c2', '#2b2030', '#ff8f6b', '#24141c'],
@@ -14,10 +15,12 @@ const PAL: Record<Who, string[]> = {
   bram: ['#c98d6c', '#43598c', '#a8552c', '#b9c4d8', '#1c1626'],
   quill: ['#e8dcc0', '#7a3f86', '#3a2350', '#f2b63c', '#1a1024'],
   jory: ['#a8705a', '#8c3d4a', '#d8d2dc', '#ffd45a', '#22141e'],
+  tam: ['#d9a37c', '#33508f', '#b8683a', '#ffcf5e', '#1a1826'],
   journal: ['#efe2c2', '#8a4b32', '#5e2f24', '#ffcf5e', '#2a1620'],
   lantern: ['#ffe9a8', '#5a4a78', '#352a4c', '#ffb23d', '#150d20'],
 };
 export function portrait(who: Who): HTMLCanvasElement {
+  if (who === 'wraith') return portrait('you');
   let c = cache.get(who);
   if (c) return c;
   const p = new Pix(48, 48, PAL[who].map(ramp));
@@ -67,6 +70,10 @@ export function portrait(who: Who): HTMLCanvasElement {
       p.poly([[-13, -36], [-9, -44], [5, -46], [14, -39], [20, -36], [14, -35], [-10, -34]], 1); p.limb(-11, -36, 14, -37, 2, 2, 4, { t: 1 }); p.ell(-9, -21, 1.8, 1.8, 3, { t: 4 });
       p.poly([[-6, -15], [1, -10], [9, -15], [12, -9], [1, -4], [-10, -9]], 3, { d: -1 }); p.poly([[12, -8], [14, -14], [20, -12], [18, -6]], 2, { t: 4 }); p.dot(15, -11, 4, 0); p.dot(17, -9, 4, 0);
     }
+    if (who === 'tam') {
+      p.ell(1, -28, 10, 12.5, 0); p.poly([[-9, -30], [-10, -38], [-3, -44], [6, -43], [12, -37], [11, -31], [6, -36], [-4, -36]], 2); p.poly([[-8, -23], [-6, -16], [1, -14], [9, -16], [11, -24], [6, -20], [-2, -20]], 2, { d: -1 });
+      p.poly([[-18, -12], [-9, -19], [-3, -11], [-6, 0], [-20, 0]], 1, { d: -1 }); p.poly([[18, -12], [11, -19], [6, -11], [8, 0], [21, 0]], 1, { d: -1 }); p.poly([[13, -7], [18, -8], [19, -3], [14, -2]], 3); for (const y of [-7, -2]) p.dot(1, y, 3, 4, 2);
+    }
     if (who === 'quill') {
       p.poly([[-14, -8], [-13, -30], [14, -30], [15, -8]], 2); p.ell(1, -25, 9.5, 10.5, 0); p.poly([[4, -26], [17, -19], [6, -18]], 0, { d: -1 });
       p.poly([[-21, -31], [-9, -35], [12, -35], [22, -30], [10, -29], [-10, -29]], 1); p.poly([[-9, -34], [-6, -45], [7, -46], [11, -34]], 1); p.limb(-9, -35, 11, -35, 2.6, 2.6, 3); p.poly([[9, -36], [13, -48], [18, -44], [13, -35]], 3);
@@ -82,6 +89,7 @@ export function portrait(who: Who): HTMLCanvasElement {
 }
 /** The same people, small enough to walk around the sanctuary. Two frames of a step. */
 export function figure(who: Who, step: number): HTMLCanvasElement {
+  if (who === 'wraith') return figure('you', step);
   const key = `${who}${step}`;
   let c = cache.get(key);
   if (c) return c;
@@ -100,10 +108,29 @@ export function figure(who: Who, step: number): HTMLCanvasElement {
     if (who === 'ilse') p.ell(-1, -26, 2.6, 2.2, 2);
     if (who === 'mourne') for (const s of [-1, 1]) p.poly([[s * 2, -25], [s * 6, -29], [s * 5, -23]], 3);
     if (who === 'jory') { p.poly([[-6, -21], [-4, -26], [4, -27], [6, -23], [9, -21]], 1); p.poly([[-4, -15], [4, -15], [3, -12], [-3, -12]], 3); }
+    if (who === 'tam') { p.poly([[-7, -2], [-5, -15], [5, -15], [7, -2]], 1); p.poly([[-2, -17], [0, -14], [4, -15], [5, -18]], 2); p.limb(6, -13, 10, -12, 2.2, 2, 1); p.poly([[8, -6], [8, -12], [12, -12], [12, -6]], 3, { t: 4 }); }
     if (who === 'quill') { p.poly([[-9, -22], [9, -22], [4, -24], [3, -29], [-3, -29], [-4, -24]], 1); p.poly([[3, -19], [9, -17], [4, -16]], 0); }
     p.dot(1, -19, 4, 0); p.dot(4, -19, 4, 0);
   }
   c = p.bake();
   cache.set(key, c);
+  return c;
+}
+/** What stands beside them, so you can see what they do. */
+const TOOL: Partial<Record<Who, { pal: string[]; draw: (p: Pix) => void }>> = {
+  wren: { pal: ['#8a5a3a', '#efe2c2', '#8a4b32'], draw: (p) => { p.limb(-5, -2, 5, -2, 4.4, 4.4, 0); p.poly([[-4, -4], [-3, -7], [3, -7], [4, -4]], 1, { t: 4 }); p.limb(0, -6.5, 0, -4.5, 1, 1, 2, { soft: true }); } },
+  rook: { pal: ['#8e93a8', '#7a4e32'], draw: (p) => { p.poly([[-4, 0], [-3, -4], [3, -4], [4, 0]], 1); p.poly([[-6, -8], [6, -8], [4, -4], [-3, -4]], 0); } },
+  ilse: { pal: ['#4a4458', '#9be07a', '#ff8a2a'], draw: (p) => { p.ell(0, -1, 5, 1.6, 2, { t: 3 }); p.ell(0, -5, 5.6, 4.6, 0); p.ell(0, -8, 4.4, 1.6, 1, { t: 4 }); } },
+  jory: { pal: ['#8a5a3a', '#fff5e4', '#c9c4d8'], draw: (p) => { p.poly([[-5, 0], [-6, -5], [-5, -9], [5, -9], [6, -5], [5, 0]], 0); p.limb(-5, -3, 5, -3, 1.2, 1.2, 2, { soft: true }); p.poly([[-4, -9], [-4, -12], [-1, -12], [-1, -9]], 1, { t: 4 }); p.poly([[1, -9], [1, -12], [4, -12], [4, -9]], 1, { t: 4 }); } },
+  bram: { pal: ['#7a4e32', '#fff5e4', '#d0572f'], draw: (p) => { p.limb(0, 0, 0, -8, 2, 2, 0); p.poly([[-6, -6], [-6, -15], [6, -15], [6, -6]], 0); p.poly([[-4, -8], [-4, -13], [4, -13], [4, -8]], 1, { t: 4, soft: true }); p.limb(-2.5, -11.5, 2.5, -11.5, 1, 1, 2, { soft: true }); p.limb(-2.5, -9.4, 1, -9.4, 1, 1, 2, { soft: true }); } },
+  quill: { pal: ['#7a4e32', '#b4553c', '#ffd34f'], draw: (p) => { p.poly([[-7, -3], [-7, -8], [7, -8], [7, -3]], 0); p.ell(-3.5, -1.5, 2.4, 2.4, 0, { d: -1 }); p.ell(3.5, -1.5, 2.4, 2.4, 0, { d: -1 }); p.poly([[-7, -8], [-4, -13], [1, -9], [4, -12], [7, -8]], 1); p.ell(1, -10, 1.4, 1.6, 2, { t: 4 }); } },
+  hale: { pal: ['#8a5a3a', '#efe2f2'], draw: (p) => { p.poly([[-5, 0], [-5, -5], [5, -5], [5, 0]], 0); p.limb(-6, -6, 6, -6, 2, 2, 0, { d: 1 }); p.poly([[-2, -7], [-2, -10], [2, -10], [2, -7]], 1, { t: 4 }); } },
+  mourne: { pal: ['#5a4a78', '#ffe9a8'], draw: (p) => { p.poly([[-4, 0], [-3, -9], [3, -9], [4, 0]], 0); p.ell(0, -5, 2.4, 3.2, 1, { soft: true, t: 4 }); p.limb(-3, -10, 3, -10, 1.6, 1.6, 0); } },
+};
+export function tool(who: Who): HTMLCanvasElement | null {
+  const d = TOOL[who], key = `t${who}`;
+  if (!d) return null;
+  let c = cache.get(key);
+  if (!c) { const p = new Pix(20, 20, d.pal.map(ramp)); p.view(10, 17, 1); d.draw(p); cache.set(key, (c = p.bake())); }
   return c;
 }

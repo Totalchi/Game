@@ -7,7 +7,8 @@ import {
 import { IDLE, add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
 import { Fight, echoWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves } from './fight';
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
-import { BOND, BREW_FIGHTS, BREWS } from './tale';
+import { BOND, BREWS } from './tale';
+import { brewFights, closer } from './folk';
 import { LAG, own, type Plot, type State, type Stray } from './state';
 
 export interface Loot {
@@ -117,7 +118,10 @@ export function tally(s: State, f: Fight, won: boolean): void {
   else s.stats.losses++;
   if (s.brew && --s.brew.left <= 0) s.brew = null;
   if (s.bless && --s.bless.left <= 0) s.bless = null;
-  if (won) for (const id of new Set([...f.heroes.map((h) => h.sp), ...(s.friend ? [s.friend] : [])])) if (s.owned[id]) s.owned[id].bond++;
+  if (won) {
+    for (const id of new Set(f.heroes.map((h) => h.sp))) if (s.owned[id] && id !== s.friend) s.owned[id].bond++;
+    if (s.friend && s.owned[s.friend]) s.owned[s.friend].bond += closer(s);
+  }
   s.stats.perfects += f.counts.perfects + f.counts.parries;
   s.stats.parries += f.counts.parries;
   s.stats.reactions += f.counts.reactions;
@@ -203,7 +207,8 @@ export const brewCost = (s: State): number => Math.round(stageGoods(Math.max(1, 
 export function brew(s: State, id: string): boolean {
   if (!BREWS.some((b) => b.id === id) || s.timber < brewCost(s)) return false;
   s.timber -= brewCost(s);
-  s.brew = { id, left: BREW_FIGHTS };
+  s.brew = { id, left: brewFights(s) };
+  s.stats.brews++;
   return true;
 }
 /** Use the other move in this slot. */
@@ -347,8 +352,9 @@ export function openRift(s: State, st: Stats, rnd: () => number = Math.random): 
   }
   if (rarity === 'legendary' || rarity === 'mythic') s.pity = 0;
   let pool = SPECIES.filter((x) => x.rarity === rarity && canCome(s, x.id));
-  // The very first rifts always bring someone new, so the third team place is never empty.
+  // The very first rifts always bring someone new, so the third team place is never empty. The third brings a copy, so that everyone learns what copies are for.
   if (s.stats.pulls < 2) pool = SPECIES.filter((x) => !s.owned[x.id] && canCome(s, x.id) && x.rarity === (s.stats.pulls ? 'rare' : 'common'));
+  if (s.stats.pulls === 2 && !Object.values(s.owned).some((o) => o.star || o.copies)) pool = SPECIES.filter((x) => s.team.includes(x.id) && RARITIES.indexOf(x.rarity) < 2);
   if (!pool.length) pool = SPECIES.filter((x) => x.rarity === rarity);
   // With sixty kinds around, a wish keeps the one you are after within reach.
   const wished = pool.find((x) => x.id === s.wish);

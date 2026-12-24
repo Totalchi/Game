@@ -1,6 +1,6 @@
 import {
   ALT, FLOW, LEARN, PATHS, TRAIT, type Trait,
-  BOON, BRANCH, CHARM, CHARMS, EL_NAME, FEARS, MAX_BUILD, MOD_TEXT, NODE, PITY, RARITIES, RARITY, REACTION, REGIONS, ROLE, SHINY_ODDS, SP, SPECIES, STAR_COST, TREE, WARDS,
+  BOON, BRANCH, CHARM, CHARMS, EL_NAME, FEARS, MAX_BUILD, MOD_TEXT, NODE, PITY, RARITIES, RARITY, REACTION, REGIONS, ROLE, SHINY_ODDS, SP, SPECIES, STAR_BONUS, STAR_COST, TREE, WARDS,
   type El, type Mod, type Mods, type Move, type Node as TreeNode, type Reaction, type Ward,
 } from '../core/data';
 import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, nextForm, passiveMods, powerOf, skinOf } from '../core/calc';
@@ -60,6 +60,47 @@ export function modText(m: Mods): string {
 }
 const stars = (n: number): string => (n ? '★'.repeat(n) : '');
 
+// ---------------------------------------------------------------- copies become stars
+const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+const starGain = `+${pct(STAR_BONUS)} health and damage, a stronger talent, and it works harder at home`;
+const starReady = (app: App, id: string): boolean => app.s.owned[id].copies >= (STAR_COST[app.s.owned[id].star] ?? Infinity);
+/** What the copy you just got is good for. */
+function copyText(app: App, id: string): string {
+  const o = app.s.owned[id], need = STAR_COST[o.star];
+  return need === undefined ? 'Another copy. It has all its stars' : o.copies >= need ? `A copy! Star ${o.star + 1} is ready` : `Copy ${o.copies} of ${need} for star ${o.star + 1}`;
+}
+function giveStar(app: App, id: string): void {
+  if (!A.starUp(app.s, id)) { app.snd.deny(); return; }
+  app.snd.fanfare(true);
+  toast(`${SP[id].name} has its ${nth[app.s.owned[id].star - 1]} star: +${pct(STAR_BONUS)} health and damage`, 'gold');
+  app.refresh();
+  app.persist();
+  creatureSheet(app, id);
+}
+/** Told once, with the first copy in your hands. */
+function copySheet(app: App, id: string): void {
+  const s = app.s, sp = SP[id], need = STAR_COST[s.owned[id].star] ?? 0;
+  if (!s.seen.includes('copies')) s.seen.push('copies');
+  app.persist();
+  app.snd.fanfare();
+  app.openModal(app.sheet('copysheet', h('div', { class: 'copies3' }, face(app, id), icon('plus'), face(app, id, 'spare'), icon('chevron-right'), h('span', { class: 'onestar' }, icon('star'))), h('h2', {}, 'Copies become stars'),
+    h('p', {}, `You already had ${sp.name}. When the same creature comes again, you get a copy of it, and copies give it a star.`),
+    h('div', { class: 'moveslist' }, h('div', {}, h('b', {}, 'Every star'), h('span', {}, `${starGain}.`)), h('div', {}, h('b', {}, `Up to ${STAR_COST.length} stars`), h('span', {}, `They cost ${STAR_COST.slice(0, -1).join(', ')} and ${STAR_COST[STAR_COST.length - 1]} copies.`)), h('div', {}, h('b', {}, 'Where copies come from'), h('span', {}, 'Rifts, and strays you bind on the road.'))),
+    starReady(app, id) ? h('button', { class: 'btn', 'data-go': true, onclick: () => giveStar(app, id) }, `Give ${sp.name} its ${nth[s.owned[id].star]} star`) : h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, `Got it. ${s.owned[id].copies} of ${need} so far`)));
+}
+/** After a new arrival: the very first copy gets an explanation. */
+export function afterPull(app: App, got: readonly A.Pull[]): void {
+  const p = got.find((x) => !x.isNew);
+  if (p && !app.s.seen.includes('copies')) app.later(() => copySheet(app, p.id));
+}
+/** On a creature's page: how far the next star is, and what it brings. */
+function starBox(app: App, id: string): HTMLElement {
+  const o = app.s.owned[id], need = STAR_COST[o.star], ready = starReady(app, id);
+  return h('div', { class: `starbox ${ready ? 'hot' : ''}` }, h('div', { class: 'row6', 'aria-label': `${o.star} of ${STAR_COST.length} stars` }, ...STAR_COST.map((_, i) => icon('star', i < o.star ? 'on' : ''))),
+    need === undefined ? h('p', {}, 'It has every star there is.') : h('p', {}, h('b', {}, ready ? `Star ${o.star + 1} is ready!` : `${o.copies} of ${need} ${need > 1 ? 'copies' : 'copy'} for star ${o.star + 1}`), h('span', {}, `${starGain}.`)),
+    need === undefined ? null : ready ? h('button', { class: 'btn', onclick: () => giveStar(app, id) }, icon('star'), `Give the ${nth[o.star]} star`) : h('small', {}, `A copy is the same creature once more, from a rift or a stray.`));
+}
+
 /** Rows in the creature list before “Show all”. */
 const SHOWN = 12;
 let qty: A.Qty = 1;
@@ -101,6 +142,8 @@ export function creaturesPanel(app: App): Panel {
     const s = app.s;
     sig = signature();
     rows = [];
+    // Whoever had copies before this was ever explained hears about it here.
+    if (!s.seen.includes('copies') && !app.battle.active) { const id = Object.keys(s.owned).find((k) => starReady(app, k)); if (id && app.tab === 'creatures') setTimeout(() => app.later(() => { if (!s.seen.includes('copies')) copySheet(app, id); })); }
     team.replaceChildren(...[0, 1, 2].map((i) => {
       const id = s.team[i];
       if (id) return h('button', { class: 'slot', style: `--c:${EL_COLOR[SP[id].el]}`, onclick: () => creatureSheet(app, id) }, glyph(SP[id].el), face(app, id), h('b', {}, SP[id].name), h('small', {}, SP[id].role));
@@ -124,6 +167,7 @@ export function creaturesPanel(app: App): Panel {
       const buy = buyButton(() => { const n = app.level(id, qty); if (n) burst(pic); update(); return n > 0; });
       const pic = h('button', { class: 'pic', style: `--c:${RARITY[sp.rarity].color}`, 'aria-label': `${sp.name} details`, onclick: () => creatureSheet(app, id) }, face(app, id), glyph(sp.el));
       const need = STAR_COST[o.star], can = need !== undefined && o.copies >= need;
+      if (need !== undefined) pic.append(h('span', { class: `cop ${can ? 'can' : ''}`, 'aria-label': `${o.copies} of ${need} copies for the next star` }, icon('layers'), `${o.copies}/${need}`));
       const join = h('button', { class: `join ${busy === 'team' ? 'on' : ''}`, onclick: () => app.join(id) }, busy === 'team' ? 'On team' : busy === 'work' ? 'Working' : busy === 'trip' ? 'Travelling' : 'Add to team');
       rows.push(() => {
         const p = A.levelPlan(s, id, qty), full = o.lv >= levelCap(s);
@@ -180,13 +224,11 @@ export function creatureSheet(app: App, id: string): void {
   const head = [line, h('h2', {}, o ? sp.name : 'Not found yet'), h('p', { class: 'rar', style: `--c:${r.color}` }, glyph(sp.el), `${o?.shiny ? 'Gilded ' : ''}${r.name} ${EL_NAME[sp.el]} ${sp.role}`)];
   const close = h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close');
   if (!o) return app.openModal(app.sheet('lore', ...head, h('p', {}, `It comes from ${REGIONS.find((q) => q.id === HOME_OF[id])!.name}. Open rifts to meet it, or look for strays on the road.`), wishRow(app, id), close));
-  const v = heroStats(s, id, heroMods(s, id, s.team.includes(id) ? s.team : [id], app.st.mods)), need = STAR_COST[o.star];
-  const star = h('button', { class: `btn ${need !== undefined && o.copies >= need ? '' : 'ghost'}`, onclick: () => {
-    if (A.starUp(s, id)) { app.snd.fanfare(true); toast(`${sp.name} gained a star`, 'gold'); app.refresh(); creatureSheet(app, id); } else { app.snd.deny(); toast(need === undefined ? 'All stars earned' : `Needs ${need} spare cop${need > 1 ? 'ies' : 'y'} from the Rift`); }
-  } }, icon('star'), need === undefined ? 'All stars' : `Star up ${o.copies}/${need}`);
+  const v = heroStats(s, id, heroMods(s, id, s.team.includes(id) ? s.team : [id], app.st.mods));
   const worn = Array.from({ length: A.charmSlots(s) }, (_, i) => o.charms[i]);
   app.openModal(app.sheet('lore', ...head, h('p', { class: 'note' }, sp.lore),
     h('div', { class: 'stats' }, h('div', {}, h('small', {}, 'Level'), h('b', {}, String(o.lv))), h('div', {}, h('small', {}, 'Health'), h('b', {}, fmt(v.hp))), h('div', {}, h('small', {}, 'Attack'), h('b', {}, fmt(v.atk))), h('div', {}, h('small', {}, 'Stars'), h('b', {}, `${o.star}/${STAR_COST.length}`))),
+    starBox(app, id),
     h('div', { class: 'moveslist' }, h('div', {}, h('b', {}, sp.passive.name), h('span', {}, `${modText(passiveMods(s, id))}${sp.passive.aura ? ', for the whole team' : ''}`)),
       h('div', {}, h('b', {}, FLOW[sp.role].name), h('small', {}, sp.role), h('span', {}, FLOW[sp.role].text)),
       formOf(o.lv) ? h('button', { class: `pathrow ${o.path ? '' : 'hot'}`, onclick: () => pathSheet(app, id) }, h('b', {}, o.path ? PATHS[sp.role][o.path - 1].name : 'Choose a path'), h('small', {}, o.path ? 'Change' : 'New!'), h('span', {}, o.path ? modText(times(PATHS[sp.role][o.path - 1].mods, formOf(o.lv))) : 'It evolved and can grow in one of two directions.')) : h('div', {}, h('b', {}, 'Path'), h('small', {}, 'Level 15'), h('span', {}, 'At its first evolution you choose the direction it grows in.'))),
@@ -199,7 +241,7 @@ export function creatureSheet(app: App, id: string): void {
         open ? h('button', { class: 'swap', onclick: () => { if (s.run) { app.snd.deny(); toast('Not during a Descent'); return; } A.swapMove(s, id, i); app.snd.buy(); app.refresh(); creatureSheet(app, id); } }, icon('repeat'), h('span', {}, h('b', {}, other.name), `${other.cost !== now.cost && i !== 2 ? `${other.cost} focus, ` : ''}${about(other)}`)) : h('small', { class: 'learn' }, icon('lock'), `Learns ${other.name} at level ${LEARN[i]}`));
     })),
     h('div', { class: 'wear' }, ...worn.map((c) => h('button', { class: 'charm', style: `--c:${c ? RARITY[CHARM[c].rarity].color : '#7d6a86'}`, onclick: () => pickCharm(app, id) }, icon(c ? CHARM[c].icon : 'plus'), h('b', {}, c ? CHARM[c].name : 'Add a charm'), c ? h('small', {}, modText(charmMods(c, s.charms[c].lv))) : null))),
-    h('div', { class: 'two' }, star, h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.join(id); } }, s.team.includes(id) ? 'Take off team' : 'Add to team')), close));
+    h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.join(id); } }, s.team.includes(id) ? 'Take off team' : 'Add to team'), close));
 }
 /** With so many kinds around, you may name the one you hope for. */
 function wishRow(app: App, id: string): HTMLElement {
@@ -234,8 +276,9 @@ export function pathSheet(app: App, id: string): void {
 export function boundSheet(app: App, p: A.Pull): void {
   const r = RARITY[p.rarity], sp = SP[p.id], free = p.isNew && app.s.team.length < app.st.slots && !app.s.run;
   app.snd.fanfare(true);
-  app.openModal(h('div', { class: 'modal rift', role: 'dialog', 'aria-modal': 'true', style: `--c:${r.color}` }, h('div', { class: 'pulls' }, h('div', { class: 'pull hot', style: `--c:${r.color}` }, h('div', { class: 'rays' }), sprite(still(p.id, 0, p.shiny ? 'gild' : 'own')), h('b', {}, `${sp.name} follows you home`), h('small', {}, `${p.shiny ? 'Gilded ' : ''}${r.name}`), h('p', {}, sp.lore), h('em', { class: p.isNew ? 'new' : '' }, p.isNew ? 'New!' : '+1 copy'))),
-    h('div', { class: 'two' }, free ? h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.join(p.id); } }, 'Add to team') : null, h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Continue'))));
+  app.openModal(h('div', { class: 'modal rift', role: 'dialog', 'aria-modal': 'true', style: `--c:${r.color}` }, h('div', { class: 'pulls' }, h('div', { class: 'pull hot', style: `--c:${r.color}` }, h('div', { class: 'rays' }), sprite(still(p.id, 0, p.shiny ? 'gild' : 'own')), h('b', {}, `${sp.name} follows you home`), h('small', {}, `${p.shiny ? 'Gilded ' : ''}${r.name}`), h('p', {}, sp.lore), h('em', { class: p.isNew ? 'new' : '' }, p.isNew ? 'New!' : copyText(app, p.id)))),
+    h('div', { class: 'two' }, free ? h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.later(() => app.join(p.id)); } }, 'Add to team') : null, h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Continue'))));
+  afterPull(app, [p]);
 }
 function pickCharm(app: App, id: string): void {
   const s = app.s, mine = CHARMS.filter((c) => s.charms[c.id]);
@@ -278,7 +321,7 @@ function oddsSheet(app: App): void {
   const o = A.odds(app.st.mods.luck ?? 0);
   app.openModal(app.sheet('oddsheet', h('h2', {}, 'Rift odds'), ...RARITIES.slice().reverse().map((r) => h('div', { class: 'row' }, h('span', { style: `color:${RARITY[r].color}` }, RARITY[r].name), h('b', {}, `${(o[r] * 100).toFixed(o[r] < 0.05 ? 2 : 1)}%`))),
     h('p', {}, `Within every ${PITY} rifts you are sure to get a Legendary or better (Mythic 1 in 25). Any creature has a ${((SHINY_ODDS + (app.st.mods.shiny ?? 0)) * 100).toFixed(1)}% chance to be Gilded, which adds 10% health and damage.`),
-    h('p', { class: 'note' }, 'Your first two rifts always bring a new Common and a new Rare. Commons and Rares come from places you have reached, Epics and better from anywhere. Every creature of one rarity is equally likely, except your wish: when its rarity comes up, half the time it is the one you wished for. Keys come from goals, bosses, sieges, Jory’s dice and time. Strays you bind on the road count as copies too. They are never sold.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
+    h('p', { class: 'note' }, 'Your first two rifts always bring a new Common and a new Rare, and the third a copy for your team. Commons and Rares come from places you have reached, Epics and better from anywhere. Every creature of one rarity is equally likely, except your wish: when its rarity comes up, half the time it is the one you wished for. Keys come from goals, bosses, sieges, Jory’s dice and time. The same creature again is a copy, and copies become stars. Strays you bind on the road count too. Keys are never sold.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
 }
 function rift(app: App, n: number): void {
   if (app.s.keys < n) {
@@ -298,14 +341,15 @@ function rift(app: App, n: number): void {
     step = 1;
     clearTimeout(timer);
     app.snd.fanfare(RARITIES.indexOf(top.rarity) >= 2);
-    const cards = got.map((p, i) => h('div', { class: `pull ${n > 1 ? 'sm' : ''} ${RARITIES.indexOf(p.rarity) >= 2 ? 'hot' : ''}`, style: `--c:${RARITY[p.rarity].color};animation-delay:${i * 90}ms` }, h('div', { class: 'rays' }), sprite(still(p.id, 0, p.shiny ? 'gild' : 'own')), h('b', {}, SP[p.id].name), h('small', {}, `${p.shiny ? 'Gilded ' : ''}${RARITY[p.rarity].name}`), n > 1 ? null : h('p', {}, `${EL_NAME[SP[p.id].el]} ${SP[p.id].role}. ${ROLE[SP[p.id].role].note}.`), h('em', { class: p.isNew ? 'new' : '' }, p.isNew ? 'New!' : '+1 copy')));
+    const cards = got.map((p, i) => h('div', { class: `pull ${n > 1 ? 'sm' : ''} ${RARITIES.indexOf(p.rarity) >= 2 ? 'hot' : ''}`, style: `--c:${RARITY[p.rarity].color};animation-delay:${i * 90}ms` }, h('div', { class: 'rays' }), sprite(still(p.id, 0, p.shiny ? 'gild' : 'own')), h('b', {}, SP[p.id].name), h('small', {}, `${p.shiny ? 'Gilded ' : ''}${RARITY[p.rarity].name}`), n > 1 ? null : h('p', {}, `${EL_NAME[SP[p.id].el]} ${SP[p.id].role}. ${ROLE[SP[p.id].role].note}.`), h('em', { class: p.isNew ? 'new' : '' }, p.isNew ? 'New!' : n > 1 ? 'Copy' : copyText(app, p.id))));
     const free = app.s.team.length < app.st.slots ? got.find((p) => p.isNew) : null;
-    const extra = free ? h('button', { class: 'btn ghost', onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); app.join(free.id); } }, 'Add to team') : app.s.keys >= n ? h('button', { class: 'btn ghost', onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); rift(app, n); } }, n > 1 ? 'Open 10 more' : 'Open another') : null;
+    const extra = free ? h('button', { class: 'btn ghost', onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); app.later(() => app.join(free.id)); } }, 'Add to team') : app.s.keys >= n ? h('button', { class: 'btn ghost', onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); app.later(() => rift(app, n)); } }, n > 1 ? 'Open 10 more' : 'Open another') : null;
     stage.replaceChildren(h('div', { class: `pulls ${n > 1 ? 'many' : ''}` }, ...cards), h('div', { class: 'two' }, extra, h('button', { class: 'btn', 'data-go': true, onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); } }, 'Continue')));
   };
   const timer = window.setTimeout(reveal, 1050);
   stage.addEventListener('click', reveal);
   app.openModal(stage);
+  afterPull(app, got);
 }
 
 // ---------------------------------------------------------------- skill tree

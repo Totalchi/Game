@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD, BUILDINGS, CHARM, CHARMS, FEARS, LAND, NODE, PITY, RARITIES, SP, SPECIES, STORY, TREE, WARDS, type BuildId, type Ward } from '../src/core/data';
+import { BUILD, BUILDINGS, CHARM, CHARMS, FEARS, LAND, NODE, PITY, RARITIES, SP, SPECIES, TREE, WARDS, type BuildId, type Ward } from '../src/core/data';
 import { TIER_KEYS, TRACK, TRACKS, claimBounty, claimTier, fillBounties, trophyLv } from '../src/core/book';
+import { STORY } from '../src/core/saga';
 import { BREW_FIGHTS, MEMORY, TALKS, comfort, endTalk, newTalks, peopleHere, talkOf } from '../src/core/tale';
 import * as A from '../src/core/actions';
 import * as R from '../src/core/roadside';

@@ -1,5 +1,7 @@
 import { endWatch, startWatch, weekOf } from '../core/weekly';
-import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, STORY, WHO, kindOf, nightOf, regionOf, type Line } from '../core/data';
+import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, kindOf, nightOf, regionOf, type Line, type Reply } from '../core/data';
+import { CHAPTERS, STORY, VISION, reply, tellable } from '../core/saga';
+import { chapterCard, nameSheet, speaker, storybook, vision } from './story';
 import { canWear, REGAL, REGALIA } from '../core/regalia';
 import { calc, formOf, skinOf, levelOf, xpNeed, type Stats } from '../core/calc';
 import * as A from '../core/actions';
@@ -11,7 +13,6 @@ import { decode, encode, fresh, sanitize, type State } from '../core/state';
 import { clamp, dur, fmt } from '../core/num';
 import { clearToasts, h, icon, setText, sprite, toast, toggle } from './dom';
 import { still } from './creatures';
-import { portrait } from './portraits';
 import { Sound } from './audio';
 import { BattleView } from './battle';
 import { homePanel } from './home';
@@ -51,10 +52,10 @@ export class App {
 
   constructor(private root: HTMLElement) {
     const now = Date.now();
-    let loaded: State | null = null, moved = false, veteran = false;
+    let loaded: State | null = null, moved = false, veteran = false, grown = false;
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) loaded = sanitize(JSON.parse(raw), now);
+      if (raw) { const old = JSON.parse(raw); loaded = sanitize(old, now); grown = !!loaded && loaded.best > 3 && !old.gv; }
       if (!loaded) {
         const old = localStorage.getItem(OLD_KEYS[0]);
         loaded = old ? sanitize(JSON.parse(old), now) : null;
@@ -72,8 +73,10 @@ export class App {
     if (moved) this.later(() => this.openModal(this.sheet('', h('h2', {}, 'Wardbound has changed'), h('p', {}, 'Fights are now turn by turn, and your sanctuary is a place you lay out yourself.'), h('p', {}, 'Your creatures, their stars and your keys came with you, plus 5 keys as thanks. Levels and buildings start fresh.'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Let’s go'))));
     else if (loaded) this.welcomeBack();
     else if (veteran) this.later(() => toast('Thank you for playing the first version. 5 rift keys are yours.', 'gold'));
+    if (grown) this.later(() => this.openModal(this.sheet('', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'The story has grown'), h('p', {}, 'There is much more to it now, also in the places you have already been. All of it is in your story book.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this, 0); } }, 'Read it')))));
     this.tell('r0');
-    if (this.s.best >= 60 && !this.s.ending) { this.speak(STORY.b5); askEnding(this); }
+    if (this.s.best >= 60 && !this.s.ending) { this.play('x5'); askEnding(this); }
+    if (this.s.best >= 120 && !this.s.seen.includes('x11')) this.named();
     for (const k of ['essence', 'timber', 'stone'] as const) this.shown[k] = this.s[k];
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -158,7 +161,11 @@ export class App {
     this.e.panel.replaceChildren(this.panels[t].el);
     this.panels[t].show();
     this.e.panel.scrollTop = 0;
-    if (t === 'home') this.tell('base');
+    if (t === 'home') {
+      this.tell('base');
+      if (this.s.best >= 6) this.tell('folk');
+      if (this.s.ending) this.tell('fire');
+    }
     this.tick();
   }
 
@@ -225,9 +232,17 @@ export class App {
       const w = A.winStage(this.s, this.st, f, stage);
       this.refresh();
       this.snd.fanfare(true);
-      const more = stage + 1 <= this.s.best + 1 && !(w.first && STORY[`s${stage}`]), last = stage % PER_REGION === 0;
-      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, w.first ? (more && !last ? () => this.fightStage(stage + 1) : null) : () => this.fightStage(stage), '', f, !w.first));
-      if (w.first && last) { const n = stage / PER_REGION; this.tell(`b${n - 1}`); if (stage === 60) askEnding(this); if (w.guest) { const g = w.guest; this.later(() => boundSheet(this, g)); } this.tell(`r${n}`); }
+      const last = stage % PER_REGION === 0;
+      // Whatever is still to be told comes first, then the next fight.
+      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, w.first ? (last || stage === 3 ? null : () => this.later(() => this.fightStage(stage + 1))) : () => this.later(() => this.fightStage(stage)), '', f, !w.first));
+      if (w.first && last) {
+        const n = stage / PER_REGION;
+        this.tell(`b${n - 1}`);
+        if (stage === 120) this.named(); else { this.tell(`v${n - 1}`); this.tell(`x${n - 1}`); }
+        if (stage === 60) askEnding(this);
+        if (w.guest) { const g = w.guest; this.later(() => boundSheet(this, g)); }
+        this.tell(`r${n}`);
+      }
       if (w.first) this.tell(`s${stage}`);
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
       if (w.first && stage === 10) this.tell('siege');
@@ -252,7 +267,7 @@ export class App {
       const w = endWatch(this.s, f);
       if (w.waves) this.snd.fanfare(w.record); else this.snd.miss();
       this.later(() => this.openModal(this.sheet('results', h('h2', {}, `${w.waves} wave${w.waves === 1 ? '' : 's'} held`), h('p', {}, w.record && w.waves ? 'Your best watch ever.' : `Best this week: ${this.s.week.best}.`), ...w.prizes.map((p) => h('p', { class: 'keyline' }, icon('gift'), `You got ${p}`)), w.charm ? h('div', { class: 'charm won' }, icon(CHARM[w.charm].icon), h('b', {}, CHARM[w.charm].name), h('small', {}, 'Charm')) : null,
-        h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Done'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); this.fightWatch(team); } }, 'Again')))));
+        h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Done'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); this.later(() => this.fightWatch(team)); } }, 'Again')))));
     });
   }
   /** Behind the torn page. */
@@ -347,8 +362,8 @@ export class App {
     this.pump();
   }
   private pump(): void {
-    if (this.modal || !this.queue.length || this.battle?.active) return;
-    this.queue.shift()!();
+    // One at a time, but something that shows nothing must not hold up the rest.
+    while (!this.modal && this.queue.length && !this.battle?.active) this.queue.shift()!();
   }
   openModal(el: HTMLElement): void {
     const old = this.modal?.querySelector('.card')?.scrollTop ?? 0, same = !!this.modal;
@@ -360,6 +375,11 @@ export class App {
     if (same && card) card.scrollTop = old;
     (el.querySelector('[data-go]') as HTMLElement | null)?.focus({ preventScroll: true });
   }
+  /** Closes what is open, and lets `next` go before anything that was already waiting. */
+  close(next?: () => void): void {
+    if (next) this.queue.unshift(next);
+    this.closeModal();
+  }
   closeModal(): void {
     this.modal?.remove();
     this.modal = null;
@@ -369,31 +389,55 @@ export class App {
     return h('div', { class: `modal ${cls}`, role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'card' }, ...kids));
   }
   tell(key: string): void {
-    if (this.s.seen.includes(key) || !STORY[key]) return;
+    if (this.s.seen.includes(key) || !(STORY[key] || VISION[key])) return;
     this.s.seen.push(key);
-    this.speak(STORY[key]);
+    this.play(key);
   }
-  /** A conversation, one line per tap. Skipping counts as having heard it. */
-  speak(said: readonly Line[], done?: () => void): void {
+  /** A part of the story, new or read again. A new place opens with the name of its chapter. */
+  play(key: string, done?: () => void): void {
+    if (VISION[key]) return this.later(() => vision(this, key, done));
+    const c = Number(/^r(\d+)$/.exec(key)?.[1] ?? -1);
+    if (CHAPTERS[c]) this.later(() => chapterCard(this, c));
+    this.speak(() => tellable(this.s, STORY[key]), done);
+  }
+  /** The First Bell says your name, and only you can hear it. */
+  private named(): void {
+    this.tell('v11');
+    this.later(() => nameSheet(this));
+    this.tell('x11');
+  }
+  /** A conversation, one line per tap. Skipping counts as having heard it, but a question to you is never skipped over. */
+  speak(said: readonly Line[] | (() => Line[]), done?: () => void, first = false): void {
     const talk = (): void => {
-      const lines = said.slice(), end = (): void => { this.closeModal(); done?.(); };
-      const pic = h('div', { class: 'face' }), who = h('b', {}), text = h('p', {});
+      const lines = (typeof said === 'function' ? said() : said).slice(), end = (): void => this.close(done);
+      const pic = h('div', { class: 'face' }), who = h('b', {}), text = h('p', {}), say = h('div', { class: 'say' }), more = h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'));
+      let asking = false;
+      const answer = (all: Reply[], x: Reply): void => { asking = false; reply(this.s, all, x.id); this.persist(); say.querySelector('.replies')?.remove(); say.classList.remove('ask'); lines.unshift({ who: 'you', text: x.say }, ...x.then); next(); };
       const next = (): void => {
+        if (asking) return;
         const l = lines.shift();
         if (!l) return end();
         this.snd.tap();
-        const img = sprite(portrait(l.who));
+        const it = speaker(this.s, l), img = sprite(it.img);
         img.animate([{ transform: 'translateY(8px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 180 });
         pic.replaceChildren(img);
-        setText(who, WHO[l.who]);
+        setText(who, it.name);
         setText(text, l.text);
+        if (!l.ask) return;
+        // What you said the first time is what you said.
+        const all = l.ask, had = all.find((x) => this.s.seen.includes(x.id));
+        if (had) { lines.unshift({ who: 'you', text: had.say }, ...had.then); return; }
+        asking = true;
+        say.classList.add('ask');
+        say.append(h('div', { class: 'replies' }, ...all.map((x) => h('button', { onclick: (ev: Event) => { ev.stopPropagation(); answer(all, x); } }, x.say))));
       };
-      this.openModal(h('div', { class: 'modal talk', role: 'dialog', 'aria-modal': 'true', onclick: () => next() },
-        h('div', { class: 'say' }, pic, h('div', { class: 'words' }, who, text), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); end(); } }, 'Skip'), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right')))));
+      const skip = (): void => { if (asking) return; while (lines.length && !lines[0].ask) lines.shift(); next(); };
+      say.append(pic, h('div', { class: 'words' }, who, text), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); skip(); } }, 'Skip'), more);
+      this.openModal(h('div', { class: 'modal talk', role: 'dialog', 'aria-modal': 'true', onclick: () => next() }, say));
       next();
     };
     // From inside a dialog the talk takes its place; otherwise it waits its turn.
-    if (this.modal && this.tab === 'home' && !this.queue.length) talk(); else this.later(talk);
+    if (first) this.close(talk); else if (this.modal && this.tab === 'home' && !this.queue.length) talk(); else this.later(talk);
   }
   private evolved(id: string): void {
     const o = this.s.owned[id], f = formOf(o.lv), skin = skinOf(o);

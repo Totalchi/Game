@@ -1,22 +1,66 @@
-import { bossOf, CHARM, CHARMS, REGIONS, RARITIES, RARITY, SP, STORY, WHO, type Line, type Who } from '../core/data';
+import { CHARM, CHARMS, EL_NAME, RARITIES, RARITY, SP, WHO, type Line, type Who } from '../core/data';
 import * as A from '../core/actions';
-import { BREWS, BREW_FIGHTS, ENDING, MEMORY, PEOPLE, endTalk, talkOf } from '../core/tale';
+import { BREWS, ENDING, MEMORY, PEOPLE, endTalk, peopleHere, talkOf } from '../core/tale';
+import { FOLK, HEARTS, asked, brewFights, endErrand, errandDone, errandHave, errandOf, hearts, newsOf, soul, takeErrand, voice } from '../core/folk';
+import { advise } from '../core/advice';
+import { bountyHave } from '../core/book';
+import { stock } from '../core/roadside';
 import { formOf, skinOf } from '../core/calc';
 import { fmt } from '../core/num';
 import { h, icon, sprite, toast } from './dom';
+import { storybook } from './story';
 import { still } from './creatures';
 import { portrait } from './portraits';
-import { creatureSheet, face, modText } from './panels';
-import { diceSheet } from './dice';
+import { creatureSheet, face, glyph, modText } from './panels';
+import { diceLine, diceSheet } from './dice';
 import { ledger } from './ledger';
 import { wares } from './wayside';
 import type { App } from './app';
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
-/** Walk up to someone: first whatever is new, otherwise what they can do for you. */
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+const goods = (g: { keys?: number; insight?: number }): string => [g.keys && plural(g.keys, 'rift key'), g.insight && `${g.insight} insight`].filter(Boolean).join(' and ');
+const NAME = (who: Who): string => (who === 'journal' ? 'Wren’s journal' : who === 'lantern' ? 'The lantern' : WHO[who].replace('Sister ', ''));
+/** What someone is good for, in one line. */
+/** Mid-sentence, but a name keeps its capital. */
+const low = (x: string): string => (/^Quill/.test(x) ? x : x[0].toLowerCase() + x.slice(1));
+const useOf = (who: Who): string => (who === 'journal' ? 'Wren’s notes, and the story so far' : who === 'lantern' ? 'Letters from Mourne, on the road' : FOLK[soul(who)]!.use);
+
+/** What this person does for you right now. */
+export function doing(app: App, who: Who): string {
+  const s = app.s, news = newsOf(s, who), x = errandOf(s, who);
+  if (news === 'done') return `Done: ${low(x!.text)}. Go and tell them!`;
+  if (news === 'talk') return who === 'journal' ? 'There is a page you have not read' : who === 'lantern' ? 'There is a new letter' : 'Has something to tell you';
+  if (news === 'ask') return 'Would like to ask you a favour';
+  if (x && asked(s, who)) return `${x.text}: ${errandHave(s, who)} of ${x.need}`;
+  if (who === 'rook') { const n = CHARMS.reduce((a, c) => a + (c.rarity !== 'legendary' && c.rarity !== 'mythic' ? Math.floor((s.charms[c.id]?.n ?? 0) / 3) : 0), 0); if (n) return `Can make ${plural(n, 'better charm')} for you now`; }
+  if (who === 'ilse' && s.brew) return `${BREWS.find((b) => b.id === s.brew!.id)!.name} works for ${plural(s.brew.left, 'more fight')}`;
+  if (who === 'jory') return diceLine(app);
+  if (who === 'bram') { const n = s.bounties.filter((b) => bountyHave(s, b) >= b.need).length; return n ? `${plural(n, 'job')} done, your pay is ready` : useOf(who); }
+  if (who === 'pim' && s.friend) return `Looks after ${SP[s.friend].name}: ${s.owned[s.friend].bond} fights together`;
+  if (who === 'quill') { const n = stock(s).filter((w, i) => !s.shop.got.includes(i) && s[w.pay] >= w.cost).length; if (n) return `Sells ${plural(n, 'thing')} you can pay for now`; }
+  return useOf(who);
+}
+export const pips = (n: number): HTMLElement => h('span', { class: 'hearts', 'aria-label': `${n} of ${HEARTS} hearts` }, ...Array.from({ length: HEARTS }, (_, i) => icon('heart', i < n ? 'on' : '')));
+/** Everybody by the fire, with what they do for you. */
+export function folkList(app: App): HTMLElement[] {
+  const s = app.s;
+  return peopleHere(s).map((p) => {
+    const news = newsOf(s, p.id);
+    return h('button', { class: `person1 ${news ? `n-${news}` : ''}`, onclick: () => visit(app, p.id) }, h('span', { class: 'pface' }, sprite(portrait(p.id))),
+      h('span', {}, h('b', {}, NAME(p.id), h('small', {}, p.job)), h('span', { class: 'does' }, doing(app, p.id))), FOLK[soul(p.id)]!.errands.length ? pips(hearts(s, p.id)) : null);
+  });
+}
+
+/** Walk up to someone: first a favour you did, then whatever is new, then a favour to ask, otherwise what they can do for you. */
 export function visit(app: App, who: Who): void {
   const s = app.s, x = talkOf(s, who);
+  if (errandDone(s, who)) {
+    const n = hearts(s, who);
+    return app.speak(voice(who, n, 'done'), () => { const g = endErrand(s, who); if (!g) return; app.refresh(); app.persist(); heartSheet(app, who, g); });
+  }
+  if (!x && errandOf(s, who) && !asked(s, who)) return app.speak(voice(who, hearts(s, who), 'ask'), () => { takeErrand(s, who); app.refresh(); app.persist(); personSheet(app, who); });
   if (!x) return personSheet(app, who);
   app.speak(x.lines, () => {
     if (!endTalk(s, x)) return;
@@ -26,12 +70,39 @@ export function visit(app: App, who: Who): void {
     if (x.id === 'cj6') personSheet(app, who);
   });
 }
+/** One heart more: what it gave you, and what it changes for good. */
+function heartSheet(app: App, who: Who, g: { keys: number; insight: number }): void {
+  const n = hearts(app.s, who), next = errandOf(app.s, who);
+  app.snd.fanfare(true);
+  app.openModal(app.sheet('heart1', sprite(portrait(who)), pips(n), h('h2', {}, n === HEARTS ? `${NAME(who)} is a friend for life` : `${NAME(who)} trusts you more`), h('p', { class: 'gain' }, `From now on: ${low(FOLK[soul(who)]!.perk(n))}.`), h('p', {}, `You also got ${goods(g)}.`),
+    h('button', { class: 'btn', 'data-go': true, onclick: () => (next ? visit(app, who) : app.closeModal()) }, next ? 'What else?' : 'Good')));
+}
+/** The favour that is open, and what the hearts are worth. */
+function favour(app: App, who: Who): HTMLElement | null {
+  const s = app.s, f = FOLK[soul(who)]!, n = hearts(s, who), x = errandOf(s, who);
+  if (!f.errands.length) return h('p', { class: 'gain' }, f.perk(1));
+  const have = errandHave(s, who);
+  return h('div', { class: 'favour' }, h('div', { class: 'bar' }, pips(n), h('small', {}, n ? f.perk(n) : 'Do a favour to earn a heart')),
+    x && asked(s, who) ? h('div', { class: 'ask1' }, h('b', {}, x.text), h('small', {}, `${have} of ${x.need}`), h('span', { class: 'gbar' }, h('i', { style: `transform:scaleX(${have / x.need})` })), h('small', { class: 'gain' }, `Next heart: ${low(f.perk(n + 1))}`))
+      : n < HEARTS ? h('small', {}, `Will ask you for something after stage ${f.errands[n].at}.`) : null);
+}
+/** An old Warden looks at the road ahead and says who should go. */
+function counsel(app: App): HTMLElement[] {
+  const s = app.s, stage = s.best + 1, a = advise(s, app.st, stage), same = a.team.length === s.team.length && a.team.every((id) => s.team.includes(id));
+  return [h('h3', {}, `Your next fight: stage ${stage}`), h('p', { class: 'note' }, 'What waits there fears ', glyph(a.best), ` ${EL_NAME[a.best]} most. This team would do well:`), h('div', { class: 'choose three3' }, ...a.team.map((id) => h('button', { onclick: () => creatureSheet(app, id) }, face(app, id), h('b', {}, SP[id].name), h('small', {}, `Lv ${s.owned[id].lv} ${SP[id].role}`)))),
+    same ? h('p', { class: 'gain' }, 'That is the team you have. Go.') : h('button', { class: 'btn', onclick: () => {
+      if (s.run) { app.snd.deny(); toast('Your team is fixed until you return from the Descent'); return; }
+      a.team.forEach((id, i) => A.setTeam(s, id, i, app.st.slots));
+      app.snd.fanfare(); toast('Your team is ready', 'gold'); app.refresh(); app.persist(); app.closeModal();
+    } }, 'Take this team')];
+}
 function personSheet(app: App, who: Who): void {
   const p = PEOPLE.find((x) => x.id === who)!, line = pick(p.idle);
   const close = h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close');
-  const kids = who === 'jory' ? [h('button', { class: 'btn', 'data-go': true, onclick: () => diceSheet(app) }, app.s.dice.left || app.s.dice.on ? 'Play' : 'See the dice')] : who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'Open Pim’s book'), ...friend(app)] : who === 'bram' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'See the list')] : who === 'hale' || who === 'journal' ? [...(who === 'journal' && app.s.seen.includes('cj6') ? [h('button', { class: 'btn', onclick: () => { app.closeModal(); app.fightEcho(); } }, app.s.echo ? 'Visit the torn page again' : 'Unfold the torn page')] : []), ...tales(app)] : [];
+  const book = (): HTMLElement => h('button', { class: 'btn ghost', onclick: () => storybook(app) }, 'The story so far');
+  const kids: (HTMLElement | null)[] = who === 'jory' ? [h('button', { class: 'btn', 'data-go': true, onclick: () => diceSheet(app) }, app.s.dice.left || app.s.dice.on ? 'Play' : 'See the dice')] : who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'Open Pim’s book'), ...friend(app)] : who === 'bram' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'See the list')] : who === 'wren' || who === 'hale' ? [...counsel(app), book()] : who === 'journal' ? [...(who === 'journal' && app.s.seen.includes('cj6') ? [h('button', { class: 'btn', onclick: () => { app.closeModal(); app.fightEcho(); } }, app.s.echo ? 'Visit the torn page again' : 'Unfold the torn page')] : []), book()] : [];
   app.snd.tap();
-  app.openModal(app.sheet('person', h('div', { class: 'who' }, sprite(portrait(who)), h('div', {}, h('b', {}, WHO[who]), h('small', {}, p.job), h('p', {}, line))), ...kids, close));
+  app.openModal(app.sheet('person', h('div', { class: 'who' }, sprite(portrait(who)), h('div', {}, h('b', {}, WHO[who]), h('small', {}, p.job), h('p', {}, line))), h('p', { class: 'use' }, `${useOf(who)}.`), favour(app, who), ...kids, close));
 }
 function recast(app: App): HTMLElement[] {
   const s = app.s, able = CHARMS.filter((c) => s.charms[c.id]?.n >= 3 && RARITIES.indexOf(c.rarity) < RARITIES.length - 1 && CHARMS.some((x) => x.rarity === RARITIES[RARITIES.indexOf(c.rarity) + 1]));
@@ -47,7 +118,7 @@ function recast(app: App): HTMLElement[] {
 }
 function brews(app: App): HTMLElement[] {
   const s = app.s, cost = A.brewCost(s), now = BREWS.find((b) => b.id === s.brew?.id);
-  return [h('h3', {}, 'Something warm'), h('p', { class: 'note' }, now ? `${now.name} works for ${s.brew!.left} more fight${s.brew!.left > 1 ? 's' : ''}. A new cup replaces it.` : `Lasts ${BREW_FIGHTS} fights. One at a time.`),
+  return [h('h3', {}, 'Something warm'), h('p', { class: 'note' }, now ? `${now.name} works for ${s.brew!.left} more fight${s.brew!.left > 1 ? 's' : ''}. A new cup replaces it.` : `Lasts ${brewFights(s)} fights. One at a time.`),
     h('div', { class: 'offers' }, ...BREWS.map((b) => h('button', { class: `offer ${now === b ? 'on' : ''}`, onclick: () => {
       if (s.run) { app.snd.deny(); toast('Not during a Descent'); return; }
       if (!A.brew(s, b.id)) { app.snd.deny(); toast('Not enough timber'); return; }
@@ -62,14 +133,6 @@ function friend(app: App): HTMLElement[] {
   return [h('h3', {}, 'Who should Pim look after?'), h('p', { class: 'note' }, 'That creature grows closer to you with every fight you win, even when it stays home. Creatures on your team do this by themselves.'),
     h('div', { class: 'choose' }, ...ids.map((id) => h('button', { class: s.friend === id ? 'on' : '', onclick: () => { s.friend = s.friend === id ? null : id; app.snd.buy(); app.refresh(); personSheet(app, 'pim'); } }, face(app, id), h('b', {}, SP[id].name), h('small', {}, `${s.owned[id].bond} fights together`))))];
 }
-/** Read any part of the story again. */
-function tales(app: App): HTMLElement[] {
-  const s = app.s, order = Object.keys(STORY).filter((k) => /^[rbs]\d+$/.test(k) && s.seen.includes(k));
-  const name = (k: string): string => { const n = Number(k.slice(1)); return k[0] === 's' ? `Stage ${n}` : k[0] === 'r' ? `${n >= 6 ? `Night ${Math.floor(n / 6) + 1}: into` : 'Into'} the ${REGIONS[n % REGIONS.length].name.replace(/^The /, '')}` : `After ${bossOf(n * 10 + 10).name.replace(/^The /, 'the ')}`; };
-  const at = (k: string): number => { const n = Number(k.slice(1)); return k[0] === 's' ? n : k[0] === 'r' ? n * 10 + 0.5 : n * 10 + 10; };
-  return [h('h3', {}, 'The story so far'), h('div', { class: 'tales' }, ...order.sort((a, b) => at(a) - at(b)).map((k) => h('button', { onclick: () => app.speak(STORY[k]) }, name(k))), s.ending ? h('button', { onclick: () => app.speak(ENDING[s.ending - 1].lines) }, ENDING[s.ending - 1].name) : null)];
-}
-
 /** One memory, told by the creature itself. */
 export function memorySheet(app: App, id: string, k: number, fresh = false): void {
   const o = app.s.owned[id];
@@ -87,8 +150,7 @@ export function askEnding(app: App): void {
       s.ending = i + 1;
       app.refresh();
       app.persist();
-      app.closeModal();
-      app.speak(e.lines, () => { app.snd.fanfare(true); toast(i ? 'The first night is over. The Knell beats by itself.' : 'The first night is over. You hold it together.', 'gold'); });
+      app.speak(e.lines, () => { app.snd.fanfare(true); toast(i ? 'The first night is over. The Knell beats by itself.' : 'The first night is over. You hold it together.', 'gold'); }, true);
     } }, h('b', {}, e.name), h('span', {}, e.text), h('small', {}, e.perk))))));
 }
 /** A face and a line, for smaller moments. */

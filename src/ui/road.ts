@@ -12,6 +12,7 @@ import { h, icon, setText, sprite, toast, toggle } from './dom';
 import { glyph, type Panel } from './panels';
 import { TILE, land } from './world';
 import { forkCard, helpers } from './wayside';
+import { chapterLine, storybook } from './story';
 import type { App } from './app';
 
 /** Where the ten stages stand on the picture, in percent. */
@@ -26,8 +27,9 @@ export function roadPanel(app: App): Panel {
   const siegeText = h('small', {}), siege = h('button', { class: 'chest siege', onclick: () => app.fightSiege() }, icon('castle'), h('span', {}, h('b', {}, 'Siege'), siegeText));
   const watchText = h('small', {}), watch = h('button', { class: 'chest watch', onclick: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }, icon('moon'), h('span', {}, h('b', {}, 'The Long Watch'), watchText));
   const diceText = h('small', {}), dice = h('button', { class: 'chest dicebtn', onclick: () => diceSheet(app) }, icon('dices'), h('span', {}, h('b', {}, 'Jory’s dice'), diceText));
+  const taleName = h('b', {}), taleSub = h('small', {}), tale = h('button', { class: 'chest talebtn adv', onclick: () => storybook(app) }, icon('book-open'), h('span', {}, taleName, taleSub));
   const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' });
-  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, h('div', { class: 'two extras' }, chest, siege), dice, watch);
+  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, tale, h('div', { class: 'two extras' }, chest, siege), dice, watch);
   let page = 0, sel = 1, sig = '';
   const lead = (): number => app.s.best + 1;
   const signature = (): string => JSON.stringify([app.s.best, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
@@ -111,6 +113,9 @@ export function roadPanel(app: App): Panel {
   function update(): void {
     if (signature() !== sig) return draw();
     const s = app.s, st = app.st, r = A.patrolRate(s, st), hrs = s.patrol / 3600, full = s.patrol >= st.hours * 3600 - 1;
+    const ch = chapterLine(s);
+    setText(taleName, ch.title);
+    setText(taleSub, ch.sub);
     setText(chestText, s.best ? `Patrol chest` : 'Patrol chest');
     setText(chestSub, !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence`);
     toggle(chest, 'can', s.patrol >= 600);

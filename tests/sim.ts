@@ -6,6 +6,8 @@ import { Fight, autoPick, seeded, type Grade } from '../src/core/fight';
 import * as R from '../src/core/roadside';
 import { TRACKS, claimBounty, claimTier, fillBounties } from '../src/core/book';
 import { claimGoal } from '../src/core/goals';
+import { endErrand, errandOf, takeErrand } from '../src/core/folk';
+import { peopleHere } from '../src/core/tale';
 import { fresh, type State } from '../src/core/state';
 
 export interface Skill { perfect: number; good: number }
@@ -45,6 +47,8 @@ export function manage(s: State, r: () => number): void {
   fillBounties(s, r);
   for (let i = 2; i >= 0; i--) claimBounty(s, i, r);
   for (const x of TRACKS) while (claimTier(s, x.id));
+  for (const p of peopleHere(s)) { while (endErrand(s, p.id)); takeErrand(s, p.id); }
+  if (!s.brew && /drinks/.test(errandOf(s, 'ilse')?.text ?? '')) A.brew(s, 'root');
   while (s.dice.on || (s.dice.left > 0 && s.best >= 7)) { if (s.dice.on && (s.dice.pts >= 50 || (s.dice.out === 2 && s.dice.pts >= 5))) takePot(s, r); else if (!throwDice(s, r)) break; }
   for (const x of REGIONS) A.claimSet(s, x.id);
   let st = calc(s);

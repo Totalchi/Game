@@ -105,6 +105,13 @@ Two tries per fight. A stray that slips away waits at the same stage. Bound stra
 - At level 15 a creature takes one of two paths for its role; level 40 doubles it. The first choice is free. The second path has its own colours.
 - Each skill branch ends in two keystones that change a rule. You can have one of each pair; a reset is free.
 
+### Copies become stars
+
+The same creature again is a copy, and copies give it stars: 1, 2, 4, 7, 12 and 20 copies for six stars, each worth 12% health and damage, a stronger talent and more work at home.
+
+- The third rift always brings a copy of someone on the team, enough for the first star. With that copy in hand the game explains once what copies do, and the button gives the star.
+- After that it stays visible: a counter such as 1/2 under every portrait, a star box on the creature's page, "Copy 1 of 2 for star 2" with every find, and a goal for the first star.
+
 ## The first ten minutes
 
 - The first 14 goals say in one line why they are worth doing, and exactly one button glows: the next thing to tap (`src/ui/guide.ts`). If something is missing, such as timber or a fourth creature, the glow leads to where you get it.
@@ -116,7 +123,7 @@ Two tries per fight. A stray that slips away waits at the same stage. Bound stra
 
 ## Story and people
 
-People gather around the campfire at the bottom of the sanctuary. A yellow mark means someone has something new to say. All of it lives in `src/core/tale.ts`.
+People gather around the campfire at the bottom of the sanctuary. They have a name, a tool and something to do with their hands. The list "By the fire" says in one line what each of them does for you. A yellow mark is something new to say, a white one a favour to ask, a green one a favour that is done. Talks live in `src/core/tale.ts`, favours in `src/core/folk.ts`.
 
 | Who | Arrives | What they do |
 |---|---|---|
@@ -126,8 +133,36 @@ People gather around the campfire at the bottom of the sanctuary. A yellow mark 
 | Pim | First stray, or stage 12 | Looks after one creature, so it grows closer without fighting |
 | Quill | First trader met, or stage 16 | Sells for essence, timber and stone. Never for money |
 | Ilse | Stage 14 | Brews something for 10 fights, paid in timber |
-| Sister Hale | Stage 20 | Tells the story again |
-| Mourne, or a lantern | After the ending | Depends on the choice at stage 60 |
+| Sister Hale | Stage 20 | Picks a team for your next fight, and tells the story again |
+| Jory | Stage 7 | Dice |
+| Mourne, or a lantern | After the ending | Takes a turn holding the beat, or writes letters |
+| Tam | Stage 87 | Holds the lamp: building takes 10% less time |
+
+Everyone with a trade asks four favours, one after the other. Each gives a heart, a small present and a lasting bonus:
+
+| Who | Every heart |
+|---|---|
+| Wren | Perfect strikes 2% stronger |
+| Rook | Buildings 2% cheaper |
+| Jory | A game of dice sooner, every second heart |
+| Bram | Patrols and stores last an hour longer |
+| Ilse | Drinks last two fights longer |
+| Pim | The creature in Pim's care grows closer faster |
+| Quill | Prices 5% lower |
+| Hale | 1.5% health for everyone |
+| Mourne | 3% more spirit |
+
+The road climbs a little steeper (`ROAD.slope` 1.6, was 1.55) to make up for these. Measured with 24 simulated players, stage 60 is reached after 11.8 days on average; before the favours it was 11.4.
+
+### The story
+
+`src/core/saga.ts` holds all of it: twelve chapters, one for every place, that together answer seven questions. Who are you, and why does everybody seem to have forgotten something?
+
+- A chapter opens with a card, has short scenes at some of its stages, and closes with what the boss had been keeping. Ten remembered moments are drawn in pixels (`src/ui/story.ts`).
+- Seven questions run through the chapters. Each has at least three clues, spread over scenes, memories and talks. The story book keeps the clues and says when a question is answered.
+- Five times somebody asks you something. There is no wrong answer and nothing to gain; people remember what you said.
+- At stage 120 you may type your name. It stays on the device and is cleaned like everything else in a save.
+- Everything can be read again in the story book, by the fire or from the road. Players from before this story get the parts of the places they have already passed.
 
 - After a defeat someone at the fire says something. The first defeats also open new talks.
 - Every creature has three memories, at 10, 40 and 120 wins together. Each gives 1 insight, 4% damage and 4% health.
@@ -213,6 +248,8 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/actions.ts` | Everything a player can do, time passing |
 | `src/core/state.ts` | Save format, checks, migration |
 | `src/core/goals.ts`, `src/ui/guide.ts` | The goal bar, and the glow that leads new players |
+| `src/core/saga.ts`, `src/ui/story.ts` | The storyline: chapters, scenes, memories, questions; how they are shown |
+| `src/core/folk.ts`, `advice.ts` | What people do, their favours and hearts; which team Hale would send |
 | `src/core/tale.ts`, `book.ts` | People, talks, memories, the hidden lesson; tracks, bounties, trophies |
 | `src/core/ways.ts`, `roadside.ts` | Splits in the road |
 | `src/core/weekly.ts` | The Long Watch |

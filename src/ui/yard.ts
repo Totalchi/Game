@@ -6,13 +6,20 @@ import type { State } from '../core/state';
 import { fmt } from '../core/num';
 import { FOOT, frameAt, still, type Skin } from './creatures';
 import { building, seeded, tierOf } from './world';
-import { peopleHere, talkOf } from '../core/tale';
-import { figure } from './portraits';
+import { peopleHere } from '../core/tale';
+import { newsOf, type News } from '../core/folk';
+import { figure, tool } from './portraits';
 import type { Who } from '../core/data';
 import { hex, mix, type RGB } from './pixel';
 
-const TW = 41, TH = 37, BOTTOM = 42, PAD = 5;
+const TW = 41, TH = 37, PAD = 5;
 const VW = COLS * TW + PAD * 2;
+/** What people are called around the fire: short enough to fit under their boots. */
+const CALL: Partial<Record<Who, string>> = { wren: 'Wren', journal: 'Journal', rook: 'Rook', pim: 'Pim', bram: 'Bram', hale: 'Hale', ilse: 'Ilse', quill: 'Quill', tam: 'Tam', mourne: 'Mourne', lantern: 'Lantern', jory: 'Jory' };
+/** Four stand in front by the fire, the others behind it. */
+const FRONT = [57, 117, 27, 147], BACK = [72, 102, 42, 132, 12, 162];
+const roams = (who: Who): number => (who === 'pim' ? 9 : who === 'bram' ? 5 : 0);
+const camp = (n: number): number => (n > FRONT.length ? 90 : 54);
 const FONT = '"Baloo 2", system-ui, sans-serif';
 const css = (c: RGB): string => `rgb(${c.map(Math.round).join(',')})`;
 
@@ -29,6 +36,8 @@ export class Yard {
   private rows: [number, number] = [1, 3];
   /** Room above the plots: higher once there are trophies to show. */
   private top = 32;
+  /** Room below the plots for the fire and everyone around it. */
+  private bottom = 54;
   private ground: HTMLCanvasElement | null = null;
   private key = '';
   private pops: Pop[] = [];
@@ -50,29 +59,30 @@ export class Yard {
     });
   }
   /** Where everyone stands around the fire, in shares of the drawing. */
-  spots(s: State): { who: Who; x: number; y: number; news: boolean }[] {
-    const list = peopleHere(s), left = Math.ceil(list.length / 2);
-    return list.map((p, i) => {
-      const side = i < left ? -1 : 1, k = i < left ? left - 1 - i : i - left;
-      return { who: p.id, x: (VW / 2 + side * (18 + k * 19)) / VW, y: (this.low.height - 7 - (k % 2) * 7) / this.low.height, news: !!talkOf(s, p.id) };
-    });
+  spots(s: State): { who: Who; x: number; y: number; news: News | null }[] {
+    const vh = this.low.height;
+    return peopleHere(s).slice(0, FRONT.length + BACK.length).map((p, i) => ({ who: p.id, x: (i < 4 ? FRONT[i] : BACK[i - 4]) / VW, y: (vh - (i < 4 ? 12 : 49)) / vh, news: newsOf(s, p.id) }));
   }
   /** Only show rows that hold open land or land that opens next. */
   layout(s: State): void {
     this.top = s.best >= 10 ? 64 : 32;
+    this.bottom = camp(peopleHere(s).length);
     const n = Math.min(LAND.length, landCount(s) + 2), rows = LAND.slice(0, n).map((i) => Math.floor(i / COLS));
     this.rows = [Math.min(...rows), Math.max(...rows)];
     this.dpr = Math.min(3, window.devicePixelRatio || 1);
     const box = this.cv.parentElement?.clientWidth ?? 360;
-    const vh = this.top + (this.rows[1] - this.rows[0] + 1) * TH + BOTTOM;
-    this.z = Math.max(1, Math.floor(Math.min(box * this.dpr / VW, (window.innerHeight * (window.innerHeight < 521 ? 0.9 : 0.8) * this.dpr) / vh)));
+    const vh = this.top + (this.rows[1] - this.rows[0] + 1) * TH + this.bottom;
+    this.z = Math.max(1, Math.floor(Math.min(box * this.dpr / VW, (window.innerHeight * (window.innerHeight < 521 ? 1 : 0.95) * this.dpr) / vh)));
     const W = VW * this.z, H = vh * this.z;
     if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
     this.cv.style.width = `${W / this.dpr}px`;
     this.cv.style.height = `${H / this.dpr}px`;
+    // Beside the list there is less height: let the picture scroll along until the fire is in view.
+    const panel = this.cv.closest<HTMLElement>('.panel');
+    if (panel) this.cv.closest<HTMLElement>('.yardbox')?.style.setProperty('--yt', `${Math.min(0, panel.clientHeight - H / this.dpr)}px`);
     this.low.width = VW;
     this.low.height = vh;
-    const key = `${landCount(s)}|${this.rows}|${this.top}`;
+    const key = `${landCount(s)}|${this.rows}|${this.top}|${this.bottom}`;
     if (key !== this.key) { this.key = key; this.paint(s, vh); }
   }
   private at(i: number): [number, number] {
@@ -108,11 +118,11 @@ export class Yard {
     });
     if (this.top > 40) for (let x = 6; x < VW - 6; x++) for (let y = 31; y < 39; y++) { const e = y < 32 || y > 37; if (r() < (e ? 0.5 : 0.95)) { g.fillStyle = r() < 0.3 ? '#c8a470' : '#b8925f'; g.fillRect(x, y, 1, 1); } }
     // The place around the fire.
-    const by = vh - BOTTOM + 8;
+    const by = vh - this.bottom + 4, tall = this.bottom * 0.62;
     for (let y = by; y < vh; y++) for (let x = 0; x < VW; x++) {
-      const d = Math.hypot((x - VW / 2) / (VW * 0.52), (y - (vh - 14)) / 22) + (r() - 0.5) * 0.09;
+      const d = Math.hypot((x - VW / 2) / (VW * 0.56), (y - (vh - this.bottom * 0.4)) / tall) + (r() - 0.5) * 0.09;
       if (d > 1) continue;
-      g.fillStyle = css(mix(hex('#8b6a48'), hex('#d8a55a'), Math.max(0, 0.95 - d * 1.5) + (r() < 0.12 ? 0.12 : 0)));
+      g.fillStyle = css(mix(hex('#8b6a48'), hex('#d8a55a'), Math.max(0, 0.85 - d * 1.25) + (r() < 0.12 ? 0.12 : 0)));
       g.fillRect(x, y, 1, 1);
     }
     this.ground = c;
@@ -164,15 +174,21 @@ export class Yard {
     });
     const vh = this.low.height;
     for (const p of this.spots(s)) {
-      const x = p.x * VW, y = p.y * vh, img = figure(p.who, 0), hop = p.news ? Math.abs(Math.sin(t * 4 + x)) * 1.6 : 0;
+      const y = p.y * vh, at = p.x * VW, right = at > VW / 2;
+      // Pim never stands still, and Bram walks his round.
+      const roam = roams(p.who), a = this.phase(p.who), x = at + Math.sin(a) * roam, going = roam > 0 && Math.abs(Math.cos(a)) > 0.25;
+      const img = figure(p.who, going ? Math.floor(t * 7) % 2 : 0), hop = !going && p.news ? Math.abs(Math.sin(t * 4 + at)) * 1.6 : 0;
       things.push({ y, draw: () => {
         lg.fillStyle = 'rgba(20,8,30,.3)'; lg.beginPath(); lg.ellipse(x, y, 7, 2, 0, 0, 6.3); lg.fill();
-        lg.save(); lg.translate(Math.round(x), Math.round(y - hop)); if (x > VW / 2) lg.scale(-1, 1);
-        lg.drawImage(img, -Math.round(img.width / 2), -img.height + 2, img.width, img.height + (Math.sin(t * 2 + x) > 0.4 ? 1 : 0)); lg.restore();
+        lg.save(); lg.translate(Math.round(x), Math.round(y - hop)); if (roam ? Math.cos(a) < 0 : right) lg.scale(-1, 1);
+        lg.drawImage(img, -Math.round(img.width / 2), -img.height + 2, img.width, img.height + (Math.sin(t * 2 + at) > 0.4 ? 1 : 0)); lg.restore();
+        this.work(p.who, Math.round(at), Math.round(y), right ? -1 : 1);
+        const pet = p.who === 'pim' ? s.friend : null;
+        if (pet) this.walker(pet, formOf(s.owned[pet].lv), skinOf(s.owned[pet]), at + Math.sin(a - 0.9) * 13, y + 1, Math.cos(a - 0.9) > 0, 0.3, 3);
       } });
     }
     if (this.top > 40) for (let i = 0; i < 6; i++) things.push({ y: 0, draw: () => this.trophy(i, trophyLv(s, i)) });
-    if (s.best) things.push({ y: vh - 10, draw: () => this.fire(VW / 2, vh - 10) });
+    if (s.best) things.push({ y: vh - 14, draw: () => this.fire(VW / 2, vh - 14) });
     things.sort((a, b) => a.y - b.y).forEach((q) => q.draw());
 
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -186,6 +202,20 @@ export class Yard {
     for (const p of this.pops) { p.t += dt; g.globalAlpha = Math.max(0, Math.min(1, (1.1 - p.t) * 3)); this.text(p.text, p.x, p.y - p.t * 12, 9, p.color); }
     this.pops = this.pops.filter((p) => p.t < 1.1);
     g.globalAlpha = 1;
+  }
+  private phase = (who: Who): number => this.t * (who === 'pim' ? 1.9 : 0.7);
+  /** What everyone is busy with, right beside them. */
+  private work(who: Who, x: number, y: number, dir: number): void {
+    const g = this.lg, t = this.t, img = tool(who);
+    if (!img) return;
+    const px = x + dir * 11, hit = (t * 0.9) % 1;
+    g.fillStyle = 'rgba(20,8,30,.25)'; g.beginPath(); g.ellipse(px, y + 1, 6, 1.6, 0, 0, 6.3); g.fill();
+    g.drawImage(img, px - Math.round(img.width / 2), y - img.height + 3 - (who === 'jory' && hit < 0.18 ? 1 : 0));
+    const puff = (c: string, n: number, top: number, rise: number): void => { g.fillStyle = c; for (let k = 0; k < n; k++) { const q = (t * 0.5 + k / n) % 1; g.fillRect(Math.round(px + Math.sin(q * 6 + k * 2) * 2.5), Math.round(y - top - q * rise), q < 0.5 ? 2 : 1, 1); } };
+    if (who === 'rook' && hit < 0.3) { g.fillStyle = hit < 0.15 ? '#fff3c4' : '#ff9a3c'; for (let k = 0; k < 5; k++) g.fillRect(Math.round(px + (k - 2) * (2 + hit * 14)), Math.round(y - 9 - Math.sin((hit / 0.3) * 3.1) * (3 + (k % 3) * 2)), 1, 1); }
+    if (who === 'ilse') puff('rgba(220,255,200,.75)', 4, 9, 12);
+    if (who === 'hale') puff('rgba(255,255,255,.6)', 2, 9, 7);
+    if (who === 'tam' || who === 'mourne' || who === 'quill') { g.globalAlpha = 0.2 + 0.06 * Math.sin(t * 5 + x); g.fillStyle = '#ffd77a'; g.beginPath(); g.arc(px, y - 9, 8, 0, 6.3); g.fill(); g.globalAlpha = 1; }
   }
   /** Six plinths for six bosses. Empty ones wait. */
   trophyX = (i: number): number => (18 + i * ((VW - 36) / 5)) / VW;
@@ -231,7 +261,11 @@ export class Yard {
   }
   private overlay(s: State, st: Stats, inRow: (i: number) => boolean): void {
     const g = this.g, open = landCount(s), t = this.t;
-    for (const p of this.spots(s)) if (p.news) this.news(p.x * VW, p.y * this.low.height - (p.who === 'pim' ? 27 : 36));
+    for (const p of this.spots(s)) {
+      const x = p.x * VW + Math.sin(this.phase(p.who)) * roams(p.who), y = p.y * this.low.height;
+      this.text(CALL[p.who] ?? '', p.x * VW, y + 6.5, 7, '#fff5e4');
+      if (p.news) this.news(x, y - (p.who === 'pim' ? 29 : p.who === 'journal' ? 18 : p.who === 'lantern' ? 26 : 36), p.news);
+    }
     // Bonds between neighbours: green helps, red hurts.
     s.base.forEach((p, i) => {
       if (!p || p.lv < 1 || !inRow(i)) return;
@@ -275,11 +309,15 @@ export class Yard {
       }
     });
   }
-  private news(x: number, y: number): void {
+  /** Yellow: something to hear. White: someone wants to ask you. Green: a favour is done. */
+  private news(x: number, y: number, kind: News): void {
     const g = this.g, b = Math.sin(this.t * 5 + x) * 1.2;
     g.fillStyle = '#24132b'; g.beginPath(); g.arc(x, y + b, 6, 0, 6.3); g.fill();
-    g.fillStyle = '#ffe14f'; g.beginPath(); g.arc(x, y + b, 5, 0, 6.3); g.fill(); g.beginPath(); g.moveTo(x - 2, y + b + 4); g.lineTo(x + 2, y + b + 4); g.lineTo(x, y + b + 7.5); g.fill();
-    g.fillStyle = '#24132b'; g.fillRect(x - 0.9, y + b - 3, 1.8, 3.6); g.fillRect(x - 0.9, y + b + 1.5, 1.8, 1.6);
+    g.fillStyle = { talk: '#ffe14f', ask: '#fff5e4', done: '#6fdc82' }[kind]; g.beginPath(); g.arc(x, y + b, 5, 0, 6.3); g.fill(); g.beginPath(); g.moveTo(x - 2, y + b + 4); g.lineTo(x + 2, y + b + 4); g.lineTo(x, y + b + 7.5); g.fill();
+    g.fillStyle = '#24132b';
+    if (kind === 'talk') { g.fillRect(x - 0.9, y + b - 3, 1.8, 3.6); g.fillRect(x - 0.9, y + b + 1.5, 1.8, 1.6); }
+    else if (kind === 'ask') { g.font = `800 8px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + b + 0.6); }
+    else { g.strokeStyle = '#24132b'; g.lineWidth = 1.7; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 2.3, y + b + 0.2); g.lineTo(x - 0.6, y + b + 2); g.lineTo(x + 2.5, y + b - 1.8); g.stroke(); }
   }
   private tag(v: string, x: number, y: number): void {
     const g = this.g;

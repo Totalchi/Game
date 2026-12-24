@@ -3,6 +3,8 @@ import type { Line, Mods, Who } from './data';
 import { hearthOf, levelOf } from './calc';
 import type { State } from './state';
 import { BRAM_AT } from './book';
+/** From here on the man in the blue coat holds a lamp by the fire. */
+export const TAM_AT = 87;
 
 /** Everything people say by the fire, what creatures remember, and how the first night ends. */
 const l = (who: Who, text: string): Line => ({ who, text });
@@ -25,6 +27,7 @@ export const PEOPLE: readonly Person[] = [
   { id: 'hale', job: 'Warden, retired', here: (s) => s.best >= 20, idle: ['You look tired. That was not an insult.', 'I still count the beats. Old habit.', 'The fire is good tonight.'] },
   { id: 'ilse', job: 'Herbalist', here: (s) => s.best >= 14, idle: ['Speak up, or stand on my good side.', 'Drink it hot. If you can taste it, it isn’t working.', 'The mint is winning again. I admire it.'] },
   { id: 'quill', job: 'Trader', here: (s) => s.seen.includes('quill') || s.best >= 16, idle: ['Everything on this cart has a story. Some of them are true.', 'I don’t haggle. I sigh. It works better.', 'If it’s broken, it’s antique. If it’s whole, it’s suspicious.'] },
+  { id: 'tam', job: 'Pim’s father', here: (s) => s.best >= TAM_AT, idle: ['Evening. Don’t mind me. I’m only holding the lamp.', 'They ask me what they were like when they were small. I say: this size. Exactly this size.', 'The patch? Pim sewed it. It’s the best bit of the coat.'] },
   { id: 'mourne', job: 'Learning to sleep', here: (s) => s.ending === 1, idle: ['Quiet is different when somebody else is in it.', 'Your fire is crooked. Leave it.', 'I slept for an hour. It was enormous.'] },
   { id: 'lantern', job: 'Mourne left it here', here: (s) => s.ending === 2, idle: ['It burns low and steady.', 'Someone has wiped the glass. Nobody admits to it.', 'If you stand close, it almost hums.'] },
   { id: 'jory', job: 'Used to be lucky', here: (s) => s.best >= 7, idle: ['Three dice, three lanterns. The rest is nerves.', 'I don’t take stakes. I know what’s at the end of that road, I’ve got a house there.', 'The dice don’t remember the last throw. I do, but I’m working on it.', 'Stopping is also a move. Took me thirty years to learn that one.'] },
@@ -35,7 +38,7 @@ export const pageOpen = (s: State): boolean => s.best >= 60 && Object.values(s.o
 export const STICK: Mods = { perfect: 0.15, spirit: 0.1 };
 export const LESSON: { before: Line[]; after: Line[] } = {
   before: [l('you', 'Wren?'), l('wren', 'Took you long enough. I tore that page out so nobody would find me here. Then I left the book where you’d find it. I’m not a complicated man.'), l('wren', 'Right. One last lesson. Don’t hold back, I’ll know.')],
-  after: [l('wren', 'There. …That was better than I ever did it.'), l('you', 'So what’s the lesson?'), l('wren', 'There isn’t one. I just wanted to see you again.'), l('wren', 'Take the stick. You’ll want something to lean on, one day, when somebody young asks you a lot of questions.')],
+  after: [l('wren', 'There. …That was better than I ever did it.'), l('you', 'You knew. From the very first day.'), l('wren', 'You asked a tree if it was lost. There was only ever one person that daft.'), l('you', 'Why didn’t you say?'), l('wren', 'I’d waited thirty years to meet you. I wasn’t going to spoil it by telling you who you were.'), l('you', 'So what’s the lesson?'), l('wren', 'There isn’t one. I just wanted to see you again.'), l('wren', 'Take the stick. You’ll want something to lean on, one day, when somebody young asks you a lot of questions.')],
 };
 export const peopleHere = (s: State): Person[] => PEOPLE.filter((p) => p.here(s));
 
@@ -94,12 +97,15 @@ export const TALKS: readonly Talk[] = [
   t('p9', 'pim', (s) => s.stats.kind >= 2, [l('pim', 'I heard you helped one that was hurt. More than one.'), l('pim', 'I’m keeping count for you. You’re at the top of the list. It’s a list of one but still.')], { insight: 1 }),
   t('p7', 'pim', (s) => s.best >= 50, [l('pim', 'If you see a blue coat out there, a tall one, with a patch on the elbow…'), l('pim', '…it doesn’t matter. It’s probably a common sort of coat.')]),
   t('p8', 'pim', (s) => s.ending > 0, [l('pim', 'It’s really loud today. The knocking. It sounds happy.'), l('pim', 'I’m staying, by the way. I told Rook. Rook had to go and look at some smoke.')]),
+  // Tam
+  t('t1', 'tam', (s) => s.best >= TAM_AT, [l('tam', 'You’re the Warden. I’m Tam. I believe you’ve been feeding my child.'), l('you', 'Mostly biscuits.'), l('tam', 'I held on to that hand for two days in the crowd at the gate. Then there was a cart. …I’ve been on every road since.'), l('tam', 'I’d like to be of use, if that’s all right. I’m good at standing still with a light.')]),
+  t('t2', 'tam', (s) => s.best >= 104, [l('tam', 'Pim asked me what I did wrong, that we lost each other. I said I didn’t know. They said, “Good, then it wasn’t anything.”')], { insight: 1 }),
   // Hale
   t('h1', 'hale', (s) => s.best >= 20, [l('hale', 'I am only here for the fire. I will be gone by morning.'), l('you', 'You brought a chair.'), l('hale', '…It is a small chair.')]),
   t('h2', 'hale', (s) => s.best >= 26, [l('hale', 'Wren held it alone for years. I left because I could not watch that.'), l('hale', 'I told myself it was principle.')]),
   t('h3', 'hale', (s) => s.stats.sieges >= 3, [l('hale', 'I stood at your gate last night. I had forgotten what it is to stand in front of something.'), l('you', 'And?'), l('hale', 'My back hurts. I will be there tomorrow.')], { insight: 1 }),
   t('h4', 'hale', (s) => s.best >= 32, [l('hale', 'You buried Wren under the hill with the view.'), l('hale', 'I shouted that hill’s name at Wren once. We had a fight about who had to climb it. I cannot remember who won.')]),
-  t('h5', 'hale', (s) => s.best >= 43, [l('you', 'What was Mourne like?'), l('hale', 'Early. Always early. She laughed at her own jokes before she got to the end of them.'), l('hale', 'She heard everything. We thought that was a gift. We never asked her if it was.')]),
+  t('h5', 'hale', (s) => s.best >= 43, [l('you', 'What was Mourne like?'), l('hale', 'Early. Always early. She laughed at her own jokes before she got to the end of them.'), l('hale', 'She heard everything. We thought that was a gift. We never asked her if it was. We mostly told her to count again.')]),
   t('h6', 'hale', (s) => s.best >= 52, [l('hale', 'When we get there, I will want to talk to her first.'), l('hale', 'If it does not work, you do what you do. I will not hold your arm.')], { keys: 1 }),
   t('h7', 'hale', (s) => s.ending === 1, [l('hale', 'She took the chair. My chair.'), l('you', 'Do you want it back?'), l('hale', 'Don’t you dare.')]),
   t('h8', 'hale', (s) => s.ending === 2, [l('hale', 'I counted all night, in case it stopped. It did not stop.'), l('hale', 'I think I may have retired.')]),
@@ -162,8 +168,8 @@ export function comfort(s: State): Line | null {
 
 // ---------------------------------------------------------------- the two endings
 export const ENDING: readonly { name: string; text: string; perk: string; mods: Mods; lines: Line[] }[] = [
-  { name: 'Hold it together', text: 'Keep your hands around it. Ask the others to help.', perk: '+8% health for every creature. Mourne comes home with you.', mods: { hp: 0.08 }, lines: [l('you', 'It isn’t healed. It’s held. Come and help hold it.'), l('mourne', 'You would let me? After all this?'), l('hale', 'Three Wardens. That is a start.'), l('mourne', '…It is so much lighter with more hands. Why did nobody tell us?')] },
-  { name: 'Let it rest', text: 'Open your hands. Find out what Wren never dared to.', perk: '+8% damage for every creature. Mourne is free to go.', mods: { atk: 0.08 }, lines: [l('you', 'I’m letting go.'), l('hale', 'One. …Two. …Three. Warden, it is not…'), l('mourne', 'Wait. Listen.'), l('mourne', 'It came back. By itself. It was only ever tired.'), l('hale', 'Then nobody has to carry it. Only to listen.')] },
+  { name: 'Hold it together', text: 'Keep your hands around it. Ask the others to help.', perk: '+8% health for every creature. Mourne comes home with you.', mods: { hp: 0.08 }, lines: [l('you', 'It isn’t healed. It’s held. Come and help hold it.'), l('mourne', 'You would let me? After all this?'), l('mourne', '…It is so much lighter with more hands. Why did nobody tell us?'), l('hale', 'One. Two. Three.'), l('you', 'Four.')] },
+  { name: 'Let it rest', text: 'Open your hands. Find out what Wren never dared to.', perk: '+8% damage for every creature. Mourne is free to go.', mods: { atk: 0.08 }, lines: [l('you', 'I’m letting go.'), l('hale', 'One. …Two. …Three. Warden, it is not…'), l('mourne', 'Wait. Listen.'), l('mourne', 'Four. That is the fourth. It came back by itself.'), l('mourne', 'It was only ever waiting for somebody to come home.'), l('hale', 'Then nobody has to carry it. Only to listen.')] },
 ];
 
 // ---------------------------------------------------------------- what Ilse brews

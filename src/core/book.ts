@@ -82,7 +82,7 @@ export const TROPHIES: readonly Trophy[] = [
   { name: 'One shed antler', text: 'It dropped it at your feet and walked off. It has sprouted a leaf since.', mods: { hp: 0.04 } },
   { name: 'The longest feather', text: 'It points at tomorrow’s weather. It is always right and never helpful.', mods: { spirit: 0.05 } },
   { name: 'The bishop’s list', text: 'All the names, in tiny handwriting. Someone reads a few of them out loud every evening.', mods: { broken: 0.06 } },
-  { name: 'Three cups', text: 'From the first time the Wardens stood there together. You washed them and put them on the shelf.', mods: { atk: 0.04 } },
+  { name: 'Four cups', text: 'From the first time the Wardens stood there together. One has a thumbprint burned into it. You washed them and put them on the shelf.', mods: { atk: 0.04 } },
 ];
 /** 0 not yet, 1 beaten, 2 beaten again in the second night. */
 export const trophyLv = (s: State, i: number): number => [10, 70].filter((x) => s.best >= x + i * 10).length;
