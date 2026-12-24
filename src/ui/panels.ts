@@ -1,4 +1,5 @@
 import {
+  FLOW, TRAIT, type Trait,
   BOON, BRANCH, CHARM, CHARMS, EL_NAME, FEARS, MAX_BUILD, MOD_TEXT, NODE, PITY, RARITIES, RARITY, REACTION, ROLE, SHINY_ODDS, SP, SPECIES, STAR_COST, TREE, WARDS,
   type El, type Mod, type Mods, type Node as TreeNode, type Reaction, type Ward,
 } from '../core/data';
@@ -9,7 +10,7 @@ import { dur, fmt, pct } from '../core/num';
 import { h, hold, icon, setText, sprite, toast, toggle } from './dom';
 import { frames } from './creatures';
 import { EL_COLOR, EL_DARK, GLYPH } from './theme';
-import { moveText } from './battle';
+import { KIND, moveText } from './battle';
 import type { App } from './app';
 
 export interface Panel {
@@ -79,7 +80,7 @@ export function creaturesPanel(app: App): Panel {
   const wait = h('small', {}), pity = h('small', {}), cap = h('p', { class: 'note' });
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
     h('div', { class: 'gate-t' }, h('h2', {}, 'The Rift'), wait, pity, h('div', { class: 'two' }, one, ten), h('button', { class: 'link', onclick: () => oddsSheet(app) }, 'See the odds')));
-  el.append(h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'Elements and reactions')), team, gate,
+  el.append(h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
     h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, list, h('h2', {}, 'Charms'), charmNote, charms, dexTitle, bond, dex);
 
   let rows: (() => void)[] = [], sig = '';
@@ -156,7 +157,8 @@ export function creatureSheet(app: App, id: string): void {
   app.openModal(app.sheet('lore', ...head, h('p', { class: 'note' }, sp.lore),
     h('div', { class: 'stats' }, h('div', {}, h('small', {}, 'Level'), h('b', {}, String(o.lv))), h('div', {}, h('small', {}, 'Health'), h('b', {}, fmt(v.hp))), h('div', {}, h('small', {}, 'Attack'), h('b', {}, fmt(v.atk))), h('div', {}, h('small', {}, 'Stars'), h('b', {}, `${o.star}/${STAR_COST.length}`))),
     h('div', { class: 'moveslist' }, h('div', {}, h('b', {}, sp.passive.name), h('span', {}, `${modText(passiveMods(s, id))}${sp.passive.aura ? ', for the whole team' : ''}`)),
-      ...sp.moves.map((m, i) => h('div', {}, h('b', {}, m.name), h('small', {}, i === 2 ? 'Ultimate' : `${m.cost} focus`), h('span', {}, `${m.pow ? `${pct(m.pow)} attack` : ''}${m.pow && moveText(m) ? ', ' : ''}${moveText(m)}`)))),
+      h('div', {}, h('b', {}, FLOW[sp.role].name), h('small', {}, sp.role), h('span', {}, FLOW[sp.role].text)),
+      ...[0, 1, 3, 2].map((i) => [sp.moves[i], i] as const).map(([m, i]) => h('div', {}, h('b', {}, m.name), h('small', {}, i === 2 ? 'Ultimate' : `${i === 1 && !m.pow ? 'Support' : KIND[i]}, ${m.cost} focus`), h('span', {}, `${m.pow ? `${pct(m.pow)} attack` : ''}${m.pow && moveText(m) ? ', ' : ''}${moveText(m)}`)))),
     h('div', { class: 'wear' }, ...worn.map((c) => h('button', { class: 'charm', style: `--c:${c ? RARITY[CHARM[c].rarity].color : '#7d6a86'}`, onclick: () => pickCharm(app, id) }, icon(c ? CHARM[c].icon : 'plus'), h('b', {}, c ? CHARM[c].name : 'Add a charm'), c ? h('small', {}, modText(charmMods(c, s.charms[c].lv))) : null))),
     h('div', { class: 'two' }, star, h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.join(id); } }, s.team.includes(id) ? 'Take off team' : 'Add to team')), close));
 }
@@ -181,6 +183,8 @@ function wheel(app: App): void {
     h('div', { class: 'pairs' }, ...WARDS.map((w) => h('div', {}, glyph(FEARS[w]), h('span', {}, 'beats'), glyph(w)))),
     h('h2', {}, 'Reactions'), h('p', {}, 'Each hit leaves a mark of its element. Hit a marked foe with another element to set off a reaction. It also removes 1 guard.'),
     ...(Object.keys(REACTION) as Reaction[]).map((k) => { const r = REACTION[k]; return h('div', { class: 'reaction' }, ...(k === 'collapse' ? [glyph('hollow')] : [glyph(r.pair[0]), glyph(r.pair[1])]), h('b', { style: `color:${r.color}` }, r.name), h('span', {}, k === 'collapse' ? `Hollow on any mark. ${r.text}` : r.text)); }),
+    h('h2', {}, 'Traits'), h('p', {}, 'Some Wraiths need another answer. Breaking one switches its trait off.'), h('div', { class: 'traits' }, ...(Object.keys(TRAIT) as Trait[]).map((k) => h('div', {}, icon(TRAIT[k].icon), h('b', { style: `color:${TRAIT[k].color}` }, TRAIT[k].name), h('span', {}, TRAIT[k].text)))),
+    h('h2', {}, 'Building up'), h('div', { class: 'traits' }, ...(Object.keys(FLOW) as (keyof typeof FLOW)[]).map((k) => h('div', {}, icon('zap'), h('b', {}, `${k}: ${FLOW[k].name}`), h('span', {}, FLOW[k].text)))),
     h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Got it')));
 }
 function oddsSheet(app: App): void {

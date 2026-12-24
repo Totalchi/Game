@@ -1,3 +1,4 @@
+import { TRAIT } from '../core/data';
 import { INTENT, REACTION, type El, type Ward } from '../core/data';
 import type { Ev, Fight, Unit } from '../core/fight';
 import { fmt } from '../core/num';
@@ -214,7 +215,7 @@ export class Scene {
         const a = this.of(e.u);
         if (!a) break;
         a.hit = 0.1;
-        this.num(a.x + 6, a.y - 36 * a.size, fmt(Math.max(1, e.dmg)), 7, e.why === 'burn' ? '#ff9a5c' : e.why === 'shock' ? '#9fe4ff' : '#ffd86b');
+        this.num(a.x + 6, a.y - 36 * a.size, fmt(Math.max(1, e.dmg)), 7, e.why === 'burn' ? '#ff9a5c' : e.why === 'shock' ? '#9fe4ff' : e.why === 'spikes' ? '#ff8d8d' : '#ffd86b');
         this.burst(a.x, a.y - 16, 6, e.why === 'burn' ? '#ff9a3c' : '#ffe98a', 50);
         if (e.why === 'tower') { this.slashes.push({ x: a.x, y: a.y - 22, t: 0, color: '#ffd86b', a: 0.9, big: true }); this.shake = 4; }
         break;
@@ -240,6 +241,11 @@ export class Scene {
       case 'survive': {
         const a = this.of(e.u);
         if (a) this.num(a.x, a.y - 50, 'Holds on!', 9, '#ffd86b', 1.2);
+        break;
+      }
+      case 'say': {
+        const a = this.of(e.u);
+        if (a) { this.num(a.x, a.y - 48 * a.size, e.text, 9.5, e.color, 1.2); this.rings.push({ x: a.x, y: a.y - 20, t: 0, color: e.color, r: 34 }); }
         break;
       }
       case 'skip': {
@@ -431,6 +437,16 @@ export class Scene {
         }
         // What it fears stands to the right of its guard.
         u.fears.forEach((el, i) => this.disc(x + w - 2 - i * 7.4, y + 8.4, 3.1, el));
+        if (u.trait) {
+          const q = TRAIT[u.trait], off = u.broken > 0 || u.bare > 0;
+          g.font = `800 5.4px ${FONT}`;
+          g.textAlign = 'left';
+          const tw = g.measureText(q.name).width + 6, tx = Math.min(this.W - tw - 2, x - 1);
+          this.pill(tx, y + 12.2, tw, 7.4, '#24132b');
+          g.fillStyle = off ? '#8d7d98' : q.color;
+          g.fillText(q.name, tx + 3, y + 16.3);
+          if (off) g.fillRect(tx + 2, y + 15.6, tw - 4, 0.7);
+        }
         sx = a.x + 15 * a.size;
       } else sx = x + w + 4;
       let sy = a.y - 6;
@@ -458,7 +474,7 @@ export class Scene {
     g.textAlign = 'left';
     const it = u.intent;
     const danger = it === 'nova' || it === 'charge';
-    const text = u.broken === 2 || !it ? 'Broken' : INTENT[it].hits ? `${INTENT[it].name} ${fmt(Math.max(1, u.atk * INTENT[it].pow * (u.st.weak ? 0.7 : 1)))}${INTENT[it].hits > 1 ? `×${INTENT[it].hits}` : ''}` : it === 'charge' ? 'Charging!' : INTENT[it].name;
+    const text = u.broken === 2 ? 'Broken' : !it ? 'Staggered' : INTENT[it].hits ? `${INTENT[it].name} ${fmt(Math.max(1, this.f!.might(u) * INTENT[it].pow * (u.st.weak ? 0.7 : 1)))}${INTENT[it].hits > 1 ? `×${INTENT[it].hits}` : ''}` : it === 'charge' ? 'Charging!' : INTENT[it].name;
     const same = u.wards.every((q) => q === u.wards[0]), wards = !it || !INTENT[it].hits ? [] : same ? u.wards.slice(0, 1) : u.wards;
     const tw = g.measureText(text).width, w = tw + 8 + wards.length * 8.4;
     const px = Math.max(3, Math.min(this.W - w - 3, x - w / 2));

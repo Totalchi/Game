@@ -21,6 +21,19 @@ Three decisions feed each other:
 | Holding back | A creature that does not act takes 40% less damage. |
 | Ultimate | From level 5, when its spirit bar is full. Costs no focus. |
 
+### Why the same move never works for long
+
+Four rules push against repetition. `tests/fight.test.ts` covers them under "variety".
+
+| Rule | Effect |
+| --- | --- |
+| Building up | Strikers and Menders build with light moves, Guardians by being attacked, Casters through reactions. The next heavy move (or heal, or attack) spends it, up to three steps. |
+| Tricks | Every creature has a fourth move that solves a problem: strip a trait, cancel an action, explode burns, give an extra turn. It rests for three rounds. |
+| Traits | Plated, Nimble, Volatile, Spiked, Veiled, Vengeful and Leader each need a different answer. New ones join per region. Breaking a Wraith switches its trait off. |
+| Patience | From round 15 the Wraiths grow 12% stronger every round, so waiting is not a plan. |
+
+Bosses start with one trait and take on another at half health.
+
 Bosses have one trick each: rage, shifting weaknesses, false signals, summoning. The tip on the map names it.
 
 Stages give up to three stars: win, nobody faints, within a number of rounds.

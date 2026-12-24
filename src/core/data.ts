@@ -26,7 +26,7 @@ export const MOD_TEXT: Record<Mod, [string, 'pct' | 'flat' | 'hour']> = {
 
 // ---------------------------------------------------------------- moves
 export type Status = 'burn' | 'weak' | 'expose' | 'regen' | 'taunt';
-export type Fx = [Status | 'shield' | 'heal' | 'focus' | 'spirit' | 'break' | 'leech' | 'cleanse', number];
+export type Fx = [Status | 'shield' | 'heal' | 'focus' | 'spirit' | 'break' | 'leech' | 'cleanse' | 'detonate' | 'strip' | 'stagger' | 'again' | 'flow', number];
 export type Aim = 'foe' | 'foes' | 'self' | 'ally' | 'team';
 export interface Move {
   name: string;
@@ -61,6 +61,14 @@ export const ROLE: Record<Role, { hp: number; atk: number; note: string }> = {
 };
 /** How a wild one of this kind behaves. */
 export type Habit = 'striker' | 'brute' | 'swarm' | 'hexer' | 'healer' | 'warder' | 'burner';
+/** What each role builds up, and what it spends that on. */
+export const FLOW_MAX = 3;
+export const FLOW: Record<Role, { name: string; k: number; text: string }> = {
+  Striker: { name: 'Edge', k: 0.5, text: 'Light moves build Edge. Heavy moves and ultimates spend it for 50% more damage each.' },
+  Guardian: { name: 'Grit', k: 0.5, text: 'Every blow aimed at it builds Grit. Its next attack spends it for 50% more damage each.' },
+  Caster: { name: 'Charge', k: 0.4, text: 'Every reaction of your team builds Charge. Heavy moves and ultimates spend it for 40% more damage each.' },
+  Mender: { name: 'Grace', k: 0.3, text: 'Light moves build Grace. Healing and shields spend it to be 30% stronger each.' },
+};
 export interface Species {
   id: string;
   name: string;
@@ -70,31 +78,32 @@ export interface Species {
   habit: Habit;
   /** Passive: always on for itself, or for the whole team when aura is true. */
   passive: { name: string; mods: Mods; aura: boolean };
-  moves: [Move, Move, Move];
+  /** Light, heavy (or support), ultimate, trick. */
+  moves: [Move, Move, Move, Move];
   lore: string;
 }
-const s = (id: string, name: string, el: El, rarity: Rarity, role: Role, habit: Habit, pn: string, mods: Mods, aura: boolean, moves: [Move, Move, Move], lore: string): Species =>
+const s = (id: string, name: string, el: El, rarity: Rarity, role: Role, habit: Habit, pn: string, mods: Mods, aura: boolean, moves: [Move, Move, Move, Move], lore: string): Species =>
   ({ id, name, el, rarity, role, habit, passive: { name: pn, mods, aura }, moves, lore });
 
 export const SPECIES: readonly Species[] = [
-  s('ashling', 'Ashling', 'ember', 'common', 'Striker', 'striker', 'Stubborn Coal', { low: 0.35 }, false, [m('Cinder Nip', 1, 1, 'foe'), m('Flare Up', 2, 1.75, 'foe', [['burn', 2]]), m('Bonfire', 0, 1.6, 'foes', [['burn', 3]])], 'A coal that refused to go out.'),
-  s('drippet', 'Drippet', 'tide', 'common', 'Mender', 'healer', 'First Drop', { regen: 0.03 }, true, [m('Splash', 1, 0.95, 'foe'), m('Dew Veil', 2, 0, 'team', [['shield', 0.18]]), m('First Sea', 0, 0, 'team', [['heal', 0.35], ['cleanse', 1], ['regen', 2]])], 'Carries one drop of the first sea.'),
-  s('sporeling', 'Sporeling', 'bloom', 'common', 'Mender', 'hexer', 'Soft Landing', { heal: 0.2 }, false, [m('Spore Puff', 1, 0.95, 'foe'), m('Mending Cap', 2, 0, 'ally', [['heal', 0.4], ['cleanse', 1]]), m('Spore Cloud', 0, 1.1, 'foes', [['weak', 2]])], 'Grows wherever something has ended.'),
-  s('zephyrkin', 'Zephyrkin', 'storm', 'common', 'Striker', 'swarm', 'Early Bird', { fresh: 0.35 }, false, [m('Peck', 1, 0.52, 'foe', [], 2), m('Gust Dive', 2, 0.66, 'foe', [], 3), m('Squall', 0, 0.85, 'foes', [], 2)], 'Mostly weather. Partly opinion.'),
-  s('kilnback', 'Kilnback', 'ember', 'rare', 'Guardian', 'brute', 'Baked Shell', { armor: 0.15 }, false, [m('Headbutt', 1, 1.05, 'foe'), m('Kiln Wall', 2, 0, 'self', [['shield', 0.4], ['taunt', 1]]), m('Eruption', 0, 1.8, 'foes', [['break', 1]])], 'Bakes its own armour every winter.'),
-  s('mournmaw', 'Mournmaw', 'tide', 'rare', 'Striker', 'striker', 'Patient Lantern', { counter: 0.6 }, false, [m('Bite', 1, 1.05, 'foe'), m('Lure', 2, 1.5, 'foe', [['expose', 2]]), m('Swallow Light', 0, 3.4, 'foe', [['leech', 0.4]])], 'Its lantern shows you what you miss.'),
-  s('thornhide', 'Thornhide', 'bloom', 'rare', 'Guardian', 'warder', 'Old Thorns', { thorns: 0.35 }, false, [m('Shove', 1, 1, 'foe'), m('Bramble Stand', 2, 0, 'self', [['shield', 0.3], ['taunt', 1], ['regen', 2]]), m('Overgrowth', 0, 1.3, 'foes', [['weak', 1]])], 'Gentle, if you stay behind it.'),
-  s('galewisp', 'Galewisp', 'storm', 'rare', 'Mender', 'swarm', 'Tailwind', { spirit: 0.2 }, true, [m('Nick', 1, 1, 'foe'), m('Slipstream', 2, 0, 'team', [['spirit', 25]]), m('Updraft', 0, 1.1, 'foes', [['focus', 2]])], 'A kite whose owner never came back.'),
-  s('cindreaver', 'Cindreaver', 'ember', 'epic', 'Striker', 'swarm', 'One Grudge', { perfect: 0.25 }, false, [m('Twin Cut', 1, 0.55, 'foe', [], 2), m('Ember Waltz', 2, 0.68, 'foe', [['burn', 1]], 3), m('Grudge', 0, 1.25, 'foe', [], 3)], 'Two blades, one grudge.'),
-  s('brinewraith', 'Brinewraith', 'tide', 'epic', 'Caster', 'hexer', 'Undertow', { leech: 0.12 }, false, [m('Cold Hand', 1, 1, 'foe', [['weak', 1]]), m('Undertow', 2, 1.05, 'foes'), m('Owed to the Sea', 0, 1.7, 'foes', [['leech', 0.3]])], 'The tide keeps what it is owed.'),
-  s('mossgrave', 'Mossgrave', 'bloom', 'epic', 'Guardian', 'brute', 'Still Standing', { survive: 1 }, false, [m('Slab', 1, 1.05, 'foe'), m('Gravestone', 2, 0, 'self', [['shield', 0.45], ['taunt', 2]]), m('Wake the Buried', 0, 1.5, 'foes', [['heal', 0.25]])], 'A headstone that got up to look for its name.'),
-  s('volthorn', 'Volthorn', 'storm', 'epic', 'Caster', 'brute', 'Counting Thunder', { crack: 1 }, false, [m('Horn Spark', 1, 1.05, 'foe'), m('Thunder Count', 2, 1.45, 'foe', [['break', 2]]), m('Strike Twice', 0, 0.95, 'foes', [['break', 1]], 2)], 'Counts thunder in its shell.'),
-  s('pyrelich', 'Pyrelich', 'ember', 'legendary', 'Caster', 'burner', 'Last Priest', { burn: 0.5 }, true, [m('Candle', 1, 1, 'foe', [['burn', 1]]), m('Last Rites', 2, 1.05, 'foes', [['burn', 2]]), m('Burned City', 0, 2.1, 'foes', [['burn', 3], ['expose', 1]])], 'Last priest of a burned city.'),
-  s('sunkenlord', 'Sunkenlord', 'tide', 'legendary', 'Guardian', 'warder', 'Temple Weight', { armor: 0.12 }, true, [m('Trident', 1, 1.1, 'foe'), m('Temple Shell', 2, 0, 'team', [['shield', 0.24]]), m('Drowned Choir', 0, 1.6, 'foes', [['weak', 2], ['break', 1]])], 'Wears the temple that drowned it.'),
-  s('rotwarden', 'Rotwarden', 'bloom', 'legendary', 'Mender', 'healer', 'Deep Roots', { heal: 0.3 }, true, [m('Antler', 1, 1.05, 'foe'), m('Green Mercy', 2, 0, 'team', [['heal', 0.2], ['regen', 2]]), m('Leave to Die', 0, 2, 'foes', [['heal', 0.3]])], 'Forests ask its permission to die.'),
-  s('tempestrix', 'Tempestrix', 'storm', 'legendary', 'Striker', 'swarm', 'Eye of the Storm', { react: 0.4 }, true, [m('Talon', 1, 0.58, 'foe', [], 2), m('Stoop', 2, 1.9, 'foe', [['expose', 2]]), m('Sky Falls', 0, 0.8, 'foes', [], 3)], 'Where it lands, the sky is over.'),
-  s('voidmoth', 'Voidmoth', 'hollow', 'mythic', 'Striker', 'hexer', 'Drawn to Ends', { broken: 0.6 }, true, [m('Wing Dust', 1, 1.1, 'foe'), m('Drawn Light', 2, 2, 'foe', [['expose', 1]]), m('Last Lamp', 0, 1.6, 'foe', [], 3)], 'Drawn to the light at the end of things.'),
-  s('knellkeeper', 'Knellkeeper', 'hollow', 'mythic', 'Mender', 'warder', 'Heartbeat', { startSpirit: 40 }, true, [m('Toll', 1, 1.1, 'foe'), m('Second Breath', 2, 0, 'team', [['heal', 0.18], ['focus', 1]]), m('The Knell', 0, 2, 'foes', [['focus', 2], ['break', 2]])], 'It rings, and the world remembers to breathe.'),
+  s('ashling', 'Ashling', 'ember', 'common', 'Striker', 'striker', 'Stubborn Coal', { low: 0.35 }, false, [m('Cinder Nip', 1, 1, 'foe'), m('Flare Up', 2, 1.75, 'foe', [['burn', 2]]), m('Bonfire', 0, 1.6, 'foes', [['burn', 3]]), m('Stoke', 1, 0.8, 'foe', [['detonate', 2]])], 'A coal that refused to go out.'),
+  s('drippet', 'Drippet', 'tide', 'common', 'Mender', 'healer', 'First Drop', { regen: 0.03 }, true, [m('Splash', 1, 0.95, 'foe'), m('Dew Veil', 2, 0, 'team', [['shield', 0.22]]), m('First Sea', 0, 0, 'team', [['heal', 0.35], ['cleanse', 1], ['regen', 2]]), m('Puddle', 1, 0.5, 'foes', [['cleanse', 1]])], 'Carries one drop of the first sea.'),
+  s('sporeling', 'Sporeling', 'bloom', 'common', 'Mender', 'hexer', 'Soft Landing', { heal: 0.2 }, false, [m('Spore Puff', 1, 0.95, 'foe'), m('Mending Cap', 2, 0, 'ally', [['heal', 0.4], ['cleanse', 1]]), m('Spore Cloud', 0, 1.1, 'foes', [['weak', 2]]), m('Sleepy Dust', 1, 0, 'foe', [['stagger', 1]])], 'Grows wherever something has ended.'),
+  s('zephyrkin', 'Zephyrkin', 'storm', 'common', 'Striker', 'swarm', 'Early Bird', { fresh: 0.35 }, false, [m('Peck', 1, 0.52, 'foe', [], 2), m('Gust Dive', 2, 0.66, 'foe', [], 3), m('Squall', 0, 0.85, 'foes', [], 2), m('Feather Flick', 1, 0.28, 'foe', [['break', 1]], 3)], 'Mostly weather. Partly opinion.'),
+  s('kilnback', 'Kilnback', 'ember', 'rare', 'Guardian', 'brute', 'Baked Shell', { armor: 0.15 }, false, [m('Headbutt', 1, 1.05, 'foe'), m('Kiln Wall', 2, 0, 'self', [['shield', 0.4], ['taunt', 1]]), m('Eruption', 0, 1.8, 'foes', [['break', 1]]), m('Shell Crack', 1, 0.8, 'foe', [['strip', 2], ['break', 1]])], 'Bakes its own armour every winter.'),
+  s('mournmaw', 'Mournmaw', 'tide', 'rare', 'Striker', 'striker', 'Patient Lantern', { counter: 0.6 }, false, [m('Bite', 1, 1.05, 'foe'), m('Lure', 2, 1.5, 'foe', [['expose', 2]]), m('Swallow Light', 0, 3.4, 'foe', [['leech', 0.4]]), m('Hold Breath', 0, 0, 'self', [['flow', 3], ['shield', 0.2]])], 'Its lantern shows you what you miss.'),
+  s('thornhide', 'Thornhide', 'bloom', 'rare', 'Guardian', 'warder', 'Old Thorns', { thorns: 0.35 }, false, [m('Shove', 1, 1, 'foe'), m('Bramble Stand', 2, 0, 'self', [['shield', 0.3], ['taunt', 1], ['regen', 2]]), m('Overgrowth', 0, 1.3, 'foes', [['weak', 1]]), m('Entangle', 1, 0.5, 'foe', [['stagger', 1]])], 'Gentle, if you stay behind it.'),
+  s('galewisp', 'Galewisp', 'storm', 'rare', 'Mender', 'swarm', 'Tailwind', { spirit: 0.2 }, true, [m('Nick', 1, 1, 'foe'), m('Slipstream', 2, 0, 'team', [['spirit', 25]]), m('Updraft', 0, 1.1, 'foes', [['focus', 2]]), m('Second Wind', 1, 0, 'ally', [['again', 1]])], 'A kite whose owner never came back.'),
+  s('cindreaver', 'Cindreaver', 'ember', 'epic', 'Striker', 'swarm', 'One Grudge', { perfect: 0.25 }, false, [m('Twin Cut', 1, 0.55, 'foe', [], 2), m('Ember Waltz', 2, 0.68, 'foe', [['burn', 1]], 3), m('Grudge', 0, 1.25, 'foe', [], 3), m('Settle the Score', 1, 0.9, 'foe', [['detonate', 2]])], 'Two blades, one grudge.'),
+  s('brinewraith', 'Brinewraith', 'tide', 'epic', 'Caster', 'hexer', 'Undertow', { leech: 0.12 }, false, [m('Cold Hand', 1, 1, 'foe', [['weak', 1]]), m('Undertow', 2, 1.05, 'foes'), m('Owed to the Sea', 0, 1.7, 'foes', [['leech', 0.3]]), m('Rip Current', 1, 0.45, 'foes', [['strip', 1]])], 'The tide keeps what it is owed.'),
+  s('mossgrave', 'Mossgrave', 'bloom', 'epic', 'Guardian', 'brute', 'Still Standing', { survive: 1 }, false, [m('Slab', 1, 1.05, 'foe'), m('Gravestone', 2, 0, 'self', [['shield', 0.45], ['taunt', 2]]), m('Wake the Buried', 0, 1.5, 'foes', [['heal', 0.25]]), m('Epitaph', 1, 0.8, 'foe', [['expose', 2]])], 'A headstone that got up to look for its name.'),
+  s('volthorn', 'Volthorn', 'storm', 'epic', 'Caster', 'brute', 'Counting Thunder', { crack: 1 }, false, [m('Horn Spark', 1, 1.05, 'foe'), m('Thunder Count', 2, 1.45, 'foe', [['break', 2]]), m('Strike Twice', 0, 0.95, 'foes', [['break', 1]], 2), m('Static Field', 1, 0.4, 'foes', [['break', 1]])], 'Counts thunder in its shell.'),
+  s('pyrelich', 'Pyrelich', 'ember', 'legendary', 'Caster', 'burner', 'Last Priest', { burn: 0.5 }, true, [m('Candle', 1, 1, 'foe', [['burn', 1]]), m('Last Rites', 2, 1.05, 'foes', [['burn', 2]]), m('Burned City', 0, 2.1, 'foes', [['burn', 3], ['expose', 1]]), m('Ashes to Ashes', 1, 0.4, 'foes', [['detonate', 2]])], 'Last priest of a burned city.'),
+  s('sunkenlord', 'Sunkenlord', 'tide', 'legendary', 'Guardian', 'warder', 'Temple Weight', { armor: 0.12 }, true, [m('Trident', 1, 1.1, 'foe'), m('Temple Shell', 2, 0, 'team', [['shield', 0.24]]), m('Drowned Choir', 0, 1.6, 'foes', [['weak', 2], ['break', 1]]), m('Anchor', 1, 0.7, 'foe', [['stagger', 1]])], 'Wears the temple that drowned it.'),
+  s('rotwarden', 'Rotwarden', 'bloom', 'legendary', 'Mender', 'healer', 'Deep Roots', { heal: 0.3 }, true, [m('Antler', 1, 1.05, 'foe'), m('Green Mercy', 2, 0, 'team', [['heal', 0.2], ['regen', 2]]), m('Leave to Die', 0, 2, 'foes', [['heal', 0.3]]), m('Fallow', 1, 0, 'team', [['cleanse', 1], ['regen', 2], ['spirit', 12]])], 'Forests ask its permission to die.'),
+  s('tempestrix', 'Tempestrix', 'storm', 'legendary', 'Striker', 'swarm', 'Eye of the Storm', { react: 0.4 }, true, [m('Talon', 1, 0.58, 'foe', [], 2), m('Stoop', 2, 1.9, 'foe', [['expose', 2]]), m('Sky Falls', 0, 0.8, 'foes', [], 3), m('Eye Contact', 1, 0.8, 'foe', [['strip', 2], ['break', 1]])], 'Where it lands, the sky is over.'),
+  s('voidmoth', 'Voidmoth', 'hollow', 'mythic', 'Striker', 'hexer', 'Drawn to Ends', { broken: 0.6 }, true, [m('Wing Dust', 1, 1.1, 'foe'), m('Drawn Light', 2, 2, 'foe', [['expose', 1]]), m('Last Lamp', 0, 1.6, 'foe', [], 3), m('Eclipse', 1, 1, 'foe', [['strip', 2], ['expose', 1]])], 'Drawn to the light at the end of things.'),
+  s('knellkeeper', 'Knellkeeper', 'hollow', 'mythic', 'Mender', 'warder', 'Heartbeat', { startSpirit: 40 }, true, [m('Toll', 1, 1.1, 'foe'), m('Second Breath', 2, 0, 'team', [['heal', 0.18], ['focus', 1]]), m('The Knell', 0, 2, 'foes', [['focus', 2], ['break', 2]]), m('Encore', 1, 0, 'ally', [['again', 1]])], 'It rings, and the world remembers to breathe.'),
 ];
 export const SP: Record<string, Species> = Object.fromEntries(SPECIES.map((x) => [x.id, x]));
 /** Levels at which a creature changes shape. */
@@ -123,6 +132,20 @@ export function reactionOf(mark: Ward | null, el: El): Reaction | null {
   return (Object.keys(REACTION) as Reaction[]).find((k) => REACTION[k].pair.includes(mark) && REACTION[k].pair.includes(el)) ?? null;
 }
 
+// ---------------------------------------------------------------- Wraith traits: each one asks for a different answer
+export type Trait = 'plated' | 'nimble' | 'volatile' | 'spiked' | 'veiled' | 'vengeful' | 'leader';
+export const TRAIT: Record<Trait, { name: string; icon: string; text: string; color: string }> = {
+  plated: { name: 'Plated', icon: 'shield', text: 'Light moves do half damage. Hit it hard.', color: '#c3cbe0' },
+  nimble: { name: 'Nimble', icon: 'wind', text: 'Dodges heavy moves for half damage. Use light ones.', color: '#a9f0d8' },
+  volatile: { name: 'Volatile', icon: 'bomb', text: 'Blows up the other Wraiths when it falls.', color: '#ffb05c' },
+  spiked: { name: 'Spiked', icon: 'triangle-alert', text: 'Hurts whoever hits it, unless a strike is Perfect.', color: '#ff9d95' },
+  veiled: { name: 'Veiled', icon: 'eye-off', text: 'Takes half damage until a reaction tears its veil.', color: '#d3a8ff' },
+  vengeful: { name: 'Vengeful', icon: 'angry', text: 'Hits 60% harder for every Wraith that falls.', color: '#ff7b72' },
+  leader: { name: 'Leader', icon: 'crown', text: 'The others hit 50% harder while it stands.', color: '#ffd86b' },
+};
+/** Traits join the pool one region at a time. */
+export const TRAITS: readonly Trait[][] = [['plated', 'volatile', 'nimble'], ['spiked'], ['veiled'], ['vengeful'], ['leader'], []];
+
 // ---------------------------------------------------------------- Wraith intents
 export type Intent = 'hit' | 'heavy' | 'sweep' | 'flurry' | 'charge' | 'nova' | 'mend' | 'wall' | 'hex' | 'scorch' | 'summon';
 export const INTENT: Record<Intent, { name: string; pow: number; hits: number; all: boolean; text: string }> = {
@@ -130,7 +153,7 @@ export const INTENT: Record<Intent, { name: string; pow: number; hits: number; a
   heavy: { name: 'Heavy blow', pow: 1.75, hits: 1, all: false, text: 'A hard blow to one creature' },
   sweep: { name: 'Sweep', pow: 0.7, hits: 1, all: true, text: 'Hits your whole team' },
   flurry: { name: 'Flurry', pow: 0.45, hits: 3, all: false, text: 'Three quick hits' },
-  charge: { name: 'Gathering power', pow: 0, hits: 0, all: false, text: 'Prepares a Nova. Break its guard to stop it!' },
+  charge: { name: 'Gathering power', pow: 0, hits: 0, all: false, text: 'Break its guard to stop the Nova!' },
   nova: { name: 'Nova', pow: 1.7, hits: 1, all: true, text: 'A huge blast to your whole team' },
   mend: { name: 'Mend', pow: 0, hits: 0, all: false, text: 'Heals the most wounded Wraith' },
   wall: { name: 'Wall', pow: 0, hits: 0, all: true, text: 'Shields every Wraith' },
@@ -153,16 +176,16 @@ export interface Region {
   id: string;
   name: string;
   pool: string[];
-  boss: { species: string; name: string; pattern: Intent[]; trick: 'rage' | 'shift' | 'feint' | 'none'; calls: string; tip: string };
+  boss: { species: string; name: string; pattern: Intent[]; trick: 'rage' | 'shift' | 'feint' | 'none'; calls: string; tip: string; traits: [Trait, Trait] };
 }
 export const PER_REGION = 10;
 export const REGIONS: readonly Region[] = [
-  { id: 'cinder', name: 'The Cinderwaste', pool: ['ashling', 'drippet', 'sporeling', 'kilnback'], boss: { species: 'kilnback', name: 'Old Kilnmother', pattern: ['scorch', 'charge', 'nova', 'summon'], trick: 'none', calls: 'ashling', tip: 'When she gathers power, break her guard before the Nova.' } },
-  { id: 'reach', name: 'The Drowned Reach', pool: ['drippet', 'mournmaw', 'zephyrkin', 'brinewraith'], boss: { species: 'sunkenlord', name: 'The Sunken King', pattern: ['sweep', 'heavy', 'wall', 'flurry'], trick: 'shift', calls: 'drippet', tip: 'His weakness changes every round. Look before you spend focus.' } },
-  { id: 'rot', name: 'The Rotwood', pool: ['sporeling', 'thornhide', 'mossgrave', 'ashling'], boss: { species: 'rotwarden', name: 'Antlered Quiet', pattern: ['hex', 'summon', 'sweep', 'mend', 'heavy'], trick: 'none', calls: 'sporeling', tip: 'It heals. Broken Wraiths cannot heal.' } },
-  { id: 'span', name: 'The Howling Span', pool: ['zephyrkin', 'galewisp', 'volthorn', 'drippet'], boss: { species: 'tempestrix', name: 'Mother of Gales', pattern: ['flurry', 'heavy', 'flurry', 'charge', 'nova'], trick: 'feint', calls: 'zephyrkin', tip: 'Her rings lie. The sign above her head never does.' } },
-  { id: 'pyre', name: 'The Pale Pyre', pool: ['cindreaver', 'mossgrave', 'kilnback', 'pyrelich'], boss: { species: 'pyrelich', name: 'The Ash Bishop', pattern: ['scorch', 'sweep', 'hex', 'charge', 'nova'], trick: 'rage', calls: 'cindreaver', tip: 'He grows stronger every round. Do not let it drag on.' } },
-  { id: 'hollow', name: 'The Hollow', pool: ['brinewraith', 'cindreaver', 'volthorn', 'thornhide', 'voidmoth'], boss: { species: 'voidmoth', name: 'Mourne, the Hollowed', pattern: ['flurry', 'hex', 'sweep', 'summon', 'charge', 'nova'], trick: 'feint', calls: 'brinewraith', tip: 'She uses every element and every trick you have seen.' } },
+  { id: 'cinder', name: 'The Cinderwaste', pool: ['ashling', 'drippet', 'sporeling', 'kilnback'], boss: { species: 'kilnback', name: 'Old Kilnmother', pattern: ['scorch', 'charge', 'nova', 'summon'], trick: 'none', calls: 'ashling', tip: 'When she gathers power, break her guard before the Nova.', traits: ['plated', 'spiked'] } },
+  { id: 'reach', name: 'The Drowned Reach', pool: ['drippet', 'mournmaw', 'zephyrkin', 'brinewraith'], boss: { species: 'sunkenlord', name: 'The Sunken King', pattern: ['sweep', 'heavy', 'wall', 'flurry'], trick: 'shift', calls: 'drippet', tip: 'His weakness changes every round. Look before you spend focus.', traits: ['veiled', 'nimble'] } },
+  { id: 'rot', name: 'The Rotwood', pool: ['sporeling', 'thornhide', 'mossgrave', 'ashling'], boss: { species: 'rotwarden', name: 'Antlered Quiet', pattern: ['hex', 'summon', 'sweep', 'mend', 'heavy'], trick: 'none', calls: 'sporeling', tip: 'It heals. Broken Wraiths cannot heal.', traits: ['spiked', 'veiled'] } },
+  { id: 'span', name: 'The Howling Span', pool: ['zephyrkin', 'galewisp', 'volthorn', 'drippet'], boss: { species: 'tempestrix', name: 'Mother of Gales', pattern: ['flurry', 'heavy', 'flurry', 'charge', 'nova'], trick: 'feint', calls: 'zephyrkin', tip: 'Her rings lie. The sign above her head never does.', traits: ['nimble', 'spiked'] } },
+  { id: 'pyre', name: 'The Pale Pyre', pool: ['cindreaver', 'mossgrave', 'kilnback', 'pyrelich'], boss: { species: 'pyrelich', name: 'The Ash Bishop', pattern: ['scorch', 'sweep', 'hex', 'charge', 'nova'], trick: 'rage', calls: 'cindreaver', tip: 'He grows stronger every round. Do not let it drag on.', traits: ['plated', 'nimble'] } },
+  { id: 'hollow', name: 'The Hollow', pool: ['brinewraith', 'cindreaver', 'volthorn', 'thornhide', 'voidmoth'], boss: { species: 'voidmoth', name: 'Mourne, the Hollowed', pattern: ['flurry', 'hex', 'sweep', 'summon', 'charge', 'nova'], trick: 'feint', calls: 'brinewraith', tip: 'She uses every element and every trick you have seen.', traits: ['veiled', 'plated'] } },
 ];
 export const regionOf = (stage: number): number => Math.floor((stage - 1) / PER_REGION) % REGIONS.length;
 export const nightOf = (stage: number): number => Math.floor((stage - 1) / (PER_REGION * REGIONS.length));

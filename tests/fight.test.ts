@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FEARS, INTENT, REACTION, REGIONS, SP, SPECIES, WARDS, reactionOf } from '../src/core/data';
+import { FEARS, FLOW_MAX, INTENT, TRAIT, type Trait, REACTION, REGIONS, SP, SPECIES, WARDS, reactionOf } from '../src/core/data';
 import { calc } from '../src/core/calc';
-import { BLOCK, Fight, deepWaves, heroUnits, rehearse, seeded, siegeWaves, stageWaves } from '../src/core/fight';
+import { BLOCK, Fight, PATIENCE, TRICK_REST, deepWaves, heroUnits, rehearse, seeded, siegeWaves, stageWaves } from '../src/core/fight';
 import { fresh, type State } from '../src/core/state';
 
 const team = (ids: string[], lv = 20): State => {
@@ -135,5 +135,59 @@ describe('whole fights', () => {
     expect(g.flask(g.heroes[0])).toBe(true);
     expect(g.heroes[0].hp).toBeGreaterThan(g.heroes[0].max * 0.39);
     expect(g.flask(g.heroes[0])).toBe(false);
+  });
+});
+
+describe('variety', () => {
+  const act = (f: Fight, h: number, i: number, t: number | null, g: 'perfect' | 'good' | 'miss' = 'good'): void => { for (let n = f.begin(f.heroes[h], i, t === null ? null : f.foes[t]); n > 0; n--) f.strike(g); };
+  const pair = (ids: string[], trait: Trait | null, lv = 60): Fight => { const f = new Fight({ heroes: heroUnits(team(ids), {}), waves: [[{ sp: 'mossgrave', lv, rank: 0, trait }, { sp: 'mossgrave', lv, rank: 0 }]], flasks: 1, rnd: seeded(3) }); f.focus = 5; return f; };
+  const deals = (trait: Trait | null, i: number): number => { const f = pair(['ashling'], trait), hp = f.foes[0].hp; act(f, 0, i, 0); return hp - f.foes[0].hp; };
+
+  it('gives every creature a trick and every trait a readable answer', () => {
+    for (const sp of SPECIES) { expect(sp.moves, sp.id).toHaveLength(4); expect(sp.moves[3].cost, sp.id).toBeLessThan(2); expect(sp.moves[3].fx.length, sp.id).toBeGreaterThan(0); }
+    for (const q of Object.values(TRAIT)) expect(q.text.length).toBeGreaterThan(10);
+  });
+  it('makes armour shrug off light moves and nimble ones dodge heavy moves', () => {
+    expect(deals('plated', 0) / deals(null, 0)).toBeCloseTo(0.5, 1);
+    expect(deals('plated', 1) / deals(null, 1)).toBeCloseTo(1, 1);
+    expect(deals('nimble', 1) / deals(null, 1)).toBeCloseTo(0.5, 1);
+    expect(deals('nimble', 0) / deals(null, 0)).toBeCloseTo(1, 1);
+  });
+  it('tears a veil with a reaction, and only with a reaction', () => {
+    const f = pair(['ashling', 'drippet'], 'veiled'), foe = f.foes[0];
+    act(f, 0, 0, 0); expect(foe.trait).toBe('veiled'); expect(f.preview(f.heroes[1], 0, foe).half).toBe(false);
+    act(f, 1, 0, 0); expect(foe.trait).toBeNull();
+  });
+  it('blows up beside others, enrages the vengeful and lets a leader drive the rest', () => {
+    const f = pair(['ashling'], 'volatile'); f.foes[0].hp = 1; const hp = f.foes[1].hp; act(f, 0, 0, 0); expect(f.foes[1].hp).toBeLessThan(hp);
+    const v = pair(['ashling'], 'vengeful'); v.foes[1].hp = 1; const atk = v.foes[0].atk; act(v, 0, 0, 1); expect(v.foes[0].atk).toBeCloseTo(atk * 1.6);
+    const l = pair(['ashling'], 'leader'); expect(l.might(l.foes[1])).toBeCloseTo(l.foes[1].atk * 1.5); expect(l.might(l.foes[0])).toBe(l.foes[0].atk);
+  });
+  it('makes spikes hurt unless the strike is Perfect', () => {
+    for (const [g, safe] of [['good', false], ['perfect', true]] as const) { const f = pair(['ashling'], 'spiked'), hp = f.heroes[0].hp; act(f, 0, 0, 0, g); expect(f.heroes[0].hp === hp, g).toBe(safe); }
+  });
+  it('builds Edge with light moves and spends it on a heavy one', () => {
+    const f = pair(['ashling'], null), h = f.heroes[0];
+    for (let k = 0; k < 5; k++) { h.acted = false; f.focus = 5; act(f, 0, 0, 1); }
+    expect(h.flow).toBe(FLOW_MAX);
+    const full = f.preview(h, 1, f.foes[0]).dmg; h.acted = false; f.focus = 5;
+    act(f, 0, 1, 0); expect(h.flow).toBe(0); expect(f.surge(h, 1)).toBe(1); expect(full).toBeGreaterThan(0);
+  });
+  it('lets a trick rest, cancel an intention and hand out an extra turn', () => {
+    const f = pair(['thornhide', 'galewisp'], null);
+    expect(f.canUse(f.heroes[1], 3)).toBe(false);
+    act(f, 0, 3, 0); expect(f.foes[0].intent).toBeNull(); expect(f.heroes[0].cool).toBe(TRICK_REST);
+    act(f, 1, 3, null); expect(f.heroes[0].acted).toBe(false); expect(f.canUse(f.heroes[0], 3)).toBe(false); expect(f.canUse(f.heroes[0], 0)).toBe(true);
+    f.heroes.forEach((h) => { h.hp = h.max = 1e9; });
+    for (let k = 0; k < TRICK_REST; k++) enemyTurn(f, 'miss');
+    expect(f.canUse(f.heroes[0], 3)).toBe(true);
+  });
+  it('changes a boss at half health and punishes waiting', () => {
+    const w = stageWaves(10), f = new Fight({ heroes: heroUnits(team(['ashling'], 60), {}), waves: w, flasks: 1, rnd: seeded(5) }), boss = f.foes.find((x) => x.rank === 2)!;
+    const [a, b] = REGIONS[0].boss.traits; expect(boss.trait).toBe(a); boss.max = 1e6; boss.hp = 500_001; boss.guard = 99; f.focus = 5;
+    act(f, 0, 1, f.foes.indexOf(boss)); expect(boss.trait).toBe(b);
+    f.heroes[0].hp = f.heroes[0].max = 1e9; f.foes.forEach((x) => { x.hp = x.max = 1e9; });
+    while (f.round <= PATIENCE) enemyTurn(f, 'miss');
+    const atk = boss.atk; enemyTurn(f, 'miss'); expect(boss.atk).toBeGreaterThan(atk);
   });
 });

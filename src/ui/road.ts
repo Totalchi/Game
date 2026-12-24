@@ -1,4 +1,4 @@
-import { PER_REGION, REGIONS, SP, kindOf, nightOf, regionOf, stepOf } from '../core/data';
+import { PER_REGION, REGIONS, SP, TRAIT, type Trait, kindOf, nightOf, regionOf, stepOf } from '../core/data';
 import * as A from '../core/actions';
 import { rehearse, seeded, stageWaves } from '../core/fight';
 import { clamp, dur, fmt } from '../core/num';
@@ -68,6 +68,7 @@ export function roadPanel(app: App): Panel {
     const s = app.s, kind = kindOf(sel), reg = REGIONS[regionOf(sel)], waves = stageWaves(sel), have = s.stars[sel - 1] ?? 0, isNew = sel > s.best;
     const foes = [...new Map(waves.flat().map((f) => [`${f.sp}${f.rank}`, f])).values()];
     const el2 = [...new Set(waves.flat().map((f) => SP[f.sp].el))];
+    const kinds = [...new Set(waves.flat().flatMap((f): (Trait | null | undefined)[] => f.boss?.traits ?? [f.trait]))].filter((q): q is Trait => !!q);
     // Fight it a few times behind the scenes with ordinary timing, so the estimate is honest.
     let wins = 0;
     for (let k = 0; k < 7; k++) { const r = seeded(sel * 31 + k); if (rehearse(A.startStage(s, app.st, sel, r), r)) wins++; }
@@ -79,10 +80,11 @@ export function roadPanel(app: App): Panel {
       if (keys) firstWin.push(`${keys} rift key${keys > 1 ? 's' : ''}`);
       if (kind !== 'fight') firstWin.push('a charm');
     }
-    card.replaceChildren(h('div', { class: 'schead' }, h('div', {}, h('h2', {}, kind === 'boss' ? reg.boss.name : `Stage ${sel}${kind === 'elite' ? ', elite' : ''}`), h('small', {}, `${waves.length > 1 ? `${waves.length} waves` : '1 wave'}${firstWin.length ? `. First win: ${firstWin.join(' and ')}` : ''}`)), h('span', { class: `odds ${cls}` }, odds)),
+    card.replaceChildren(...[h('div', { class: 'schead' }, h('div', {}, h('h2', {}, kind === 'boss' ? reg.boss.name : `Stage ${sel}${kind === 'elite' ? ', elite' : ''}`), h('small', {}, `${waves.length > 1 ? `${waves.length} waves` : '1 wave'}${firstWin.length ? `. First win: ${firstWin.join(' and ')}` : ''}`)), h('span', { class: `odds ${cls}` }, odds)),
       h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(frames(f.sp, f.rank, 'wild')[0]), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? reg.boss.tip : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
+      kinds.length ? h('div', { class: 'traits' }, ...kinds.map((q) => h('div', {}, icon(TRAIT[q].icon), h('b', { style: `color:${TRAIT[q].color}` }, TRAIT[q].name), h('span', {}, TRAIT[q].text)))) : null,
       h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(sel)} rounds`)),
-      h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), isNew ? 'Fight' : 'Fight again'));
+      h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), isNew ? 'Fight' : 'Fight again')].flatMap((x) => (x ? [x] : [])));
   }
   function paint(id: string): void {
     const l = land(id), W = 180, H = 150, g = ((cv.width = W), (cv.height = H), cv.getContext('2d')!), top = -28;

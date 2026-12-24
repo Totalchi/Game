@@ -10,8 +10,9 @@ A turn-based creature RPG for phone and desktop. You choose who does what, and y
 - **Defend:** above each Wraith you see what it will do. When it strikes, tap the ward of that element when the ring lands. A Perfect takes no damage and hits back.
 - **Combine:** every hit leaves a mark. Hit it with another element for a reaction.
 - **Break:** hits a Wraith fears remove its guard. Without guard it loses its turn and takes 50% more damage.
+- **Vary:** light moves build up strength, heavy moves spend it, and each creature has a trick for the right moment. Some Wraiths have a trait, such as Plated or Nimble, that needs another answer.
 - **Build:** tap a plot in the sanctuary. Neighbours and workers change what a building gives.
-- **Keyboard:** `1` `2` `3` for moves, `Tab` for the target, `E` to end the turn, `1` to `4` or `A S D F` for wards.
+- **Keyboard:** `1` to `4` for moves, `Tab` for the target, `E` to end the turn, `1` to `4` or `A S D F` for wards.
 
 On iPhone, choose Share, then Add to Home Screen to play full screen.
 

@@ -1,4 +1,4 @@
-import { EL_NAME, INTENT, REACTION, SP, ULTIMATE_LEVEL, type Fx, type Move } from '../core/data';
+import { EL_NAME, FLOW, FLOW_MAX, INTENT, REACTION, SP, TRAIT, ULTIMATE_LEVEL, type Fx, type Move } from '../core/data';
 import { autoPick, type Ev, type Fight, type Grade, type Unit } from '../core/fight';
 import { fmt } from '../core/num';
 import { frames } from './creatures';
@@ -25,9 +25,13 @@ export interface Job {
 const FX_TEXT: Record<Fx[0], (v: number) => string> = {
   burn: () => 'burn', weak: () => 'weaken', expose: () => 'expose', regen: () => 'regrow', taunt: () => 'taunt', shield: (v) => `shield ${Math.round(v * 100)}%`, heal: (v) => `heal ${Math.round(v * 100)}%`,
   focus: (v) => `+${v} focus`, spirit: (v) => `+${v} spirit`, break: (v) => `−${v} guard`, leech: () => 'drain', cleanse: () => 'cleanse',
+  detonate: () => 'burn explodes', strip: (v) => `removes its trait for ${v} round${v > 1 ? 's' : ''}`, stagger: () => 'cancels its next action', again: () => 'acts again', flow: () => 'builds up fully',
 };
 export const moveText = (m: Move): string => [m.pow ? `${m.hits > 1 ? `${m.hits} hits, ` : ''}${m.aim === 'foes' ? 'all foes' : ''}`.replace(/, $/, '') : m.aim === 'team' ? 'whole team' : m.aim === 'self' ? 'itself' : 'one ally', ...m.fx.map(([k, v]) => FX_TEXT[k](v))].filter(Boolean).join(', ');
 
+/** Order on screen: the ultimate stands last. */
+const ORDER = [0, 1, 3, 2];
+export const KIND = ['Light', 'Heavy', 'Ultimate', 'Trick'];
 /** The battle screen. A small script (a generator) walks through the fight; every pause in it is a yield. */
 export class BattleView {
   readonly el: HTMLElement;
@@ -38,7 +42,7 @@ export class BattleView {
   private wait: Wait = 0;
   private want: Want | null = null;
   private e: Record<string, HTMLElement> = {};
-  private heroCards: { u: Unit; el: HTMLElement; hp: HTMLElement; num: HTMLElement; sp: HTMLElement; tag: HTMLElement }[] = [];
+  private heroCards: { u: Unit; el: HTMLElement; hp: HTMLElement; num: HTMLElement; sp: HTMLElement; tag: HTMLElement; flow: HTMLElement }[] = [];
   private moveBtns: { el: HTMLElement; name: HTMLElement; cost: HTMLElement; dmg: HTMLElement; note: HTMLElement; tags: HTMLElement }[] = [];
   private sel = 0;
   private target = 0;
@@ -61,10 +65,10 @@ export class BattleView {
     e.endSub = h('small', {});
     e.end = h('button', { class: 'endturn', onclick: () => this.ask({ k: 'end' }) }, h('b', {}, 'End turn'), e.endSub);
     const pad = h('canvas', { class: 'timing', 'aria-label': 'Tap when the ring lands' });
-    for (let i = 0; i < 3; i++) {
+    for (const i of ORDER) {
       const name = h('b', {}), cost = h('span', { class: 'mcost' }), dmg = h('span', { class: 'mdmg' }), note = h('small', {}), tags = h('span', { class: 'mtags' });
       const el = h('button', { class: `move m${i}`, onclick: () => this.ask({ k: 'move', i }) }, h('span', { class: 'mtop' }, name, cost), dmg, note, tags);
-      this.moveBtns.push({ el, name, cost, dmg, note, tags });
+      this.moveBtns[i] = { el, name, cost, dmg, note, tags };
       e.moves.append(el);
     }
     e.cmd = h('div', { class: 'cmd' }, h('div', { class: 'cmdrow' }, e.pips, e.flask, e.end), e.moves, pad);
@@ -111,7 +115,7 @@ export class BattleView {
     this.app.snd.unlock();
     if (this.timing.mode === 'ward' && i >= 0) this.timing.tap((['ember', 'tide', 'bloom', 'storm'] as const)[i]);
     else if (this.timing.mode === 'strike' && (k === ' ' || i >= 0)) this.timing.tap(null);
-    else if (i >= 0 && i < 3) this.ask({ k: 'move', i });
+    else if (i >= 0) this.ask({ k: 'move', i: ORDER[i] });
     else if (k === 'e') this.ask({ k: 'end' });
     else if (k === 'tab') {
       const up = this.job.fight.up;
@@ -129,10 +133,10 @@ export class BattleView {
     const f = job.fight, e = this.e;
     setText(e.title, job.title);
     this.heroCards = f.heroes.map((u, i) => {
-      const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {});
+      const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {}), flow = h('span', { class: 'flow', title: FLOW[SP[u.sp].role].name }, ...Array.from({ length: FLOW_MAX }, () => h('i', {})));
       const el = h('button', { class: 'hero', style: `--c:${EL_COLOR[u.el]};--d:${EL_DARK[u.el]}`, 'aria-label': u.name, onclick: () => { if (u.hp > 0 && !this.busy) { this.sel = i; this.app.snd.tap(); this.refresh(); } } },
-        h('span', { class: 'hpic' }, sprite(frames(u.sp, u.form, u.shiny ? 'gild' : 'own')[0])), h('span', { class: 'hinfo' }, h('b', {}, u.name), h('span', { class: 'bar hpbar' }, hp), h('span', { class: 'bar spbar' }, sp), num), tag);
-      return { u, el, hp, num, sp, tag };
+        h('span', { class: 'hpic' }, sprite(frames(u.sp, u.form, u.shiny ? 'gild' : 'own')[0])), h('span', { class: 'hinfo' }, h('b', {}, u.name), h('span', { class: 'bar hpbar' }, hp), h('span', { class: 'bar spbar' }, sp), num), flow, tag);
+      return { u, el, hp, num, sp, tag, flow };
     });
     e.heroes.replaceChildren(...this.heroCards.map((c) => c.el));
     this.coach('');
@@ -151,7 +155,7 @@ export class BattleView {
       if (!u || !f.canUse(u, w.i)) {
         this.app.snd.deny();
         const m = u && SP[u.sp].moves[w.i];
-        setText(this.e.hint, !u || u.acted ? 'This creature already acted. Pick another one.' : w.i === 2 ? (u.lv < ULTIMATE_LEVEL ? `Ultimates open at level ${ULTIMATE_LEVEL}.` : 'Fill the spirit bar to use this.') : `Needs ${m!.cost} focus. End your turn to get focus back.`);
+        setText(this.e.hint, !u || u.acted ? 'This creature already acted. Pick another one.' : w.i === 3 && u.cool > 0 ? `Tricks need rest. Ready in ${u.cool} round${u.cool > 1 ? 's' : ''}.` : w.i === 3 && f.focus >= m!.cost ? 'Use this after another creature has acted.' : w.i === 2 ? (u.lv < ULTIMATE_LEVEL ? `Ultimates open at level ${ULTIMATE_LEVEL}.` : 'Fill the spirit bar to use this.') : `Needs ${m!.cost} focus. End your turn to get focus back.`);
         return;
       }
     }
@@ -242,7 +246,7 @@ export class BattleView {
       this.timing.start(u.el, (k ? 430 : 640) * (o.auto && o.fast ? 0.6 : 1), null, (x) => { g = x; });
       // Lunge a little before the ring lands, so the hit and the tap meet.
       yield Math.max(0.05, (k ? 0.29 : 0.5) * (o.auto && o.fast ? 0.6 : 1));
-      this.scene.lungeAt(u.uid, mv.pow ? aim.uid : u.uid);
+      this.scene.lungeAt(u.uid, mv.pow || mv.aim === 'foe' ? aim.uid : u.uid);
       yield () => g !== null;
       if (lesson) { this.taught.add('strike'); this.timing.hold = false; this.coach(''); this.timing.clear(); }
       f.strike(g!);
@@ -336,6 +340,7 @@ export class BattleView {
       case 'heal': return 0.08;
       case 'summon': return 0.4;
       case 'skip': return 0.35;
+      case 'say': return 0.28;
       case 'wave':
         [...this.e.waves.children].length !== f.waves.length && this.e.waves.replaceChildren(...f.waves.map(() => h('i', {})));
         [...this.e.waves.children].forEach((c, i) => { toggle(c, 'done', i < e.n); toggle(c, 'now', i === e.n); });
@@ -371,6 +376,11 @@ export class BattleView {
     const u = f.heroes[this.sel], t = f.unit(this.target);
     if (!u || !t) return;
     const p = f.preview(u, 0, t);
+    // A new trait is worth a word the first time it stands in front of you.
+    const q = f.up.find((x) => x.trait && !s.seen.includes('t' + x.trait));
+    if (q) { say(q.trait!, `${q.name} is ${TRAIT[q.trait!].name}. ${TRAIT[q.trait!].text}`); return; }
+    if (f.round > 1 && u.flow > 0 && !s.seen.includes('t' + SP[u.sp].role)) { say(SP[u.sp].role, `${u.name} is building ${FLOW[SP[u.sp].role].name}. ${FLOW[SP[u.sp].role].text}`); return; }
+    if (f.round > 1 && f.canUse(u, 3) && say('trick', `${f.moveOf(u, 3).name} is a trick: ${moveText(f.moveOf(u, 3)) || 'a different kind of move'}. Tricks rest for a few rounds, so save them for the right moment.`)) return;
     if (f.up.some((x) => x.intent === 'charge')) say('charge', 'It is gathering power for a Nova. Break its guard to stop it!');
     else if (p.react) say('react', `The foe carries a ${EL_NAME[t.mark!]} mark. Hit it with ${EL_NAME[u.el]} for ${REACTION[p.react].name}: ${REACTION[p.react].text}.`);
     else if (p.weak) say('weak', `It fears ${EL_NAME[u.el]}. Each hit removes guard. No guard left means Broken: it loses its turn and takes 50% more.`);
@@ -394,6 +404,7 @@ export class BattleView {
       toggle(c.el, 'full', c.u.spirit >= 100);
       c.hp.style.transform = `scaleX(${Math.max(0, c.u.hp / c.u.max)})`;
       c.sp.style.transform = `scaleX(${c.u.spirit / 100})`;
+      [...c.flow.children].forEach((x, i) => toggle(x, 'on', i < c.u.flow));
       setText(c.num, c.u.hp > 0 ? `${fmt(Math.max(1, c.u.hp))}${c.u.shield > 0 ? ` +${fmt(c.u.shield)}` : ''}` : 'Fainted');
       setText(c.tag, c.u.hp > 0 && f.phase === 'player' && c.u.acted ? '✓' : '');
     }
@@ -413,9 +424,12 @@ export class BattleView {
       if (b.cost.dataset.v !== `${u.sp}${i}`) { b.cost.dataset.v = `${u.sp}${i}`; b.cost.replaceChildren(...(i === 2 ? [icon('zap')] : Array.from({ length: m.cost }, () => h('i', {})))); }
       b.el.style.setProperty('--fill', i === 2 ? String(u.lv < ULTIMATE_LEVEL ? 0 : u.spirit / 100) : '1');
       const p = t && !t.hero && m.pow ? f.preview(u, i, t) : null;
-      setText(b.dmg, p ? fmt(Math.max(1, p.dmg)) : m.pow ? '' : 'Support');
-      setText(b.note, i === 2 && u.lv < ULTIMATE_LEVEL ? `Opens at level ${ULTIMATE_LEVEL}` : moveText(m));
+      setText(b.dmg, p ? fmt(Math.max(1, p.dmg)) : m.pow ? '' : m.aim === 'foe' ? 'Stop' : 'Support');
+      const surge = f.surge(u, i);
+      setText(b.note, i === 3 && u.cool > 0 ? `Trick, ready in ${u.cool} round${u.cool > 1 ? 's' : ''}` : i === 2 && u.lv < ULTIMATE_LEVEL ? `Opens at level ${ULTIMATE_LEVEL}` : [i === 1 && !m.pow ? '' : KIND[i], moveText(m)].filter(Boolean).join(', '));
       const tags: [string, string][] = [];
+      if (p?.half) tags.push(['Half', '#ff9d95']);
+      if (surge > 1) tags.push([`${FLOW[SP[u.sp].role].name} +${Math.round((surge - 1) * 100)}%`, '#ffffff']);
       if (p?.react) tags.push([REACTION[p.react].name, REACTION[p.react].color]);
       if (p?.kills) tags.push(['Finishes', '#ffffff']);
       else if (p?.breaks) tags.push(['Breaks', '#dfe9ff']);
@@ -425,10 +439,10 @@ export class BattleView {
     });
     if (mine && t) {
       const it = t.intent;
-      const key = `${t.uid}${it}${t.broken}${t.guard}${t.mark}`;
+      const key = `${t.uid}${it}${t.broken}${t.guard}${t.mark}${t.trait}${t.bare}`;
       if (e.hint.dataset.v !== key) {
         e.hint.dataset.v = key;
-        e.hint.replaceChildren(h('b', {}, t.name), glyph(t.el), h('span', {}, t.broken === 2 ? 'Broken: loses its turn, takes 50% more damage' : it ? INTENT[it].text : ''));
+        e.hint.replaceChildren(h('b', {}, t.name), glyph(t.el), h('span', {}, t.broken === 2 ? 'Broken: loses its turn, takes 50% more damage' : it ? `${INTENT[it].text}.` : 'Staggered: does nothing this round.'), ...(t.trait && !t.broken ? [h('i', { style: `color:${TRAIT[t.trait].color}` }, `${t.bare > 0 ? `${TRAIT[t.trait].name} (stripped)` : `${TRAIT[t.trait].name}: ${TRAIT[t.trait].text}`}`)] : []));
       }
     } else e.hint.dataset.v = '';
   }
