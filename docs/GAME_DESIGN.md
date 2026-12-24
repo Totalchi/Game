@@ -54,6 +54,15 @@ Two tries per fight. A stray that slips away waits at the same stage. Bound stra
 - At level 15 a creature takes one of two paths for its role; level 40 doubles it. The first choice is free. The second path has its own colours.
 - Each skill branch ends in two keystones that change a rule. You can have one of each pair; a reset is free.
 
+## The first ten minutes
+
+- The first 14 goals say in one line why they are worth doing, and exactly one button glows: the next thing to tap (`src/ui/guide.ts`). If something is missing, such as timber or a fourth creature, the glow leads to where you get it.
+- After a win the main button leads to the goal, not to the next stage, so nobody walks past levels and buildings. The next stage stays one tap away.
+- Stages 1 and 2 show two moves. The trick, the ultimate, Auto and Fast appear from stage 3. One new rule is explained at a time, when it first matters.
+- A first tap that is too early does not end the lesson: the ring waits again next time.
+- Things a beginner cannot use yet (opening 10 rifts, bulk levels, the patrol chest, the collection) stay hidden until the guided goals are done.
+- "How fights work" is always in Settings.
+
 ## Story and people
 
 People gather around the campfire at the bottom of the sanctuary. A yellow mark means someone has something new to say. All of it lives in `src/core/tale.ts`.
@@ -149,7 +158,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/calc.ts` | Derived numbers |
 | `src/core/actions.ts` | Everything a player can do, time passing |
 | `src/core/state.ts` | Save format, checks, migration |
-| `src/core/goals.ts` | The goal bar |
+| `src/core/goals.ts`, `src/ui/guide.ts` | The goal bar, and the glow that leads new players |
 | `src/core/tale.ts`, `book.ts` | People, talks, memories, the hidden lesson; tracks, bounties, trophies |
 | `src/core/ways.ts`, `roadside.ts` | Splits in the road |
 | `src/core/weekly.ts` | The Long Watch |

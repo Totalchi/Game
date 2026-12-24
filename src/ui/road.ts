@@ -19,7 +19,7 @@ export function roadPanel(app: App): Panel {
   const el = h('div', { class: 'pane road' });
   const cv = h('canvas', { class: 'regioncv', 'aria-hidden': 'true' }), nodes = h('div', { class: 'nodes' });
   const name = h('b', {}), sub = h('small', {}), back = h('button', { class: 'step', 'aria-label': 'Previous region', onclick: () => turn(-1) }, icon('chevron-right', 'flip')), next = h('button', { class: 'step', 'aria-label': 'Next region', onclick: () => turn(1) }, icon('chevron-right'));
-  const chestText = h('b', {}), chestSub = h('small', {}), chest = h('button', { class: 'chest', onclick: () => app.claimPatrol() }, icon('gift'), h('span', {}, chestText, chestSub));
+  const chestText = h('b', {}), chestSub = h('small', {}), chest = h('button', { class: 'chest adv', onclick: () => app.claimPatrol() }, icon('gift'), h('span', {}, chestText, chestSub));
   const siegeText = h('small', {}), siege = h('button', { class: 'chest siege', onclick: () => app.fightSiege() }, icon('castle'), h('span', {}, h('b', {}, 'Siege'), siegeText));
   const watchText = h('small', {}), watch = h('button', { class: 'chest watch', onclick: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }, icon('moon'), h('span', {}, h('b', {}, 'The Long Watch'), watchText));
   const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' });

@@ -137,6 +137,7 @@ export class BattleView {
     this.wait = 0;
     const f = job.fight, e = this.e;
     setText(e.title, job.title);
+    toggle(this.el, 'simple', this.simple);
     this.heroCards = f.heroes.map((u, i) => {
       const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {}), flow = h('span', { class: 'flow', title: FLOW[SP[u.sp].role].name }, ...Array.from({ length: FLOW_MAX }, () => h('i', {})));
       const el = h('button', { class: 'hero', style: `--c:${EL_COLOR[u.el]};--d:${EL_DARK[u.el]}`, 'aria-label': u.name, onclick: () => { if (u.hp > 0 && !this.busy) { this.sel = i; this.app.snd.tap(); this.refresh(); } } },
@@ -157,6 +158,7 @@ export class BattleView {
     const f = this.job.fight;
     if (w.k === 'bind' && !this.stray()) return;
     if (w.k === 'move') {
+      if (this.simple && w.i > 1) return;
       const u = f.heroes[this.sel];
       if (!u || !f.canUse(u, w.i)) {
         this.app.snd.deny();
@@ -206,6 +208,7 @@ export class BattleView {
     if (!j) return;
     this.job = null;
     this.flow = null;
+    this.moveBtns[0].el.classList.remove('cue');
     this.timing.clear();
     this.timing.mode = 'off';
     this.timing.hold = false;
@@ -267,6 +270,7 @@ export class BattleView {
   }
   private *use(u: Unit, i: number): Flow {
     const f = this.job!.fight, o = this.app.s.opts, t = f.unit(this.target) ?? null;
+    this.moveBtns[0].el.classList.remove('cue');
     if (!f.canUse(u, i)) return;
     const r = this.moveBtns[i].el.getBoundingClientRect(), c = this.timing.cv.getBoundingClientRect();
     this.timing.strikeAt = [r.left + r.width / 2 - c.left, 0];
@@ -283,14 +287,14 @@ export class BattleView {
       let g: Grade | null = null;
       const lesson = this.job!.lesson === 1 && !o.auto && !this.taught.has('strike');
       this.timing.hold = lesson;
-      if (lesson) this.coach('Now tap the button again, right when the ring lands on it.');
+      if (lesson) this.coach('Now tap again, right when the ring lands on the circle.');
       this.timing.auto = o.auto ? () => (Math.random() < 0.6 ? 'good' : 'miss') : null;
       this.timing.start(u.el, (k ? 430 : 640) * (o.auto && o.fast ? 0.6 : 1), null, (x) => { g = x; });
       // Lunge a little before the ring lands, so the hit and the tap meet.
       yield Math.max(0.05, (k ? 0.29 : 0.5) * (o.auto && o.fast ? 0.6 : 1));
       this.scene.lungeAt(u.uid, mv.pow || mv.aim === 'foe' ? aim.uid : u.uid);
       yield () => g !== null;
-      if (lesson) { this.taught.add('strike'); this.timing.hold = false; this.coach(''); this.timing.clear(); }
+      if (lesson) { if (g !== 'miss') this.taught.add('strike'); this.timing.hold = false; this.coach(g === 'miss' ? 'Too early. Wait until the ring lands.' : ''); this.timing.clear(); }
       f.strike(g!);
       this.sound(g!, true);
       yield* this.play();
@@ -306,6 +310,10 @@ export class BattleView {
       const i = (this.sel + k) % n, u = f.heroes[i];
       if (u.hp > 0 && !u.acted) { this.sel = i; return; }
     }
+  }
+  /** The first two stages only use light and heavy moves. */
+  private get simple(): boolean {
+    return this.job!.stage > 0 && this.app.s.best < 2;
   }
   private aim(): void {
     const f = this.job!.fight, t = f.unit(this.target);
@@ -331,7 +339,7 @@ export class BattleView {
         const x = b.hits[i];
         let g: Grade | null = null;
         this.timing.hold = lesson;
-        if (lesson) this.coach(`Its attack is ${EL_NAME[x.ward]}. Tap the ${EL_NAME[x.ward]} ward when the ring lands.`);
+        if (lesson) this.coach(`Now it attacks with ${EL_NAME[x.ward]}. Tap the sign inside the ring when the ring lands.`);
         this.timing.auto = o.auto ? () => (Math.random() < 0.5 ? 'good' : 'miss') : null;
         const ms = (i ? 520 : base) * (o.auto && o.fast ? 0.6 : 1);
         this.timing.start(x.ward, ms, x.fake, (q) => { g = q; });
@@ -339,7 +347,7 @@ export class BattleView {
         const t = x.targets.find((q) => q.hp > 0);
         if (t) this.scene.lungeAt(b.by.uid, all ? b.by.uid : t.uid);
         yield () => g !== null;
-        if (lesson) { this.taught.add('ward'); this.timing.hold = false; this.coach('Perfect! No damage, and your creature hits back.'); }
+        if (lesson) { if (g !== 'miss') this.taught.add('ward'); this.timing.hold = false; this.coach(g === 'perfect' ? 'Perfect! No damage, and your creature hits back.' : g === 'good' ? 'Good! That halves the damage. Closer to the landing blocks it all.' : 'Almost. Wait for the ring, then tap the sign inside it.'); }
         f.land(i, g!);
         this.sound(g!, false);
         yield* this.play();
@@ -411,26 +419,29 @@ export class BattleView {
       this.coach(text);
       return true;
     };
+    toggle(this.moveBtns[0].el, 'cue', this.job!.lesson === 1 && !this.taught.has('strike'));
     if (this.job!.lesson === 1) {
-      if (!this.taught.has('strike')) this.coach(`This is ${f.heroes[this.sel].name}. Tap an attack to use it.`);
-      else if (f.round > 1) say('guard', 'A creature that does not act will guard and take less damage.');
-      else this.coach('Your other creature can act too.');
+      if (!this.taught.has('strike')) this.coach(`This is ${f.heroes[this.sel].name}. Tap ${f.moveOf(f.heroes[this.sel], 0).name} to attack.`);
+      else if (f.round === 1) this.coach(`Now ${f.heroes[this.sel].name}. The blue dots are focus, and every move costs some.`);
+      else if (!f.moveOf(f.heroes[this.sel], 1).pow || f.focus < 2 || !say('heavy', `${f.moveOf(f.heroes[this.sel], 1).name} costs 2 dots and does much more.`)) say('guard', 'A creature that does not act guards, and takes less damage.');
       return;
     }
     const u = f.heroes[this.sel], t = f.unit(this.target);
     if (!u || !t) return;
-    const p = f.preview(u, 0, t);
+    const p = f.preview(u, 0, t), best = s.best;
+    if (f.up.length > 1 && best < 6 && say('aim', 'Tap a Wraith to choose who you attack.')) return;
+    if (best < 6 && say('intent', 'The bubble above a Wraith shows its next attack and how hard it hits.')) return;
     const y = f.up.find((x) => x.stray);
     if (y && say('stray', `This ${y.name} is a stray. It still has its colour and it cannot fall. Break it or wear it out, then bind it.`)) return;
     if (this.stray() && say('bind', 'Now! Tap Bind and hit three rings. Perfect gives 2 points, Good gives 1.')) return;
     // A new trait is worth a word the first time it stands in front of you.
     const q = f.up.find((x) => x.trait && !s.seen.includes('t' + x.trait));
     if (q) { say(q.trait!, `${q.name} is ${TRAIT[q.trait!].name}. ${TRAIT[q.trait!].text}`); return; }
-    if (f.round > 1 && u.flow > 0 && !s.seen.includes('t' + SP[u.sp].role)) { say(SP[u.sp].role, `${u.name} is building ${FLOW[SP[u.sp].role].name}. ${FLOW[SP[u.sp].role].text}`); return; }
-    if (f.round > 1 && f.canUse(u, 3) && say('trick', `${f.moveOf(u, 3).name} is a trick: ${moveText(f.moveOf(u, 3)) || 'a different kind of move'}. Tricks rest for a few rounds, so save them for the right moment.`)) return;
+    if (best > 2 && f.round > 1 && u.flow > 0 && !s.seen.includes('t' + SP[u.sp].role)) { say(SP[u.sp].role, `${u.name} is building ${FLOW[SP[u.sp].role].name}. ${FLOW[SP[u.sp].role].text}`); return; }
+    if (best > 1 && f.round > 1 && f.canUse(u, 3) && say('trick', `${f.moveOf(u, 3).name} is a trick: ${moveText(f.moveOf(u, 3)) || 'a different kind of move'}. Tricks rest for a few rounds, so save them for the right moment.`)) return;
     if (f.up.some((x) => x.intent === 'charge')) say('charge', 'It is gathering power for a Nova. Break its guard to stop it!');
-    else if (p.react) say('react', `The foe carries a ${EL_NAME[t.mark!]} mark. Hit it with ${EL_NAME[u.el]} for ${REACTION[p.react].name}: ${REACTION[p.react].text}.`);
-    else if (p.weak) say('weak', `It fears ${EL_NAME[u.el]}. Each hit removes guard. No guard left means Broken: it loses its turn and takes 50% more.`);
+    else if (p.react) say('react', `It still carries ${EL_NAME[t.mark!]} from your last hit. Add ${EL_NAME[u.el]} for a reaction: ${REACTION[p.react].name}.`);
+    else if (p.weak) say('weak', `Weak: it fears ${EL_NAME[u.el]}. Each hit takes a diamond. With none left it is Broken, loses its turn and takes 50% more damage.`);
     else if (u.spirit >= 100) say('ult', 'Spirit is full. Your ultimate costs no focus.');
     else this.coach('');
   }

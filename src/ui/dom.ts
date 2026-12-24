@@ -100,3 +100,5 @@ export function toast(text: string, kind = ''): void {
   setTimeout(() => t.classList.add('out'), 1900);
   setTimeout(() => t.remove(), 2300);
 }
+/** A fight starts with a clear view. */
+export const clearToasts = (): void => toastBox?.replaceChildren();

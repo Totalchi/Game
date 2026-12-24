@@ -58,7 +58,7 @@ const stars = (n: number): string => (n ? '★'.repeat(n) : '');
 
 let qty: A.Qty = 1;
 function qtyBar(onChange: () => void): HTMLElement {
-  const box = h('div', { class: 'qty', role: 'group', 'aria-label': 'Buy amount' });
+  const box = h('div', { class: 'qty adv', role: 'group', 'aria-label': 'Buy amount' });
   const draw = (): void => box.replaceChildren(...([1, 10, 'max'] as A.Qty[]).map((q) => h('button', { class: q === qty ? 'sel' : '', 'aria-pressed': String(q === qty), onclick: () => { qty = q; draw(); onChange(); } }, q === 'max' ? 'Max' : `×${q}`)));
   draw();
   return box;
@@ -77,14 +77,15 @@ export function burst(at: HTMLElement): void {
 export function creaturesPanel(app: App): Panel {
   const el = h('div', { class: 'pane' });
   const team = h('div', { class: 'team' }), list = h('div', { class: 'list' }), dex = h('div', { class: 'dex' }), charms = h('div', { class: 'charms' });
-  const dexTitle = h('h2', {}), bond = h('p', { class: 'note' }), charmNote = h('p', { class: 'note' });
+  const dexTitle = h('h2', {}), bond = h('p', { class: 'note adv' }), charmTitle = h('h2', {}, 'Charms'), charmNote = h('p', { class: 'note' });
+  dex.classList.add('adv');
   const one = h('button', { class: 'btn', onclick: () => rift(app, 1) }, 'Open 1');
-  const ten = h('button', { class: 'btn', onclick: () => rift(app, 10) }, 'Open 10');
+  const ten = h('button', { class: 'btn adv', onclick: () => rift(app, 10) }, 'Open 10');
   const wait = h('small', {}), pity = h('small', {}), cap = h('p', { class: 'note' });
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
     h('div', { class: 'gate-t' }, h('h2', {}, 'The Rift'), wait, pity, h('div', { class: 'two' }, one, ten), h('button', { class: 'link', onclick: () => oddsSheet(app) }, 'See the odds')));
   el.append(h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
-    h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, list, h('h2', {}, 'Charms'), charmNote, charms, h('div', { class: 'bar' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, dex);
+    h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, list, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, dex);
 
   let rows: (() => void)[] = [], sig = '';
   const signature = (): string => { const s = app.s; return JSON.stringify([s.team, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };
@@ -95,7 +96,7 @@ export function creaturesPanel(app: App): Panel {
     team.replaceChildren(...[0, 1, 2].map((i) => {
       const id = s.team[i];
       if (id) return h('button', { class: 'slot', style: `--c:${EL_COLOR[SP[id].el]}`, onclick: () => creatureSheet(app, id) }, glyph(SP[id].el), face(app, id), h('b', {}, SP[id].name), h('small', {}, SP[id].role));
-      return h('div', { class: 'slot empty' }, icon(i < app.st.slots ? 'plus' : 'lock'), h('small', {}, i < app.st.slots ? 'Add a creature below' : 'Opens at stage 4'));
+      return h('div', { class: 'slot empty' }, icon(i < app.st.slots ? 'plus' : 'lock'), h('small', {}, i < app.st.slots ? 'Add a creature below' : 'Opens after stage 3'));
     }));
     const ids = Object.keys(s.owned).sort((a, b) => Number(s.team.includes(b)) - Number(s.team.includes(a)) || powerOf(s, b, {}) - powerOf(s, a, {}));
     list.replaceChildren(...ids.map((id) => {
@@ -118,6 +119,7 @@ export function creaturesPanel(app: App): Panel {
           h('div', { class: 'acts' }, join, h('button', { class: can || A.needsPath(s, id) || A.memoryReady(s, id) ? 'star can' : 'star', onclick: () => (A.needsPath(s, id) ? pathSheet(app, id) : creatureSheet(app, id)) }, A.needsPath(s, id) ? 'Choose path!' : can ? 'Star up!' : A.memoryReady(s, id) ? 'A memory!' : 'Details'))), buy.el);
     }));
     const forge = levelOf(s, 'forge');
+    for (const x of [charmTitle, charmNote]) toggle(x, 'adv', !Object.keys(s.charms).length);
     setText(charmNote, Object.keys(s.charms).length ? (forge ? `Each creature wears ${A.charmSlots(s)}. The Ward Forge improves them up to level ${forge}.` : 'Each creature wears one. Build a Ward Forge to improve them.') : 'Elites, bosses and expeditions drop charms. Each creature can wear one.');
     charms.replaceChildren(...CHARMS.filter((c) => s.charms[c.id]).map((c) => {
       const on = ids.find((id) => s.owned[id].charms.includes(c.id));
@@ -217,9 +219,16 @@ function charmSheet(app: App, id: string): void {
     h('p', { class: 'note' }, cap ? (can ? `Costs ${fmt(cost.stone)} stone${cost.copies ? ` and ${cost.copies} spare cop${cost.copies > 1 ? 'ies' : 'y'} (you have ${o.n})` : ''}.` : o.lv >= MAX_BUILD ? 'Fully improved.' : 'Raise the Ward Forge to go further.') : 'Build a Ward Forge to improve charms.'),
     h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close'), h('button', { class: `btn ${can ? '' : 'ghost'}`, onclick: () => { if (A.upCharm(s, id)) { app.snd.fanfare(); app.refresh(); charmSheet(app, id); } else { app.snd.deny(); toast(can ? 'Not enough stone or copies' : 'The Ward Forge is too small'); } } }, 'Improve'))));
 }
-function wheel(app: App): void {
+const BASICS = [
+  'Your turn: pick a creature, then a move. The bubble above a Wraith shows what it will do next.',
+  'Tap the button again when the ring lands. The better your timing, the harder the hit.',
+  'Blue dots are focus. Moves cost 1 or 2, and every creature gives you 1 each round.',
+  'Their turn: tap the sign of their element when the ring lands. A Perfect takes no damage.',
+  'A creature that does not act guards, and takes less damage.',
+];
+export function wheel(app: App): void {
   app.snd.tap();
-  app.openModal(app.sheet('wheel', h('h2', {}, 'Elements'), h('p', {}, 'Every Wraith fears two elements, shown under its health. Hits it fears do 30% more and remove guard.'),
+  app.openModal(app.sheet('wheel', h('h2', {}, 'How fights work'), h('ul', { class: 'basics' }, ...BASICS.map((x) => h('li', {}, x))), h('h2', {}, 'Elements'), h('p', {}, 'Every Wraith fears two elements, shown under its health. Hits it fears do 30% more and remove guard.'),
     h('div', { class: 'pairs' }, ...WARDS.map((w) => h('div', {}, glyph(FEARS[w]), h('span', {}, 'beats'), glyph(w)))),
     h('h2', {}, 'Reactions'), h('p', {}, 'Each hit leaves a mark of its element. Hit a marked foe with another element to set off a reaction. It also removes 1 guard.'),
     ...(Object.keys(REACTION) as Reaction[]).map((k) => { const r = REACTION[k]; return h('div', { class: 'reaction' }, ...(k === 'collapse' ? [glyph('hollow')] : [glyph(r.pair[0]), glyph(r.pair[1])]), h('b', { style: `color:${r.color}` }, r.name), h('span', {}, k === 'collapse' ? `Hollow on any mark. ${r.text}` : r.text)); }),
@@ -352,7 +361,7 @@ export function skillsPanel(app: App): Panel {
 
 // ---------------------------------------------------------------- the Descent
 export function lootRow(l: Partial<A.Loot>): HTMLElement {
-  const bit = (ic: HTMLElement, v: number | undefined, name: string): HTMLElement | null => (v && v >= 1 ? h('span', { 'aria-label': name }, ic, h('b', {}, `+${fmt(v)}`)) : null);
+  const bit = (ic: HTMLElement, v: number | undefined, name: string): HTMLElement | null => (v && v >= 1 ? h('span', { 'aria-label': name }, ic, h('b', {}, `+${fmt(v < 100 ? Math.round(v) : v)}`), h('small', {}, name === 'keys' && v < 2 ? 'key' : name)) : null);
   return h('div', { class: 'loot' }, bit(h('span', { class: 'gem sm' }), l.essence, 'essence'), bit(icon('tree-pine', 'timber'), l.timber, 'timber'), bit(icon('mountain', 'stone'), l.stone, 'stone'), bit(icon('key', 'key'), l.keys, 'keys'), bit(icon('sparkles', 'ins'), l.insight, 'insight'));
 }
 export function deepPanel(app: App): Panel {

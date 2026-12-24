@@ -7,7 +7,7 @@ import * as R from '../src/core/roadside';
 import { BLESS_FIGHTS, MEETINGS, type WayId } from '../src/core/ways';
 import { calc, hearthOf, heroMods, landCount, levelCap, makeRate, nearBonus, workerBonus } from '../src/core/calc';
 import { rehearse, seeded } from '../src/core/fight';
-import { GOALS, claimGoal, goalAt } from '../src/core/goals';
+import { GOALS, GUIDED, claimGoal, goalAt, guided } from '../src/core/goals';
 import { NIGHT2, REGIONS, bossOf } from '../src/core/data';
 import { LESSON, pageOpen } from '../src/core/tale';
 import { PRIZES, TWISTS, WATCH_WAVES, endWatch, lent, startWatch, sync, watchWaves, weekOf } from '../src/core/weekly';
@@ -469,5 +469,15 @@ describe('the Long Watch', () => {
     expect(decode(encode(s), NOW)).toEqual(s);
     sync(s, NOW + 7 * 864e5); expect(s.week).toEqual({ n: w + 1, best: 0, got: 0, top: 20 });
     expect(Object.keys(s.owned)).toEqual(Object.keys(rich().owned));
+  });
+});
+
+describe('the first goals', () => {
+  it('say what to do and why, and stop leading once they are done', () => {
+    GOALS.slice(0, GUIDED).forEach((g) => { expect(g.do).toBeTruthy(); expect(g.why).toBeTruthy(); if (g.do === 'build' || g.do === 'raise' || g.do === 'worker') expect(BUILD[g.b!]).toBeTruthy(); });
+    const s = fresh(NOW);
+    expect(guided(s)).toBe(true);
+    s.goal = GUIDED; expect(guided(s)).toBe(false);
+    s.goal = 0; s.best = 10; expect(guided(s)).toBe(false);
   });
 });

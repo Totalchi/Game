@@ -11,6 +11,7 @@ import { newTalks, peopleHere } from '../core/tale';
 import { TROPHIES } from '../core/book';
 import { trophySheet } from './ledger';
 import { visit } from './fireside';
+import { goalAt, guided } from '../core/goals';
 import type { App } from './app';
 
 const GOODS = { essence: 'essence', timber: 'timber', stone: 'stone' } as const;
@@ -49,7 +50,15 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     yard.sel = i;
     show();
   }
-  const signature = (): string => { const s = app.s; return JSON.stringify([yard.sel, yard.moving, landCount(s), s.base.map((p) => p && [p.b, p.lv, p.left > 0, p.worker]), s.trips.map((t) => [t.id, t.left <= 0]), s.team, Object.keys(s.owned).length, peopleHere(s).map((p) => p.id), newTalks(s)]); };
+  /** During the first goals the right plot is already open when you arrive. */
+  function lead(): void {
+    const s = app.s, g = goalAt(s.goal);
+    if (!guided(s) || g.where !== 'home' || !g.b || g.have(s) >= g.need || yard.moving >= 0) return;
+    const at = g.do === 'worker' ? s.base.findIndex((p) => p && p.lv > 0 && !p.worker && BUILD[p.b].worker) : s.base.findIndex((p) => p?.b === g.b);
+    yard.sel = at >= 0 ? at : g.do === 'build' ? A.bestTile(s, g.b) : -1;
+  }
+  let led = -1;
+  const signature = (): string => { const s = app.s; return JSON.stringify([s.goal, yard.sel, yard.moving, landCount(s), s.base.map((p) => p && [p.b, p.lv, p.left > 0, p.worker]), s.trips.map((t) => [t.id, t.left <= 0]), s.team, Object.keys(s.owned).length, peopleHere(s).map((p) => p.id), newTalks(s)]); };
   const price = (c: { timber: number; stone: number; secs: number }): HTMLElement => {
     const t = h('span', {}, icon('tree-pine', 'timber'), fmt(c.timber)), q = h('span', {}, icon('mountain', 'stone'), fmt(c.stone));
     live.push(() => { toggle(t, 'short', app.s.timber < c.timber); toggle(q, 'short', app.s.stone < c.stone); });
@@ -73,6 +82,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
   }
   function show(): void {
     const s = app.s;
+    if (led !== s.goal) { led = s.goal; lead(); }
     live = [];
     yard.layout(s);
     drawFolk();
@@ -93,12 +103,15 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
   }
   function options(i: number): void {
     const s = app.s, hl = hearthOf(s);
-    const list = BUILDINGS.filter((b) => b.id !== 'hearth' && b.at[countOf(s, b.id)] !== undefined).sort((a, b) => a.at[countOf(s, a.id)] - b.at[countOf(s, b.id)]);
+    const want = guided(s) ? goalAt(s.goal).b : undefined;
+    const all = BUILDINGS.filter((b) => b.id !== 'hearth' && b.at[countOf(s, b.id)] !== undefined).sort((a, b) => a.at[countOf(s, a.id)] - b.at[countOf(s, b.id)] || Number(b.id === want) - Number(a.id === want));
+    // What is far away only shows as a promise.
+    const far = all.filter((b) => b.at[countOf(s, b.id)] > hl), list = [...all.filter((b) => !far.includes(b)), ...far.slice(0, 2)];
     card.replaceChildren(h('h2', {}, 'Build here'), ...list.map((b) => {
       const need = b.at[countOf(s, b.id)];
       if (need > hl) return h('div', { class: 'opt locked' }, h('span', { class: 'bpic dark' }, sprite(building(b.id, 0)[0])), h('div', {}, h('b', {}, b.name), h('small', {}, `Opens at Hearth level ${need}`)));
       const here = A.nearFor(s, i, b.id), top = A.nearFor(s, A.bestTile(s, b.id), b.id);
-      const btn = h('button', { class: 'opt', onclick: () => {
+      const btn = h('button', { class: 'opt', 'data-b': b.id, onclick: () => {
         const w = A.canBuild(s, app.st, i, b.id);
         if (!A.build(s, app.st, i, b.id)) { app.snd.deny(); toast(why[w]); return; }
         app.snd.fanfare();

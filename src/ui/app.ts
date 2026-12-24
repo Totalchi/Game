@@ -3,11 +3,12 @@ import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, STORY, WHO, 
 import { calc, formOf, skinOf, levelOf, xpNeed, type Stats } from '../core/calc';
 import * as A from '../core/actions';
 import * as R from '../core/roadside';
-import { claimGoal, goalAt, type Where } from '../core/goals';
+import { guide, lacking } from './guide';
+import { claimGoal, goalAt, goalOf, guided, type Where } from '../core/goals';
 import type { Fight } from '../core/fight';
 import { decode, encode, fresh, sanitize, type State } from '../core/state';
 import { clamp, dur, fmt } from '../core/num';
-import { h, icon, setText, sprite, toast, toggle } from './dom';
+import { clearToasts, h, icon, setText, sprite, toast, toggle } from './dom';
 import { frames } from './creatures';
 import { portrait } from './portraits';
 import { Sound } from './audio';
@@ -18,7 +19,7 @@ import { claimable, fillBounties } from '../core/book';
 import { ledger } from './ledger';
 import { askEnding, quote } from './fireside';
 import { LESSON, comfort } from '../core/tale';
-import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, type Panel } from './panels';
+import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, wheel, type Panel } from './panels';
 
 const KEY = 'wardbound.v6';
 const OLD_KEYS = ['wardbound.v5', 'wardbound.save.v4'];
@@ -91,14 +92,15 @@ export class App {
   // ------------------------------------------------------------ layout
   private build(): void {
     const e = this.e;
-    const good = (k: string, ic: HTMLElement): HTMLElement => h('div', { class: `good-${k}`, title: k[0].toUpperCase() + k.slice(1) }, ic, (e[k] = h('b', {})));
+    const good = (k: string, ic: HTMLElement): HTMLElement => h('button', { class: `good-${k}`, 'aria-label': k[0].toUpperCase() + k.slice(1), onclick: () => { this.snd.tap(); toast(GOOD_TEXT[k]); } }, ic, (e[k] = h('b', {})));
     const top = h('header', { class: 'top' }, h('div', { class: 'goods' }, good('essence', h('span', { class: 'gem sm' })), good('timber', icon('tree-pine', 'timber')), good('stone', icon('mountain', 'stone'))),
       h('button', { class: 'chip', 'aria-label': 'Rift keys', onclick: () => this.go('creatures') }, icon('key'), (e.keys = h('b', {}))),
       h('button', { class: 'chip sq', 'aria-label': 'Settings', onclick: () => this.settings() }, icon('settings')));
     e.goalText = h('span', {});
+    e.goalWhy = h('small', {});
     e.goalBar = h('i', {});
     e.goalWin = h('span', { class: 'win' });
-    e.goal = h('button', { class: 'goal', onclick: () => this.claim() }, h('span', { class: 'gtext' }, e.goalText, h('span', { class: 'gbar' }, e.goalBar)), e.goalWin);
+    e.goal = h('button', { class: 'goal', onclick: () => this.claim() }, h('span', { class: 'gtext' }, e.goalText, e.goalWhy, h('span', { class: 'gbar' }, e.goalBar)), e.goalWin);
     e.panel = h('section', { class: 'panel' });
     const nav = h('nav', { class: 'nav' });
     const tabs: [Tab, string, string][] = [['road', 'map', 'Road'], ['creatures', 'paw-print', 'Creatures'], ['home', 'house', 'Sanctuary'], ['skills', 'sparkles', 'Skills'], ['deep', 'arrow-down-to-line', 'Descent']];
@@ -135,7 +137,7 @@ export class App {
     if (t === 'road') return true;
     if (t === 'creatures') return s.goal >= 1 || s.best >= 1;
     if (t === 'home') return s.goal >= 2 || s.best >= 2;
-    if (t === 'skills') return s.insight > 0 || s.goal >= 7;
+    if (t === 'skills') return s.goal >= goalOf('skill') || s.best >= 4;
     return levelOf(s, 'loom') > 0;
   }
   go(t: Tab, quiet = false): void {
@@ -191,6 +193,7 @@ export class App {
 
   // ------------------------------------------------------------ fights
   private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, lesson = 0, stage = 0): void {
+    clearToasts();
     this.snd.surge();
     this.music = { region, fight: true, boss };
     document.body.classList.add('fighting');
@@ -294,7 +297,13 @@ export class App {
       ...l.charms.map((c) => h('div', { class: 'charm won' }, icon(CHARM[c].icon), h('b', {}, CHARM[c].name), h('small', {}, 'Charm'))),
       l.levels ? h('p', { class: 'keyline' }, icon('sparkles'), `Warden level ${this.s.lvl}`) : null,
       hurried ? h('p', { class: 'note' }, `Your builders got ${dur(hurried)} ahead.`) : null,
-      h('div', { class: 'two' }, h('button', { class: `btn ${again ? 'ghost' : ''}`, 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Map' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); again(); } }, 'Next stage') : null)));
+      this.after(again)));
+  }
+  /** What to do after a win. New players are sent past their goal first, so levels and buildings are not missed. */
+  private after(again: (() => void) | null): HTMLElement {
+    const s = this.s, g = goalAt(s.goal), done = g.have(s) >= g.need, next = (cls: string): HTMLElement => h('button', { class: `btn ${cls}`, 'data-go': !cls, onclick: () => { this.closeModal(); again!(); } }, 'Next stage');
+    if (guided(s) && (done || (g.do !== 'fight' && !lacking(this)))) return h('div', { class: 'two' }, again ? next('ghost') : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); if (done) this.claim(); else this.go(g.where); } }, done ? 'Claim goal' : 'Next goal'));
+    return h('div', { class: 'two' }, h('button', { class: `btn ${again ? 'ghost' : ''}`, 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Map' : 'Continue'), again ? next('') : null);
   }
   private lost(again: (() => void) | null, text = ''): void {
     this.snd.miss();
@@ -425,7 +434,7 @@ export class App {
       h('div', { class: 'two' },
         h('button', { class: 'btn ghost', onclick: () => { code.value = encode(s); code.select(); navigator.clipboard?.writeText(code.value).then(() => toast('Save code copied'), () => toast('Select the code and copy it')); } }, 'Copy my code'),
         h('button', { class: 'btn ghost', onclick: () => { const n = decode(code.value, Date.now()); if (n) this.replace(n); else toast('That code does not work', 'bad'); } }, 'Load code')),
-      wipe, h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
+      h('button', { class: 'btn ghost', onclick: () => wheel(this) }, 'How fights work'), wipe, h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
   }
   private replace(n: State): void {
     this.s = n;
@@ -498,6 +507,8 @@ export class App {
     setText(e.goalWin, done ? 'Claim' : g.need > 1 ? `${fmt(Math.min(have, g.need))}/${fmt(g.need)}` : 'Go');
     e.goalBar.style.transform = `scaleX(${clamp(have / g.need, 0, 1)})`;
     toggle(e.goal, 'done', done);
+    setText(e.goalWhy, done ? '' : lacking(this)?.text || (guided(s) && g.why) || '');
+    toggle(document.body, 'new', guided(s));
     const n = claimable(s);
     setText(e.jobs, n ? String(n) : '');
     toggle(e.all, 'dot', n > 0);
@@ -509,5 +520,7 @@ export class App {
       toggle(n, 'dot', dot > 0);
     }
     this.panels[this.tab].update();
+    guide(this, this.modal !== null);
   }
 }
+const GOOD_TEXT: Record<string, string> = { essence: 'Essence raises the level of your creatures', timber: 'Timber is for building in your sanctuary', stone: 'Stone is for building in your sanctuary' };

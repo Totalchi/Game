@@ -436,7 +436,7 @@ export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mou
 const l = (who: Who, text: string): Line => ({ who, text });
 /** Keys: "r0".."r5" on entering a region, "b0".."b5" after its lord falls, others when something opens. */
 export const STORY: Record<string, Line[]> = {
-  r0: [l('wren', 'You can hear it, can’t you? That slow beat. The Knell. The world’s heart, and it is failing.'), l('wren', 'Wraiths always show what they mean to do. Read them, plan, and strike on the beat.')],
+  r0: [l('wren', 'You can hear it, can’t you? That slow beat. The Knell. The world’s heart, and it is failing.'), l('wren', 'You are a Warden now. Your creatures fight beside you. The Wraiths ahead are what the Knell lost its grip on.'), l('wren', 'Walk the road and calm them, one by one. I’ll show you how. Come.')],
   b0: [l('wren', 'The Kilnmother was here before the city burned. She only wanted someone to put the fire out.'), l('you', 'I felt it. When she fell, the Knell got louder.'), l('wren', 'Good. Then it’s working. Go north, to the water.')],
   r1: [l('hale', 'Turn back, Warden. The drowned are quiet at last. You are only waking them.'), l('you', 'Who are you?'), l('hale', 'Someone who learned the same trick as you, and wondered if she should have.')],
   b1: [l('hale', 'You could have finished him. You bound him instead.'), l('you', 'He was holding the temple up. All this time.'), l('hale', '…I did not know that.')],
