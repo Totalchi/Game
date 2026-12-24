@@ -3,8 +3,11 @@ import { TASKS, TASK_IDS, TRACKS, type Bounty, type Task } from './book';
 import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
 import { ECHO, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
 import { KIN } from './bestiary';
+import { canWear, isRegalia, type RegaliaId } from './regalia';
 
 export interface Owned {
+  /** The regalia it wears, if any. */
+  look?: RegaliaId;
   lv: number;
   star: number;
   copies: number;
@@ -200,6 +203,7 @@ export function sanitize(raw: unknown, now: number): State | null {
     s.bounties.push({ k, need: int(b.need, TASKS[k].need[1], ...TASKS[k].need), from: int(b.from, 0), pay: b.pay as Bounty['pay'] });
   }
   s.friend = has(s.owned, r.friend) ? r.friend : null;
+  for (const id of Object.keys(s.owned)) if (s.owned[id].look && !canWear(s, s.owned[id].look!)) delete s.owned[id].look;
   s.wish = has(SP, r.wish) && r.wish !== ECHO.species ? r.wish : null;
   s.sets = REGIONS.map((x) => x.id).filter((id) => list(r.sets).includes(id) && KIN[id].every((k) => s.owned[k]));
   if (r.dice) {
@@ -223,6 +227,7 @@ function readOwned(s: State, r: Rec): void {
     if (!has(SP, id) || id === ECHO.species) continue;
     const o = rec(owned[id]);
     out[id] = { lv: int(o.lv, 1, 1, MAX_LEVEL), star: int(o.star, 0, 0, STAR_COST.length), copies: int(o.copies, 0), shiny: o.shiny === true, charms: [], kit: [0, 1, 2, 3].map((i) => int(list(o.kit)[i], 0, 0, 1)), path: int(o.path, 0, 0, 2), bond: int(o.bond, 0), mem: int(o.mem, 0, 0, 3) };
+    if (isRegalia(o.look)) out[id].look = o.look;
   }
   if (Object.keys(out).length) s.owned = out;
 }

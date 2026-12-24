@@ -279,7 +279,7 @@ export class BattleView {
     this.coach('');
     this.refresh();
     this.timing.mode = 'strike';
-    if (i === 2) { this.scene.dim(true); this.app.snd.surge(); this.banner(mv.name, 'ult'); yield 0.75; }
+    if (i === 2) { this.scene.dim(true); this.app.snd.surge(); this.scene.grand = true; const grand = !(o.auto && o.fast) && this.scene.entrance(u.uid); this.banner(mv.name, grand ? 'ult low' : 'ult'); if (grand) this.app.snd.regal(); yield grand ? 1.05 : 0.75; }
     f.take();
     for (let k = 0; k < n; k++) {
       if (mv.pow > 0 && !f.up.length) { f.strike('miss'); continue; }
@@ -300,6 +300,7 @@ export class BattleView {
       yield* this.play();
     }
     this.scene.dim(false);
+    this.scene.grand = false;
     this.timing.mode = 'off';
     this.timing.auto = null;
     yield 0.18;

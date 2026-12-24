@@ -1,0 +1,36 @@
+import type { State } from './state';
+
+/** Regalia: a complete look that any creature can wear. It never changes a number in a fight. */
+export type RegaliaId = 'starborn' | 'molten' | 'winter' | 'seraph' | 'eclipse' | 'clockwork' | 'springs' | 'rose';
+export interface Regalia {
+  id: RegaliaId;
+  name: string;
+  text: string;
+  /** What it adds, in a few words. */
+  adds: string;
+  color: string;
+  /** Regalia you can earn; without this it belongs to the shop. */
+  earn?: { text: string; need: number; have: (s: State) => number };
+}
+/** Until there is a shop, everybody may wear the shop sets. */
+export const FREE_TRIAL = true;
+export const REGALIA: readonly Regalia[] = [
+  { id: 'eclipse', name: 'Black Sun', text: 'Somewhere it is always noon, and somebody is standing in front of it.', adds: 'A burning eclipse, living shadow and a rim of light', color: '#ff7a4a' },
+  { id: 'starborn', name: 'Starborn', text: 'If you look closely, one of the stars looks back.', adds: 'A moving galaxy, orbiting moons and falling stars', color: '#9a86ff' },
+  { id: 'seraph', name: 'Seraph', text: 'It does not know why everybody has gone quiet.', adds: 'Beating wings of light, a halo and drifting feathers', color: '#ffe08a' },
+  { id: 'molten', name: 'Heart of the Forge', text: 'It was never angry. It was only ever warm.', adds: 'Obsidian skin, flowing lava and a crown of fire', color: '#ff8a2a' },
+  { id: 'rose', name: 'Rose Window', text: 'The cathedral fell. The light that came through it did not.', adds: 'Living stained glass and a turning window', color: '#ff5f9a' },
+  { id: 'clockwork', name: 'Grand Clockwork', text: 'Wound once, a very long time ago, by someone who meant it.', adds: 'Brass plates, turning gears and a winding key', color: '#e0a44a' },
+  { id: 'springs', name: 'A Thousand Springs', text: 'Broken many times. Mended with gold, every time.', adds: 'Porcelain mended with gold, and a cherry tree in bloom', color: '#ffa9c8', earn: { text: 'Hear 25 memories', need: 25, have: (s) => Object.values(s.owned).reduce((a, o) => a + o.mem, 0) } },
+  { id: 'winter', name: 'Winter Crown', text: 'The first snow asked who was king here. Nobody else answered.', adds: 'Cut ice, a crown of frost and falling snow', color: '#8fdcff', earn: { text: 'Reach the end of the second night', need: 120, have: (s) => s.best } },
+];
+export const REGAL: Record<string, Regalia> = Object.fromEntries(REGALIA.map((x) => [x.id, x]));
+export const isRegalia = (x: unknown): x is RegaliaId => typeof x === 'string' && Object.prototype.hasOwnProperty.call(REGAL, x);
+export const canWear = (s: State, id: string): boolean => { const r = isRegalia(id) ? REGAL[id] : null; return !!r && (r.earn ? r.earn.have(s) >= r.earn.need : FREE_TRIAL); };
+/** Dress one creature, or undress it with null. */
+export function dress(s: State, sp: string, look: string | null): boolean {
+  const o = s.owned[sp];
+  if (!o || (look !== null && !canWear(s, look))) return false;
+  if (look === null) delete o.look; else o.look = look as RegaliaId;
+  return true;
+}

@@ -147,7 +147,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 ## Promises
 
 - Rift odds are shown in the game. Legendary or better is guaranteed within a fixed number of rifts.
-- Keys are never sold. Anything sold later is cosmetic.
+- Keys are never sold. Anything sold later is cosmetic. You always see exactly what you buy, on your own creature, before you buy it.
 - No energy, no lost progress after a defeat, no punishment for staying away.
 
 ## Structure
@@ -207,3 +207,24 @@ The first evening is generous, after that every rare find is an event. Measured 
 
 The grind may never become a reason to sell shortcuts: keys, creatures, dice and time are not for sale.
 
+
+## Regalia
+
+A regalia set is a complete look that any of the sixty creatures can wear, in all three forms. It is not a new colour: the body is painted in a new, moving material, something large is built behind and on top of the creature, small bits drift off it, every hit has its own impact, and an ultimate opens with the creature crossing the screen.
+
+| Set | What it is | How you get it |
+| --- | --- | --- |
+| Black Sun | A burning eclipse, living shadow and a rim of light | Shop later |
+| Starborn | A moving galaxy, orbiting moons and falling stars | Shop later |
+| Seraph | Beating wings of light, a halo and drifting feathers | Shop later |
+| Heart of the Forge | Obsidian skin, flowing lava and a crown of fire | Shop later |
+| Rose Window | Living stained glass and a turning window | Shop later |
+| Grand Clockwork | Brass plates, turning gears and a winding key | Shop later |
+| A Thousand Springs | Porcelain mended with gold, and a cherry tree in bloom | Hear 25 memories |
+| Winter Crown | Cut ice, a crown of frost and falling snow | Win stage 120 |
+
+- Regalia never change a number in a fight, and a test guards that.
+- There is no shop and no payment yet. `FREE_TRIAL` in `src/core/regalia.ts` lets everybody wear the shop sets while we test. When it is switched off, a save that claims an unearned set loses it on loading. A save lives on the player's device, so real purchases need to be checked with the store or a server, not with the save.
+- One set fits all creatures, so a buyer never needs to buy it twice, and new creatures get every set for free.
+- Gilded stays something you can only find. A creature in regalia is still Gilded underneath.
+- With reduced motion, or with shake and flashes switched off, the ultimate entrance is skipped.

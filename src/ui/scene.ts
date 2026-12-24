@@ -2,12 +2,14 @@ import { TRAIT } from '../core/data';
 import { INTENT, REACTION, type El, type Ward } from '../core/data';
 import type { Ev, Fight, Unit } from '../core/fight';
 import { fmt } from '../core/num';
-import { FOOT, flash, frames } from './creatures';
+import { isRegalia, type RegaliaId } from '../core/regalia';
+import { FOOT, flash, frameAt } from './creatures';
+import { FLAIR, drawBit, drawBlow, drawCut, drift, fling, type Bit } from './regalfx';
 import { TILE, land } from './world';
 import { EL_COLOR, glyphPath } from './theme';
 
 interface Num { x: number; y: number; vx: number; t: number; text: string; size: number; color: string; life: number }
-interface Bit { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; g: number }
+interface Blow { x: number; y: number; floor: number; t: number; id: RegaliaId; k: number }
 interface Ring { x: number; y: number; t: number; color: string; r: number }
 interface Slash { x: number; y: number; t: number; color: string; a: number; big: boolean }
 /** A creature on stage. The rules decide what happens at once; an actor shows it over time. */
@@ -48,6 +50,11 @@ export class Scene {
   private bits: Bit[] = [];
   private rings: Ring[] = [];
   private slashes: Slash[] = [];
+  private blows: Blow[] = [];
+  private readonly glows = new Map<string, HTMLCanvasElement>();
+  private cut: { u: Unit; id: RegaliaId; t: number } | null = null;
+  /** True while an ultimate lands: regalia strike bigger then. */
+  grand = false;
   private shake = 0;
   private freeze = 0;
   private white = 0;
@@ -88,6 +95,9 @@ export class Scene {
     this.bits = [];
     this.rings = [];
     this.slashes = [];
+    this.blows = [];
+    this.cut = null;
+    this.grand = false;
     this.dark = this.darkTo = 0;
     for (const h of f.heroes) this.enter(h, 0);
   }
@@ -132,6 +142,13 @@ export class Scene {
   dim(on: boolean): void {
     this.darkTo = on ? 1 : 0;
   }
+  /** The entrance before an ultimate. Says whether this creature has one. */
+  entrance(uid: number): boolean {
+    const u = this.of(uid)?.u;
+    if (!u || !isRegalia(u.skin) || !this.shakeOn) return false;
+    this.cut = { u, id: u.skin, t: 0 };
+    return true;
+  }
   lungeAt(from: number, to: number): void {
     const a = this.of(from), b = this.of(to);
     if (!a) return;
@@ -162,6 +179,12 @@ export class Scene {
         this.slashes.push({ x: a.x, y, t: 0, color: EL_COLOR[e.el], a: Math.random() * 1.2 - 0.6 + (foe ? 0 : Math.PI), big: p });
         this.burst(a.x, y, p ? 16 : 8, EL_COLOR[e.el], p ? 110 : 70);
         if (p) this.burst(a.x, y, 8, '#fff6c4', 130);
+        const by = this.of(e.from)?.u.skin;
+        if (foe && isRegalia(by)) {
+          const k = (this.grand ? 1.5 : p ? 1.05 : e.grade === 'good' ? 0.75 : 0.5) * Math.min(1.25, a.size);
+          if (this.blows.length < 8) this.blows.push({ x: a.x, y, floor: a.y + 1, t: 0, id: by, k });
+          if (this.bits.length < 220) this.bits.push(...fling(by, a.x, y, Math.round(12 * k), 90 * k));
+        }
         const heavy = Math.min(1, e.dmg / a.u.max / 0.3);
         this.num(a.x + (Math.random() - 0.5) * 14, a.y - 40 * a.size, fmt(Math.max(1, e.dmg)), (foe ? 9 : 8) * w + heavy * 5, foe ? (e.weak ? '#ffe14f' : '#ffffff') : '#ff8d8d');
         if (e.weak) this.num(a.x, a.y - 40 * a.size - 11, 'Weak!', 6.5, '#ffe14f');
@@ -341,8 +364,7 @@ export class Scene {
     for (const a of this.actors) {
       const u = a.u;
       if (u.hero && a.dead >= 1) continue;
-      const f = frames(u.sp, u.form, u.skin, a.size);
-      let img = f[u.broken === 2 ? 0 : (fr + u.uid) % 4];
+      let img = frameAt(u.sp, u.form, u.skin, isRegalia(u.skin) ? a.size * 0.9 : a.size, u.broken === 2 ? 0 : fr + u.uid);
       if (a.hit > 0.07) img = flash(img);
       const lu = Math.sin(Math.min(1, a.lunge) * Math.PI), walkHop = u.hero ? this.walk * Math.abs(Math.sin(this.t * 11 + a.hop)) * 4 : 0;
       const x = Math.round(a.x + a.kick + lu * a.toX), y = Math.round(a.y + lu * a.toY - lu * 6);
@@ -368,6 +390,7 @@ export class Scene {
     for (const a of this.actors) {
       if (a.dead) continue;
       if (a.u.stray) { this.glow(a.x, a.y - 18, 40 + 4 * Math.sin(this.t * 4), '#7df0d0', a.u.broken ? 0.75 : 0.42); if (Math.random() < 0.12) this.bits.push({ x: a.x + (Math.random() - 0.5) * 26, y: a.y - Math.random() * 34, vx: 0, vy: -14, t: 0, life: 0.8, size: 1.6, color: '#c9fff0', g: 0 }); }
+      if (isRegalia(a.u.skin)) { this.glow(a.x, a.y - 18, 34, FLAIR[a.u.skin].glow, 0.3); if (this.bits.length < 200 && Math.random() < 0.07) this.bits.push(drift(a.u.skin, a.x, a.y, a.size)); }
       if (a.u.uid === this.chosen) this.glow(a.x, a.y - 14, 34, '#ffe9a0', 0.4 + 0.1 * Math.sin(this.t * 6));
       if (a.u.hero && a.u.spirit >= 100) this.glow(a.x, a.y - 18, 30, EL_COLOR[a.u.el], 0.5 + 0.2 * Math.sin(this.t * 9));
       if (a.u.intent === 'nova') this.glow(a.x, a.y - 24, 54 + 6 * Math.sin(this.t * 12), '#ff5a7a', 0.6);
@@ -384,13 +407,21 @@ export class Scene {
     g.globalCompositeOperation = 'source-over';
   }
   private glow(x: number, y: number, r: number, color: string, a: number): void {
-    const g = this.g, gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, color);
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.globalAlpha = a;
-    g.fillStyle = gr;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
-    g.globalAlpha = 1;
+    // Painted once per colour: a fresh gradient every frame is what slows a phone down.
+    let c = this.glows.get(color);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const q = c.getContext('2d')!, gr = q.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, color);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      q.fillStyle = gr;
+      q.fillRect(0, 0, 64, 64);
+      this.glows.set(color, c);
+    }
+    this.g.globalAlpha = Math.max(0, Math.min(1, a));
+    this.g.drawImage(c, x - r, y - r, r * 2, r * 2);
+    this.g.globalAlpha = 1;
   }
   private disc(x: number, y: number, r: number, el: El): void {
     const g = this.g;
@@ -503,6 +534,8 @@ export class Scene {
 
   private effects(dt: number): void {
     const g = this.g;
+    for (const b of this.blows) { b.t += dt * 1.7; if (b.t < 1) drawBlow(g, b.id, b.t, b.x, b.y, b.floor, b.k); }
+    this.blows = this.blows.filter((b) => b.t < 1);
     for (const s of this.slashes) {
       s.t += dt * 4.6;
       if (s.t >= 1) continue;
@@ -532,8 +565,7 @@ export class Scene {
       p.y += p.vy * dt;
       p.vy += p.g * dt;
       g.globalAlpha = Math.max(0, 1 - Math.max(0, p.t / p.life - 0.6) / 0.4);
-      g.fillStyle = p.color;
-      g.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      drawBit(g, p);
     }
     this.bits = this.bits.filter((p) => p.t < p.life);
     g.textAlign = 'center';
@@ -556,5 +588,6 @@ export class Scene {
     }
     this.nums = this.nums.filter((n) => n.t < n.life);
     g.globalAlpha = 1;
+    if (this.cut) { this.cut.t += dt / 1.05; if (this.cut.t >= 1) this.cut = null; else drawCut(g, this.cut.id, frameAt(this.cut.u.sp, this.cut.u.form, this.cut.id, 1, Math.floor(this.t * 5.2)), this.cut.t, this.W, this.H); }
   }
 }

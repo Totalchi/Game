@@ -161,6 +161,13 @@ export class Sound {
     this.tone(boss ? 170 : 300, t, boss ? 0.55 : 0.12, boss ? 0.5 : 0.12, 'square', this.sfx, 0.3);
     if (boss) this.hiss(t, 0.45, 0.5, 700, this.sfx);
   }
+  /** Regalia arrive with a choir. */
+  regal(): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime;
+    [0, 7, 12, 16, 19].forEach((k, i) => { this.tone(N(k), t + i * 0.03, 1.1, 0.13, 'sawtooth', this.sfx); this.tone(N(24 + k), t + 0.12 + i * 0.07, 0.8, 0.1, 'sine', this.sfx); });
+    this.hiss(t, 0.7, 0.2, 5200, this.sfx);
+  }
   surge(): void {
     if (!this.on) return;
     const t = this.ac!.currentTime;

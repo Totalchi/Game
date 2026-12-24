@@ -1,3 +1,4 @@
+import type { RegaliaId } from './regalia';
 import {
   ALT, BIND_NEED, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, ECHO, bossOf, nightOf, kindOf, reactionOf, regionOf, stepOf,
   type El, type Fx, type Intent, type Mod, type Mods, type Move, type Reaction, type Status, type Trait, type Ward, type Boss,
@@ -14,7 +15,7 @@ export interface Unit {
   form: number;
   shiny: boolean;
   /** Palette to draw it with. */
-  skin: 'own' | 'gild' | 'alt' | 'wild' | 'night';
+  skin: 'own' | 'gild' | 'alt' | 'wild' | 'night' | RegaliaId;
   moves: readonly Move[];
   el: El;
   lv: number;

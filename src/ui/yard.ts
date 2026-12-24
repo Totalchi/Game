@@ -4,7 +4,7 @@ import { bankCap, formOf, landCount, neighbours, skinOf, type Stats } from '../c
 import { bestTile, nearFor } from '../core/actions';
 import type { State } from '../core/state';
 import { fmt } from '../core/num';
-import { FOOT, frames, still, type Skin } from './creatures';
+import { FOOT, frameAt, still, type Skin } from './creatures';
 import { building, seeded, tierOf } from './world';
 import { peopleHere, talkOf } from '../core/tale';
 import { figure } from './portraits';
@@ -208,7 +208,7 @@ export class Yard {
     for (let k = 0; k < 3; k++) { const a = (this.t * 0.7 + k / 3) % 1; g.fillStyle = a < 0.6 ? '#ffd34f' : '#ff8a2a'; g.fillRect(Math.round(x + Math.sin(a * 7 + k * 2) * 4), Math.round(y - 16 - a * 16), 1, 1); }
   }
   private walker(id: string, form: number, skin: Skin, x: number, y: number, right: boolean, size: number, k: number): void {
-    const g = this.lg, img = frames(id, Math.min(1, form), skin, size)[(Math.floor(this.t * 5) + k) % 4];
+    const g = this.lg, img = frameAt(id, Math.min(1, form), skin, size, Math.floor(this.t * 5) + k);
     g.fillStyle = 'rgba(20,8,30,.3)';
     g.beginPath(); g.ellipse(x, y, 6, 1.8, 0, 0, 6.3); g.fill();
     g.save();

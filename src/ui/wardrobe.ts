@@ -1,0 +1,93 @@
+import { formOf, skinOf } from '../core/calc';
+import { SP } from '../core/data';
+import { canWear, dress, REGAL, REGALIA, type RegaliaId } from '../core/regalia';
+import type { App } from './app';
+import { FOOT, frameAt, still, type Skin } from './creatures';
+import { h, icon, sprite, toast } from './dom';
+import { drawBit, drawBlow, drawCut, drift, fling, FLAIR, type Bit } from './regalfx';
+
+const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** A small stage on which a creature shows what it is wearing. It stops by itself when it leaves the page. */
+function stage(id: string, form: number, look: () => RegaliaId | null, plain: Skin): { el: HTMLCanvasElement; strike: () => void } {
+  const W = 200, H = 128, floor = H - 14, el = h('canvas', { class: 'robestage', width: W * 2, height: H * 2, role: 'img', 'aria-label': `${SP[id].name} on show` }), g = el.getContext('2d')!;
+  g.scale(2, 2);
+  let bits: Bit[] = [], last = 0, t = 0, act = 9, was: RegaliaId | null | undefined;
+  const draw = (now: number): void => {
+    if (last && !el.isConnected) return;
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0), r = look(), f = r ? FLAIR[r] : null;
+    last = now || 1;
+    t += dt;
+    act += dt;
+    if (r !== was) { was = r; bits = []; act = 9; }
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    (f ? f.sky : ['#241030', '#3b2450', '#6a4a78']).forEach((c, i) => sky.addColorStop([0, 0.62, 1][i], c));
+    g.globalAlpha = 1;
+    g.fillStyle = sky;
+    g.fillRect(0, 0, W, H);
+    // Dark enough behind for every set to stand out.
+    const dim = g.createRadialGradient(W / 2, H * 0.52, 8, W / 2, H * 0.52, 118);
+    dim.addColorStop(0, 'rgba(22,10,34,.62)');
+    dim.addColorStop(1, 'rgba(22,10,34,.28)');
+    g.fillStyle = dim;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(12,5,20,.55)';
+    g.beginPath();
+    g.ellipse(W / 2, floor, 46, 7, 0, 0, 7);
+    g.fill();
+    const skin: Skin = r ?? plain, img = frameAt(id, form, skin, 1, Math.floor(t * 5.2)), k = [1.5, 1.3, 1.2][form], cut = act < 1.05, hop = act >= 1.05 && act < 1.3 ? Math.sin(((act - 1.05) / 0.25) * Math.PI) * 9 : 0;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, Math.round(W / 2 - (img.width * k) / 2 + hop), Math.round(floor - (img.height - FOOT) * k), img.width * k, img.height * k);
+    if (r) {
+      if (!calm() && bits.length < 60 && Math.random() < 0.16) bits.push(drift(r, W / 2, floor, 1.5));
+      if (act - dt < 1.2 && act >= 1.2) bits.push(...fling(r, W / 2 + 60, floor - 24, 26, 120));
+      if (act >= 1.2 && act < 1.8) drawBlow(g, r, (act - 1.2) / 0.6, W / 2 + 60, floor - 24, floor, 1.1);
+    }
+    for (const b of bits) { b.t += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; g.globalAlpha = Math.max(0, Math.min(1, (b.life - b.t) * 3)); drawBit(g, b); }
+    bits = bits.filter((b) => b.t < b.life);
+    g.globalAlpha = 1;
+    if (r && cut) drawCut(g, r, frameAt(id, form, r, 1, Math.floor(t * 5.2)), act / 1.05, W, H);
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+  return { el, strike: () => { if (look()) act = calm() ? 1.1 : 0; } };
+}
+
+/** Everything a creature can wear, on the creature itself. */
+export function wardrobe(app: App, id: string, back?: () => void): void {
+  const s = app.s, o = s.owned[id];
+  if (!o) return;
+  const form = formOf(o.lv), plain = skinOf({ ...o, look: undefined });
+  let at: RegaliaId | null = o.look ?? REGALIA[0].id;
+  const show = stage(id, form, () => at, plain), name = h('h2', {}), text = h('p', { class: 'robetext' }), adds = h('p', { class: 'note' }), how = h('p', { class: 'robehow' });
+  const wear = h('button', { class: 'btn', onclick: () => {
+    if (o.look === (at ?? undefined)) { dress(s, id, null); app.snd.tap(); } else if (dress(s, id, at)) { app.snd.fanfare(true); show.strike(); } else { app.snd.deny(); if (at) toast(REGAL[at].earn!.text); return; }
+    app.persist();
+    app.refresh();
+    paint();
+  } });
+  const blow = h('button', { class: 'btn ghost', onclick: () => { app.snd.regal(); show.strike(); } }, 'See ultimate');
+  const tile = (r: RegaliaId | null): HTMLElement => h('button', { class: 'robetile', 'data-r': r ?? '', style: `--c:${r ? REGAL[r].color : '#a58cb0'}`, 'aria-label': r ? REGAL[r].name : 'Its own look', onclick: () => { at = r; app.snd.tap(); paint(); } }, sprite(still(id, form, r ?? plain, 1)), r && !canWear(s, r) ? icon('lock') : null);
+  const tiles = h('div', { class: 'robes few' }, ...[...REGALIA.map((r) => r.id), null].map(tile));
+  const paint = (): void => {
+    const r = at ? REGAL[at] : null, on = (o.look ?? null) === at, ok = !at || canWear(s, at);
+    for (const b of tiles.children as unknown as HTMLElement[]) { const k = b.dataset.r || null; b.classList.toggle('sel', k === at); b.setAttribute('aria-pressed', String(k === at)); b.classList.toggle('worn', k === (o.look ?? null)); }
+    name.textContent = r ? r.name : 'Its own look';
+    text.textContent = r ? r.text : 'Just as you met it.';
+    adds.textContent = r ? r.adds : 'No regalia';
+    how.textContent = !r ? '' : r.earn ? (ok ? 'You earned this' : `${r.earn.text}: ${Math.min(r.earn.need, r.earn.have(s))}/${r.earn.need}`) : 'Free to wear in this test version';
+    wear.textContent = on ? (at ? 'Take off' : 'Worn') : ok ? 'Wear it' : 'Not earned yet';
+    wear.classList.toggle('ghost', on || !ok);
+    (wear as HTMLButtonElement).disabled = on && !at;
+    blow.style.visibility = at ? '' : 'hidden';
+  };
+  paint();
+  app.openModal(app.sheet('robing', show.el, name, text, adds, how, tiles, h('div', { class: 'two' }, blow, wear), h('button', { class: 'btn ghost', onclick: () => (back ? back() : app.closeModal()) }, back ? 'Back' : 'Close')));
+}
+/** Pick who gets dressed. */
+export function dressing(app: App): void {
+  const s = app.s, ids = Object.keys(s.owned).sort((a, b) => Number(s.team.includes(b)) - Number(s.team.includes(a)) || s.owned[b].lv - s.owned[a].lv);
+  app.snd.tap();
+  app.openModal(app.sheet('dressing', h('h2', {}, 'Wardrobe'), h('p', {}, 'Regalia change how a creature looks and strikes. They never make it stronger.'),
+    h('div', { class: 'robes' }, ...ids.map((id) => h('button', { class: `robetile ${s.owned[id].look ? 'worn' : ''}`, style: `--c:${s.owned[id].look ? REGAL[s.owned[id].look!].color : '#a58cb0'}`, onclick: () => { app.snd.tap(); wardrobe(app, id, () => dressing(app)); } }, sprite(still(id, formOf(s.owned[id].lv), skinOf(s.owned[id]))), h('small', {}, SP[id].name)))),
+    h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
+}

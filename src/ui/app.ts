@@ -1,5 +1,6 @@
 import { endWatch, startWatch, weekOf } from '../core/weekly';
 import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, STORY, WHO, kindOf, nightOf, regionOf, type Line } from '../core/data';
+import { canWear, REGAL, REGALIA } from '../core/regalia';
 import { calc, formOf, skinOf, levelOf, xpNeed, type Stats } from '../core/calc';
 import * as A from '../core/actions';
 import * as R from '../core/roadside';
@@ -33,6 +34,7 @@ export class App {
   tab: Tab = 'road';
   battle!: BattleView;
   shakeOn = true;
+  private regalia: string[] | null = null;
   private panels!: Record<Tab, Panel>;
   private yardFrame: (dt: number) => void = () => undefined;
   private e: Record<string, HTMLElement> = {};
@@ -521,6 +523,9 @@ export class App {
     }
     this.panels[this.tab].update();
     guide(this, this.modal !== null);
+    const got = REGALIA.filter((r) => r.earn && canWear(s, r.id)).map((r) => r.id);
+    if (this.regalia) for (const id of got) if (!this.regalia.includes(id)) this.later(() => this.note('shirt', REGAL[id].name, 'You earned a set of regalia. Any of your creatures can wear it: open the Wardrobe under Creatures.', 'creatures'));
+    this.regalia = got;
   }
 }
 const GOOD_TEXT: Record<string, string> = { essence: 'Essence raises the level of your creatures', timber: 'Timber is for building in your sanctuary', stone: 'Stone is for building in your sanctuary' };

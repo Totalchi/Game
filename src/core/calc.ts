@@ -1,3 +1,4 @@
+import type { RegaliaId } from './regalia';
 import {
   BUILD, CHARM, COLS, EVOLVE, EVOLVE_MULT, FIXED, MAX_BUILD, MAX_LEVEL, NODE, PATHS, RARITIES, RARITY, ROLE, ROWS, SP, STAR_BONUS, TREE, landAt,
   type BuildId, type Mod, type Mods,
@@ -17,7 +18,7 @@ export function add(to: Mods, m: Mods, k = 1): Mods {
 }
 export const formOf = (lv: number): number => (lv >= EVOLVE[1] ? 2 : lv >= EVOLVE[0] ? 1 : 0);
 /** Gilded, on the second path, or as it was born. */
-export const skinOf = (o: { lv: number; shiny: boolean; path: number } | undefined): 'own' | 'gild' | 'alt' => (o?.shiny ? 'gild' : o?.path === 2 && formOf(o.lv) ? 'alt' : 'own');
+export const skinOf = (o: { lv: number; shiny: boolean; path: number; look?: RegaliaId } | undefined): 'own' | 'gild' | 'alt' | RegaliaId => (o?.look ? o.look : o?.shiny ? 'gild' : o?.path === 2 && formOf(o.lv) ? 'alt' : 'own');
 export const nextForm = (lv: number): number | null => EVOLVE.find((e) => e > lv) ?? null;
 
 // ---- the sanctuary ----

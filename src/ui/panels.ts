@@ -12,9 +12,11 @@ import { still } from './creatures';
 import { EL_COLOR, EL_DARK, GLYPH } from './theme';
 import { KIND, moveText } from './battle';
 import { BOND, BOND_BONUS } from '../core/tale';
+import { REGAL } from '../core/regalia';
 import { KIN, HOME_OF } from '../core/bestiary';
 import { ledger } from './ledger';
 import { memorySheet } from './fireside';
+import { dressing, wardrobe } from './wardrobe';
 import type { App } from './app';
 
 export interface Panel {
@@ -90,7 +92,7 @@ export function creaturesPanel(app: App): Panel {
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
     h('div', { class: 'gate-t' }, h('h2', {}, 'The Rift'), wait, pity, wish, h('div', { class: 'two' }, one, ten), h('button', { class: 'link', onclick: () => oddsSheet(app) }, 'See the odds')));
   el.append(h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
-    h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize);
+    h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, 'Eight sets of regalia for any creature'))), h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize);
 
   let rows: (() => void)[] = [], sig = '';
   const signature = (): string => { const s = app.s; return JSON.stringify([s.team, s.wish, s.sets, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };
@@ -187,6 +189,7 @@ export function creatureSheet(app: App, id: string): void {
     h('div', { class: 'moveslist' }, h('div', {}, h('b', {}, sp.passive.name), h('span', {}, `${modText(passiveMods(s, id))}${sp.passive.aura ? ', for the whole team' : ''}`)),
       h('div', {}, h('b', {}, FLOW[sp.role].name), h('small', {}, sp.role), h('span', {}, FLOW[sp.role].text)),
       formOf(o.lv) ? h('button', { class: `pathrow ${o.path ? '' : 'hot'}`, onclick: () => pathSheet(app, id) }, h('b', {}, o.path ? PATHS[sp.role][o.path - 1].name : 'Choose a path'), h('small', {}, o.path ? 'Change' : 'New!'), h('span', {}, o.path ? modText(times(PATHS[sp.role][o.path - 1].mods, formOf(o.lv))) : 'It evolved and can grow in one of two directions.')) : h('div', {}, h('b', {}, 'Path'), h('small', {}, 'Level 15'), h('span', {}, 'At its first evolution you choose the direction it grows in.'))),
+    h('button', { class: 'wishrow', onclick: () => { app.snd.tap(); wardrobe(app, id, () => creatureSheet(app, id)); } }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, o.look ? `Wears ${REGAL[o.look].name}` : 'Dress it in regalia'))),
     bondBox(app, id), wishRow(app, id),
     h('h3', {}, 'Moves'), h('div', { class: 'moveslist' }, ...[0, 1, 3, 2].map((i) => {
       const now = movesOf(o.lv, id, o.kit)[i], other = o.kit[i] && o.lv >= LEARN[i] ? sp.moves[i] : ALT[id][i], open = o.lv >= LEARN[i];

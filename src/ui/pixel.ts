@@ -23,6 +23,8 @@ export interface Opt {
 export class Pix {
   readonly m: Int8Array;
   readonly tone: Uint8Array;
+  /** Where the highest eye is, so a crown knows where to sit. */
+  eyeAt: Pt | null = null;
   private sx = 1;
   private ox = 0;
   private oy = 0;
@@ -118,6 +120,7 @@ export class Pix {
   /** Bright eye with a dark pupil looking right. */
   eye(x: number, y: number, mat: number, dark: number, s = 2, shut = false): this {
     const X = Math.round(this.X(x)), Y = Math.round(this.Y(y));
+    if (!this.eyeAt || Y < this.eyeAt[1]) this.eyeAt = [X, Y];
     const h = s + 1;
     if (shut) {
       for (let i = 0; i < s; i++) this.put(X + i, Y + s - 1, dark, 0);
@@ -128,7 +131,8 @@ export class Pix {
     if (s > 2) for (let j = 1; j < h; j++) this.put(X + s - 2, Y + j, dark, 0);
     return this;
   }
-  bake(outline: RGB = [24, 12, 32]): HTMLCanvasElement {
+  /** Paint it. With `paint`, every pixel gets its own colour from its place, slot, tone and whether light falls on that edge. */
+  bake(outline: RGB = [24, 12, 32], paint?: (x: number, y: number, m: number, t: number, rim: boolean) => RGB): HTMLCanvasElement {
     const c = document.createElement('canvas');
     c.width = this.w;
     c.height = this.h;
@@ -139,7 +143,7 @@ export class Pix {
       for (let x = 0; x < this.w; x++) {
         const k = at(x, y);
         let col: RGB | null = null;
-        if (k >= 0) col = this.ramps[k][this.tone[y * this.w + x]];
+        if (k >= 0) col = paint ? paint(x, y, k, this.tone[y * this.w + x], at(x + 1, y) < 0 || at(x, y - 1) < 0) : this.ramps[k][this.tone[y * this.w + x]];
         else if (at(x - 1, y) >= 0 || at(x + 1, y) >= 0 || at(x, y - 1) >= 0 || at(x, y + 1) >= 0) col = outline;
         if (!col) continue;
         const i = (y * this.w + x) * 4;

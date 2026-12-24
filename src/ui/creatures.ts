@@ -1,7 +1,9 @@
 import { SP, type El } from '../core/data';
 import { Pix, ramp, silhouette, type Pt, type Ramp } from './pixel';
 import { A, B, C, D, E, flame, type Look } from './look';
+import { isRegalia, type RegaliaId } from '../core/regalia';
 import { MORE_LOOK } from './menagerie';
+import { LOOPS, robe } from './regalia';
 
 const LOOK: Record<string, Look> = {
   // A lump of coal with a hearth in its belly and two wick ears.
@@ -231,10 +233,12 @@ Object.assign(LOOK, MORE_LOOK);
 
 const FRAMES = 4;
 const cache = new Map<string, HTMLCanvasElement[]>();
+const regal: [string, number][] = [];
+let weight = 0, painted = 0;
 
 /** The second evolution path burns in another colour. */
 const ACCENT: Record<El, [string, string]> = { ember: ['#4fc4ff', '#d9f6ff'], tide: ['#ff9ad0', '#ffe3f2'], bloom: ['#ffb03d', '#fff0b8'], storm: ['#b88cff', '#f0e2ff'], hollow: ['#7dffe0', '#e6fff8'] };
-export type Skin = 'own' | 'gild' | 'alt' | 'wild' | 'night';
+export type Skin = 'own' | 'gild' | 'alt' | 'wild' | 'night' | RegaliaId;
 /** Wild Wraiths are drained of colour and lit from inside; Gilded ones have turned to gold. */
 function palette(cols: string[], skin: Skin, el: El): Ramp[] {
   if (skin === 'alt') return cols.map((c, i) => ramp(i === 2 || i === 3 ? ACCENT[el][i - 2] : c));
@@ -252,28 +256,50 @@ function palette(cols: string[], skin: Skin, el: El): Ramp[] {
 }
 
 function bake(id: string, form: number, skin: Skin, size: number, i: number): HTMLCanvasElement {
-  const look = LOOK[id] ?? LOOK.ashling, a = (i / FRAMES) * Math.PI * 2;
+  const look = LOOK[id] ?? LOOK.ashling;
+  const k = [0.8, 1, 1.1][form] * size, draw = (p: Pix, n: number): void => { const q = (n / FRAMES) * Math.PI * 2; look.draw(p, form, Math.sin(q) * 0.9, Math.cos(q) * 1.1); };
+  if (isRegalia(skin)) { const W = Math.ceil(116 * size), H = Math.ceil(88 * size) + FOOT; return robe(skin, form, W, H, H - FOOT, k, i / LOOPS, (p) => draw(p, i)); }
   const w = Math.ceil(80 * size), h = Math.ceil(64 * size) + FOOT;
   const p = new Pix(w, h, palette(look.pal, skin, SP[id]?.el ?? 'ember'));
-  p.view(w / 2, h - FOOT, [0.8, 1, 1.1][form] * size);
-  look.draw(p, form, Math.sin(a) * 0.9, Math.cos(a) * 1.1);
+  p.view(w / 2, h - FOOT, k);
+  draw(p, i);
   return p.bake(skin === 'wild' || skin === 'night' ? [22, 10, 40] : [24, 12, 32]);
 }
 /** One picture for lists and buttons. The other three frames are only drawn once somebody has to move. */
 export function still(id: string, form: number, skin: Skin = 'own', size = 1): HTMLCanvasElement {
   const key = `${id}|${form}|${skin}|${size}`;
   let f = cache.get(key);
-  if (!f) cache.set(key, (f = [bake(id, form, skin, size, 0)]));
+  if (!f) {
+    cache.set(key, (f = [bake(id, form, skin, size, 0)]));
+    // Regalia are big: at most about 30 MB of them stays in memory.
+    if (isRegalia(skin)) {
+      const n = f[0].width * f[0].height * 4 * LOOPS;
+      regal.push([key, n]);
+      for (weight += n; weight > 3e7 && regal.length > 1;) { const [k, m] = regal.shift()!; cache.delete(k); weight -= m; }
+    }
+  }
   return f[0];
 }
 /** Four idle frames, drawn once and kept. The feet sit FOOT pixels above the bottom edge. */
 export function frames(id: string, form: number, skin: Skin = 'own', size = 1): HTMLCanvasElement[] {
   still(id, form, skin, size);
   const f = cache.get(`${id}|${form}|${skin}|${size}`)!;
-  while (f.length < FRAMES) f.push(bake(id, form, skin, size, f.length));
+  for (let i = 0; i < loop(skin); i++) f[i] ??= bake(id, form, skin, size, i);
   return f;
 }
-const flashes = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+const loop = (skin: Skin): number => (isRegalia(skin) ? LOOPS : FRAMES);
+/** One moment of the idle loop. Regalia have three times the frames, so each is only drawn when its turn comes. */
+export function frameAt(id: string, form: number, skin: Skin, size: number, n: number): HTMLCanvasElement {
+  still(id, form, skin, size);
+  const f = cache.get(`${id}|${form}|${skin}|${size}`)!, i = n % loop(skin);
+  if (f[i]) return f[i];
+  // Painting one takes a phone a few milliseconds, so never two in the same frame: until then the last one stays.
+  const now = performance.now();
+  if (now - painted < 45) { for (let k = i; k >= 0; k--) if (f[k]) return f[k]; }
+  painted = now;
+  return (f[i] = bake(id, form, skin, size, i));
+}
+const flashes = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 export function flash(src: HTMLCanvasElement): HTMLCanvasElement {
   let c = flashes.get(src);
   if (!c) flashes.set(src, (c = silhouette(src, '#fff')));
