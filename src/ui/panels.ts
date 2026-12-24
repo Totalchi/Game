@@ -12,6 +12,7 @@ import { frames } from './creatures';
 import { EL_COLOR, EL_DARK, GLYPH } from './theme';
 import { KIND, moveText } from './battle';
 import { BOND, BOND_BONUS } from '../core/tale';
+import { ledger } from './ledger';
 import { memorySheet } from './fireside';
 import type { App } from './app';
 
@@ -83,7 +84,7 @@ export function creaturesPanel(app: App): Panel {
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
     h('div', { class: 'gate-t' }, h('h2', {}, 'The Rift'), wait, pity, h('div', { class: 'two' }, one, ten), h('button', { class: 'link', onclick: () => oddsSheet(app) }, 'See the odds')));
   el.append(h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
-    h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, list, h('h2', {}, 'Charms'), charmNote, charms, dexTitle, bond, dex);
+    h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, list, h('h2', {}, 'Charms'), charmNote, charms, h('div', { class: 'bar' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, dex);
 
   let rows: (() => void)[] = [], sig = '';
   const signature = (): string => { const s = app.s; return JSON.stringify([s.team, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };

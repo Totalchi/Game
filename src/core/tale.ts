@@ -1,6 +1,7 @@
 import type { Line, Mods, Who } from './data';
 import { hearthOf, levelOf } from './calc';
 import type { State } from './state';
+import { BRAM_AT } from './book';
 
 /** Everything people say by the fire, what creatures remember, and how the first night ends. */
 const l = (who: Who, text: string): Line => ({ who, text });
@@ -19,6 +20,7 @@ export const PEOPLE: readonly Person[] = [
   { id: 'journal', job: 'Left on the bench', here: (s) => s.best >= 30, idle: ['The pages smell of smoke and peppermint.', '“If you are reading this for the third time, go outside.”', 'A pressed leaf falls out. Nothing is written about it.'] },
   { id: 'rook', job: 'Smith', here: (s) => s.best >= 6, idle: ['If it’s bent, bring it. If it’s broken, bring it faster.', 'I don’t name my hammers. That one’s called Judith.', 'Good steel sings. Bad steel also sings, but you won’t like the song.'] },
   { id: 'pim', job: 'Looks after creatures', here: (s) => s.stats.bound >= 1 || s.best >= 12, idle: ['Do Wraiths get hiccups?', 'I’m not small. Everything here is just really tall.', 'I drew you! That’s your arm. That’s also your arm.'] },
+  { id: 'bram', job: 'Captain of the gate', here: (s) => s.best >= BRAM_AT, idle: ['Gate’s shut. Gate’s open. That’s the whole job, and I love it.', 'I’ve a list. I’ve always a list.', 'You’re late. Or I’m early. Either way, one of us is standing in the rain.'] },
   { id: 'hale', job: 'Warden, retired', here: (s) => s.best >= 20, idle: ['You look tired. That was not an insult.', 'I still count the beats. Old habit.', 'The fire is good tonight.'] },
   { id: 'ilse', job: 'Herbalist', here: (s) => s.best >= 14, idle: ['Speak up, or stand on my good side.', 'Drink it hot. If you can taste it, it isn’t working.', 'The mint is winning again. I admire it.'] },
   { id: 'quill', job: 'Trader', here: (s) => s.seen.includes('quill') || s.best >= 16, idle: ['Everything on this cart has a story. Some of them are true.', 'I don’t haggle. I sigh. It works better.', 'If it’s broken, it’s antique. If it’s whole, it’s suspicious.'] },
@@ -69,6 +71,7 @@ export const TALKS: readonly Talk[] = [
   t('p3', 'pim', (s) => s.stats.losses >= 3, [l('pim', 'You fell down a lot today.'), l('you', 'A bit.'), l('pim', 'I put a plaster on your sword.')], { insight: 1 }),
   t('p4', 'pim', (s) => Object.values(s.owned).some((o) => o.shiny), [l('pim', 'That one is GOLD. Is it rich? Can it buy a horse?'), l('you', 'I don’t think it wants a horse.'), l('pim', 'Everyone wants a horse.')]),
   t('p5', 'pim', (s) => s.best >= 31, [l('pim', 'Wren said the Knell sounds like someone knocking. Who’s knocking?'), l('you', 'I think it’s everyone.'), l('pim', 'We should open the door, then.')]),
+  t('p0', 'pim', (s) => s.best >= 15, [l('pim', 'I made a BOOK. Everything we do goes in it. There’s a page for you and a page for everyone, and stickers.'), l('you', 'Where did you get stickers?'), l('pim', 'Quill. I paid with a tooth.')]),
   t('p6', 'pim', (s) => Object.values(s.owned).some((o) => o.mem >= 1), [l('pim', 'It told you too! About before.'), l('pim', 'I don’t remember my before. So I borrow theirs. They said that’s all right.')], { keys: 1 }),
   t('p9', 'pim', (s) => s.stats.kind >= 2, [l('pim', 'I heard you helped one that was hurt. More than one.'), l('pim', 'I’m keeping count for you. You’re at the top of the list. It’s a list of one but still.')], { insight: 1 }),
   t('p7', 'pim', (s) => s.best >= 50, [l('pim', 'If you see a blue coat out there, a tall one, with a patch on the elbow…'), l('pim', '…it doesn’t matter. It’s probably a common sort of coat.')]),
@@ -82,6 +85,13 @@ export const TALKS: readonly Talk[] = [
   t('h6', 'hale', (s) => s.best >= 52, [l('hale', 'When we get there, I will want to talk to her first.'), l('hale', 'If it does not work, you do what you do. I will not hold your arm.')], { keys: 1 }),
   t('h7', 'hale', (s) => s.ending === 1, [l('hale', 'She took the chair. My chair.'), l('you', 'Do you want it back?'), l('hale', 'Don’t you dare.')]),
   t('h8', 'hale', (s) => s.ending === 2, [l('hale', 'I counted all night, in case it stopped. It did not stop.'), l('hale', 'I think I may have retired.')]),
+  // Bram
+  t('b1', 'bram', (s) => s.best >= 8, [l('bram', 'Captain Bram, of the gate. There was no captain. There was hardly a gate. I saw an opening.'), l('you', 'Is that a joke?'), l('bram', 'It’s a gate, so yes. Now, I’ve three jobs that need doing. I always have three.')]),
+  t('b2', 'bram', (s) => s.stats.bounties >= 3, [l('bram', 'Three done. Good. You know what happens when you finish a list?'), l('you', 'You rest?'), l('bram', 'You get a new list. It’s wonderful.')], { insight: 1 }),
+  t('b3', 'bram', (s) => s.stats.sieges >= 2, [l('bram', 'I had a gate before this one. Bigger. It held for nine days.'), l('bram', 'On the tenth I opened it myself, so people could get out. Best thing a gate can do, sometimes.')]),
+  t('b4', 'bram', (s) => s.best >= 28, [l('bram', 'I asked Wren once how you guard something that can’t be won. Wren said, “In shifts.”')]),
+  t('b5', 'bram', (s) => s.stats.bounties >= 15, [l('bram', 'I polish the helmet every night. People think it’s pride. It’s so the little ones can see their faces in it and pull tongues.')], { keys: 1 }),
+  t('b6', 'bram', (s) => s.ending > 0, [l('bram', 'So the world isn’t ending. I’ll have to buy new boots, then.')]),
   // Quill
   t('q1', 'quill', () => true, [l('quill', 'Ah! A customer, or a very polite robber. Quill. Buyer of rubbish, seller of treasures.'), l('you', 'What’s the difference?'), l('quill', 'About a day’s walk.')]),
   t('q2', 'quill', (s) => s.stats.kind >= 1, [l('quill', 'You patched up a Wraith in a ditch. I saw. I was in the other ditch.'), l('you', 'Hiding?'), l('quill', 'Taking stock.')], { insight: 1 }),

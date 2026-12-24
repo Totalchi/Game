@@ -8,6 +8,8 @@ import { Yard } from './yard';
 import { face, glyph, lootRow, modText, type Panel } from './panels';
 import { WHO } from '../core/data';
 import { newTalks, peopleHere } from '../core/tale';
+import { TROPHIES } from '../core/book';
+import { trophySheet } from './ledger';
 import { visit } from './fireside';
 import type { App } from './app';
 
@@ -22,7 +24,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
   const card = h('div', { class: 'plotcard' }), trips = h('div', { class: 'tripbox' }), folk = h('div', { class: 'folk' });
   el.append(h('div', { class: 'yardbox' }, h('div', { class: 'ground' }, cv, folk)), h('div', { class: 'bar' }, builders, all), card, trips);
   const yard = new Yard(cv, (i) => tap(i));
-  const drawFolk = (): void => folk.replaceChildren(...yard.spots(app.s).map((p) => h('button', { style: `left:${p.x * 100}%;top:${p.y * 100}%`, 'aria-label': `Talk to ${WHO[p.who]}${p.news ? ', something new' : ''}`, onclick: () => visit(app, p.who) })));
+  const drawFolk = (): void => folk.replaceChildren(...yard.spots(app.s).map((p) => h('button', { style: `left:${p.x * 100}%;top:${p.y * 100}%`, 'aria-label': `Talk to ${WHO[p.who]}${p.news ? ', something new' : ''}`, onclick: () => visit(app, p.who) })), ...(app.s.best >= 10 ? TROPHIES.map((x, i) => h('button', { class: 'tro', style: `left:${yard.trophyX(i) * 100}%`, 'aria-label': `Trophy: ${x.name}`, onclick: () => trophySheet(app, i) })) : []));
   let sig = '', live: (() => void)[] = [];
 
   function collectAll(): void {

@@ -62,6 +62,7 @@ People gather around the campfire at the bottom of the sanctuary. A yellow mark 
 |---|---|---|
 | Wren | Stage 1, until stage 30 | Teaches. Afterwards the journal is on the bench |
 | Rook | Stage 6 | Recasts three spare charm copies into one of the next rarity |
+| Bram | Stage 8 | Hands out three short tasks |
 | Pim | First stray, or stage 12 | Looks after one creature, so it grows closer without fighting |
 | Quill | First trader met, or stage 16 | Sells for essence, timber and stone. Never for money |
 | Ilse | Stage 14 | Brews something for 10 fights, paid in timber |
@@ -71,6 +72,15 @@ People gather around the campfire at the bottom of the sanctuary. A yellow mark 
 - After a defeat someone at the fire says something. The first defeats also open new talks.
 - Every creature has three memories, at 10, 40 and 120 wins together. Each gives 1 insight, 4% damage and 4% health.
 - At stage 60 the player chooses once: hold the Knell together (+8% health, Mourne comes home) or let it rest (+8% damage, Mourne leaves and writes).
+
+## Goals and rewards
+
+The flag next to the main goal opens everything side by side. All of it lives in `src/core/book.ts`.
+
+- **Now**: three tasks from Bram (from stage 8). Always three different ones, without a clock. They pay essence, goods, insight or a key in turn.
+- **Next**: the one main goal.
+- **One day**: Pim’s book. Ten tracks with five steps each. Every step gives rift keys, insight and a small permanent bonus.
+- Every boss leaves a trophy on a plinth above the plots, with a small bonus. Winning at the same place in the second night gilds and doubles it.
 
 ## Where the road splits
 

@@ -3,6 +3,7 @@ import {
   type BuildId, type Mod, type Mods,
 } from './data';
 import type { Plot, State } from './state';
+import { TRACKS, TROPHIES, trophyLv } from './book';
 import { BLESSINGS } from './ways';
 import { BOND_BONUS, BREWS, ENDING } from './tale';
 
@@ -84,6 +85,8 @@ export function calc(s: State): Stats {
   if (brew) add(mods, brew.mods);
   const bless = BLESSINGS.find((b) => b.id === s.bless?.id);
   if (bless) add(mods, bless.mods);
+  for (const x of TRACKS) if (s.book[x.id]) add(mods, x.mods, s.book[x.id]);
+  TROPHIES.forEach((x, i) => { const n = trophyLv(s, i); if (n) add(mods, x.mods, n); });
   const extra = mods.worker ?? 0;
   const rate = { essence: 0, timber: 0, stone: 0 };
   let store = 0, tower = 0;

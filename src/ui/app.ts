@@ -13,6 +13,8 @@ import { Sound } from './audio';
 import { BattleView } from './battle';
 import { homePanel } from './home';
 import { roadPanel } from './road';
+import { claimable, fillBounties } from '../core/book';
+import { ledger } from './ledger';
 import { askEnding, quote } from './fireside';
 import { comfort } from '../core/tale';
 import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, type Panel } from './panels';
@@ -72,6 +74,7 @@ export class App {
     requestAnimationFrame((t) => this.loop(t));
   }
   refresh(): void {
+    fillBounties(this.s);
     this.st = calc(this.s);
     if (this.s.team.length > this.st.slots) this.s.team.length = this.st.slots;
     this.tick();
@@ -104,7 +107,9 @@ export class App {
       nav.append(btn);
     }
     this.battle = new BattleView(this);
-    this.root.append(top, e.goal, e.panel, nav, this.battle.el);
+    e.jobs = h('em', {});
+    const aims = h('div', { class: 'aims' }, e.goal, (e.all = h('button', { class: 'chip sq all', 'aria-label': 'All goals', onclick: () => { this.snd.tap(); ledger(this); } }, icon('flag'), e.jobs)));
+    this.root.append(top, aims, e.panel, nav, this.battle.el);
     const home = homePanel(this);
     this.yardFrame = home.frame;
     this.panels = { road: roadPanel(this), creatures: creaturesPanel(this), home, skills: skillsPanel(this), deep: deepPanel(this) };
@@ -472,6 +477,10 @@ export class App {
     setText(e.goalWin, done ? 'Claim' : g.need > 1 ? `${fmt(Math.min(have, g.need))}/${fmt(g.need)}` : 'Go');
     e.goalBar.style.transform = `scaleX(${clamp(have / g.need, 0, 1)})`;
     toggle(e.goal, 'done', done);
+    const n = claimable(s);
+    setText(e.jobs, n ? String(n) : '');
+    toggle(e.all, 'dot', n > 0);
+    toggle(e.all, 'none', s.best < 3 && !n);
     for (const t of Object.keys(this.nav) as Tab[]) {
       const n = this.nav[t]!, open = this.open(t), dot = open ? this.panels[t].badge() : 0;
       toggle(n, 'locked', !open);

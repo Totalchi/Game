@@ -1,4 +1,5 @@
-import { BUILD, COLS, LAND, type BuildId } from '../core/data';
+import { trophyLv } from '../core/book';
+import { BUILD, COLS, LAND, REGIONS, type BuildId } from '../core/data';
 import { bankCap, formOf, landCount, neighbours, skinOf, type Stats } from '../core/calc';
 import { bestTile, nearFor } from '../core/actions';
 import type { State } from '../core/state';
@@ -10,7 +11,7 @@ import { figure } from './portraits';
 import type { Who } from '../core/data';
 import { hex, mix, type RGB } from './pixel';
 
-const TW = 41, TH = 37, TOP = 32, BOTTOM = 42, PAD = 5;
+const TW = 41, TH = 37, BOTTOM = 42, PAD = 5;
 const VW = COLS * TW + PAD * 2;
 const FONT = '"Baloo 2", system-ui, sans-serif';
 const css = (c: RGB): string => `rgb(${c.map(Math.round).join(',')})`;
@@ -26,6 +27,8 @@ export class Yard {
   private dpr = 1;
   private t = 0;
   private rows: [number, number] = [1, 3];
+  /** Room above the plots: higher once there are trophies to show. */
+  private top = 32;
   private ground: HTMLCanvasElement | null = null;
   private key = '';
   private pops: Pop[] = [];
@@ -42,7 +45,7 @@ export class Yard {
     cv.addEventListener('click', (e) => {
       if (Math.hypot(e.clientX - sx, e.clientY - sy) > 12) return;
       const r = cv.getBoundingClientRect(), k = this.dpr / this.z;
-      const c = Math.floor(((e.clientX - r.left) * k - PAD) / TW), q = Math.floor(((e.clientY - r.top) * k - TOP) / TH) + this.rows[0];
+      const c = Math.floor(((e.clientX - r.left) * k - PAD) / TW), q = Math.floor(((e.clientY - r.top) * k - this.top) / TH) + this.rows[0];
       if (c >= 0 && c < COLS && q >= this.rows[0] && q <= this.rows[1]) onTile(q * COLS + c);
     });
   }
@@ -56,23 +59,24 @@ export class Yard {
   }
   /** Only show rows that hold open land or land that opens next. */
   layout(s: State): void {
+    this.top = s.best >= 10 ? 64 : 32;
     const n = Math.min(LAND.length, landCount(s) + 2), rows = LAND.slice(0, n).map((i) => Math.floor(i / COLS));
     this.rows = [Math.min(...rows), Math.max(...rows)];
     this.dpr = Math.min(3, window.devicePixelRatio || 1);
     const box = this.cv.parentElement?.clientWidth ?? 360;
-    const vh = TOP + (this.rows[1] - this.rows[0] + 1) * TH + BOTTOM;
-    this.z = Math.max(1, Math.floor(Math.min(box * this.dpr / VW, (window.innerHeight * (window.innerHeight < 521 ? 0.8 : 0.7) * this.dpr) / vh)));
+    const vh = this.top + (this.rows[1] - this.rows[0] + 1) * TH + BOTTOM;
+    this.z = Math.max(1, Math.floor(Math.min(box * this.dpr / VW, (window.innerHeight * (window.innerHeight < 521 ? 0.9 : 0.8) * this.dpr) / vh)));
     const W = VW * this.z, H = vh * this.z;
     if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
     this.cv.style.width = `${W / this.dpr}px`;
     this.cv.style.height = `${H / this.dpr}px`;
     this.low.width = VW;
     this.low.height = vh;
-    const key = `${landCount(s)}|${this.rows}`;
+    const key = `${landCount(s)}|${this.rows}|${this.top}`;
     if (key !== this.key) { this.key = key; this.paint(s, vh); }
   }
   private at(i: number): [number, number] {
-    return [PAD + (i % COLS) * TW + TW / 2, TOP + (Math.floor(i / COLS) - this.rows[0]) * TH + TH - 7];
+    return [PAD + (i % COLS) * TW + TW / 2, this.top + (Math.floor(i / COLS) - this.rows[0]) * TH + TH - 7];
   }
   private paint(s: State, vh: number): void {
     const c = document.createElement('canvas');
@@ -89,7 +93,7 @@ export class Yard {
     LAND.forEach((i, k) => {
       const row = Math.floor(i / COLS);
       if (row < this.rows[0] || row > this.rows[1]) return;
-      const x = PAD + (i % COLS) * TW, y = TOP + (row - this.rows[0]) * TH;
+      const x = PAD + (i % COLS) * TW, y = this.top + (row - this.rows[0]) * TH;
       if (k < open) {
         g.fillStyle = '#8d6a46'; g.beginPath(); g.roundRect(x + 2, y + 5, TW - 4, TH - 5, 5); g.fill();
         g.fillStyle = '#b8925f'; g.beginPath(); g.roundRect(x + 2, y + 4, TW - 4, TH - 6, 5); g.fill();
@@ -102,6 +106,7 @@ export class Yard {
         }
       }
     });
+    if (this.top > 40) for (let x = 6; x < VW - 6; x++) for (let y = 31; y < 39; y++) { const e = y < 32 || y > 37; if (r() < (e ? 0.5 : 0.95)) { g.fillStyle = r() < 0.3 ? '#c8a470' : '#b8925f'; g.fillRect(x, y, 1, 1); } }
     // The place around the fire.
     const by = vh - BOTTOM + 8;
     for (let y = by; y < vh; y++) for (let x = 0; x < VW; x++) {
@@ -151,7 +156,7 @@ export class Yard {
         things.push({ y: wy, draw: () => this.walker(id, formOf(o.lv), skinOf(o), wx, wy, Math.cos(a) > 0, 0.42, i) });
       }
     });
-    const [h0, h1] = [TOP + 8, TOP + (this.rows[1] - this.rows[0] + 1) * TH];
+    const [h0, h1] = [this.top + 8, this.top + (this.rows[1] - this.rows[0] + 1) * TH];
     s.team.forEach((id, k) => {
       const o = s.owned[id], a = t * (0.17 + k * 0.04) + k * 2.1;
       const x = VW / 2 + Math.sin(a) * VW * 0.4, y = (h0 + h1) / 2 + Math.sin(a * 1.7 + k) * (h1 - h0) * 0.36;
@@ -166,6 +171,7 @@ export class Yard {
         lg.drawImage(img, -Math.round(img.width / 2), -img.height + 2, img.width, img.height + (Math.sin(t * 2 + x) > 0.4 ? 1 : 0)); lg.restore();
       } });
     }
+    if (this.top > 40) for (let i = 0; i < 6; i++) things.push({ y: 0, draw: () => this.trophy(i, trophyLv(s, i)) });
     if (s.best) things.push({ y: vh - 10, draw: () => this.fire(VW / 2, vh - 10) });
     things.sort((a, b) => a.y - b.y).forEach((q) => q.draw());
 
@@ -180,6 +186,16 @@ export class Yard {
     for (const p of this.pops) { p.t += dt; g.globalAlpha = Math.max(0, Math.min(1, (1.1 - p.t) * 3)); this.text(p.text, p.x, p.y - p.t * 12, 9, p.color); }
     this.pops = this.pops.filter((p) => p.t < 1.1);
     g.globalAlpha = 1;
+  }
+  /** Six plinths for six bosses. Empty ones wait. */
+  trophyX = (i: number): number => (18 + i * ((VW - 36) / 5)) / VW;
+  private trophy(i: number, n: number): void {
+    const g = this.lg, x = Math.round(this.trophyX(i) * VW), y = 37, gold = n > 1;
+    g.fillStyle = 'rgba(20,8,30,.3)'; g.beginPath(); g.ellipse(x, y + 1, 10, 2.5, 0, 0, 6.3); g.fill();
+    g.fillStyle = '#24132b'; g.fillRect(x - 9, y - 8, 18, 9); g.fillStyle = gold ? '#e0a22e' : '#8e879c'; g.fillRect(x - 8, y - 7, 16, 7); g.fillStyle = gold ? '#ffe08a' : '#c4bfd0'; g.fillRect(x - 8, y - 7, 16, 2);
+    if (!n) return;
+    const img = frames(REGIONS[i].boss.species, 2, gold ? 'gild' : 'wild', 0.3)[0];
+    g.drawImage(img, x - Math.round(img.width / 2), y - 7 - img.height + Math.round(FOOT * 0.3));
   }
   private fire(x: number, y: number): void {
     const g = this.lg, f = Math.floor(this.t * 9), wob = [0, 1, 0, -1][f % 4];

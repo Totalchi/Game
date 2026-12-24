@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILD, BUILDINGS, CHARM, CHARMS, FEARS, LAND, NODE, PITY, RARITIES, SP, SPECIES, STORY, TREE, WARDS, type BuildId, type Ward } from '../src/core/data';
+import { TIER_KEYS, TRACK, TRACKS, claimBounty, claimTier, fillBounties, trophyLv } from '../src/core/book';
 import { BREW_FIGHTS, MEMORY, TALKS, comfort, endTalk, newTalks, peopleHere, talkOf } from '../src/core/tale';
 import * as A from '../src/core/actions';
 import * as R from '../src/core/roadside';
@@ -319,6 +320,51 @@ describe('splits in the road', () => {
     s.stats.wins += 12;
     s.essence = s.timber = s.stone = 0;
     for (let i = 0; i < 4; i++) expect(R.buy(s, calc(s), i)).toBe(false);
+  });
+});
+
+describe('the long and the short goals', () => {
+  it('pay every page once, and make you a little stronger', () => {
+    for (const x of TRACKS) { expect(x.tiers).toHaveLength(TIER_KEYS.length); for (let i = 1; i < 5; i++) expect(x.tiers[i]).toBeGreaterThan(x.tiers[i - 1]); expect(x.tiers[0]).toBeGreaterThan(0); }
+    expect(TRACK.kinds.tiers[4]).toBeLessThanOrEqual(SPECIES.length);
+    expect(TRACK.mem.tiers[4]).toBe(SPECIES.length * 3);
+    const s = fresh(NOW);
+    expect(claimTier(s, 'perf')).toBe(0);
+    expect(claimTier(s, 'nope')).toBe(0);
+    s.stats.perfects = 600;
+    const keys = s.keys, p = calc(s).mods.perfect ?? 0;
+    expect(claimTier(s, 'perf') + claimTier(s, 'perf')).toBe(2);
+    expect(claimTier(s, 'perf')).toBe(0);
+    expect(s.keys).toBe(keys + 2);
+    expect(calc(s).mods.perfect!).toBeCloseTo(p + 0.06);
+    expect(decode(encode(s), NOW)!.book).toEqual({ perf: 2 });
+    expect(sanitize({ ...JSON.parse(JSON.stringify(s)), book: { perf: 99, x: 3 } }, NOW)!.book).toEqual({ perf: 5 });
+  });
+  it('always offer three different tasks that can be done', () => {
+    const s = fresh(NOW), r = seeded(6), kinds = new Set<string>(), pays = new Set<string>();
+    fillBounties(s, r);
+    expect(s.bounties).toHaveLength(0);
+    s.best = 12; s.stars = Array(12).fill(1);
+    fillBounties(s, r);
+    for (let i = 0; i < 60; i++) {
+      expect(new Set(s.bounties.map((b) => b.k)).size).toBe(3);
+      expect(claimBounty(s, i % 3, r)).toBeNull();
+      const b = s.bounties[i % 3];
+      kinds.add(b.k); pays.add(b.pay);
+      expect(sanitize(JSON.parse(JSON.stringify(s)), NOW)!.bounties).toEqual(s.bounties);
+      s.stats[b.k] += b.need;
+      expect(claimBounty(s, i % 3, r)).not.toBeNull();
+    }
+    expect(kinds.has('trips')).toBe(false);
+    expect(kinds.size).toBe(7);
+    expect(pays.size).toBe(4);
+    expect(sanitize({ ...JSON.parse(JSON.stringify(s)), bounties: [{ k: '__proto__', need: 1 }, { k: 'wins', need: -5, from: 'x', pay: 'key' }] }, NOW)!.bounties).toEqual([{ k: 'wins', need: 4, from: 0, pay: 'key' }]);
+  });
+  it('put a trophy up for every boss, and gild it in the second night', () => {
+    const s = fresh(NOW);
+    expect(trophyLv(s, 0)).toBe(0);
+    s.best = 10; expect(trophyLv(s, 0)).toBe(1); expect(trophyLv(s, 1)).toBe(0);
+    s.best = 70; expect(trophyLv(s, 0)).toBe(2); expect(trophyLv(s, 5)).toBe(1);
   });
 });
 

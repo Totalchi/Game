@@ -1,3 +1,4 @@
+import { TASKS, TASK_IDS, TRACKS, type Bounty, type Task } from './book';
 import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
 import { BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
 
@@ -90,9 +91,14 @@ export interface State {
   bless: { id: string; left: number } | null;
   /** Quill's stock: which one, what is sold out, and the stage it was priced for. */
   shop: { n: number; got: number[]; lv: number };
+  /** Pages claimed per track in Pim's book. */
+  book: Record<string, number>;
+  /** Bram's three open tasks, and how many were ever handed out. */
+  bounties: Bounty[];
+  paid: number;
   /** The creature Pim looks after. */
   friend: string | null;
-  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number };
+  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number; bounties: number };
   opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean };
 }
 const TILES = COLS * ROWS;
@@ -105,8 +111,8 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 },
-    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0 },
+    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, book: {}, bounties: [], paid: 0,
+    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0 },
     opts: { music: true, sfx: true, shake: true, fast: false, auto: false },
   };
 }
@@ -170,6 +176,14 @@ export function sanitize(raw: unknown, now: number): State | null {
   s.steps = int(r.steps, 0);
   const shop = rec(r.shop);
   s.shop = { n: int(shop.n, -1, -1), got: Array.isArray(shop.got) ? shop.got.filter((x): x is number => [0, 1, 2, 3].includes(x as number)).slice(0, 4) : [], lv: int(shop.lv, 1, 1) };
+  const book = rec(r.book);
+  for (const x of TRACKS) { const n = int(book[x.id], 0, 0, x.tiers.length); if (n) s.book[x.id] = n; }
+  s.paid = int(r.paid, 0);
+  if (Array.isArray(r.bounties)) for (const v of r.bounties.slice(0, 3)) {
+    const b = rec(v), k = b.k as Task;
+    if (!TASK_IDS.includes(k) || s.bounties.some((x) => x.k === k) || !['essence', 'goods', 'insight', 'key'].includes(String(b.pay))) continue;
+    s.bounties.push({ k, need: int(b.need, TASKS[k].need[1], ...TASKS[k].need), from: int(b.from, 0), pay: b.pay as Bounty['pay'] });
+  }
   s.friend = has(s.owned, r.friend) ? r.friend : null;
   const run = rec(r.run);
   if (int(run.floor, 0) > 0) {

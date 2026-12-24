@@ -3,6 +3,7 @@ import { BUILDINGS, FEARS, INTENT, TREE, type BuildId, type Ward } from '../src/
 import { calc, hearthOf, levelCap, powerOf } from '../src/core/calc';
 import { Fight, autoPick, seeded, type Grade } from '../src/core/fight';
 import * as R from '../src/core/roadside';
+import { TRACKS, claimBounty, claimTier, fillBounties } from '../src/core/book';
 import { claimGoal } from '../src/core/goals';
 import { fresh, type State } from '../src/core/state';
 
@@ -36,6 +37,9 @@ const ORDER: BuildId[] = ['well', 'grove', 'quarry', 'hearth', 'garden', 'loom',
 /** Everything a player does between fights. */
 export function manage(s: State, r: () => number): void {
   while (claimGoal(s));
+  fillBounties(s, r);
+  for (let i = 2; i >= 0; i--) claimBounty(s, i, r);
+  for (const x of TRACKS) while (claimTier(s, x.id));
   let st = calc(s);
   while (s.keys > 0 && !s.run) A.openRift(s, st, r);
   st = calc(s);
