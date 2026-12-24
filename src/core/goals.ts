@@ -74,7 +74,7 @@ export const GOALS: readonly Goal[] = [
   g('Second night: finish the hymn', 80, best, 'road', { keys: 5, insight: 5 }),
   g('Hold 9 waves of the Long Watch', 9, (s) => s.week.top, 'road', { keys: 3 }),
   g('Second night: visit Grandmother Bramble', 90, best, 'road', { keys: 6, insight: 6 }),
-  g('Reach floor 30 of the Descent', 30, (s) => s.deep, 'deep', { keys: 3, insight: 4 }),
+  g('Reach floor 20 of the Descent', 20, (s) => s.deep, 'deep', { keys: 3, insight: 4 }),
   g('Second night: let it rain', 100, best, 'road', { keys: 6, insight: 6 }),
   g('Second night: row the Ferryman across', 110, best, 'road', { keys: 7, insight: 7 }),
   g('Second night: answer the First Bell', 120, best, 'road', { keys: 10, insight: 10 }),
@@ -82,7 +82,7 @@ export const GOALS: readonly Goal[] = [
 export function goalAt(i: number): Goal {
   if (i < GOALS.length) return GOALS[i];
   const k = i - GOALS.length;
-  return k % 2 ? g(`Reach floor ${32 + k * 3} of the Descent`, 32 + k * 3, (s) => s.deep, 'deep', { keys: 2, insight: 2 }) : g(`Clear stage ${125 + k * 3}`, 125 + k * 3, best, 'road', { keys: 2, insight: 2 });
+  return k % 2 ? g(`Reach floor ${20 + k * 3} of the Descent`, 20 + k * 3, (s) => s.deep, 'deep', { keys: 2, insight: 2 }) : g(`Clear stage ${125 + k * 3}`, 125 + k * 3, best, 'road', { keys: 2, insight: 2 });
 }
 export const goalEssence = (s: State): number => stageEssence(Math.max(1, s.best)) * 3;
 export function claimGoal(s: State): Pick<Loot, 'essence' | 'keys' | 'insight'> | null {
