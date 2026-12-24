@@ -10,7 +10,8 @@ import { dur, fmt, pct } from '../core/num';
 import { h, hold, icon, setText, sprite, toast, toggle } from './dom';
 import { still } from './creatures';
 import { EL_COLOR, EL_DARK, GLYPH } from './theme';
-import { KIND, moveText } from './battle';
+import { KIND, lawBox, moveText } from './battle';
+import { LAW, type Law } from '../core/laws';
 import { BOND, BOND_BONUS } from '../core/tale';
 import { REGAL } from '../core/regalia';
 import { KIN, HOME_OF } from '../core/bestiary';
@@ -266,6 +267,7 @@ export function wheel(app: App): void {
     h('h2', {}, 'Reactions'), h('p', {}, 'Each hit leaves a mark of its element. Hit a marked foe with another element to set off a reaction. It also removes 1 guard.'),
     ...(Object.keys(REACTION) as Reaction[]).map((k) => { const r = REACTION[k]; return h('div', { class: 'reaction' }, ...(k === 'collapse' ? [glyph('hollow')] : [glyph(r.pair[0]), glyph(r.pair[1])]), h('b', { style: `color:${r.color}` }, r.name), h('span', {}, k === 'collapse' ? `Hollow on any mark. ${r.text}` : r.text)); }),
     h('h2', {}, 'Traits'), h('p', {}, 'Some Wraiths need another answer. Breaking one switches its trait off.'), h('div', { class: 'traits' }, ...(Object.keys(TRAIT) as Trait[]).map((k) => h('div', {}, icon(TRAIT[k].icon), h('b', { style: `color:${TRAIT[k].color}` }, TRAIT[k].name), h('span', {}, TRAIT[k].text)))),
+    h('h2', {}, 'Bosses'), h('p', {}, 'Every boss has one law of its own. It stands on its card on the map and above your team in the fight, and it always works. The ones you have met:'), ...(Object.keys(LAW) as Law[]).filter((k) => app.s.seen.includes('l' + k)).map(lawBox),
     h('h2', {}, 'Strays'), h('p', {}, 'A few Wraiths still have their colour. They cannot fall. Break one, or wear it out, and a Bind button appears: three rings, 2 points for a Perfect and 1 for a Good. Rarer strays need more points. You get two tries, and a stray that slips away can be found again at the same stage.'),
     h('h2', {}, 'Building up'), h('div', { class: 'traits' }, ...(Object.keys(FLOW) as (keyof typeof FLOW)[]).map((k) => h('div', {}, icon('zap'), h('b', {}, `${k}: ${FLOW[k].name}`), h('span', {}, FLOW[k].text)))),
     h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Got it')));

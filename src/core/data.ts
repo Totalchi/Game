@@ -1,5 +1,6 @@
 /** Everything tunable about the game world. No logic, no DOM. */
 import { MORE, MORE_ALT } from './bestiary';
+import type { Law } from './laws';
 
 export type Ward = 'ember' | 'tide' | 'bloom' | 'storm';
 export type El = Ward | 'hollow';
@@ -206,11 +207,11 @@ export const TRAITS: readonly Trait[][] = [['plated', 'volatile', 'nimble'], ['s
 // ---------------------------------------------------------------- Wraith intents
 export type Intent = 'hit' | 'heavy' | 'sweep' | 'flurry' | 'charge' | 'nova' | 'mend' | 'wall' | 'hex' | 'scorch' | 'summon';
 export const INTENT: Record<Intent, { name: string; pow: number; hits: number; all: boolean; text: string }> = {
-  hit: { name: 'Attack', pow: 1, hits: 1, all: false, text: 'Attacks one creature' },
-  heavy: { name: 'Heavy blow', pow: 1.75, hits: 1, all: false, text: 'A hard blow to one creature' },
+  hit: { name: 'Attack', pow: 1, hits: 1, all: false, text: 'An attack' },
+  heavy: { name: 'Heavy blow', pow: 1.75, hits: 1, all: false, text: 'A hard blow' },
   sweep: { name: 'Sweep', pow: 0.7, hits: 1, all: true, text: 'Hits your whole team' },
   flurry: { name: 'Flurry', pow: 0.45, hits: 3, all: false, text: 'Three quick hits' },
-  charge: { name: 'Gathering power', pow: 0, hits: 0, all: false, text: 'Break its guard to stop the Nova!' },
+  charge: { name: 'Gathering power', pow: 0, hits: 0, all: false, text: 'Break its guard to stop the Nova' },
   nova: { name: 'Nova', pow: 1.7, hits: 1, all: true, text: 'A huge blast to your whole team' },
   mend: { name: 'Mend', pow: 0, hits: 0, all: false, text: 'Heals the most wounded Wraith' },
   wall: { name: 'Wall', pow: 0, hits: 0, all: true, text: 'Shields every Wraith' },
@@ -233,29 +234,30 @@ export interface Region {
   id: string;
   name: string;
   pool: string[];
-  boss: { species: string; name: string; pattern: Intent[]; trick: 'rage' | 'shift' | 'feint' | 'none'; calls: string; tip: string; traits: [Trait, Trait] };
+  /** `heft` multiplies health and attack, so that a boss is as hard with its law as it would be without. Measured with tests/lab.ts. */
+  boss: { species: string; name: string; pattern: Intent[]; law: Law; calls: string; traits: [Trait, Trait]; heft: number; guard?: number };
 }
 export const PER_REGION = 10;
 export const REGIONS: readonly Region[] = [
-  { id: 'cinder', name: 'The Cinderwaste', pool: ['ashling', 'drippet', 'sporeling', 'wickmouse', 'acorling', 'jitterbug', 'toastoad', 'flueling', 'forgehog', 'kilnback'], boss: { species: 'kilnback', name: 'Old Kilnmother', pattern: ['scorch', 'charge', 'nova', 'summon'], trick: 'none', calls: 'ashling', tip: 'When she gathers power, break her guard before the Nova.', traits: ['plated', 'spiked'] } },
-  { id: 'reach', name: 'The Drowned Reach', pool: ['drippet', 'otterby', 'acorling', 'squibble', 'zephyrkin', 'buoyling', 'mournmaw', 'stillheron', 'wreckback', 'brinewraith'], boss: { species: 'sunkenlord', name: 'The Sunken King', pattern: ['sweep', 'heavy', 'wall', 'flurry'], trick: 'shift', calls: 'drippet', tip: 'His weakness changes every round. Look before you spend focus.', traits: ['veiled', 'nimble'] } },
-  { id: 'rot', name: 'The Rotwood', pool: ['sporeling', 'ashling', 'bumbleaf', 'stillheron', 'turnipup', 'forgehog', 'thornhide', 'fleecloud', 'waxwane', 'briarlynx', 'puffmane', 'hivebear', 'willowmother', 'mossgrave'], boss: { species: 'rotwarden', name: 'Antlered Quiet', pattern: ['hex', 'summon', 'sweep', 'mend', 'heavy'], trick: 'none', calls: 'sporeling', tip: 'It heals. Broken Wraiths cannot heal.', traits: ['spiked', 'veiled'] } },
-  { id: 'span', name: 'The Howling Span', pool: ['zephyrkin', 'drippet', 'fleecloud', 'puffmane', 'vaneling', 'glassmanta', 'galewisp', 'scaldrake', 'galehound', 'umbrat', 'coilback', 'nimbaleen', 'cragbolt', 'volthorn'], boss: { species: 'tempestrix', name: 'Mother of Gales', pattern: ['flurry', 'heavy', 'flurry', 'charge', 'nova'], trick: 'feint', calls: 'zephyrkin', tip: 'Her rings lie. The sign above her head never does.', traits: ['nimble', 'spiked'] } },
-  { id: 'pyre', name: 'The Pale Pyre', pool: ['kilnback', 'mossgrave', 'cindertail', 'rimehare', 'cindreaver', 'orchantis', 'scaldrake', 'brazehorn', 'pyrelich'], boss: { species: 'pyrelich', name: 'The Ash Bishop', pattern: ['scorch', 'sweep', 'hex', 'charge', 'nova'], trick: 'rage', calls: 'cindreaver', tip: 'He grows stronger every round. Do not let it drag on.', traits: ['plated', 'nimble'] } },
-  { id: 'hollow', name: 'The Hollow', pool: ['brinewraith', 'cindreaver', 'volthorn', 'thornhide', 'kelpony', 'glassmanta', 'maskerade', 'nevercat', 'voidmoth'], boss: { species: 'voidmoth', name: 'Mourne, the Hollowed', pattern: ['flurry', 'hex', 'sweep', 'summon', 'charge', 'nova'], trick: 'feint', calls: 'brinewraith', tip: 'She uses every element and every trick you have seen.', traits: ['veiled', 'plated'] } },
+  { id: 'cinder', name: 'The Cinderwaste', pool: ['ashling', 'drippet', 'sporeling', 'wickmouse', 'acorling', 'jitterbug', 'toastoad', 'flueling', 'forgehog', 'kilnback'], boss: { species: 'kilnback', name: 'Old Kilnmother', pattern: ['scorch', 'charge', 'nova', 'summon'], law: 'stoke', heft: 0.96, calls: 'ashling', traits: ['plated', 'spiked'] } },
+  { id: 'reach', name: 'The Drowned Reach', pool: ['drippet', 'otterby', 'acorling', 'squibble', 'zephyrkin', 'buoyling', 'mournmaw', 'stillheron', 'wreckback', 'brinewraith'], boss: { species: 'sunkenlord', name: 'The Sunken King', pattern: ['sweep', 'heavy', 'wall', 'flurry'], law: 'tides', heft: 0.88, calls: 'drippet', traits: ['veiled', 'nimble'] } },
+  { id: 'rot', name: 'The Rotwood', pool: ['sporeling', 'ashling', 'bumbleaf', 'stillheron', 'turnipup', 'forgehog', 'thornhide', 'fleecloud', 'waxwane', 'briarlynx', 'puffmane', 'hivebear', 'willowmother', 'mossgrave'], boss: { species: 'rotwarden', name: 'Antlered Quiet', pattern: ['hex', 'summon', 'sweep', 'mend', 'heavy'], law: 'regrow', heft: 0.83, calls: 'sporeling', traits: ['spiked', 'veiled'] } },
+  { id: 'span', name: 'The Howling Span', pool: ['zephyrkin', 'drippet', 'fleecloud', 'puffmane', 'vaneling', 'glassmanta', 'galewisp', 'scaldrake', 'galehound', 'umbrat', 'coilback', 'nimbaleen', 'cragbolt', 'volthorn'], boss: { species: 'tempestrix', name: 'Mother of Gales', pattern: ['flurry', 'heavy', 'flurry', 'charge', 'nova'], law: 'wind', heft: 1.09, calls: 'zephyrkin', traits: ['nimble', 'spiked'] } },
+  { id: 'pyre', name: 'The Pale Pyre', pool: ['kilnback', 'mossgrave', 'cindertail', 'rimehare', 'cindreaver', 'orchantis', 'scaldrake', 'brazehorn', 'pyrelich'], boss: { species: 'pyrelich', name: 'The Ash Bishop', pattern: ['scorch', 'sweep', 'hex', 'charge', 'nova'], law: 'names', heft: 1.24, calls: 'cindreaver', traits: ['veiled', 'spiked'] } },
+  { id: 'hollow', name: 'The Hollow', pool: ['brinewraith', 'cindreaver', 'volthorn', 'thornhide', 'kelpony', 'glassmanta', 'maskerade', 'nevercat', 'voidmoth'], boss: { species: 'voidmoth', name: 'Mourne, the Hollowed', pattern: ['flurry', 'hex', 'sweep', 'summon', 'charge', 'nova'], law: 'quiet', heft: 0.97, calls: 'brinewraith', traits: ['veiled', 'plated'] } },
 ];
 export type Boss = Region['boss'];
 /** The second night. These are the oldest ones: nobody heard them until the Knell beat again. */
 export const NIGHT2: readonly Boss[] = [
-  { species: 'cindreaver', name: 'The Duellist', pattern: ['heavy', 'flurry', 'heavy', 'charge', 'nova'], trick: 'feint', calls: 'kilnback', tip: 'Feints before every real blow. Trust the sign above the head, not the ring.', traits: ['nimble', 'vengeful'] },
-  { species: 'mournmaw', name: 'The Drowned Choir', pattern: ['summon', 'sweep', 'mend', 'sweep', 'charge', 'nova'], trick: 'none', calls: 'brinewraith', tip: 'It calls singers and heals them. Break it before the Nova, and hit them all at once.', traits: ['leader', 'veiled'] },
-  { species: 'thornhide', name: 'Grandmother Bramble', pattern: ['wall', 'heavy', 'hex', 'wall', 'sweep'], trick: 'none', calls: 'sporeling', tip: 'Her thorns hurt you unless a strike is Perfect. Burns do not mind thorns.', traits: ['spiked', 'plated'] },
-  { species: 'volthorn', name: 'The Unsent Thunder', pattern: ['charge', 'nova', 'flurry', 'charge', 'nova'], trick: 'rage', calls: 'galewisp', tip: 'It gathers power every other round and grows angrier. Save focus to break its guard.', traits: ['plated', 'nimble'] },
-  { species: 'brinewraith', name: 'The Ferryman', pattern: ['hex', 'scorch', 'heavy', 'summon', 'sweep'], trick: 'shift', calls: 'mournmaw', tip: 'His weakness changes every round, and he weakens and burns. Bring someone who cleanses.', traits: ['veiled', 'spiked'] },
-  { species: 'knellkeeper', name: 'The First Bell', pattern: ['sweep', 'wall', 'flurry', 'summon', 'charge', 'nova'], trick: 'shift', calls: 'voidmoth', tip: 'It rings in every element. Watch what it fears, every single round.', traits: ['plated', 'veiled'] },
+  { species: 'cindreaver', name: 'The Duellist', pattern: ['heavy', 'flurry', 'heavy', 'charge', 'nova'], law: 'duel', heft: 0.88, calls: 'kilnback', traits: ['spiked', 'plated'] },
+  { species: 'mournmaw', name: 'The Drowned Choir', pattern: ['summon', 'sweep', 'summon', 'mend', 'charge', 'nova'], law: 'choir', heft: 0.97, calls: 'brinewraith', traits: ['leader', 'veiled'] },
+  { species: 'thornhide', name: 'Grandmother Bramble', pattern: ['wall', 'heavy', 'hex', 'wall', 'sweep'], law: 'thorns', heft: 0.75, calls: 'sporeling', traits: ['veiled', 'spiked'] },
+  { species: 'volthorn', name: 'The Unsent Thunder', pattern: ['charge', 'nova', 'flurry', 'charge', 'nova'], law: 'store', heft: 1.13, calls: 'galewisp', guard: 5, traits: ['plated', 'nimble'] },
+  { species: 'brinewraith', name: 'The Ferryman', pattern: ['hex', 'scorch', 'heavy', 'summon', 'sweep'], law: 'toll', heft: 0.95, calls: 'mournmaw', traits: ['veiled', 'spiked'] },
+  { species: 'knellkeeper', name: 'The First Bell', pattern: ['heavy', 'flurry', 'sweep', 'heavy', 'charge', 'nova'], law: 'bell', heft: 1.12, calls: 'voidmoth', traits: ['plated', 'veiled'] },
 ];
 /** Behind the torn page. */
-export const ECHO: Boss = { species: 'wrenecho', name: 'Wren', pattern: ['flurry', 'heavy', 'sweep', 'flurry', 'charge', 'nova'], trick: 'feint', calls: 'ashling', tip: 'Everything you know, you know from here.', traits: ['nimble', 'veiled'] };
+export const ECHO: Boss = { species: 'wrenecho', name: 'Wren', pattern: ['flurry', 'heavy', 'sweep', 'flurry', 'charge', 'nova'], law: 'lessons', heft: 1.03, calls: 'ashling', traits: ['nimble', 'veiled'] };
 export const bossOf = (stage: number): Boss => (nightOf(stage) % 2 ? NIGHT2 : REGIONS.map((x) => x.boss))[regionOf(stage)];
 export const regionOf = (stage: number): number => Math.floor((stage - 1) / PER_REGION) % REGIONS.length;
 export const nightOf = (stage: number): number => Math.floor((stage - 1) / (PER_REGION * REGIONS.length));

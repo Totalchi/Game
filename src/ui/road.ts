@@ -1,3 +1,4 @@
+import { lawBox } from './battle';
 import { PRIZES, WATCH_AT, sync } from '../core/weekly';
 import { watchSheet } from './watch';
 import { bossOf, PER_REGION, RARITY, REGIONS, SP, TRAIT, type Trait, kindOf, nightOf, regionOf, stepOf } from '../core/data';
@@ -94,7 +95,8 @@ export function roadPanel(app: App): Panel {
       if (kind !== 'fight') firstWin.push('a charm');
     }
     card.replaceChildren(...[h('div', { class: 'schead' }, h('div', {}, h('h2', {}, kind === 'boss' ? bossOf(sel).name : `Stage ${sel}${kind === 'elite' ? ', elite' : ''}`), h('small', {}, `${waves.length > 1 ? `${waves.length} waves` : '1 wave'}${firstWin.length ? `. First win: ${firstWin.join(' and ')}` : ''}`)), h('span', { class: `odds ${cls}` }, odds)),
-      h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank, f.night ? 'night' : 'wild')), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? bossOf(sel).tip : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
+      h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank, f.night ? 'night' : 'wild')), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? '' : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
+      kind === 'boss' ? lawBox(bossOf(sel).law) : null,
       kinds.length ? h('div', { class: 'traits' }, ...kinds.map((q) => h('div', {}, icon(TRAIT[q].icon), h('b', { style: `color:${TRAIT[q].color}` }, TRAIT[q].name), h('span', {}, TRAIT[q].text)))) : null,
       h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(sel)} rounds`)),
       h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), isNew ? 'Fight' : 'Fight again')].flatMap((x) => (x ? [x] : [])));

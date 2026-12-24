@@ -4,6 +4,7 @@ import {
   type El, type Fx, type Intent, type Mod, type Mods, type Move, type Reaction, type Status, type Trait, type Ward, type Boss,
 } from './data';
 import { formOf, grow, heroMods, heroStats, skinOf } from './calc';
+import { LAW, LAWS, LESSONS, pricks, type Law } from './laws';
 import type { State } from './state';
 
 export type Grade = 'perfect' | 'good' | 'miss';
@@ -49,7 +50,11 @@ export interface Unit {
   /** Wards of the coming hits, shown to the player. */
   wards: Ward[];
   aim: number;
-  trick: 'rage' | 'shift' | 'feint' | 'none';
+  /** The one rule a boss brings, and the flames it has gathered. */
+  law: Law | null;
+  count: number;
+  /** The move a creature used last, -1 after a round of waiting. */
+  used: number;
   calls: string | null;
   trait: Trait | null;
   /** Rounds its trait is switched off by a trick. */
@@ -201,7 +206,7 @@ export interface Setup {
 let uid = 1;
 const blank = (): Omit<Unit, 'hero' | 'sp' | 'name' | 'form' | 'el' | 'lv' | 'hp' | 'max' | 'atk'> => ({
   uid: uid++, shiny: false, skin: 'wild', moves: [], stray: false, spent: false, tries: 0, shield: 0, mark: null, st: { burn: 0, weak: 0, expose: 0, regen: 0, taunt: 0 }, burnDmg: 0, mods: {}, spirit: 0, acted: false, lives: 0,
-  guard: 0, guardMax: 0, fears: [], broken: 0, rank: 0, pattern: [], step: 0, intent: null, wards: [], aim: 0, trick: 'none', calls: null, flow: 0, cool: 0, trait: null, bare: 0, next: null,
+  guard: 0, guardMax: 0, fears: [], broken: 0, rank: 0, pattern: [], step: 0, intent: null, wards: [], aim: 0, law: null, count: 0, used: -1, calls: null, flow: 0, cool: 0, trait: null, bare: 0, next: null,
 });
 /** The four moves a creature takes into a fight. */
 export const movesOf = (lv: number, id: string, kit: number[]): Move[] => SP[id].moves.map((m, i) => (kit[i] && lv >= LEARN[i] ? ALT[id][i] : m));
@@ -217,11 +222,11 @@ function foeUnit(f: Foe, r: () => number): Unit {
   const others = WARDS.filter((w) => w !== el && (el === 'hollow' || w !== FEARS[el]));
   const second = others[Math.floor(r() * others.length)];
   const fears: Ward[] = el === 'hollow' ? [second, others.filter((w) => w !== second)[Math.floor(r() * (others.length - 1))]] : [FEARS[el], second];
-  const guard = f.rank === 2 ? 8 : f.rank === 1 ? 5 : f.stray ? 4 : f.lv < 3 ? 2 : 3;
-  const hp = (f.rank === 2 ? 1150 : f.rank === 1 ? 520 : 135) * RULES.tough * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1);
+  const guard = f.boss?.guard ?? (f.rank === 2 ? 8 : f.rank === 1 ? 5 : f.stray ? 4 : f.lv < 3 ? 2 : 3);
+  const hp = (f.rank === 2 ? 1150 : f.rank === 1 ? 520 : 135) * RULES.tough * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1) * (f.boss?.heft ?? 1);
   return {
     ...blank(), hero: false, sp: f.sp, name: f.boss?.name ?? sp.name, form: f.rank === 2 ? 2 : f.rank === 1 ? 1 : f.lv > 30 ? 1 : 0, el, lv: f.lv, hp, max: hp,
-    atk: (f.rank === 2 ? 40 : f.rank === 1 ? 36 : 27) * RULES.fierce * k, guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), trick: f.boss?.trick ?? 'none', calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : {}),
+    atk: (f.rank === 2 ? 40 : f.rank === 1 ? 36 : 27) * RULES.fierce * k * (f.boss?.heft ?? 1), guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), law: f.boss?.law ?? null, calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : {}),
     ...(f.stray ? { stray: true, tries: 2, shiny: f.stray.shiny, skin: f.stray.shiny ? 'gild' as const : 'own' as const } : {}),
   };
 }
@@ -230,7 +235,7 @@ function foeUnit(f: Foe, r: () => number): Unit {
 export interface Blow {
   by: Unit;
   intent: Intent;
-  hits: { ward: Ward; fake: Ward | null; targets: Unit[] }[];
+  hits: { ward: Ward; targets: Unit[] }[];
 }
 
 /** One battle. Pure rules: the interface (or a simulated player) supplies how well each tap was timed. */
@@ -249,13 +254,26 @@ export class Fight {
   got: Unit | null = null;
   counts = { perfects: 0, parries: 0, reactions: 0, breaks: 0 };
   /** What `debrief` looks at: strikes, those that hit a weakness or were resisted, wards, those that were missed, and single blows nobody stepped in front of. */
-  log = { hits: 0, weak: 0, dull: 0, wards: 0, missed: 0, blows: 0, open: 0 };
+  log = { hits: 0, weak: 0, dull: 0, wards: 0, missed: 0, blows: 0, open: 0, law: 0, lawOf: 0 };
   readonly waves: Foe[][];
   readonly tower: number;
   private r: () => number;
   private carry = 0;
   private queue: Unit[] = [];
   private parried = false;
+  // What the laws of the bosses remember. Creatures by uid, 0 for nobody.
+  /** Whom the wind carries. */
+  wind = 0;
+  /** Who acted last this round, and who is silent because of the round before. */
+  last = 0;
+  silent = 0;
+  /** The opponent in the duel. */
+  rival = 0;
+  /** Whether the wounds of this round stay open, and how deep they are. */
+  sealed = false;
+  private wound = 0;
+  /** Whether the toll was paid when the turn ended. */
+  paid = false;
 
   constructor(x: Setup) {
     this.heroes = x.heroes;
@@ -283,6 +301,40 @@ export class Fight {
     return e;
   }
 
+  /** The boss, if there is one. */
+  get judge(): Unit | undefined {
+    return this.foes.find((f) => f.law && f.hp > 0);
+  }
+  /** The law that works right now. */
+  get law(): Law | null {
+    const b = this.judge;
+    return !b ? null : b.law === 'lessons' ? LESSONS[(this.round - 1) % LESSONS.length] : b.law;
+  }
+  get flood(): boolean {
+    return this.law === 'tides' && this.round % LAWS.tide === 0;
+  }
+  /** What the law makes of a strike on the boss. `used` is the move this creature made before this one. */
+  bent(h: Unit, f: Unit, i: number, used = h.used): number {
+    if (!f.law) return 1;
+    switch (this.law) {
+      case 'tides': return this.flood ? LAWS.flood : LAWS.ebb;
+      case 'wind': return this.wind === h.uid ? LAWS.tail : LAWS.head;
+      case 'names': return used === i ? LAWS.again : 1;
+      // Decided when the move begins; before that it is a promise on the button.
+      case 'quiet': return this.closing(h) ? LAWS.word : 1;
+      case 'choir': return this.up.length > 1 ? LAWS.choir : 1;
+      default: return 1;
+    }
+  }
+  /** Has everyone else acted who still could? */
+  private closing(h: Unit): boolean {
+    return this.live.length > 1 && this.live.every((x) => x === h || x.acted || this.mute(x));
+  }
+  /** For the lesson after a defeat: did the law just work against the player? */
+  private judged(bad: boolean): void {
+    this.log.lawOf++;
+    if (bad) this.log.law++;
+  }
   private nextWave(): void {
     this.wave++;
     this.foes = this.waves[this.wave].map((f) => foeUnit(f, this.r));
@@ -294,13 +346,15 @@ export class Fight {
     this.phase = 'player';
     this.focus = Math.min(this.focusMax, this.carry + this.heroes.length);
     this.carry = 0;
-    for (const h of this.heroes) { h.acted = false; h.cool = Math.max(0, h.cool - 1); }
+    for (const h of this.heroes) { if (!h.acted) h.used = -1; h.acted = false; h.cool = Math.max(0, h.cool - 1); }
+    this.silent = this.rival = this.wound = 0;
+    this.sealed = this.paid = false;
+    const boss = this.judge, law = this.law, live = this.live;
+    if (boss && law === 'stoke' && this.round > 1 && !boss.broken) boss.count = Math.min(LAWS.flames, boss.count + LAWS.heat);
+    if (law === 'wind') { const next = live.filter((h) => h.uid !== this.wind || live.length < 2); this.wind = next[Math.floor(this.r() * next.length)]?.uid ?? 0; }
+    if (law === 'quiet' && live.length > 1) this.silent = live.find((h) => h.uid === this.last)?.uid ?? 0;
+    this.last = 0;
     for (const f of this.up) {
-      if (f.trick === 'shift' && this.round > 1 && f.broken === 0) {
-        const a = Math.floor(this.r() * 4), b = (a + 1 + Math.floor(this.r() * 3)) % 4;
-        f.fears = [WARDS[a], WARDS[b]];
-      }
-      if (f.trick === 'rage' && this.round > 1) f.atk *= 1.06;
       // Nobody wins by waiting: long fights turn against you.
       if (this.round > PATIENCE) { f.atk *= 1.12; if (this.round === PATIENCE + 1) this.say(f, 'Restless!', '#ff7b72'); }
       this.plan(f);
@@ -322,9 +376,10 @@ export class Fight {
     const live = this.live;
     f.aim = live.length ? live[Math.floor(this.r() * live.length)].uid : 0;
   }
-  /** Attack of a Wraith with a leader next to it counted in. */
+  /** Attack of a Wraith with a leader next to it and the law of a boss counted in. */
   might(f: Unit): number {
-    return f.atk * (this.up.some((x) => x !== f && this.has(x, 'leader')) ? 1.5 : 1);
+    const law = f.law && this.law, k = law === 'stoke' ? 1 + LAWS.flame * f.count : law === 'toll' ? ((this.phase === 'player' ? this.focus >= 1 : this.paid) ? LAWS.paid : LAWS.owed) : 1;
+    return f.atk * k * (this.up.some((x) => x !== f && this.has(x, 'leader')) ? 1.5 : 1);
   }
   /**
    * Who steps in front of which blow. Creatures that held back while others acted cover for the rest, and share the work:
@@ -335,7 +390,7 @@ export class Fight {
     if (!RULES.guard || !wait.length || wait.length === live.length) return out;
     const left = new Map(wait.map((h) => [h.uid, h.hp + h.shield]));
     for (const f of this.up) {
-      if (!f.intent || f.broken === 2 || f.spent || INTENT[f.intent].all || !f.wards.length) continue;
+      if (!f.intent || f.broken === 2 || f.spent || INTENT[f.intent].all || !f.wards.length || (f.law && this.duellist)) continue;
       const after = (h: Unit): number => left.get(h.uid)! - this.toll(f, h);
       const h = wait.reduce((a, x) => (after(x) / x.max > after(a) / a.max ? x : a));
       left.set(h.uid, after(h));
@@ -364,10 +419,14 @@ export class Fight {
   forecast(t: Unit): number {
     return Math.max(0, this.up.reduce((v, f) => v + (f.intent && f.broken !== 2 && !f.spent && (INTENT[f.intent].all || this.aimOf(f) === t) ? this.toll(f, t) : 0), 0) - t.shield);
   }
+  /** The opponent of the boss, once somebody has struck it this round. */
+  private get duellist(): Unit | undefined {
+    return this.law === 'duel' ? this.live.find((h) => h.uid === this.rival) : undefined;
+  }
   /** Whom a Wraith will really hit: taunts, guards and fainted creatures change that. */
   aimOf(f: Unit): Unit | null {
     if (!f.intent || INTENT[f.intent].hits === 0 || INTENT[f.intent].all) return null;
-    return this.live.find((h) => h.st.taunt > 0) ?? this.guardOf(f) ?? this.live.find((h) => h.uid === f.aim) ?? this.live[0] ?? null;
+    return (f.law ? this.duellist : undefined) ?? this.live.find((h) => h.st.taunt > 0) ?? this.guardOf(f) ?? this.live.find((h) => h.uid === f.aim) ?? this.live[0] ?? null;
   }
 
   // ------------------------------------------------------------ the player's turn
@@ -375,9 +434,13 @@ export class Fight {
     return h.moves[i];
   }
   canUse(h: Unit, i: number): boolean {
-    if (this.phase !== 'player' || h.hp <= 0 || h.acted) return false;
+    if (this.phase !== 'player' || h.hp <= 0 || h.acted || this.mute(h)) return false;
     if (i === 3 && (h.cool > 0 || (this.moveOf(h, 3).fx.some(([k]) => k === 'again') && !this.friend(h)))) return false;
     return i === 2 ? h.spirit >= 100 && h.lv >= ULTIMATE_LEVEL : this.focus >= this.moveOf(h, i).cost;
+  }
+  /** Silent this round, because it had the last word in the round before. */
+  mute(h: Unit): boolean {
+    return h.uid === this.silent && this.law === 'quiet';
   }
   get canAct(): boolean {
     return this.phase === 'player' && this.heroes.some((h) => [0, 1, 2, 3].some((i) => this.canUse(h, i)));
@@ -443,10 +506,10 @@ export class Fight {
     const mv = this.moveOf(h, i), react = reactionOf(f.mark, h.el), weak = this.isWeak(h.el, f), rk = 1 + (h.mods.react ?? 0);
     const boom = react === 'blast' ? 1 : react === 'collapse' ? 0.8 : react === 'steam' ? 0.5 : 0;
     const res = react && f.trait === 'veiled' ? 1 : this.resist(f, i);
-    let dmg = this.damage(h, f, mv.pow * res * this.surge(h, i) * (i === 2 ? 1 + (h.mods.ultimate ?? 0) : 1), 'good', 1) * (mv.hits + boom * rk);
+    let dmg = this.damage(h, f, mv.pow * res * this.bent(h, f, i) * this.surge(h, i) * (i === 2 ? 1 + (h.mods.ultimate ?? 0) : 1), 'good', 1) * (mv.hits + boom * rk);
     const det = mv.fx.find(([k]) => k === 'detonate');
     if (det && f.st.burn) dmg += f.burnDmg * f.st.burn * det[1];
-    const chip = (weak ? mv.hits * (1 + Math.min(2, h.mods.crack ?? 0)) : 0) + (react ? 1 : 0) + (react === 'conduct' ? 1 : 0) + mv.fx.reduce((a, [k, v]) => a + (k === 'break' ? v : 0), 0);
+    const chip = (weak && !(f.law && this.flood) ? mv.hits * (1 + Math.min(2, h.mods.crack ?? 0)) : 0) + (react ? 1 : 0) + (react === 'conduct' ? 1 : 0) + mv.fx.reduce((a, [k, v]) => a + (k === 'break' ? v : 0), 0);
     return { dmg, react, weak, breaks: f.broken === 0 && chip >= f.guard, kills: !f.stray && dmg >= f.hp + f.shield, half: res < 1 };
   }
   private isWeak(el: El, f: Unit): boolean {
@@ -457,7 +520,7 @@ export class Fight {
     let k = STRIKE[g] + (g === 'perfect' ? m.perfect ?? 0 : 0);
     k *= h.el === 'hollow' && f.el !== 'hollow' ? RULES.hollow : this.isWeak(h.el, f) ? RULES.weak : h.el === f.el ? RULES.same : 1;
     if (h.el !== 'hollow') k *= 1 + (m[h.el] ?? 0);
-    if (f.broken) k *= RULES.broken + (m.broken ?? 0);
+    if (f.broken) k *= RULES.broken + (m.broken ?? 0) + (f.law === 'store' ? LAWS.store : 0);
     if (f.st.expose) k *= 1.25;
     if (h.st.weak) k *= 0.7;
     if (f.hp >= f.max * 0.999) k *= 1 + (m.fresh ?? 0);
@@ -465,7 +528,7 @@ export class Fight {
     if (f.rank) k *= 1 + (m.boss ?? 0);
     return h.atk * pow * k * rnd;
   }
-  private cur: { h: Unit; i: number; t: Unit[]; mv: Move; left: number; best: Grade; surge: number } | null = null;
+  private cur: { h: Unit; i: number; t: Unit[]; mv: Move; left: number; best: Grade; surge: number; used: number } | null = null;
   /** Pay for a move. Then call `strike` once per hit (once for moves that do no damage). */
   begin(h: Unit, i: number, target: Unit | null): number {
     if (!this.canUse(h, i)) return 0;
@@ -477,8 +540,14 @@ export class Fight {
     if (surge > 1) h.flow = 0;
     else if (i === 0 && (role === 'Striker' || role === 'Mender')) this.build(h, 1);
     h.acted = true;
-    this.cur = { h, i, t, mv, left: mv.hits, best: 'miss', surge };
+    this.cur = { h, i, t, mv, left: mv.hits, best: 'miss', surge, used: h.used };
+    h.used = i;
+    this.last = h.uid;
     this.ev.push({ k: 'act', u: h.uid, name: mv.name, ult: i === 2 });
+    const boss = this.judge;
+    if (boss && mv.pow > 0 && t.includes(boss)) {
+      if (this.law === 'duel' && !this.duellist) { this.rival = h.uid; this.say(h, 'The duel is on!', '#ffe98a'); }
+    }
     return mv.hits;
   }
   strike(g: Grade): void {
@@ -507,6 +576,11 @@ export class Fight {
     const k = (c.best === 'perfect' ? 1.3 : 1) * (SP[c.h.sp].role === 'Mender' ? c.surge : 1);
     for (const f of c.mv.fx) this.apply(c.h, f, c.t, k, c.mv.pow > 0);
     if (c.i !== 2) this.gain(c.h, 16 + 8 * c.mv.cost);
+    const boss = this.judge;
+    if (boss && this.law === 'thorns' && c.mv.pow > 0 && c.t.includes(boss)) {
+      this.judged(pricks(c.i));
+      if (pricks(c.i)) this.tick(c.h, c.h.max * LAWS.thorn, 'spikes');
+    }
     this.check();
   }
   private hitFoe(h: Unit, f: Unit, pow: number, g: Grade, first: boolean, i: number): void {
@@ -518,14 +592,20 @@ export class Fight {
     this.log.hits++;
     if (this.resist(f, i) < 1 || h.el === f.el) this.log.dull++;
     else if (weak) this.log.weak++;
-    let dmg = this.damage(h, f, pow * this.resist(f, i), g, 0.95 + this.r() * 0.1);
+    const law = f.law ? this.law : null, bent = this.bent(h, f, i, this.cur?.used);
+    if (bent !== 1 || law === 'names' || law === 'tides') this.judged(bent < 1);
+    if (law === 'regrow') this.judged(!this.sealed && !react);
+    let dmg = this.damage(h, f, pow * this.resist(f, i) * bent, g, 0.95 + this.r() * 0.1);
     if (g !== 'perfect' && first && this.has(f, 'spiked')) this.tick(h, h.max * 0.09, 'spikes');
     const rk = 1 + (h.mods.react ?? 0);
     if (react === 'blast') dmg *= 1 + rk;
     if (react === 'collapse') dmg *= 1 + 0.8 * rk;
     if (react === 'steam') dmg *= 1 + 0.5 * rk;
+    if (law === 'regrow' && react && !this.sealed) { this.sealed = true; this.say(f, 'Wounds stay open', '#9ff0d8'); }
     this.hurtFoe(h, f, dmg, g, weak);
-    if (weak) this.crack(f, 1 + Math.min(2, h.mods.crack ?? 0));
+    if (law === 'stoke' && weak && first && f.count > 0) { f.count--; this.say(f, 'A flame goes out', '#9fe4ff'); }
+    if (law === 'bell' && h.el !== 'hollow' && f.intent && f.hp > 0) f.wards = f.wards.map(() => h.el as Ward);
+    if (weak && !(f.law && this.flood)) this.crack(f, 1 + Math.min(2, h.mods.crack ?? 0));
     if (react) {
       f.mark = null;
       this.counts.reactions++;
@@ -551,6 +631,7 @@ export class Fight {
     const s = Math.min(u.shield, dmg);
     u.shield -= s;
     u.hp -= dmg - s;
+    if (u.law && !this.sealed) this.wound += dmg - s;
     if (u.hp > 0 && u.next && u.hp < u.max / 2) { u.trait = u.next; u.next = null; u.bare = 0; this.say(u, `Now ${TRAIT[u.trait].name}!`, TRAIT[u.trait].color); }
     if (u.hp > 0) return;
     if (u.stray) {
@@ -572,6 +653,8 @@ export class Fight {
     if (u.hero) return;
     for (const x of this.up) if (this.has(x, 'vengeful')) { x.atk *= 1.6; this.say(x, 'Furious!', TRAIT.vengeful.color); }
     if (this.has(u, 'volatile')) for (const x of this.up) this.tick(x, u.max * 0.55, 'blast');
+    const boss = this.judge;
+    if (boss && this.law === 'choir') { this.say(boss, 'Out of tune!', '#dfe9ff'); this.crack(boss, LAWS.tune); }
   }
   private say(u: Unit, text: string, color: string): void {
     this.ev.push({ k: 'say', u: u.uid, text, color });
@@ -590,6 +673,8 @@ export class Fight {
     this.ev.push({ k: 'guard', u: f.uid });
     if (f.guard > 0) return;
     f.broken = 2;
+    if (f.law === 'stoke') f.count = 0;
+    if (f.law === 'regrow') this.sealed = true;
     // A broken Wraith forgets what it was preparing.
     const it = f.pattern[f.step % f.pattern.length];
     f.step += it === 'charge' ? 2 : 1;
@@ -683,6 +768,13 @@ export class Fight {
   endTurn(): void {
     if (this.phase !== 'player') return;
     this.cover = this.covers();
+    const boss = this.judge, law = this.law;
+    if (boss && law) {
+      if (law === 'toll' && boss.broken !== 2) { this.paid = this.focus >= 1; if (this.paid) this.focus--; this.judged(!this.paid); }
+      if (this.flood) for (const h of this.live) if (!h.acted) { this.gain(h, LAWS.float); this.say(h, `+${LAWS.float} spirit`, '#9fe4ff'); }
+      if (law === 'stoke') this.judged(boss.count > 2);
+      if (law === 'store' && !boss.broken) { this.judged(boss.guard < boss.guardMax); boss.guard = boss.guardMax; this.ev.push({ k: 'guard', u: boss.uid }); }
+    }
     this.phase = 'enemy';
     this.carry = Math.min(2, this.focus);
     this.focus = 0;
@@ -737,7 +829,8 @@ export class Fight {
     const one = this.aimOf(f);
     const targets = d.all ? this.live : one ? [one] : [];
     this.parried = false;
-    this.blow = { by: f, intent: it, hits: f.wards.map((ward) => ({ ward, fake: f.trick === 'feint' && this.r() < 0.6 ? WARDS.filter((w) => w !== ward)[Math.floor(this.r() * 3)] : null, targets })) };
+    this.blow = { by: f, intent: it, hits: f.wards.map((ward) => ({ ward, targets })) };
+    if (f.law && (this.law === 'bell' || (this.law === 'duel' && !d.all))) this.judged(targets.some((t) => t.el !== 'hollow' && FEARS[t.el] === f.wards[0]));
     return this.blow;
   }
   /** Resolve hit i of the current blow. */
@@ -770,7 +863,7 @@ export class Fight {
     if (g === 'perfect' && f.hp > 0) {
       const t = targets.filter((x) => x.hp > 0).reduce<Unit | null>((a, x) => (!a || x.atk * (1 + (x.mods.counter ?? 0)) > a.atk * (1 + (a.mods.counter ?? 0)) ? x : a), null);
       if (t) {
-        const dmg = t.atk * RULES.counter * (1 + (t.mods.counter ?? 0)) * (d.hits > 1 ? 0.6 : 1) * (f.broken ? 1.5 : 1);
+        const dmg = t.atk * RULES.counter * (1 + (t.mods.counter ?? 0)) * (d.hits > 1 ? 0.6 : 1) * (f.broken ? 1.5 : 1) * (f.law && t === this.duellist ? LAWS.riposte : 1);
         this.ev.push({ k: 'counter', u: f.uid, from: t.uid, dmg });
         this.lose(f, dmg);
         if (!this.parried) {
@@ -793,6 +886,11 @@ export class Fight {
     }
     for (const u of [...this.heroes, ...this.foes]) for (const k of Object.keys(u.st) as Status[]) if (u.st[k] > 0 && !(k === 'burn' && !u.hero)) u.st[k]--;
     for (const f of this.foes) f.bare = Math.max(0, f.bare - 1);
+    const boss = this.judge;
+    if (boss && this.law === 'regrow' && this.wound > 0) {
+      this.say(boss, 'It grows back', '#8fe08a');
+      this.heal(boss, this.wound * LAWS.close, null);
+    }
     this.check();
     if (this.phase === 'enemy') this.startRound();
   }
@@ -800,7 +898,7 @@ export class Fight {
 
 /** After a defeat: how close it was, and the one thing that would have helped most. Read from the fight itself, never a guess. */
 export function debrief(f: Fight, relaxed = false): { near: string; tip: string } {
-  const { hits, weak, dull, wards, missed, blows, open } = f.log, one = (n: number, of: number): string => `${n} of ${of}`;
+  const { hits, weak, dull, wards, missed, blows, open, law, lawOf } = f.log, boss = f.foes.find((x) => x.law), one = (n: number, of: number): string => `${n} of ${of}`;
   const left = f.up.reduce((a, x) => a + x.hp, 0) / Math.max(1, f.foes.reduce((a, x) => a + x.max, 0)), last = f.wave === f.waves.length - 1;
   const count = WARDS.map((w) => [w, f.up.filter((x) => x.fears.includes(w)).length] as const).sort((a, b) => b[1] - a[1]), fear = count[0][1] ? EL_NAME[count[0][0]] : '';
   // How far each part was from good play, on one scale.
@@ -808,6 +906,7 @@ export function debrief(f: Fight, relaxed = false): { near: string; tip: string 
     [wards < 4 ? 0 : (missed / wards - 0.25) * 1.6, `You missed ${one(missed, wards)} wards. Even a Good ward halves a blow.${relaxed ? '' : ' Relaxed timing in Settings gives you more time.'}`],
     [hits < 5 ? 0 : (dull / hits - 0.15) * 1.5, `${one(dull, hits)} strikes were resisted. A red tag on a move means it does little: try another creature, move or target.`],
     [hits < 5 ? 0 : 0.42 - weak / hits, `Only ${one(weak, hits)} strikes hit a weakness.${fear ? ` Whoever is left here fears ${fear}.` : ''} The signs under its health show what it fears.`],
+    [!boss?.law || lawOf < 4 ? 0 : (law / lawOf - 0.35) * 1.4, boss?.law ? LAW[boss.law].lost(one(law, lawOf)) : ''],
     [blows < 4 ? 0 : (open / blows - 0.6) * 0.8, `Nobody stood in front for ${one(open, blows)} blows. A creature that waits steps in front and takes less than half.`],
   ];
   const [score, tip] = list.reduce((a, b) => (b[0] > a[0] ? b : a));

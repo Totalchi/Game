@@ -7,7 +7,7 @@ export const PERFECT_MS = 78, GOOD_MS = 165;
 /** Taps earlier than this before the landing are forgiven, so a double tap never costs a hit. */
 const IDLE_MS = 330;
 
-interface Cue { el: El; fake: Ward | null; born: number; land: number; done: (g: Grade) => void; ward: boolean }
+interface Cue { el: El; born: number; land: number; done: (g: Grade) => void; ward: boolean }
 interface Mark { x: number; y: number; r: number; t: number; g: Grade; text: string }
 
 /**
@@ -50,9 +50,9 @@ export class Timing {
     const W = Math.round(this.w * this.dpr), H = Math.round(this.h * this.dpr);
     if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
   }
-  start(el: El, ms: number, fake: Ward | null, done: (g: Grade) => void): void {
+  start(el: El, ms: number, done: (g: Grade) => void): void {
     const now = performance.now();
-    this.cue = { el, fake, born: now, land: now + ms, done, ward: this.mode === 'ward' };
+    this.cue = { el, born: now, land: now + ms, done, ward: this.mode === 'ward' };
     this.held = false;
   }
   get busy(): boolean {
@@ -149,8 +149,7 @@ export class Timing {
   }
   private ring(c: Cue, now: number): void {
     const g = this.g, total = c.land - c.born, left = c.land - now, q = 1 - left / total;
-    const el = c.fake && q < 0.55 ? c.fake : c.el;
-    const [x, y, R] = this.place(el), near = Math.abs(left) < PERFECT_MS * this.ease;
+    const el = c.el, [x, y, R] = this.place(el), near = Math.abs(left) < PERFECT_MS * this.ease;
     const r = R + Math.max(-5, (left / 900) * Math.min(120, R * 1.9));
     g.globalAlpha = Math.min(1, q * 5) * (left < 0 ? Math.max(0, 1 + left / (260 * this.ease)) : 1);
     g.strokeStyle = near ? '#fff' : '#fff3d6';
@@ -158,7 +157,6 @@ export class Timing {
     this.circle(x, y, r);
     if (!near) { g.strokeStyle = EL_COLOR[el]; g.lineWidth = 2; this.circle(x, y, r + 3.6); }
     if (this.held) { g.globalAlpha = 0.5 + 0.5 * Math.sin(now / 110); g.lineWidth = 5; g.strokeStyle = '#fff'; this.circle(x, y, R + 9); }
-    if (c.fake && q >= 0.55 && q < 0.7) { g.globalAlpha = (0.7 - q) * 5; g.fillStyle = '#fff'; this.disc(x, y, R); }
     g.globalAlpha = 1;
   }
   private disc(x: number, y: number, r: number): void { this.g.beginPath(); this.g.arc(x, y, r, 0, 6.3); this.g.fill(); }

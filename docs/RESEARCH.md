@@ -91,6 +91,52 @@ A player had said it before the numbers did: "I usually still do the same attack
 - **Even more contrast** (×1.6, ×0.4, ×2.2, stronger reactions): no better than the version above, so the simpler numbers won.
 - **Fitting the creatures on one phase.** The first corrections came from the middle of the game only, and made Storm creatures far too strong early and late. Which element is good depends on the region, and should.
 
+## A law for every boss
+
+The first version of this page ended with a wish: bosses that ask a question. They had one of four tricks, and most of the fight was the same as any other. Now each of the thirteen has a law of its own. [GAME_DESIGN.md](GAME_DESIGN.md) lists them; this is what they do.
+
+**What others say** (read as search summaries, the pages themselves could not be opened):
+
+- The bosses of *Slay the Spire* each [punish one habit](https://itch.io/post/16289604), so that no single way of playing beats all of them. That became the starting point: one habit per boss.
+- A boss with [two states you can read](https://gamedeveloper.com/design/creating-cool-boss-fights) gives a rhythm of holding back and letting go. The flood, the toll and the Broken Thunder work that way.
+- Bosses should [stand apart from each other and fit their place](https://www.gamedeveloper.com/design/die-die-die-boss-battle-design-in-i-death-s-gambit-i-).
+- Players call a special rule [a gimmick when it throws away what the game taught them](https://rpghq.org/forums/viewtopic.php?p=293332). So every law works through things that already exist: focus, reactions, waiting, guard, elements.
+- *Slay the Spire 2* [took out a boss](https://www.gamesradar.com/games/roguelike/slay-the-spire-2s-lead-birthed-reviled-boss-doormaker-after-playing-too-much-deadlock-while-studio-ghiblis-princess-mononoke-inspired-another-creature/) that players disliked. A law that people hate should go too, however good its numbers look.
+
+**How it was measured.** Three numbers per boss, on the same scale as above.
+
+- *Weight*: the strength Auto needs, against the same boss before. Health and attack were then corrected (`heft`) until it was 1 again, so the grind did not change.
+- *Thinking*: the strength a planner saves over Auto. It looks two rounds ahead; looking to the end of a fight of 15 rounds drowned in chance.
+- *Understanding*: how much more a planner needs that has never heard of the law, against one that knows it.
+
+| Boss | Weight | Thinking saves, before | Now | Not understanding the law costs |
+| --- | --- | --- | --- | --- |
+| Old Kilnmother | 0.99 | 2% | 2% ± 6 | 6% ± 7 |
+| The Sunken King | 0.98 | 22% | 21% ± 2 | 13% ± 2 |
+| Antlered Quiet | 1.03 | 17% | 22% ± 3 | 4% ± 4 |
+| Mother of Gales | 1.00 | 16% | 25% ± 3 | 12% ± 5 |
+| The Ash Bishop | 1.02 | 13% | 18% ± 3 | 7% ± 3 |
+| Mourne | 1.01 | 12% | 15% ± 4 | 10% ± 4 |
+| The Duellist | 1.02 | 21% | 22% ± 4 | 20% ± 8 |
+| The Drowned Choir | 1.02 | 4% | 5% ± 2 | 12% ± 5 |
+| Grandmother Bramble | 1.00 | 15% | 27% ± 4 | 6% ± 5 |
+| The Unsent Thunder | 1.02 | 21% | 35% ± 4 | 25% ± 5 |
+| The Ferryman | 1.01 | 13% | 20% ± 2 | 8% ± 4 |
+| The First Bell | 1.01 | 7% | 17% ± 2 | 12% ± 3 |
+| Wren | 1.01 | 20% | 24% ± 4 | 8% ± 4 |
+| **Average** | 1.01 | **14%** | **20%** | **11%** |
+
+A level is worth 7.5%, so understanding a law is worth about a level and a half.
+
+**What went wrong on the way.**
+
+- Laws first stopped while a boss was Broken, like traits do. They hardly mattered. About 55% of all damage to a boss falls in those moments, so now they always work.
+- Grandmother Bramble first allowed only a number of safe strikes. That was no choice, only a limit. Now some moves cost health, and the player decides whether it is worth it. At 14% health nobody needed to care, at 20% they do.
+- The Duellist first weakened everyone who was not the opponent. Doing what the law asked was worse than ignoring it. Now the opponent takes the blows and hits back harder.
+- False signals are gone. They tested reflexes, and there was enough of that.
+
+**What this does not show.** The effect is not certain for three laws: Old Kilnmother, Antlered Quiet and Grandmother Bramble lie within the error. The planner is careful but not clever, and no person has played these fights yet. Whether a law is fun is the question that matters, and only players can answer it.
+
 ## Never pay to win
 
 This is a rule, not a preference. Nothing that gives strength, speed, luck or tries will ever be for sale, not for money, not for a currency that can be bought, and **not for watching advertisements either**: that is paying with time.
@@ -115,6 +161,5 @@ What to expect: in [GameAnalytics' figures](https://investgame.net/wp-content/up
 ## What is worth doing next, in order
 
 1. **Let ten people play** and count: where do they stop, how many rings do they miss, do they ever hold a creature back?
-2. **Bosses that ask a question.** They now have a trick each, but most of the fight is the same as any other. One rule of its own per boss would add more than more creatures.
-3. **Team ideas.** Passives mostly add percentages. A few that change how a team is played (burn teams, guard teams, one big blow) would give sixty creatures more meaning.
-4. **Show skill.** A clean fight now pays the same as a sloppy one apart from the stars. A page with your best fights would reward it without giving power.
+2. **Team ideas.** Passives mostly add percentages. A few that change how a team is played (burn teams, guard teams, one big blow) would give sixty creatures more meaning.
+3. **Show skill.** A clean fight now pays the same as a sloppy one apart from the stars. A page with your best fights would reward it without giving power.

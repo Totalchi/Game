@@ -58,6 +58,8 @@ export class Scene {
   private shake = 0;
   private freeze = 0;
   private white = 0;
+  /** How far the water of the Sunken King has come in, 0 to 1. */
+  private water = 0;
   private dark = 0;
   private darkTo = 0;
   private id = 'cinder';
@@ -98,7 +100,7 @@ export class Scene {
     this.blows = [];
     this.cut = null;
     this.grand = false;
-    this.dark = this.darkTo = 0;
+    this.dark = this.darkTo = this.water = 0;
     for (const h of f.heroes) this.enter(h, 0);
   }
   /** Lowest line covered by the buttons on top, in scene pixels. */
@@ -187,6 +189,7 @@ export class Scene {
         }
         const heavy = Math.min(1, e.dmg / a.u.max / 0.3);
         this.num(a.x + (Math.random() - 0.5) * 14, a.y - 40 * a.size, fmt(Math.max(1, e.dmg)), (foe ? 9 : 8) * w + heavy * 5, foe ? (e.weak ? '#ffe14f' : '#ffffff') : '#ff8d8d');
+        if (foe && this.f!.law === 'bell' && a.u.law && e.el !== 'hollow') this.rings.push({ x: a.x, y: a.y - 30, t: 0, color: EL_COLOR[e.el], r: 70 }, { x: a.x, y: a.y - 30, t: -0.18, color: EL_COLOR[e.el], r: 52 });
         if (e.weak) this.num(a.x, a.y - 40 * a.size - 11, 'Weak!', 6.5, '#ffe14f');
         if (e.shielded) this.rings.push({ x: a.x, y, t: 0, color: '#9fe4ff', r: 20 });
         this.shake = Math.max(this.shake, (foe ? 2.5 : 4) * w + heavy * 4);
@@ -314,6 +317,7 @@ export class Scene {
     this.shake = Math.max(0, this.shake - real * 24);
     this.white = Math.max(0, this.white - real * 2.6);
     this.dark += (this.darkTo - this.dark) * Math.min(1, real * 9);
+    this.water += ((this.f.flood ? 1 : 0) - this.water) * Math.min(1, real * 2.4);
     let coming = 0;
     for (const a of this.actors) {
       const [tx, ty] = this.spot(a.u);
@@ -382,6 +386,51 @@ export class Scene {
       } else g.drawImage(img, -Math.round(img.width / 2), -img.height);
       g.restore();
     }
+    if (this.water > 0.02) {
+      // In front of everyone, in steps of whole pixels like the rest of the picture.
+      const y = Math.round(this.H - this.water * (this.H - gy) * 0.62);
+      g.fillStyle = 'rgba(46,142,190,0.42)';
+      g.fillRect(0, y, W, this.H - y);
+      g.fillStyle = '#c9f4ff';
+      for (let x = 0; x < W; x += 4) g.fillRect(x, y + Math.round(Math.sin(x * 0.13 + this.t * 2.2) * 1.6), 4, 1);
+      g.fillStyle = 'rgba(201,244,255,0.35)';
+      for (let i = 0; i < 9; i++) g.fillRect((i * 53 + Math.floor(this.t * 14)) % (W + 20) - 20, y + 8 + ((i * 29) % Math.max(9, this.H - y - 10)), 14, 1);
+    }
+  }
+  /** What the law of the boss looks like. */
+  private law(): void {
+    const f = this.f!, law = f.law, b = f.judge && this.of(f.judge.uid);
+    if (!law || !b) return;
+    const g = this.g, at = (id: number): Actor | undefined => { const a = this.of(id); return a && a.u.hp > 0 ? a : undefined; };
+    if (law === 'stoke' && b.u.count) {
+      this.glow(b.x, b.y - 26, 40 + b.u.count * 5, '#ff7a2c', 0.18 + b.u.count * 0.07);
+      if (this.bits.length < 200 && Math.random() < b.u.count * 0.05) this.bits.push({ x: b.x + (Math.random() - 0.5) * 60, y: b.y - 8 - Math.random() * 40, vx: 0, vy: -36, t: 0, life: 0.8, size: 2.4, color: '#ffb13d', g: -30 });
+    }
+    if (law === 'wind') {
+      const a = at(f.wind);
+      if (a) { this.glow(a.x, a.y - 18, 32, '#bff6ff', 0.4); if (this.bits.length < 200 && Math.random() < 0.3) this.bits.push({ x: a.x - 34, y: a.y - 4 - Math.random() * 38, vx: 130, vy: -6, t: 0, life: 0.45, size: 1.6, color: '#e6fbff', g: 0 }); }
+      g.fillStyle = '#ffffff';
+      for (let i = 0; i < 7; i++) { g.globalAlpha = 0.16 + (i % 3) * 0.06; g.fillRect((i * 61 + this.t * (120 + i * 17)) % (this.W + 60) - 40, this.roof + ((i * 37) % Math.max(20, this.H - this.roof - 20)), 22 + (i % 3) * 8, 0.9); }
+      g.globalAlpha = 1;
+    }
+    if (law === 'regrow' && !f.sealed && this.bits.length < 200 && Math.random() < 0.1) this.bits.push({ x: b.x + (Math.random() - 0.5) * 50, y: b.y - Math.random() * 12, vx: 0, vy: -16, t: 0, life: 1, size: 2, color: '#8fe08a', g: 0 });
+  }
+  /** Rings and threads on the ground, under the health bars. */
+  private lawLines(): void {
+    const f = this.f!, law = f.law, b = f.judge && this.of(f.judge.uid);
+    if (!law || !b) return;
+    const g = this.g, ring = (a: Actor, c: string, k = 1): void => { g.strokeStyle = c; g.lineWidth = 1.6; g.beginPath(); g.ellipse(a.x, a.y, 20 * a.size * k, 6 * a.size * k, 0, 0, 6.3); g.stroke(); };
+    if (law === 'duel') { const a = this.of(f.rival); if (a && a.u.hp > 0) { ring(a, '#ffd86b'); ring(b, '#ffd86b', 1.1); } }
+    if (law === 'choir') for (const x of f.up) {
+      const a = this.of(x.uid);
+      if (!a || a === b) continue;
+      g.strokeStyle = '#e9d8ff'; g.lineWidth = 1.2; g.globalAlpha = 0.5 + 0.3 * Math.sin(this.t * 5);
+      g.beginPath(); g.moveTo(a.x, a.y - 20); g.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 48, b.x, b.y - 24); g.stroke(); g.globalAlpha = 1;
+    }
+    if (law === 'thorns') {
+      g.fillStyle = '#d8485a';
+      for (let i = -3; i <= 3; i++) { const x = b.x + i * 9, h = 7 + (i % 2 ? 3 : 0) + Math.sin(this.t * 6 + i); g.beginPath(); g.moveTo(x - 2.4, b.y + 1); g.lineTo(x, b.y + 1 - h); g.lineTo(x + 2.4, b.y + 1); g.fill(); }
+    }
   }
   private light(): void {
     const g = this.g, th = land(this.id).theme;
@@ -397,6 +446,7 @@ export class Scene {
       if (a.u.uid === this.attacker) this.glow(a.x, a.y - 20, 40, '#ff8a8a', 0.55);
       if (a.u.st.burn > 0 && Math.random() < 0.18) this.bits.push({ x: a.x + (Math.random() - 0.5) * 20, y: a.y - 6 - Math.random() * 20, vx: 0, vy: -30, t: 0, life: 0.5, size: 2, color: '#ff9a3c', g: -40 });
     }
+    this.law();
     g.fillStyle = th.mote;
     for (let i = 0; i < 14; i++) {
       const x = (i * 47.3 + this.t * (5 + (i % 4) * 3)) % this.W, y = (((i * 31.7 - this.t * (4 + (i % 5) * 2.2)) % this.H) + this.H) % this.H;
@@ -451,6 +501,7 @@ export class Scene {
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
     const planning = f.phase === 'player';
+    this.lawLines();
     const incoming = new Map<number, Ward[]>();
     if (planning) for (const w of f.up) {
       if (!w.intent || w.broken === 2) continue;

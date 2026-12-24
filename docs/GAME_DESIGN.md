@@ -40,7 +40,27 @@ Four rules push against repetition. `tests/fight.test.ts` covers them under "var
 
 Bosses start with one trait and take on another at half health.
 
-Bosses have one trick each: rage, shifting weaknesses, false signals, summoning. The tip on the map names it.
+### Every boss has a law
+
+A trait asks for another move. A law asks the player to drop a habit for a whole fight. It stands on the boss card on the map, above the team during the fight, and it is explained once when you first meet it. It always works, also while the boss is Broken.
+
+| Boss | Law | Habit it breaks |
+| --- | --- | --- |
+| Old Kilnmother | Gains 2 flames a round, each +12% to her blows. A move she fears puts one out, breaking her all of them. | Hitting with whatever is strongest |
+| The Sunken King | Every third round it floods: strikes do 75% less and do not crack his guard. Waiting then gives 35 spirit. | Always spending everything |
+| Antlered Quiet | Damage from before the first reaction of a round grows back. | Strong move first |
+| Mother of Gales | The wind carries one creature: +80%. The others do 30% less. | A fixed leader |
+| The Ash Bishop | The same move twice in a row does 65% less. | One favourite move |
+| Mourne | The last to act does 60% more, and cannot act next round. | Always the whole team |
+| The Duellist | Whoever strikes first takes every single blow, and its Perfect wards hit back three times as hard. | Not caring who starts |
+| The Drowned Choir | Takes 80% less while a singer stands. Each fallen singer tears off 4 guard. | Only looking at the boss |
+| Grandmother Bramble | Light moves and tricks cost the striker 20% of its health. | Many small moves |
+| The Unsent Thunder | Its guard closes when your turn ends. Broken, it takes triple damage. | Chipping away |
+| The Ferryman | 1 focus at the end of your turn and he hits 30% softer. Without it, 60% harder. | Ending on zero |
+| The First Bell | Strikes back in the element you last struck it with. | Any order of moves |
+| Wren | The wind, the burned names, the duel and the last word, one each round. | Not reading |
+
+The numbers live in `LAWS` (`src/core/laws.ts`). `heft` in `data.ts` multiplies the health and attack of a boss, so that it is as hard with its law as it was without. New law or new number: measure `heft` again with `tests/lab.ts`. [RESEARCH.md](RESEARCH.md) says what each law is worth.
 
 Stages give up to three stars: win, nobody faints, within a number of rounds.
 
@@ -113,7 +133,7 @@ After first wins at steps 2, 4, 6 and 9 of a region (from stage 6), and later on
 ## The second night
 
 - Stages 61 to 120 pass through the same six places under a cold moon. The landscape, the Wraiths and the story are new. These are the oldest ones, who could not be heard before the Knell beat again.
-- Six new bosses (`NIGHT2`) each ask for something else: the Duellist feints, the Drowned Choir calls and heals, Grandmother Bramble punishes sloppy strikes, the Unsent Thunder gathers power every other round, the Ferryman changes his weakness and the First Bell does a bit of everything.
+- Six new bosses (`NIGHT2`) each have a law of their own, see "Every boss has a law".
 - Elites, and about a third of the ordinary Wraiths with a trait, change that trait at half health.
 - Hearth 10 is the last one, so levels stop. The road climbs gently after stage 60 (`LATE_SLOPE`); strength then comes from stars, skills, charms and the book.
 - Clearing stage 120 brings a Knellkeeper home, the rarest kind there is. After that the nights alternate without an end.
@@ -163,6 +183,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | --- | --- |
 | `src/core/data.ts` | All content and numbers |
 | `src/core/fight.ts` | Rules of a fight, enemy waves, Auto |
+| `src/core/laws.ts` | The law of each boss: numbers, texts, labels |
 | `src/core/calc.ts` | Derived numbers |
 | `src/core/actions.ts` | Everything a player can do, time passing |
 | `src/core/state.ts` | Save format, checks, migration |
