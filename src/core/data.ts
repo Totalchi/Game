@@ -11,7 +11,8 @@ export const FEARS: Record<Ward, Ward> = { ember: 'tide', tide: 'storm', storm: 
 export type Mod =
   | 'atk' | 'hp' | 'armor' | 'perfect' | 'counter' | 'react' | 'burn' | 'broken' | 'fresh' | 'low' | 'heal' | 'spirit' | 'regen' | 'leech' | 'thorns' | 'boss'
   | 'crack' | 'focus' | 'focusMax' | 'startSpirit' | 'flask' | 'ultimate' | 'survive' | Ward
-  | 'essence' | 'timber' | 'stone' | 'build' | 'haste' | 'patrol' | 'xp' | 'key' | 'luck' | 'shiny' | 'trip' | 'bond' | 'builder' | 'worker';
+  | 'essence' | 'timber' | 'stone' | 'build' | 'haste' | 'patrol' | 'xp' | 'key' | 'luck' | 'shiny' | 'trip' | 'bond' | 'builder' | 'worker'
+  | 'domino' | 'everburn' | 'echo' | 'aegis' | 'homefire' | 'caravan' | 'stray' | 'quick';
 export type Mods = Partial<Record<Mod, number>>;
 /** [text, unit]. "#" is replaced by the value. */
 export const MOD_TEXT: Record<Mod, [string, 'pct' | 'flat' | 'hour']> = {
@@ -22,6 +23,9 @@ export const MOD_TEXT: Record<Mod, [string, 'pct' | 'flat' | 'hour']> = {
   ember: ['# Ember damage', 'pct'], tide: ['# Tide damage', 'pct'], bloom: ['# Bloom damage', 'pct'], storm: ['# Storm damage', 'pct'],
   essence: ['# essence', 'pct'], timber: ['# timber', 'pct'], stone: ['# stone', 'pct'], build: ['# less build cost', 'pct'], haste: ['# less build time', 'pct'], patrol: ['# patrol and storage time', 'hour'], xp: ['# warden experience', 'pct'], key: ['# faster rift keys', 'pct'],
   luck: ['# better rift luck', 'pct'], shiny: ['# Gilded chance', 'pct'], trip: ['# expedition rewards', 'pct'], bond: ['# damage and health per kind found', 'pct'], builder: ['# builder', 'flat'], worker: ['# worker bonus', 'pct'],
+  // Keystones change a rule instead of a number.
+  domino: ['When a Wraith breaks, every other Wraith loses 1 guard', 'flat'], everburn: ['Burns never go out', 'flat'], echo: ['Every third Perfect strike gives 1 focus', 'flat'], aegis: ['A Perfect block shields your whole team', 'flat'],
+  homefire: ['Every creature at work gives your team 2% damage and health', 'flat'], caravan: ['Room for 2 more expeditions', 'flat'], stray: ['Strays show up twice as often and are easier to bind', 'flat'], quick: ['Tricks are ready one round sooner', 'flat'],
 };
 
 // ---------------------------------------------------------------- moves
@@ -106,6 +110,42 @@ export const SPECIES: readonly Species[] = [
   s('knellkeeper', 'Knellkeeper', 'hollow', 'mythic', 'Mender', 'warder', 'Heartbeat', { startSpirit: 40 }, true, [m('Toll', 1, 1.1, 'foe'), m('Second Breath', 2, 0, 'team', [['heal', 0.18], ['focus', 1]]), m('The Knell', 0, 2, 'foes', [['focus', 2], ['break', 2]]), m('Encore', 1, 0, 'ally', [['again', 1]])], 'It rings, and the world remembers to breathe.'),
 ];
 export const SP: Record<string, Species> = Object.fromEntries(SPECIES.map((x) => [x.id, x]));
+/** A second move for every slot, learned at the levels in LEARN. The player picks one of the two. */
+export const LEARN = [10, 20, 50, 30] as const;
+export const ALT: Record<string, [Move, Move, Move, Move]> = {
+  ashling: [m('Hot Breath', 1, 0.8, 'foe', [['burn', 1]]), m('Coal Rush', 2, 0.95, 'foe', [], 2), m('Last Spark', 0, 3.5, 'foe'), m('Smoulder', 1, 0.4, 'foes', [['burn', 2]])],
+  drippet: [m('Cold Drop', 1, 0.8, 'foe', [['weak', 1]]), m('Long Rain', 2, 0, 'team', [['heal', 0.12], ['regen', 3]]), m('High Water', 0, 1.4, 'foes', [['weak', 1], ['heal', 0.15]]), m('Ripple', 1, 0, 'ally', [['shield', 0.35]])],
+  sporeling: [m('Itch', 1, 0.8, 'foe', [['expose', 1]]), m('Rot Ring', 2, 0.95, 'foes', [['weak', 1]]), m('Great Bloom', 0, 0, 'team', [['heal', 0.4], ['regen', 3]]), m('Compost', 1, 0.8, 'foe', [['leech', 0.15]])],
+  zephyrkin: [m('Swoop', 1, 1.02, 'foe'), m('Tailspin', 2, 0.95, 'foes'), m('Hundred Feathers', 0, 0.6, 'foe', [], 6), m('Thermals', 1, 0, 'self', [['flow', 2], ['focus', 1]])],
+  kilnback: [m('Soot Kick', 1, 0.85, 'foe', [['burn', 1]]), m('Kiln Slam', 2, 1.85, 'foe', [['break', 1]]), m('Open the Kiln', 0, 0, 'team', [['shield', 0.4]]), m('Bank the Fire', 1, 0, 'self', [['shield', 0.18], ['flow', 2]])],
+  mournmaw: [m('Snap', 1, 0.53, 'foe', [], 2), m('Deep Drag', 2, 1.7, 'foe', [['strip', 1]]), m('Whole Dark', 0, 1.5, 'foes', [['expose', 2]]), m('Blood in the Water', 1, 0.8, 'foe', [['leech', 0.2]])],
+  thornhide: [m('Bristle', 1, 0.75, 'foe', [['break', 1]]), m('Thicket Charge', 2, 1.8, 'foe', [['weak', 1]]), m('Old Forest', 0, 0, 'team', [['shield', 0.3], ['regen', 3]]), m('Root Wall', 1, 0, 'team', [['shield', 0.12]])],
+  galewisp: [m('Whip Tail', 1, 0.52, 'foe', [], 2), m('Cross Wind', 2, 1, 'foes'), m('Let Go', 0, 0, 'team', [['heal', 0.25], ['spirit', 40]]), m('Untie', 1, 0.6, 'foe', [['strip', 2], ['expose', 1]])],
+  cindreaver: [m('Lunge', 1, 1.08, 'foe'), m('Cinder Wheel', 2, 1, 'foes', [['burn', 1]]), m('Everyone at Once', 0, 0.9, 'foes', [], 2), m('Feint', 0, 0, 'self', [['flow', 2]])],
+  brinewraith: [m('Salt', 1, 0.8, 'foe', [['expose', 1]]), m('Black Wave', 2, 1.7, 'foe', [['weak', 2]]), m('Nobody Swims Here', 0, 1.3, 'foes', [['strip', 2], ['break', 1]]), m('Cold Grip', 1, 0.4, 'foe', [['stagger', 1]])],
+  mossgrave: [m('Grave Dirt', 1, 0.85, 'foe', [['weak', 1]]), m('Falling Stone', 2, 1.9, 'foe', [['break', 1]]), m('Long Sleep', 0, 1.2, 'foes', [['stagger', 1]]), m('Moss Over', 1, 0, 'self', [['shield', 0.2], ['regen', 3]])],
+  volthorn: [m('Static', 1, 0.53, 'foe', [], 2), m('Chain', 2, 1.05, 'foes'), m('The Last Count', 0, 3.2, 'foe', [['break', 3]]), m('Short Circuit', 1, 0.7, 'foe', [['strip', 2]])],
+  pyrelich: [m('Smoke', 1, 0.85, 'foe', [['weak', 1]]), m('Pyre', 2, 1.7, 'foe', [['burn', 3]]), m('Final Sermon', 0, 3, 'foe', [['detonate', 3]]), m('Absolution', 1, 0, 'team', [['cleanse', 1], ['shield', 0.1]])],
+  sunkenlord: [m('Barnacle Fist', 1, 0.8, 'foe', [['break', 1]]), m('Flood Gate', 2, 1, 'foes', [['weak', 1]]), m('Raise the Temple', 0, 0, 'team', [['shield', 0.4], ['cleanse', 1]]), m('Low Tide', 1, 0.4, 'foes', [['strip', 1]])],
+  rotwarden: [m('Thorn Crown', 1, 0.85, 'foe', [['expose', 1]]), m('Cull', 2, 1.75, 'foe', [['leech', 0.15]]), m('Spring', 0, 0, 'team', [['heal', 0.5], ['regen', 3]]), m('Hush', 1, 0, 'foe', [['stagger', 1], ['weak', 1]])],
+  tempestrix: [m('Downdraft', 1, 0.8, 'foe', [['break', 1]]), m('Wingbeat', 2, 0.55, 'foes', [], 2), m('Eye Opens', 0, 3.5, 'foe', [['expose', 2]]), m('Slip the Wind', 0, 0, 'self', [['flow', 2], ['shield', 0.1]])],
+  voidmoth: [m('Moth Kiss', 1, 0.95, 'foe', [['leech', 0.05]]), m('Dust Storm', 2, 1.1, 'foes'), m('Lights Out', 0, 1.8, 'foes', [['strip', 2]]), m('Flutter', 0, 0, 'self', [['flow', 3]])],
+  knellkeeper: [m('Small Bell', 1, 0.57, 'foe', [], 2), m('Bronze Voice', 2, 1.05, 'foes', [['weak', 1]]), m('Every Heart', 0, 0, 'team', [['heal', 0.35], ['spirit', 50]]), m('Hold the Note', 1, 0, 'foe', [['stagger', 1]])],
+};
+/** At its first evolution a creature takes one of two paths. The second evolution doubles it. */
+export interface Path { name: string; text: string; mods: Mods }
+export const PATHS: Record<Role, [Path, Path]> = {
+  Striker: [{ name: 'Duelist', text: 'Lives for the clean hit.', mods: { perfect: 0.15 } }, { name: 'Reaver', text: 'Takes back what it loses.', mods: { leech: 0.05, hp: 0.08 } }],
+  Guardian: [{ name: 'Bulwark', text: 'Nothing gets past.', mods: { armor: 0.07, heal: 0.15 } }, { name: 'Avenger', text: 'Every blow is answered.', mods: { counter: 0.3, atk: 0.08 } }],
+  Caster: [{ name: 'Kindler', text: 'Everything reacts to it.', mods: { react: 0.2, burn: 0.2 } }, { name: 'Breaker', text: 'Finds the crack and leans on it.', mods: { broken: 0.2, boss: 0.06 } }],
+  Mender: [{ name: 'Keeper', text: 'Nobody falls today.', mods: { heal: 0.18, regen: 0.01 } }, { name: 'Chorister', text: 'Sings the others to their feet.', mods: { spirit: 0.18, atk: 0.1 } }],
+};
+// ---------------------------------------------------------------- strays: Wraiths that still have their colour
+/** Points needed over three rings: a Perfect gives 2, a Good gives 1. */
+export const BIND_NEED: Record<Rarity, number> = { common: 2, rare: 3, epic: 4, legendary: 5, mythic: 6 };
+export const STRAY_WEIGHT: Record<Rarity, number> = { common: 10, rare: 6, epic: 2.5, legendary: 0.5, mythic: 0.06 };
+/** Wins between two sightings, and how many strays can wait at once. */
+export const STRAY_EVERY = 8, STRAY_MAX = 3;
 /** Levels at which a creature changes shape. */
 export const EVOLVE = [15, 40] as const;
 export const EVOLVE_MULT = 1.2;
@@ -314,8 +354,11 @@ export interface Node {
   icon: string;
   ring: number;
   lane: number;
+  /** Keystones come in pairs: learning one closes the other. */
+  ex?: string;
 }
 const n = (id: string, br: Ward, name: string, icon: string, mods: Mods, max: number, cost: number, req: string | null, ring: number, lane: number): Node => ({ id, br, name, icon, mods, max, cost, req, ring, lane });
+const key = (id: string, ex: string, br: Ward, name: string, icon: string, mods: Mods, req: string, lane: number): Node => ({ ...n(id, br, name, icon, mods, 1, 10, req, 4, lane), ex });
 export const BRANCH: Record<Ward, string> = { ember: 'Fury', tide: 'Rhythm', bloom: 'Haven', storm: 'Fate' };
 export const TREE: readonly Node[] = [
   n('f1', 'ember', 'Kindling', 'sword', { atk: 0.03 }, 10, 1, null, 1, 0),
@@ -327,6 +370,8 @@ export const TREE: readonly Node[] = [
   n('f7', 'ember', 'Grand Entrance', 'zap', { ultimate: 0.08 }, 10, 2, 'f4', 3, 0),
   n('f8', 'ember', 'Head Start', 'hourglass', { focus: 1 }, 1, 15, 'f7', 4, 0),
   n('f9', 'ember', 'Endless Fire', 'infinity', { atk: 0.02 }, 999, 3, 'f8', 5, 0),
+  key('fA', 'fB', 'ember', 'Dominoes', 'layers', { domino: 1 }, 'f3', -1),
+  key('fB', 'fA', 'ember', 'Everburning', 'flame', { everburn: 1 }, 'f6', 1),
 
   n('k1', 'tide', 'Clean Hits', 'audio-waveform', { perfect: 0.04 }, 10, 1, null, 1, 0),
   n('k2', 'tide', 'Riposte', 'swords', { counter: 0.12 }, 10, 1, 'k1', 2, -1),
@@ -337,6 +382,8 @@ export const TREE: readonly Node[] = [
   n('k7', 'tide', 'Steady Nerves', 'shield', { armor: 0.012 }, 10, 2, 'k4', 3, 0),
   n('k8', 'tide', 'Deep Breath', 'plus', { focusMax: 1 }, 1, 15, 'k7', 4, 0),
   n('k9', 'tide', 'Endless Rhythm', 'infinity', { hp: 0.02 }, 999, 3, 'k8', 5, 0),
+  key('kA', 'kB', 'tide', 'Echo', 'audio-waveform', { echo: 1 }, 'k3', -1),
+  key('kB', 'kA', 'tide', 'Shared Shield', 'shield', { aegis: 1 }, 'k6', 1),
 
   n('h1', 'bloom', 'Gleaning', 'coins', { essence: 0.06 }, 10, 1, null, 1, 0),
   n('h2', 'bloom', 'Green Hands', 'house', { timber: 0.08 }, 10, 1, 'h1', 2, -1),
@@ -347,6 +394,8 @@ export const TREE: readonly Node[] = [
   n('h7', 'bloom', 'Night Watch', 'moon', { patrol: 1 }, 8, 1, 'h4', 3, 0),
   n('h8', 'bloom', 'Another Pair of Hands', 'users', { builder: 1 }, 1, 12, 'h7', 4, 0),
   n('h9', 'bloom', 'Endless Harvest', 'infinity', { essence: 0.04 }, 999, 3, 'h8', 5, 0),
+  key('hA', 'hB', 'bloom', 'Homefires', 'flame', { homefire: 1 }, 'h3', -1),
+  key('hB', 'hA', 'bloom', 'Caravan', 'footprints', { caravan: 1 }, 'h6', 1),
 
   n('l1', 'storm', 'Quick Study', 'book-open', { xp: 0.05 }, 10, 1, null, 1, 0),
   n('l2', 'storm', 'Rift Sense', 'key', { key: 0.06 }, 10, 1, 'l1', 2, -1),
@@ -357,6 +406,8 @@ export const TREE: readonly Node[] = [
   n('l7', 'storm', 'Spark of Will', 'zap', { startSpirit: 3 }, 10, 1, 'l4', 3, 0),
   n('l8', 'storm', 'Deeper Pockets', 'plus', { flask: 1 }, 1, 15, 'l7', 4, 0),
   n('l9', 'storm', 'Endless Bond', 'infinity', { bond: 0.0005 }, 999, 3, 'l8', 5, 0),
+  key('lA', 'lB', 'storm', 'Whisperer', 'paw-print', { stray: 1 }, 'l3', -1),
+  key('lB', 'lA', 'storm', 'Sleight of Hand', 'zap', { quick: 1 }, 'l6', 1),
 ];
 export const NODE: Record<string, Node> = Object.fromEntries(TREE.map((x) => [x.id, x]));
 

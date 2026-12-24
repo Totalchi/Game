@@ -4,7 +4,7 @@ import * as A from '../src/core/actions';
 import { calc, hearthOf, landCount, levelCap, makeRate, nearBonus, workerBonus } from '../src/core/calc';
 import { rehearse, seeded } from '../src/core/fight';
 import { GOALS, claimGoal, goalAt } from '../src/core/goals';
-import { decode, encode, fresh, sanitize, type State } from '../src/core/state';
+import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
 
 const NOW = 1.7e12;
 const put = (s: State, i: number, b: BuildId, lv = 1): void => { s.base[i] = { b, lv, left: 0, worker: null, bank: 0 }; };
@@ -82,7 +82,7 @@ describe('the sanctuary', () => {
     const near = makeRate(s, 16, s.base[16]!, {});
     expect(near).toBeGreaterThan(alone);
     const same = SPECIES.find((x) => x.el === b.worker && !s.team.includes(x.id))!.id;
-    s.owned[same] = { lv: 5, star: 0, copies: 0, shiny: false, charms: [] };
+    s.owned[same] = own(5);
     expect(A.assign(s, 16, same)).toBe(true);
     expect(workerBonus(s, b.id, same, 0)).toBeGreaterThan(0);
     expect(makeRate(s, 16, s.base[16]!, {})).toBeGreaterThan(near);
@@ -180,6 +180,40 @@ describe('rewards', () => {
   });
 });
 
+describe('strays and choices', () => {
+  it('show up near cleared stages, can be bound once and are kept in the save', () => {
+    const s = fresh(NOW), r = seeded(9);
+    s.best = 9; s.stars = Array(9).fill(7);
+    for (let i = 0; i < 40; i++) { const f = A.startStage(s, calc(s), 2, r); A.winStage(s, calc(s), f, 2, r); if (i === 0) { expect(s.strays).toHaveLength(1); expect(s.owned[s.strays[0].sp]).toBeUndefined(); s.stats.bound = 1; } }
+    expect(s.strays).toHaveLength(3);
+    expect(new Set(s.strays.map((x) => x.st)).size).toBe(3);
+    expect(decode(encode(s), NOW)!.strays).toEqual(s.strays);
+    const x = s.strays[0], f = A.startStage(s, calc(s), x.st, r);
+    expect(f.waves[f.waves.length - 1][0].stray).toBeDefined();
+    expect(A.tame(s, x.st, x.sp, x.shiny).id).toBe(x.sp);
+    expect(s.owned[x.sp]).toBeDefined();
+    expect(A.strayAt(s, x.st)).toBeUndefined();
+  });
+  it('let you take only one keystone of a pair, and change your mind', () => {
+    const s = fresh(NOW);
+    s.insight = 500;
+    for (let k = 0; k < 12; k++) for (const id of ['f1', 'f2', 'f3', 'f5', 'f6']) A.buyNode(s, id);
+    expect(A.buyNode(s, 'fA')).toBe(true);
+    expect(A.buyNode(s, 'fB')).toBe(false);
+    s.tree.fB = 1;
+    expect(Object.keys(sanitize(JSON.parse(JSON.stringify(s)), NOW)!.tree).filter((k) => k === 'fA' || k === 'fB')).toHaveLength(1);
+    expect(A.choosePath(s, 'ashling', 1)).toBe(false);
+    s.owned.ashling.lv = 15; s.essence = 0;
+    expect(A.needsPath(s, 'ashling')).toBe(true);
+    expect(A.choosePath(s, 'ashling', 1)).toBe(true);
+    expect(A.choosePath(s, 'ashling', 2)).toBe(false);
+    s.essence = 1e6;
+    expect(A.choosePath(s, 'ashling', 2)).toBe(true);
+    expect(A.swapMove(s, 'ashling', 0)).toBe(true);
+    expect(A.swapMove(s, 'ashling', 1)).toBe(false);
+  });
+});
+
 describe('growth', () => {
   it('has a skill tree without dead ends', () => {
     expect(TREE.length).toBeGreaterThanOrEqual(36);
@@ -187,7 +221,7 @@ describe('growth', () => {
     const s = fresh(NOW);
     s.insight = 1e5;
     for (let k = 0; k < 400; k++) for (const n of TREE) if (n.max < 100) A.buyNode(s, n.id);
-    for (const n of TREE) if (n.max < 100) expect(s.tree[n.id], n.id).toBe(n.max);
+    for (const n of TREE) if (n.max < 100) expect(s.tree[n.id] ?? s.tree[n.ex!], n.id).toBe(n.max);
     A.respec(s);
     expect(A.freeInsight(s)).toBe(1e5);
   });

@@ -15,6 +15,8 @@ export function playFight(f: Fight, k: Skill, r: () => number): number {
     if (f.phase === 'player') {
       const low = f.live.find((h) => h.hp < h.max * 0.3);
       if (low && f.flasks) { f.flask(low); secs += 1; }
+      const x = f.foes.find((q) => f.bindable(q));
+      if (x) { f.bind(x, [g(), g(), g()]); secs += 3; continue; }
       const p = autoPick(f);
       if (!p) { f.endTurn(); continue; }
       const n = f.begin(p.h, p.i, p.t);
@@ -40,7 +42,7 @@ export function manage(s: State, r: () => number): void {
   if (s.patrol > 1800) A.claimPatrol(s, st, r);
   for (let i = s.trips.length - 1; i >= 0; i--) A.claimTrip(s, st, i, r);
   const ids = Object.keys(s.owned).sort((a, b) => powerOf(s, b, {}) - powerOf(s, a, {}));
-  for (const id of ids) A.starUp(s, id);
+  for (const id of ids) { A.starUp(s, id); if (A.needsPath(s, id)) A.choosePath(s, id, 1); }
   const best = ids.filter((id) => !s.trips.some((t) => t.id === id)).slice(0, st.slots);
   best.forEach((id, i) => { if (!s.team.includes(id)) A.setTeam(s, id, s.team.length < st.slots ? s.team.length : s.team.findIndex((t) => !best.includes(t)), st.slots); void i; });
   for (let k = 0; k < 400; k++) { const id = s.team.slice().sort((a, b) => s.owned[a].lv - s.owned[b].lv)[0]; if (s.owned[id].lv >= levelCap(s) || !A.levelUp(s, id, 1)) break; }
@@ -74,9 +76,10 @@ export function career(days: number, sessions: number, mins: number, k: Skill, s
       if (A.siegeReady(s) && fails === 0) { const f = A.startSiege(s, st, r); secs = playFight(f, k, r); if (f.phase === 'won') A.winSiege(s, st, f, r); else fails = 1; }
       else {
         // After a loss, replay the last stage a few times before trying again.
-        const stage = fails > 0 ? Math.max(1, s.best) : s.best + 1;
+        const stage = fails > 0 ? Math.max(1, s.best) : s.strays[0]?.st ?? s.best + 1;
         const f = A.startStage(s, st, stage, r);
         secs = playFight(f, k, r);
+        if (f.got) A.tame(s, stage, f.got.sp, f.got.shiny); else s.strays = s.strays.filter((x) => x.st !== stage);
         if (f.phase === 'won') { const w = A.winStage(s, st, f, stage, r); if (w.first) log?.(`d${d} ${Math.round((played + t) / 60)}min stage ${stage} lv ${s.team.map((i) => s.owned[i].lv).join('/')} hearth ${hearthOf(s)} rounds ${f.round} ${secs.toFixed(0)}s stars ${A.countStars(w.stars)}`); fails = Math.max(0, fails - 1); }
         else fails = 3;
       }

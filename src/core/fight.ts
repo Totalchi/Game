@@ -1,8 +1,8 @@
 import {
-  FEARS, FLOW, FLOW_MAX, HABIT, INTENT, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, kindOf, reactionOf, regionOf, stepOf,
-  type El, type Fx, type Intent, type Mods, type Move, type Reaction, type Status, type Trait, type Ward,
+  ALT, BIND_NEED, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, kindOf, reactionOf, regionOf, stepOf,
+  type El, type Fx, type Intent, type Mod, type Mods, type Move, type Reaction, type Status, type Trait, type Ward,
 } from './data';
-import { formOf, grow, heroMods, heroStats } from './calc';
+import { formOf, grow, heroMods, heroStats, skinOf } from './calc';
 import type { State } from './state';
 
 export type Grade = 'perfect' | 'good' | 'miss';
@@ -13,6 +13,9 @@ export interface Unit {
   name: string;
   form: number;
   shiny: boolean;
+  /** Palette to draw it with. */
+  skin: 'own' | 'gild' | 'alt' | 'wild';
+  moves: readonly Move[];
   el: El;
   lv: number;
   hp: number;
@@ -52,9 +55,14 @@ export interface Unit {
   bare: number;
   /** Trait a boss takes on at half health. */
   next: Trait | null;
+  /** A stray: it never falls, and can be bound while broken. */
+  stray: boolean;
+  spent: boolean;
+  tries: number;
 }
 export interface Foe {
   trait?: Trait | null;
+  stray?: { shiny: boolean };
   sp: string;
   lv: number;
   rank: 0 | 1 | 2;
@@ -80,6 +88,8 @@ export type Ev =
   | { k: 'survive'; u: number }
   | { k: 'focus'; v: number }
   | { k: 'summon'; u: number }
+  | { k: 'bind'; u: number; ok: boolean; left: number }
+  | { k: 'flee'; u: number }
   | { k: 'end'; won: boolean };
 
 export const FOCUS_MAX = 5;
@@ -149,13 +159,15 @@ export interface Setup {
 }
 let uid = 1;
 const blank = (): Omit<Unit, 'hero' | 'sp' | 'name' | 'form' | 'el' | 'lv' | 'hp' | 'max' | 'atk'> => ({
-  uid: uid++, shiny: false, shield: 0, mark: null, st: { burn: 0, weak: 0, expose: 0, regen: 0, taunt: 0 }, burnDmg: 0, mods: {}, spirit: 0, acted: false, lives: 0,
+  uid: uid++, shiny: false, skin: 'wild', moves: [], stray: false, spent: false, tries: 0, shield: 0, mark: null, st: { burn: 0, weak: 0, expose: 0, regen: 0, taunt: 0 }, burnDmg: 0, mods: {}, spirit: 0, acted: false, lives: 0,
   guard: 0, guardMax: 0, fears: [], broken: 0, rank: 0, pattern: [], step: 0, intent: null, wards: [], aim: 0, trick: 'none', calls: null, flow: 0, cool: 0, trait: null, bare: 0, next: null,
 });
+/** The four moves a creature takes into a fight. */
+export const movesOf = (lv: number, id: string, kit: number[]): Move[] => SP[id].moves.map((m, i) => (kit[i] && lv >= LEARN[i] ? ALT[id][i] : m));
 export function heroUnits(s: State, global: Mods, boons: Mods = {}, hp?: Record<string, number>): Unit[] {
   return s.team.map((id) => {
     const o = s.owned[id], m = heroMods(s, id, s.team, global, boons), v = heroStats(s, id, m);
-    return { ...blank(), hero: true, sp: id, name: SP[id].name, form: formOf(o.lv), shiny: o.shiny, el: SP[id].el, lv: o.lv, hp: v.hp * (hp?.[id] ?? 1), max: v.hp, atk: v.atk, mods: m, spirit: Math.min(100, m.startSpirit ?? 0), lives: m.survive ?? 0 };
+    return { ...blank(), hero: true, sp: id, name: SP[id].name, form: formOf(o.lv), shiny: o.shiny, skin: skinOf(o), moves: movesOf(o.lv, id, o.kit), el: SP[id].el, lv: o.lv, hp: v.hp * (hp?.[id] ?? 1), max: v.hp, atk: v.atk, mods: m, spirit: Math.min(100, m.startSpirit ?? 0), lives: m.survive ?? 0 };
   });
 }
 function foeUnit(f: Foe, r: () => number): Unit {
@@ -164,11 +176,12 @@ function foeUnit(f: Foe, r: () => number): Unit {
   const others = WARDS.filter((w) => w !== el && (el === 'hollow' || w !== FEARS[el]));
   const second = others[Math.floor(r() * others.length)];
   const fears: Ward[] = el === 'hollow' ? [second, others.filter((w) => w !== second)[Math.floor(r() * (others.length - 1))]] : [FEARS[el], second];
-  const guard = f.rank === 2 ? 8 : f.rank === 1 ? 5 : f.lv < 3 ? 2 : 3;
-  const hp = (f.rank === 2 ? 1150 : f.rank === 1 ? 520 : 135) * k * (sp.role === 'Guardian' ? 1.2 : 1);
+  const guard = f.rank === 2 ? 8 : f.rank === 1 ? 5 : f.stray ? 4 : f.lv < 3 ? 2 : 3;
+  const hp = (f.rank === 2 ? 1150 : f.rank === 1 ? 520 : 135) * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1);
   return {
     ...blank(), hero: false, sp: f.sp, name: f.boss?.name ?? sp.name, form: f.rank === 2 ? 2 : f.rank === 1 ? 1 : f.lv > 30 ? 1 : 0, el, lv: f.lv, hp, max: hp,
     atk: (f.rank === 2 ? 40 : f.rank === 1 ? 36 : 27) * k, guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), trick: f.boss?.trick ?? 'none', calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? null,
+    ...(f.stray ? { stray: true, tries: 2, shiny: f.stray.shiny, skin: f.stray.shiny ? 'gild' as const : 'own' as const } : {}),
   };
 }
 
@@ -191,6 +204,8 @@ export class Fight {
   flasks: number;
   fainted = 0;
   ev: Ev[] = [];
+  /** The stray that was bound in this fight. */
+  got: Unit | null = null;
   counts = { perfects: 0, parries: 0, reactions: 0, breaks: 0 };
   readonly waves: Foe[][];
   readonly tower: number;
@@ -275,7 +290,7 @@ export class Fight {
 
   // ------------------------------------------------------------ the player's turn
   moveOf(h: Unit, i: number): Move {
-    return SP[h.sp].moves[i];
+    return h.moves[i];
   }
   canUse(h: Unit, i: number): boolean {
     if (this.phase !== 'player' || h.hp <= 0 || h.acted) return false;
@@ -284,6 +299,35 @@ export class Fight {
   }
   get canAct(): boolean {
     return this.phase === 'player' && this.heroes.some((h) => [0, 1, 2, 3].some((i) => this.canUse(h, i)));
+  }
+  private any(k: Mod): number {
+    return Math.max(0, ...this.heroes.map((h) => h.mods[k] ?? 0));
+  }
+  // ------------------------------------------------------------ binding a stray
+  bindable(f: Unit | null | undefined): f is Unit {
+    return !!f && this.phase === 'player' && f.stray && f.hp > 0 && f.broken > 0 && f.tries > 0;
+  }
+  bindNeed(f: Unit): number {
+    return Math.max(1, BIND_NEED[SP[f.sp].rarity] - (f.spent ? 1 : 0) - this.any('stray'));
+  }
+  /** Three rings decide it. Costs nobody their turn. */
+  bind(f: Unit, g: Grade[]): boolean {
+    if (!this.bindable(f)) return false;
+    const score = g.slice(0, 3).reduce((a, x) => a + (x === 'perfect' ? 2 : x === 'good' ? 1 : 0), 0), ok = score >= this.bindNeed(f);
+    f.tries--;
+    this.ev.push({ k: 'bind', u: f.uid, ok, left: f.tries });
+    if (ok) { this.got = f; this.gone(f); } else if (f.tries <= 0) this.flee(f);
+    this.check();
+    return ok;
+  }
+  private gone(f: Unit): void {
+    f.hp = 0;
+    f.intent = null;
+    this.foes = this.foes.filter((x) => x !== f);
+  }
+  private flee(f: Unit): void {
+    this.ev.push({ k: 'flee', u: f.uid });
+    this.gone(f);
   }
   /** Who gets to act again: the chosen creature, or else the strongest that already acted. */
   private friend(h: Unit, t: Unit | null = null): Unit | null {
@@ -321,7 +365,7 @@ export class Fight {
     const det = mv.fx.find(([k]) => k === 'detonate');
     if (det && f.st.burn) dmg += f.burnDmg * f.st.burn * det[1];
     const chip = (weak ? mv.hits * (1 + Math.min(2, h.mods.crack ?? 0)) : 0) + (react ? 1 : 0) + (react === 'conduct' ? 1 : 0) + mv.fx.reduce((a, [k, v]) => a + (k === 'break' ? v : 0), 0);
-    return { dmg, react, weak, breaks: f.broken === 0 && chip >= f.guard, kills: dmg >= f.hp + f.shield, half: res < 1 };
+    return { dmg, react, weak, breaks: f.broken === 0 && chip >= f.guard, kills: !f.stray && dmg >= f.hp + f.shield, half: res < 1 };
   }
   private isWeak(el: El, f: Unit): boolean {
     return el === 'hollow' ? f.el !== 'hollow' : f.fears.includes(el);
@@ -347,7 +391,7 @@ export class Fight {
     const t = this.targetsOf(h, i, target), surge = this.surge(h, i), role = SP[h.sp].role;
     if (i === 2) h.spirit = 0;
     else this.focus -= mv.cost;
-    if (i === 3) h.cool = TRICK_REST;
+    if (i === 3) h.cool = TRICK_REST - Math.min(2, h.mods.quick ?? 0);
     if (surge > 1) h.flow = 0;
     else if (i === 0 && (role === 'Striker' || role === 'Mender')) this.build(h, 1);
     h.acted = true;
@@ -361,6 +405,7 @@ export class Fight {
     const { h, mv, i } = c;
     if (g === 'perfect') {
       this.counts.perfects++;
+      if (h.mods.echo && this.counts.perfects % 3 === 0) this.addFocus(1);
       this.gain(h, 6);
       c.best = 'perfect';
     } else if (g === 'good' && c.best === 'miss') c.best = 'good';
@@ -423,6 +468,12 @@ export class Fight {
     u.hp -= dmg - s;
     if (u.hp > 0 && u.next && u.hp < u.max / 2) { u.trait = u.next; u.next = null; u.bare = 0; this.say(u, `Now ${TRAIT[u.trait].name}!`, TRAIT[u.trait].color); }
     if (u.hp > 0) return;
+    if (u.stray) {
+      // It gives out, but does not fall. One round to bind it, then it slips away.
+      u.hp = 1;
+      if (!u.spent) { u.spent = true; u.guard = 0; u.broken = 2; u.intent = null; u.wards = []; this.say(u, 'Exhausted!', '#9ff0d8'); }
+      return;
+    }
     if (u.hero && u.lives > 0) {
       u.lives--;
       u.hp = 1;
@@ -460,6 +511,7 @@ export class Fight {
     f.intent = null;
     this.counts.breaks++;
     this.ev.push({ k: 'break', u: f.uid });
+    if (this.any('domino')) for (const x of this.up) if (x !== f) this.crack(x, 1);
   }
   private give(u: Unit, st: Status, n: number): void {
     if (u.hp <= 0) return;
@@ -552,7 +604,7 @@ export class Fight {
       const f = this.up[Math.floor(this.r() * this.up.length)];
       this.tick(f, (this.heroes.reduce((a, h) => a + h.atk, 0) / this.heroes.length) * (0.4 + 0.12 * this.tower), 'tower');
     }
-    for (const f of this.foes) if (f.st.burn > 0 && f.hp > 0) { this.tick(f, f.burnDmg, 'burn'); f.st.burn--; }
+    for (const f of this.foes) if (f.st.burn > 0 && f.hp > 0) { this.tick(f, f.burnDmg, 'burn'); if (!this.any('everburn')) f.st.burn--; }
     this.queue = this.up.slice();
     this.check();
   }
@@ -569,6 +621,11 @@ export class Fight {
     if (f.broken === 2) {
       f.broken = 1;
       this.ev.push({ k: 'skip', u: f.uid });
+      return 'quiet';
+    }
+    if (f.spent) {
+      this.flee(f);
+      this.check();
       return 'quiet';
     }
     if (f.broken === 1) {
@@ -631,6 +688,7 @@ export class Fight {
           this.crack(f, 1);
           this.carry = Math.min(this.focusMax, this.carry + 1);
           this.ev.push({ k: 'focus', v: 1 });
+          if (this.any('aegis')) for (const x of this.live) { x.shield = Math.max(x.shield, x.max * 0.08); this.ev.push({ k: 'shield', u: x.uid }); }
         }
         this.parried = true;
       }
@@ -675,9 +733,11 @@ export function autoPick(f: Fight): { h: Unit; i: number; t: Unit | null } | nul
       if (v > top) { top = v; best = { h, i, t: null }; }
       continue;
     }
-    for (const t of mv.aim === 'foes' ? [f.up[0]] : f.up) {
+    const aim = f.up.filter((x) => !x.spent);
+    if (!aim.length) continue;
+    for (const t of mv.aim === 'foes' ? [aim[0]] : aim) {
       let v = 0;
-      for (const x of mv.aim === 'foes' ? f.up : [t]) {
+      for (const x of mv.aim === 'foes' ? aim : [t]) {
         const p = f.preview(h, i, x);
         v += Math.min(p.dmg, x.hp + x.shield) / h.atk + (p.kills ? 1.2 : 0) + (p.breaks ? (x.intent === 'charge' || x.intent === 'nova' ? 3 : 1.3) : p.weak ? 0.35 : 0) + (p.react ? 0.4 + (f.has(x, 'veiled') ? 1 : 0) : 0);
         if (f.has(x, 'spiked')) v -= 0.35;
@@ -702,6 +762,8 @@ export function rehearse(f: Fight, r: () => number, perfect = 0.25, good = 0.5):
     if (f.phase === 'player') {
       const low = f.live.find((h) => h.hp < h.max * 0.3);
       if (low && f.flasks) f.flask(low);
+      const s = f.foes.find((x) => f.bindable(x));
+      if (s) { f.bind(s, [g(), g(), g()]); f.ev.length = 0; continue; }
       const p = autoPick(f);
       if (!p) f.endTurn();
       else for (let i = f.begin(p.h, p.i, p.t); i > 0; i--) f.strike(g());

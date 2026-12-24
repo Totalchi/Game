@@ -1,3 +1,4 @@
+import { SP, type El } from '../core/data';
 import { Pix, ramp, silhouette, type Pt, type Ramp } from './pixel';
 
 /** Every creature faces right, stands on y = 0 and is about 34 units tall. Forms 0-2 are its evolutions. */
@@ -228,9 +229,12 @@ const LOOK: Record<string, Look> = {
 const FRAMES = 4;
 const cache = new Map<string, HTMLCanvasElement[]>();
 
-export type Skin = 'own' | 'gild' | 'wild';
+/** The second evolution path burns in another colour. */
+const ACCENT: Record<El, [string, string]> = { ember: ['#4fc4ff', '#d9f6ff'], tide: ['#ff9ad0', '#ffe3f2'], bloom: ['#ffb03d', '#fff0b8'], storm: ['#b88cff', '#f0e2ff'], hollow: ['#7dffe0', '#e6fff8'] };
+export type Skin = 'own' | 'gild' | 'alt' | 'wild';
 /** Wild Wraiths are drained of colour and lit from inside; Gilded ones have turned to gold. */
-function palette(cols: string[], skin: Skin): Ramp[] {
+function palette(cols: string[], skin: Skin, el: El): Ramp[] {
+  if (skin === 'alt') return cols.map((c, i) => ramp(i === 2 || i === 3 ? ACCENT[el][i - 2] : c));
   return cols.map((c, i) => {
     const r = ramp(c);
     if (skin === 'own') return r;
@@ -250,7 +254,7 @@ export function frames(id: string, form: number, skin: Skin = 'own', size = 1): 
   let f = cache.get(key);
   if (!f) {
     const look = LOOK[id] ?? LOOK.ashling;
-    const pal = palette(look.pal, skin);
+    const pal = palette(look.pal, skin, SP[id]?.el ?? 'ember');
     const w = Math.ceil(80 * size), h = Math.ceil(64 * size) + FOOT;
     f = [];
     for (let i = 0; i < FRAMES; i++) {

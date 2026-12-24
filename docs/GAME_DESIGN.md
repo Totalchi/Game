@@ -38,6 +38,22 @@ Bosses have one trick each: rage, shifting weaknesses, false signals, summoning.
 
 Stages give up to three stars: win, nobody faints, within a number of rounds.
 
+### Strays: catching Wraiths
+
+A few Wraiths still have their colour. After about 8 wins one is seen near a stage you cleared; at most three wait at once and they never expire. A stray cannot fall. Break it or wear it out, then bind it with three rings: Perfect gives 2 points, Good 1.
+
+| Rarity | Points needed |
+|---|---|
+| Common, Rare, Epic, Legendary, Mythic | 2, 3, 4, 5, 6 (one less when it is exhausted) |
+
+Two tries per fight. A stray that slips away waits at the same stage. Bound strays count as copies, like rift creatures.
+
+### Growing
+
+- Every slot has a second move, learned at level 10 (light), 20 (heavy), 30 (trick) and 50 (ultimate). The player picks one per slot.
+- At level 15 a creature takes one of two paths for its role; level 40 doubles it. The first choice is free. The second path has its own colours.
+- Each skill branch ends in two keystones that change a rule. You can have one of each pair; a reset is free.
+
 ## Sanctuary
 
 Twenty plots that open with the Hearth. The Hearth also sets the highest level for creatures and buildings.

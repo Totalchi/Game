@@ -11,7 +11,7 @@ import type { App } from './app';
 
 type Wait = number | (() => boolean);
 type Flow = Generator<Wait, void, unknown>;
-type Want = { k: 'move'; i: number } | { k: 'end' } | { k: 'flask' };
+type Want = { k: 'bind' } | { k: 'move'; i: number } | { k: 'end' } | { k: 'flask' };
 export interface Job {
   fight: Fight;
   title: string;
@@ -20,6 +20,7 @@ export interface Job {
   boss: boolean;
   /** Teach the basics during this fight. */
   lesson: number;
+  stage: number;
   done: (won: boolean, f: Fight) => void;
 }
 const FX_TEXT: Record<Fx[0], (v: number) => string> = {
@@ -56,6 +57,9 @@ export class BattleView {
     e.auto = h('button', { class: 'bchip', onclick: () => this.opt('auto') }, icon('repeat'), 'Auto');
     e.fast = h('button', { class: 'bchip', onclick: () => this.opt('fast') }, icon('chevrons-right'), 'Fast');
     e.banner = h('div', { class: 'banner' });
+    e.bindNote = h('small', {});
+    e.bindName = h('b', {});
+    e.bind = h('button', { class: 'bind', onclick: () => this.ask({ k: 'bind' }) }, icon('heart-handshake'), h('span', {}, e.bindName, e.bindNote));
     e.coach = h('div', { class: 'coach', role: 'status' });
     e.hint = h('p', { class: 'bhint' });
     e.heroes = h('div', { class: 'heroes' });
@@ -73,7 +77,7 @@ export class BattleView {
     }
     e.cmd = h('div', { class: 'cmd' }, h('div', { class: 'cmdrow' }, e.pips, e.flask, e.end), e.moves, pad);
     this.el = h('div', { class: 'battle' }, h('section', { class: 'bstage' }, cv,
-      h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.banner, e.coach),
+      h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.banner, e.bind, e.coach),
     h('section', { class: 'bpanel' }, e.hint, e.heroes, e.cmd));
     this.scene = new Scene(cv, () => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top);
     this.timing = new Timing(pad);
@@ -117,6 +121,7 @@ export class BattleView {
     else if (this.timing.mode === 'strike' && (k === ' ' || i >= 0)) this.timing.tap(null);
     else if (i >= 0) this.ask({ k: 'move', i: ORDER[i] });
     else if (k === 'e') this.ask({ k: 'end' });
+    else if (k === 'b') this.ask({ k: 'bind' });
     else if (k === 'tab') {
       const up = this.job.fight.up;
       this.target = up[(up.findIndex((u) => u.uid === this.target) + 1) % up.length]?.uid ?? 0;
@@ -135,7 +140,7 @@ export class BattleView {
     this.heroCards = f.heroes.map((u, i) => {
       const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {}), flow = h('span', { class: 'flow', title: FLOW[SP[u.sp].role].name }, ...Array.from({ length: FLOW_MAX }, () => h('i', {})));
       const el = h('button', { class: 'hero', style: `--c:${EL_COLOR[u.el]};--d:${EL_DARK[u.el]}`, 'aria-label': u.name, onclick: () => { if (u.hp > 0 && !this.busy) { this.sel = i; this.app.snd.tap(); this.refresh(); } } },
-        h('span', { class: 'hpic' }, sprite(frames(u.sp, u.form, u.shiny ? 'gild' : 'own')[0])), h('span', { class: 'hinfo' }, h('b', {}, u.name), h('span', { class: 'bar hpbar' }, hp), h('span', { class: 'bar spbar' }, sp), num), flow, tag);
+        h('span', { class: 'hpic' }, sprite(frames(u.sp, u.form, u.skin)[0])), h('span', { class: 'hinfo' }, h('b', {}, u.name), h('span', { class: 'bar hpbar' }, hp), h('span', { class: 'bar spbar' }, sp), num), flow, tag);
       return { u, el, hp, num, sp, tag, flow };
     });
     e.heroes.replaceChildren(...this.heroCards.map((c) => c.el));
@@ -150,16 +155,51 @@ export class BattleView {
   private ask(w: Want): void {
     if (this.busy || !this.job || this.app.blocked) return;
     const f = this.job.fight;
+    if (w.k === 'bind' && !this.stray()) return;
     if (w.k === 'move') {
       const u = f.heroes[this.sel];
       if (!u || !f.canUse(u, w.i)) {
         this.app.snd.deny();
-        const m = u && SP[u.sp].moves[w.i];
+        const m = u && u.moves[w.i];
         setText(this.e.hint, !u || u.acted ? 'This creature already acted. Pick another one.' : w.i === 3 && u.cool > 0 ? `Tricks need rest. Ready in ${u.cool} round${u.cool > 1 ? 's' : ''}.` : w.i === 3 && f.focus >= m!.cost ? 'Use this after another creature has acted.' : w.i === 2 ? (u.lv < ULTIMATE_LEVEL ? `Ultimates open at level ${ULTIMATE_LEVEL}.` : 'Fill the spirit bar to use this.') : `Needs ${m!.cost} focus. End your turn to get focus back.`);
         return;
       }
     }
     this.want = w;
+  }
+  /** The stray that can be bound right now. */
+  private stray(): Unit | null {
+    const f = this.job?.fight;
+    return f?.foes.find((x) => f.bindable(x)) ?? null;
+  }
+  /** Three rings, each a little quicker. */
+  private *binding(u: Unit): Flow {
+    const f = this.job!.fight, o = this.app.s.opts, need = f.bindNeed(u), got: Grade[] = [];
+    this.timing.mode = 'strike';
+    this.timing.strikeAt = [this.timing.cv.clientWidth / 2, 0];
+    this.refresh();
+    this.scene.dim(true);
+    this.app.snd.surge();
+    const score = (): number => got.reduce((a, g) => a + (g === 'perfect' ? 2 : g === 'good' ? 1 : 0), 0);
+    yield 0.4;
+    for (let k = 0; k < 3; k++) {
+      this.coach(`Bind ${u.name}: ${score()} of ${need}. Perfect gives 2, Good gives 1.`);
+      let g: Grade | null = null;
+      this.timing.auto = o.auto ? () => (Math.random() < 0.7 ? 'good' : 'miss') : null;
+      this.timing.start(u.el, [820, 640, 520][k], null, (x) => { g = x; });
+      yield () => g !== null;
+      got.push(g!);
+      this.sound(g!, true);
+      yield 0.12;
+    }
+    this.coach('');
+    this.timing.mode = 'off';
+    this.timing.auto = null;
+    this.scene.dim(false);
+    const ok = f.bind(u, got);
+    if (ok) { this.app.snd.fanfare(true); this.app.tamed(u, this.job!.stage); } else this.app.snd.miss();
+    yield* this.play();
+    yield ok ? 1.1 : 0.6;
   }
   private finish(won: boolean): void {
     const j = this.job;
@@ -198,9 +238,10 @@ export class BattleView {
       this.busy = false;
       this.refresh();
       this.teach();
-      if (!f.canAct && !(f.flasks > 0 && f.live.some((u) => u.hp < u.max * 0.6))) { yield 0.35; this.busy = true; f.endTurn(); yield* this.play(); return; }
+      if (!f.canAct && !this.stray() && !(f.flasks > 0 && f.live.some((u) => u.hp < u.max * 0.6))) { yield 0.35; this.busy = true; f.endTurn(); yield* this.play(); return; }
       if (o.auto) {
         yield 0.22;
+        if (!this.want && this.stray()) this.want = { k: 'bind' };
         if (!this.want) {
           const low = f.live.find((u) => u.hp < u.max * 0.3);
           if (low && f.flasks > 0) { f.flask(low); yield* this.play(); continue; }
@@ -213,6 +254,7 @@ export class BattleView {
       if (!w) continue;
       this.want = null;
       this.busy = true;
+      if (w.k === 'bind') { const x = this.stray(); if (x) yield* this.binding(x); continue; }
       if (w.k === 'end') { f.endTurn(); yield* this.play(); return; }
       if (w.k === 'flask') {
         const t = f.live.reduce((a, u) => (u.hp / u.max < a.hp / a.max ? u : a)), u = f.heroes[this.sel];
@@ -339,6 +381,8 @@ export class BattleView {
       case 'tick': snd.good(); return 0.16;
       case 'heal': return 0.08;
       case 'summon': return 0.4;
+      case 'flee': return 0.6;
+      case 'bind': return 0.3;
       case 'skip': return 0.35;
       case 'say': return 0.28;
       case 'wave':
@@ -376,6 +420,9 @@ export class BattleView {
     const u = f.heroes[this.sel], t = f.unit(this.target);
     if (!u || !t) return;
     const p = f.preview(u, 0, t);
+    const y = f.up.find((x) => x.stray);
+    if (y && say('stray', `This ${y.name} is a stray. It still has its colour and it cannot fall. Break it or wear it out, then bind it.`)) return;
+    if (this.stray() && say('bind', 'Now! Tap Bind and hit three rings. Perfect gives 2 points, Good gives 1.')) return;
     // A new trait is worth a word the first time it stands in front of you.
     const q = f.up.find((x) => x.trait && !s.seen.includes('t' + x.trait));
     if (q) { say(q.trait!, `${q.name} is ${TRAIT[q.trait!].name}. ${TRAIT[q.trait!].text}`); return; }
@@ -414,14 +461,17 @@ export class BattleView {
     toggle(e.flask, 'none', f.flasks < 1);
     const rest = f.live.filter((x) => !x.acted).length;
     setText(e.endSub, rest ? `${rest} will guard` : 'all done');
+    const y = mine ? this.stray() : null;
+    toggle(e.bind, 'on', !!y);
+    if (y) { setText(e.bindName, `Bind ${y.name}`); setText(e.bindNote, `${f.bindNeed(y)} points, ${y.tries} ${y.tries > 1 ? 'tries' : 'try'} left`); }
     toggle(e.end, 'hot', mine && !f.canAct);
-    if (u) SP[u.sp].moves.forEach((m, i) => {
+    if (u) u.moves.forEach((m, i) => {
       const b = this.moveBtns[i], can = mine && f.canUse(u, i);
       toggle(b.el, 'can', can);
       b.el.style.setProperty('--c', EL_COLOR[u.el]);
       b.el.style.setProperty('--d', EL_DARK[u.el]);
       setText(b.name, m.name);
-      if (b.cost.dataset.v !== `${u.sp}${i}`) { b.cost.dataset.v = `${u.sp}${i}`; b.cost.replaceChildren(...(i === 2 ? [icon('zap')] : Array.from({ length: m.cost }, () => h('i', {})))); }
+      if (b.cost.dataset.v !== `${m.name}`) { b.cost.dataset.v = `${m.name}`; b.cost.replaceChildren(...(i === 2 ? [icon('zap')] : Array.from({ length: m.cost }, () => h('i', {})))); }
       b.el.style.setProperty('--fill', i === 2 ? String(u.lv < ULTIMATE_LEVEL ? 0 : u.spirit / 100) : '1');
       const p = t && !t.hero && m.pow ? f.preview(u, i, t) : null;
       setText(b.dmg, p ? fmt(Math.max(1, p.dmg)) : m.pow ? '' : m.aim === 'foe' ? 'Stop' : 'Support');
@@ -442,7 +492,7 @@ export class BattleView {
       const key = `${t.uid}${it}${t.broken}${t.guard}${t.mark}${t.trait}${t.bare}`;
       if (e.hint.dataset.v !== key) {
         e.hint.dataset.v = key;
-        e.hint.replaceChildren(h('b', {}, t.name), glyph(t.el), h('span', {}, t.broken === 2 ? 'Broken: loses its turn, takes 50% more damage' : it ? `${INTENT[it].text}.` : 'Staggered: does nothing this round.'), ...(t.trait && !t.broken ? [h('i', { style: `color:${TRAIT[t.trait].color}` }, `${t.bare > 0 ? `${TRAIT[t.trait].name} (stripped)` : `${TRAIT[t.trait].name}: ${TRAIT[t.trait].text}`}`)] : []));
+        e.hint.replaceChildren(h('b', {}, t.name), glyph(t.el), h('span', {}, t.spent ? 'Exhausted. Bind it now, or it slips away next turn.' : t.broken === 2 ? 'Broken: loses its turn, takes 50% more damage' : it ? `${INTENT[it].text}.` : 'Staggered: does nothing this round.'), ...(t.trait && !t.broken ? [h('i', { style: `color:${TRAIT[t.trait].color}` }, `${t.bare > 0 ? `${TRAIT[t.trait].name} (stripped)` : `${TRAIT[t.trait].name}: ${TRAIT[t.trait].text}`}`)] : []));
       }
     } else e.hint.dataset.v = '';
   }

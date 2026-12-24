@@ -1,9 +1,9 @@
 import { BUILD, COLS, LAND, type BuildId } from '../core/data';
-import { bankCap, formOf, landCount, neighbours, type Stats } from '../core/calc';
+import { bankCap, formOf, landCount, neighbours, skinOf, type Stats } from '../core/calc';
 import { bestTile, nearFor } from '../core/actions';
 import type { State } from '../core/state';
 import { fmt } from '../core/num';
-import { FOOT, frames } from './creatures';
+import { FOOT, frames, type Skin } from './creatures';
 import { building, seeded, tierOf } from './world';
 import { hex, mix, type RGB } from './pixel';
 
@@ -129,14 +129,14 @@ export class Yard {
       } });
       if (p.worker && s.owned[p.worker]) {
         const id = p.worker, o = s.owned[id], a = t * 0.8 + i * 1.7, wx = x + Math.sin(a) * 12, wy = y + 4 + Math.sin(a * 0.7) * 1.5;
-        things.push({ y: wy, draw: () => this.walker(id, formOf(o.lv), o.shiny, wx, wy, Math.cos(a) > 0, 0.42, i) });
+        things.push({ y: wy, draw: () => this.walker(id, formOf(o.lv), skinOf(o), wx, wy, Math.cos(a) > 0, 0.42, i) });
       }
     });
     const [h0, h1] = [TOP + 8, TOP + (this.rows[1] - this.rows[0] + 1) * TH];
     s.team.forEach((id, k) => {
       const o = s.owned[id], a = t * (0.17 + k * 0.04) + k * 2.1;
       const x = VW / 2 + Math.sin(a) * VW * 0.4, y = (h0 + h1) / 2 + Math.sin(a * 1.7 + k) * (h1 - h0) * 0.36;
-      things.push({ y, draw: () => this.walker(id, formOf(o.lv), o.shiny, x, y, Math.cos(a) > 0, 0.48, k) });
+      things.push({ y, draw: () => this.walker(id, formOf(o.lv), skinOf(o), x, y, Math.cos(a) > 0, 0.48, k) });
     });
     things.sort((a, b) => a.y - b.y).forEach((q) => q.draw());
 
@@ -152,8 +152,8 @@ export class Yard {
     this.pops = this.pops.filter((p) => p.t < 1.1);
     g.globalAlpha = 1;
   }
-  private walker(id: string, form: number, shiny: boolean, x: number, y: number, right: boolean, size: number, k: number): void {
-    const g = this.lg, img = frames(id, Math.min(1, form), shiny ? 'gild' : 'own', size)[(Math.floor(this.t * 5) + k) % 4];
+  private walker(id: string, form: number, skin: Skin, x: number, y: number, right: boolean, size: number, k: number): void {
+    const g = this.lg, img = frames(id, Math.min(1, form), skin, size)[(Math.floor(this.t * 5) + k) % 4];
     g.fillStyle = 'rgba(20,8,30,.3)';
     g.beginPath(); g.ellipse(x, y, 6, 1.8, 0, 0, 6.3); g.fill();
     g.save();

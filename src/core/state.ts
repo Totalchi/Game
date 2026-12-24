@@ -1,4 +1,4 @@
-import { BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, TRIPS, type BuildId } from './data';
+import { BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
 
 export interface Owned {
   lv: number;
@@ -6,6 +6,16 @@ export interface Owned {
   copies: number;
   shiny: boolean;
   charms: string[];
+  /** Which of its two moves it uses in each slot. */
+  kit: number[];
+  /** 0 until chosen, then 1 or 2. */
+  path: number;
+}
+/** A Wraith that kept its colour and can be bound. */
+export interface Stray {
+  st: number;
+  sp: string;
+  shiny: boolean;
 }
 export interface Plot {
   b: BuildId;
@@ -61,11 +71,15 @@ export interface State {
   seen: string[];
   pity: number;
   tut: number;
-  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number };
+  strays: Stray[];
+  /** Wins since the last sighting. */
+  scent: number;
+  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number };
   opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean };
 }
 const TILES = COLS * ROWS;
-const own = (): Owned => ({ lv: 1, star: 0, copies: 0, shiny: false, charms: [] });
+const NODES_EX = TREE.filter((n) => n.ex).map((n) => [n.id, n.ex!] as const);
+export const own = (lv = 1, shiny = false): Owned => ({ lv, star: 0, copies: 0, shiny, charms: [], kit: [0, 0, 0, 0], path: 0 });
 
 export function fresh(now: number): State {
   const base: (Plot | null)[] = Array.from({ length: TILES }, () => null);
@@ -73,8 +87,8 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0,
-    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0 },
+    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0,
+    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0 },
     opts: { music: true, sfx: true, shake: true, fast: false, auto: false },
   };
 }
@@ -94,7 +108,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   const s = fresh(now);
   s.t = num(r.t, now, 0, now);
   for (const k of ['essence', 'timber', 'stone', 'keyT', 'xp', 'patrol', 'siege'] as const) s[k] = num(r[k], s[k]);
-  for (const k of ['keys', 'insight', 'goal', 'pity', 'tut', 'deep'] as const) s[k] = int(r[k], 0);
+  for (const k of ['keys', 'insight', 'goal', 'pity', 'tut', 'deep', 'scent'] as const) s[k] = int(r[k], 0);
   s.lvl = int(r.lvl, 1, 1, 1e4);
   s.best = int(r.best, 0, 0, 1e4);
   s.stars = Array.from({ length: s.best }, (_, i) => int(list(r.stars)[i], 1, 1, 7) | 1);
@@ -126,6 +140,8 @@ export function sanitize(raw: unknown, now: number): State | null {
   s.base.find((p) => p?.b === 'hearth')!.lv ||= 1;
   const tree = rec(r.tree);
   for (const id of Object.keys(tree)) if (has(NODE, id)) s.tree[id] = int(tree[id], 0, 0, NODE[id].max);
+  for (const a of NODES_EX) if (s.tree[a[0]] && s.tree[a[1]]) delete s.tree[a[1]];
+  s.strays = list(r.strays).map(rec).filter((x) => has(SP, x.sp) && int(x.st, 0) >= 1 && int(x.st, 0) <= s.best && kindOf(int(x.st, 0)) === 'fight').slice(0, STRAY_MAX).map((x) => ({ st: int(x.st, 1), sp: x.sp as string, shiny: x.shiny === true }));
   const run = rec(r.run);
   if (int(run.floor, 0) > 0) {
     const boon = (v: unknown): string[] => list(v).filter((x): x is string => has(BOON, x)).slice(0, 400);
@@ -142,12 +158,12 @@ function readOwned(s: State, r: Rec): void {
   for (const id of Object.keys(owned)) {
     if (!has(SP, id)) continue;
     const o = rec(owned[id]);
-    out[id] = { lv: int(o.lv, 1, 1, MAX_LEVEL), star: int(o.star, 0, 0, STAR_COST.length), copies: int(o.copies, 0), shiny: o.shiny === true, charms: [] };
+    out[id] = { lv: int(o.lv, 1, 1, MAX_LEVEL), star: int(o.star, 0, 0, STAR_COST.length), copies: int(o.copies, 0), shiny: o.shiny === true, charms: [], kit: [0, 1, 2, 3].map((i) => int(list(o.kit)[i], 0, 0, 1)), path: int(o.path, 0, 0, 2) };
   }
   if (Object.keys(out).length) s.owned = out;
 }
 function readCommon(s: State, r: Rec): void {
-  s.seen = list(r.seen).filter((x): x is string => typeof x === 'string').slice(0, 200);
+  s.seen = list(r.seen).filter((x): x is string => typeof x === 'string').slice(0, 800);
   const st = rec(r.stats), o = rec(r.opts);
   for (const k of Object.keys(s.stats) as (keyof State['stats'])[]) s.stats[k] = num(st[k], 0);
   for (const k of Object.keys(s.opts) as (keyof State['opts'])[]) s.opts[k] = typeof o[k] === 'boolean' ? (o[k] as boolean) : s.opts[k];

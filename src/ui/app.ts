@@ -1,5 +1,5 @@
-import { BUILD, CHARM, PER_REGION, REGIONS, SP, STORY, WHO, kindOf, nightOf, regionOf, type Line } from '../core/data';
-import { calc, formOf, levelOf, xpNeed, type Stats } from '../core/calc';
+import { ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, STORY, WHO, kindOf, nightOf, regionOf, type Line } from '../core/data';
+import { calc, formOf, skinOf, levelOf, xpNeed, type Stats } from '../core/calc';
 import * as A from '../core/actions';
 import { claimGoal, goalAt, type Where } from '../core/goals';
 import type { Fight } from '../core/fight';
@@ -12,7 +12,7 @@ import { Sound } from './audio';
 import { BattleView } from './battle';
 import { homePanel } from './home';
 import { roadPanel } from './road';
-import { creaturesPanel, deepPanel, face, lootRow, skillsPanel, type Panel } from './panels';
+import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, type Panel } from './panels';
 
 const KEY = 'wardbound.v6';
 const OLD_KEYS = ['wardbound.v5', 'wardbound.save.v4'];
@@ -160,7 +160,9 @@ export class App {
       // The full ceremony plays once per form.
       const key = `e${id}${formOf(o.lv)}`;
       if (!this.s.seen.includes(key)) { this.s.seen.push(key); this.later(() => this.evolved(id)); }
+      if (A.needsPath(this.s, id)) this.later(() => { if (A.needsPath(this.s, id)) pathSheet(this, id); });
     }
+    LEARN.forEach((at, i) => { if (had < at && o.lv >= at) toast(`${SP[id].name} learned ${ALT[id][i].name}. Swap moves under Details.`, 'gold'); });
     return n;
   }
   /** Add to the team, take off the team, or choose whose place to take. */
@@ -178,17 +180,23 @@ export class App {
   }
 
   // ------------------------------------------------------------ fights
-  private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, lesson = 0): void {
+  private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, lesson = 0, stage = 0): void {
     this.snd.surge();
     this.music = { region, fight: true, boss };
     document.body.classList.add('fighting');
-    this.battle.start({ fight, title, land, region, boss, lesson, done: (won, f) => {
+    this.battle.start({ fight, title, land, region, boss, lesson, stage, done: (won, f) => {
       this.music = { region: regionOf(this.s.best + 1), fight: false, boss: false };
       document.body.classList.remove('fighting');
       done(won, f);
       this.refresh();
       this.save();
     } });
+  }
+  /** A bound stray is yours at once, even when the fight is lost or the game closes. */
+  tamed(u: { sp: string; shiny: boolean }, stage: number): void {
+    const p = A.tame(this.s, stage, u.sp, u.shiny);
+    this.save();
+    this.later(() => boundSheet(this, p));
   }
   fightStage(stage: number): void {
     if (stage > this.s.best + 1 || this.battle.active) return;
@@ -207,7 +215,7 @@ export class App {
       if (w.first && last && nightOf(stage) === 0) { this.tell(`b${k}`); this.tell(`r${k + 1}`); }
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
       if (w.first && stage === 10) this.tell('siege');
-    }, first ? 1 : 0);
+    }, first ? 1 : 0, stage);
   }
   fightSiege(): void {
     if (!A.siegeReady(this.s)) { this.snd.deny(); toast(`Quiet for now. The next siege comes in ${dur(A.SIEGE_EVERY - this.s.siege)}.`); return; }
@@ -327,7 +335,7 @@ export class App {
     });
   }
   private evolved(id: string): void {
-    const o = this.s.owned[id], f = formOf(o.lv), skin = o.shiny ? 'gild' : 'own';
+    const o = this.s.owned[id], f = formOf(o.lv), skin = skinOf(o);
     this.snd.fanfare(true);
     this.openModal(this.sheet('evo', h('div', { class: 'rays' }), h('div', { class: 'evos' }, sprite(frames(id, f - 1, skin)[0], 'was'), sprite(frames(id, f, skin)[0], 'is')), h('h2', {}, `${SP[id].name} evolved`), h('p', {}, `20% more health and damage, and ${SP[id].passive.name} grew stronger.`), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Beautiful')));
   }

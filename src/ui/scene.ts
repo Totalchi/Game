@@ -238,6 +238,20 @@ export class Scene {
         if (a.u.rank === 2) { this.shake = 12; this.white = 0.7; this.rings.push({ x: a.x, y: a.y - 24, t: 0, color: '#fff', r: 130 }); this.stop(0.25); }
         break;
       }
+      case 'bind': {
+        const a = this.of(e.u);
+        if (!a) break;
+        for (const c of ['#ffffff', '#9ff0d8', EL_COLOR[a.u.el]]) this.rings.push({ x: a.x, y: a.y - 20, t: c === '#ffffff' ? 0 : -0.15, color: c, r: e.ok ? 70 : 30 });
+        this.num(a.x, a.y - 50, e.ok ? 'BOUND!' : e.left ? 'Broke free!' : 'Slipped away', e.ok ? 16 : 9.5, e.ok ? '#9ff0d8' : '#ffffff', 1.4);
+        if (e.ok) { a.dead = 0.001; this.burst(a.x, a.y - 20, 40, '#9ff0d8', 150); this.white = 0.3; }
+        this.shake = e.ok ? 6 : 3;
+        break;
+      }
+      case 'flee': {
+        const a = this.of(e.u);
+        if (a) { a.dead = Math.max(a.dead, 0.001); this.num(a.x, a.y - 44, 'It slipped away', 8.5, '#dfe9ff', 1.2); }
+        break;
+      }
       case 'survive': {
         const a = this.of(e.u);
         if (a) this.num(a.x, a.y - 50, 'Holds on!', 9, '#ffd86b', 1.2);
@@ -327,7 +341,7 @@ export class Scene {
     for (const a of this.actors) {
       const u = a.u;
       if (u.hero && a.dead >= 1) continue;
-      const f = frames(u.sp, u.form, u.hero ? (u.shiny ? 'gild' : 'own') : 'wild', a.size);
+      const f = frames(u.sp, u.form, u.skin, a.size);
       let img = f[u.broken === 2 ? 0 : (fr + u.uid) % 4];
       if (a.hit > 0.07) img = flash(img);
       const lu = Math.sin(Math.min(1, a.lunge) * Math.PI), walkHop = u.hero ? this.walk * Math.abs(Math.sin(this.t * 11 + a.hop)) * 4 : 0;
@@ -353,6 +367,7 @@ export class Scene {
     if (th.sun) this.glow(th.sun.x * this.W, this.horizon - 100 + th.sun.y, 74, th.sky[3], 0.24);
     for (const a of this.actors) {
       if (a.dead) continue;
+      if (a.u.stray) { this.glow(a.x, a.y - 18, 40 + 4 * Math.sin(this.t * 4), '#7df0d0', a.u.broken ? 0.75 : 0.42); if (Math.random() < 0.12) this.bits.push({ x: a.x + (Math.random() - 0.5) * 26, y: a.y - Math.random() * 34, vx: 0, vy: -14, t: 0, life: 0.8, size: 1.6, color: '#c9fff0', g: 0 }); }
       if (a.u.uid === this.chosen) this.glow(a.x, a.y - 14, 34, '#ffe9a0', 0.4 + 0.1 * Math.sin(this.t * 6));
       if (a.u.hero && a.u.spirit >= 100) this.glow(a.x, a.y - 18, 30, EL_COLOR[a.u.el], 0.5 + 0.2 * Math.sin(this.t * 9));
       if (a.u.intent === 'nova') this.glow(a.x, a.y - 24, 54 + 6 * Math.sin(this.t * 12), '#ff5a7a', 0.6);
@@ -437,8 +452,8 @@ export class Scene {
         }
         // What it fears stands to the right of its guard.
         u.fears.forEach((el, i) => this.disc(x + w - 2 - i * 7.4, y + 8.4, 3.1, el));
-        if (u.trait) {
-          const q = TRAIT[u.trait], off = u.broken > 0 || u.bare > 0;
+        if (u.stray || u.trait) {
+          const q = u.trait ? TRAIT[u.trait] : { name: 'Stray', color: '#9ff0d8' }, off = !!u.trait && (u.broken > 0 || u.bare > 0);
           g.font = `800 5.4px ${FONT}`;
           g.textAlign = 'left';
           const tw = g.measureText(q.name).width + 6, tx = Math.min(this.W - tw - 2, x - 1);

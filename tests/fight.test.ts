@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FEARS, FLOW_MAX, INTENT, TRAIT, type Trait, REACTION, REGIONS, SP, SPECIES, WARDS, reactionOf } from '../src/core/data';
-import { calc } from '../src/core/calc';
+import { ALT, BIND_NEED, LEARN, PATHS, RARITIES } from '../src/core/data';
+import { calc, heroMods } from '../src/core/calc';
 import { BLOCK, Fight, PATIENCE, TRICK_REST, deepWaves, heroUnits, rehearse, seeded, siegeWaves, stageWaves } from '../src/core/fight';
-import { fresh, type State } from '../src/core/state';
+import { fresh, own, type State } from '../src/core/state';
 
 const team = (ids: string[], lv = 20): State => {
   const s = fresh(0);
-  s.owned = Object.fromEntries(ids.map((id) => [id, { lv, star: 0, copies: 0, shiny: false, charms: [] }]));
+  s.owned = Object.fromEntries(ids.map((id) => [id, own(lv)]));
   s.team = ids;
   return s;
 };
@@ -189,5 +190,86 @@ describe('variety', () => {
     f.heroes[0].hp = f.heroes[0].max = 1e9; f.foes.forEach((x) => { x.hp = x.max = 1e9; });
     while (f.round <= PATIENCE) enemyTurn(f, 'miss');
     const atk = boss.atk; enemyTurn(f, 'miss'); expect(boss.atk).toBeGreaterThan(atk);
+  });
+});
+
+describe('strays', () => {
+  const meet = (sp = 'sporeling', lv = 60): Fight => new Fight({ heroes: heroUnits(team(['ashling', 'drippet'], lv), {}), waves: [[{ sp, lv: 10, rank: 0, stray: { shiny: false } }]], flasks: 0, rnd: seeded(2) });
+  it('never fall, but tire and can then be bound', () => {
+    const f = meet(), x = f.foes[0];
+    expect(f.bindable(x)).toBe(false);
+    f.begin(f.heroes[0], 0, x); f.strike('perfect');
+    expect(x.hp).toBe(1);
+    expect(x.spent).toBe(true);
+    expect(f.phase).toBe('player');
+    expect(f.bind(x, ['perfect', 'good', 'miss'])).toBe(true);
+    expect(f.got).toBe(x);
+    expect(f.phase).toBe('won');
+  });
+  it('slip away after two failed tries, or when nobody binds them', () => {
+    const f = meet('voidmoth'), x = f.foes[0];
+    f.begin(f.heroes[0], 0, x); f.strike('perfect');
+    expect(f.bind(x, ['good', 'good', 'good'])).toBe(false);
+    expect(f.bind(x, ['miss', 'miss', 'miss'])).toBe(false);
+    expect(f.got).toBeNull();
+    expect(f.phase).toBe('won');
+    const g = meet(), y = g.foes[0];
+    g.begin(g.heroes[0], 0, y); g.strike('good');
+    enemyTurn(g, 'miss');
+    expect(g.bindable(y)).toBe(true);
+    enemyTurn(g, 'miss');
+    expect(g.phase).toBe('won');
+    expect(g.got).toBeNull();
+  });
+  it('ask more of you the rarer they are, but never the impossible', () => {
+    for (let i = 1; i < RARITIES.length; i++) expect(BIND_NEED[RARITIES[i]]).toBeGreaterThan(BIND_NEED[RARITIES[i - 1]]);
+    expect(BIND_NEED.mythic).toBeLessThanOrEqual(6);
+  });
+});
+describe('growing', () => {
+  it('gives every creature a second move of the same kind in every slot', () => {
+    const names = new Set<string>();
+    for (const sp of SPECIES) sp.moves.forEach((m, i) => {
+      const a = ALT[sp.id][i];
+      expect(a.name).not.toBe(m.name);
+      if (i === 2) expect(a.cost, a.name).toBe(0);
+      expect(a.pow > 0 || a.fx.length > 0).toBe(true);
+      for (const x of [m, a]) { expect(names.has(sp.id + x.name)).toBe(false); names.add(sp.id + x.name); }
+    });
+  });
+  it('uses the chosen move once it is learned, and never crashes with any of them', () => {
+    for (const sp of SPECIES) {
+      const s = team([sp.id, sp.id === 'ashling' ? 'drippet' : 'ashling'], 60);
+      s.owned[sp.id].kit = [1, 1, 1, 1];
+      const u = heroUnits(s, {})[0];
+      expect(u.moves[0]).toBe(ALT[sp.id][0]);
+      s.owned[sp.id].lv = LEARN[0] - 1;
+      expect(heroUnits(s, {})[0].moves[0]).toBe(sp.moves[0]);
+      s.owned[sp.id].lv = 60;
+      const f = new Fight({ heroes: heroUnits(s, {}), waves: stageWaves(24), flasks: 1, rnd: seeded(3) });
+      rehearse(f, seeded(4));
+      for (const h of f.heroes) expect(Number.isFinite(h.hp)).toBe(true);
+    }
+  });
+  it('makes a path count only after evolving, and double at the second form', () => {
+    const s = team(['ashling'], 14), k = Object.keys(PATHS.Striker[0].mods)[0] as 'perfect';
+    s.owned.ashling.path = 1;
+    const at = (lv: number): number => { s.owned.ashling.lv = lv; return heroMods(s, 'ashling', ['ashling'], {})[k] ?? 0; };
+    expect(at(14)).toBe(0);
+    expect(at(40)).toBeCloseTo(at(15) * 2);
+  });
+  it('has keystones that change the rules', () => {
+    const go = (mods: object): Fight => new Fight({ heroes: heroUnits(team(['ashling', 'drippet'], 20), mods), waves: [[{ sp: 'sporeling', lv: 60, rank: 0 }, { sp: 'sporeling', lv: 60, rank: 0 }]], flasks: 0, rnd: seeded(1) });
+    const f = go({ domino: 1, everburn: 1, quick: 1 });
+    f.foes[0].guard = 1;
+    f.begin(f.heroes[0], 0, f.foes[0]); f.strike('good');
+    expect(f.foes[0].broken).toBe(2);
+    expect(f.foes[1].guard).toBe(f.foes[1].guardMax - 1);
+    f.foes[1].st.burn = 1;
+    enemyTurn(f, 'perfect');
+    expect(f.foes[1].st.burn).toBe(1);
+    const g = go({ aegis: 1 });
+    enemyTurn(g, 'perfect');
+    expect(g.heroes.every((h) => h.shield > 0)).toBe(true);
   });
 });

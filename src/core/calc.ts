@@ -1,5 +1,5 @@
 import {
-  BUILD, CHARM, COLS, EVOLVE, EVOLVE_MULT, FIXED, MAX_BUILD, MAX_LEVEL, NODE, RARITIES, RARITY, ROLE, ROWS, SP, STAR_BONUS, TREE, landAt,
+  BUILD, CHARM, COLS, EVOLVE, EVOLVE_MULT, FIXED, MAX_BUILD, MAX_LEVEL, NODE, PATHS, RARITIES, RARITY, ROLE, ROWS, SP, STAR_BONUS, TREE, landAt,
   type BuildId, type Mod, type Mods,
 } from './data';
 import type { Plot, State } from './state';
@@ -13,6 +13,8 @@ export function add(to: Mods, m: Mods, k = 1): Mods {
   return to;
 }
 export const formOf = (lv: number): number => (lv >= EVOLVE[1] ? 2 : lv >= EVOLVE[0] ? 1 : 0);
+/** Gilded, on the second path, or as it was born. */
+export const skinOf = (o: { lv: number; shiny: boolean; path: number } | undefined): 'own' | 'gild' | 'alt' => (o?.shiny ? 'gild' : o?.path === 2 && formOf(o.lv) ? 'alt' : 'own');
 export const nextForm = (lv: number): number | null => EVOLVE.find((e) => e > lv) ?? null;
 
 // ---- the sanctuary ----
@@ -74,6 +76,7 @@ export function calc(s: State): Stats {
   const kinds = Object.keys(s.owned).length;
   const bond = kinds * (0.01 + (mods.bond ?? 0));
   add(mods, { atk: bond, hp: bond });
+  if (mods.homefire) { const w = s.base.filter((p) => p?.worker).length * 0.02; add(mods, { atk: w, hp: w }); }
   const extra = mods.worker ?? 0;
   const rate = { essence: 0, timber: 0, stone: 0 };
   let store = 0, tower = 0;
@@ -95,7 +98,7 @@ export function calc(s: State): Stats {
     hours: 6 + (mods.patrol ?? 0),
     builders: 1 + (hearthOf(s) >= 4 ? 1 : 0) + (mods.builder ?? 0),
     flasks: (garden >= 8 ? 3 : garden >= 4 ? 2 : garden >= 1 ? 1 : 0) + (mods.flask ?? 0),
-    tripSlots: watch ? 1 + Math.floor(watch / 3) : 0,
+    tripSlots: watch ? 1 + Math.floor(watch / 3) + 2 * (mods.caravan ?? 0) : 0,
     keyEvery: (4 * 3600) / (1 + (mods.key ?? 0)),
     tower,
     slots: s.best >= 3 ? 3 : 2,
@@ -129,6 +132,8 @@ export function passiveMods(s: State, id: string): Mods {
 export function heroMods(s: State, id: string, team: string[], global: Mods, boons: Mods = {}): Mods {
   const m = add(add({}, global), boons);
   for (const t of team) if (SP[t].passive.aura || t === id) add(m, passiveMods(s, t));
+  const o = s.owned[id], f = o ? formOf(o.lv) : 0;
+  if (o?.path && f) add(m, PATHS[SP[id].role][o.path - 1].mods, f);
   for (const c of s.owned[id]?.charms ?? []) if (s.charms[c]) add(m, charmMods(c, charmLevel(s, c)));
   return m;
 }

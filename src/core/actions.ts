@@ -1,10 +1,10 @@
 import {
-  BOONS, BOON, BUILD, LAND, CHARM, CHARMS, MAX_BUILD, NODE, PITY, RARITIES, RARITY, SHINY_ODDS, SPECIES, SP, STAR_COST, TREE, TRIPS, kindOf, stepOf,
+  BOONS, BOON, BUILD, LAND, CHARM, CHARMS, MAX_BUILD, NODE, PITY, RARITIES, RARITY, SHINY_ODDS, SPECIES, SP, STAR_COST, STRAY_EVERY, STRAY_MAX, STRAY_WEIGHT, REGIONS, TREE, LEARN, TRIPS, kindOf, regionOf, stepOf,
   type BuildId, type Mods, type Rarity,
 } from './data';
-import { add, bankCap, calc, hearthOf, landCount, levelCap, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
+import { add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
 import { Fight, deepWaves, heroUnits, siegeWaves, stageLevel, stageWaves } from './fight';
-import type { Plot, State } from './state';
+import { own, type Plot, type State, type Stray } from './state';
 
 export interface Loot {
   essence: number;
@@ -59,7 +59,9 @@ export const stageGoods = (stage: number): number => 7 * Math.pow(1.085, stage -
 export const parRounds = (stage: number): number => (kindOf(stage) === 'boss' ? 14 : kindOf(stage) === 'elite' ? 11 : stage < 3 ? 5 : 9);
 
 export function startStage(s: State, st: Stats, stage: number, rnd?: () => number): Fight {
-  return new Fight({ heroes: heroUnits(s, st.mods), waves: stageWaves(stage), flasks: st.flasks, rnd });
+  const waves = stageWaves(stage), x = strayAt(s, stage);
+  if (x) { const last = waves[waves.length - 1]; last[0] = { sp: x.sp, lv: last[0].lv, rank: 0, stray: { shiny: x.shiny } }; }
+  return new Fight({ heroes: heroUnits(s, st.mods), waves, flasks: st.flasks, rnd });
 }
 export function starsFor(f: Fight, stage: number): number {
   return 1 | (f.fainted === 0 ? 2 : 0) | (f.round <= parRounds(stage) ? 4 : 0);
@@ -83,6 +85,7 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
   } else if (kind !== 'fight' && rnd() < 0.12) l.charms.push(rollCharm(s, rnd));
   s.stars[stage - 1] = got | had;
   tally(s, f, true);
+  smell(s, st, rnd);
   const after = calc(s);
   give(s, after, l);
   return { loot: l, first, stars: got, hurried: hurry(s) };
@@ -93,6 +96,62 @@ export function tally(s: State, f: Fight, won: boolean): void {
   s.stats.parries += f.counts.parries;
   s.stats.reactions += f.counts.reactions;
   s.stats.breaks += f.counts.breaks;
+}
+// ---------------------------------------------------------------- strays
+export const strayAt = (s: State, stage: number): Stray | undefined => s.strays.find((x) => x.st === stage);
+/** After enough wins a stray is seen near one of the stages you cleared. The first one comes early and is always someone new. */
+function smell(s: State, st: Stats, rnd: () => number): void {
+  s.scent++;
+  const first = s.stats.bound === 0 && !s.strays.length;
+  if (s.best < 4 || (first ? false : s.scent < STRAY_EVERY / (1 + (st.mods.stray ?? 0)))) return;
+  const free: number[] = [];
+  for (let q = s.best; q > Math.max(0, s.best - 14); q--) if (kindOf(q) === 'fight' && !strayAt(s, q)) free.push(q);
+  if (!free.length) return;
+  s.scent = 0;
+  const at = first ? free[0] : free[Math.floor(rnd() * free.length)];
+  // Mostly who lives there, now and then a visitor from far away.
+  const local = REGIONS[regionOf(at)].pool, pool = SPECIES.filter((x) => (first ? x.rarity === 'common' && !s.owned[x.id] : rnd() < 0.12 || local.includes(x.id)));
+  const from = pool.length ? pool : SPECIES.filter((x) => local.includes(x.id));
+  let q = rnd() * from.reduce((a, x) => a + STRAY_WEIGHT[x.rarity], 0), sp = from[0];
+  for (const x of from) { q -= STRAY_WEIGHT[x.rarity]; sp = x; if (q < 0) break; }
+  s.strays.push({ st: at, sp: sp.id, shiny: rnd() < SHINY_ODDS * 2 + (st.mods.shiny ?? 0) });
+  while (s.strays.length > STRAY_MAX) s.strays.shift();
+}
+/** Welcome a bound stray. It is yours at once, whether or not the fight is won. */
+export function tame(s: State, stage: number, id: string, shiny: boolean): Pull {
+  s.strays = s.strays.filter((x) => x.st !== stage);
+  s.stats.bound++;
+  return welcome(s, id, shiny);
+}
+/** A new creature, or one more copy of someone you know. */
+export function welcome(s: State, id: string, shiny: boolean): Pull {
+  const had = s.owned[id];
+  if (had) {
+    had.copies++;
+    had.shiny ||= shiny;
+  } else {
+    // Newcomers arrive half as strong as your best, so they are useful at once.
+    const best = Math.max(...Object.keys(s.owned).map((k) => s.owned[k].lv));
+    s.owned[id] = own(Math.max(1, Math.floor(best * 0.6)), shiny);
+  }
+  return { id, isNew: !had, shiny, rarity: SP[id].rarity };
+}
+/** Use the other move in this slot. */
+export function swapMove(s: State, id: string, i: number): boolean {
+  const o = s.owned[id];
+  if (!o || !LEARN[i] || o.lv < LEARN[i]) return false;
+  o.kit[i] = o.kit[i] ? 0 : 1;
+  return true;
+}
+export const needsPath = (s: State, id: string): boolean => !!s.owned[id] && !s.owned[id].path && formOf(s.owned[id].lv) > 0;
+/** The first choice is free, changing your mind costs about three levels. */
+export const pathCost = (s: State, id: string): number => (s.owned[id].path ? 3 * levelCost(id, s.owned[id].lv) : 0);
+export function choosePath(s: State, id: string, p: 1 | 2): boolean {
+  const o = s.owned[id];
+  if (!o || !formOf(o.lv) || o.path === p || s.essence < pathCost(s, id)) return false;
+  s.essence -= pathCost(s, id);
+  o.path = p;
+  return true;
 }
 /** Seconds of building work every won fight is worth. */
 export const hurrySecs = (s: State): number => 45 * hearthOf(s);
@@ -224,16 +283,7 @@ export function openRift(s: State, st: Stats, rnd: () => number = Math.random): 
   const sp = pool[Math.floor(rnd() * pool.length)];
   const shiny = rnd() < SHINY_ODDS + (st.mods.shiny ?? 0);
   s.stats.pulls++;
-  const had = s.owned[sp.id];
-  if (had) {
-    had.copies++;
-    had.shiny ||= shiny;
-  } else {
-    // Newcomers arrive half as strong as your best, so they are useful at once.
-    const best = Math.max(...Object.keys(s.owned).map((k) => s.owned[k].lv));
-    s.owned[sp.id] = { lv: Math.max(1, Math.floor(best * 0.6)), star: 0, copies: 0, shiny, charms: [] };
-  }
-  return { id: sp.id, isNew: !had, shiny, rarity: sp.rarity };
+  return welcome(s, sp.id, shiny);
 }
 
 // ---------------------------------------------------------------- skills
@@ -245,7 +295,7 @@ export const nodeOpen = (s: State, id: string): boolean => {
 };
 export function buyNode(s: State, id: string): boolean {
   const n = NODE[id];
-  if (!nodeOpen(s, id) || (s.tree[id] ?? 0) >= n.max || freeInsight(s) < n.cost) return false;
+  if (!nodeOpen(s, id) || (s.tree[id] ?? 0) >= n.max || freeInsight(s) < n.cost || (n.ex && s.tree[n.ex])) return false;
   s.tree[id] = (s.tree[id] ?? 0) + 1;
   return true;
 }

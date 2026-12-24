@@ -1,4 +1,4 @@
-import { PER_REGION, REGIONS, SP, TRAIT, type Trait, kindOf, nightOf, regionOf, stepOf } from '../core/data';
+import { PER_REGION, RARITY, REGIONS, SP, TRAIT, type Trait, kindOf, nightOf, regionOf, stepOf } from '../core/data';
 import * as A from '../core/actions';
 import { rehearse, seeded, stageWaves } from '../core/fight';
 import { clamp, dur, fmt } from '../core/num';
@@ -18,11 +18,11 @@ export function roadPanel(app: App): Panel {
   const name = h('b', {}), sub = h('small', {}), back = h('button', { class: 'step', 'aria-label': 'Previous region', onclick: () => turn(-1) }, icon('chevron-right', 'flip')), next = h('button', { class: 'step', 'aria-label': 'Next region', onclick: () => turn(1) }, icon('chevron-right'));
   const chestText = h('b', {}), chestSub = h('small', {}), chest = h('button', { class: 'chest', onclick: () => app.claimPatrol() }, icon('gift'), h('span', {}, chestText, chestSub));
   const siegeText = h('small', {}), siege = h('button', { class: 'chest siege', onclick: () => app.fightSiege() }, icon('castle'), h('span', {}, h('b', {}, 'Siege'), siegeText));
-  const card = h('div', { class: 'stagecard' });
-  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), card, h('div', { class: 'two extras' }, chest, siege));
+  const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' });
+  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), strays, card, h('div', { class: 'two extras' }, chest, siege));
   let page = 0, sel = 1, sig = '';
   const lead = (): number => app.s.best + 1;
-  const signature = (): string => JSON.stringify([app.s.best, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
+  const signature = (): string => JSON.stringify([app.s.best, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
 
   function turn(d: number): void {
     const to = clamp(page + d, 0, Math.floor((lead() - 1) / PER_REGION));
@@ -59,8 +59,10 @@ export function roadPanel(app: App): Panel {
     nodes.replaceChildren(svg, ...SPOT.map(([x, y], i) => {
       const st = first + i, kind = kindOf(st), open = st <= lead(), c = A.countStars(s.stars[st - 1]);
       return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''}`, style: `left:${x}%;top:${y}%`, 'aria-label': `Stage ${st}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } sel = st; app.snd.tap(); draw(); } },
-        kind === 'boss' ? sprite(frames(reg.boss.species, 2, 'wild')[0]) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null);
+        kind === 'boss' ? sprite(frames(reg.boss.species, 2, 'wild')[0]) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null, A.strayAt(s, st) ? h('i', { class: 'paw' }, icon('paw-print')) : null);
     }));
+    toggle(strays, 'none', !s.strays.length);
+    strays.replaceChildren(...s.strays.map((x) => h('button', { class: x.st === sel ? 'on' : '', style: `--c:${RARITY[SP[x.sp].rarity].color}`, onclick: () => { page = Math.floor((x.st - 1) / PER_REGION); sel = x.st; app.snd.tap(); draw(); } }, sprite(frames(x.sp, 0, x.shiny ? 'gild' : 'own')[0]), h('span', {}, h('b', {}, `${x.shiny ? 'Gilded ' : ''}${SP[x.sp].name}`), h('small', {}, `Stray at stage ${x.st}`)))));
     stage();
     update();
   }
