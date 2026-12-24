@@ -88,7 +88,7 @@ The flag next to the main goal opens everything side by side. All of it lives in
 
 - **Now**: three tasks from Bram (from stage 8). Always three different ones, without a clock. They pay essence, goods, insight or a key in turn.
 - **Next**: the one main goal.
-- **One day**: Pim’s book. Ten tracks with five steps each. Every step gives rift keys, insight and a small permanent bonus.
+- **One day**: Pim’s book. Ten tracks with seven steps each; the last two are meant to take months. Every step gives rift keys, insight and a small permanent bonus.
 - Every boss leaves a trophy on a plinth above the plots, with a small bonus. Winning at the same place in the second night gilds and doubles it.
 
 ## Where the road splits
@@ -183,10 +183,27 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 
 The wish was for something with the thrill of slots or dice. Slot machines and betting push a game into adult ratings and, in some countries, into gambling law, even with play money. So the thrill is kept and the bet is gone:
 
-- **No stake.** Every fifth win earns a game (from stage 7, 20 can wait). Games cannot be bought, with anything. The only thing at risk is the pot of the game itself.
+- **No stake.** Every eighth win earns a game (from stage 7, 20 can wait). Games cannot be bought, with anything. The only thing at risk is the pot of the game itself.
 - **Three dice, three lanterns.** A sign is 1 point, a Star 2. Three the same (Stars count as anything): 5 extra and a lantern lights again. Three Stars: straight to the top. A skull puts out a lantern; when all three are out the pot is gone, and Jory still pays a little essence.
 - **Six prizes** at 5, 11, 18, 26, 36 and 50 points: essence, goods, insight, a rift key, a key with a charm, and at the top a creature you have not met.
 - **Honest:** the exact risk of the next throw is always shown, and a test checks it against 60,000 throws. A throw is saved before it is shown, so reloading changes nothing.
 - Measured: someone who stops when one lantern is left goes home empty-handed 1 in 5 times and reaches the top 1 in 14 times. Always throwing on reaches it 1 in 7 times and loses the pot the other 6.
 - Before a store release: declare it in the age-rating questionnaire. If games could ever be bought for money, directly or through another currency, this would have to go.
+
+## The long grind
+
+The first evening is generous, after that every rare find is an event. Measured with the test player at one hour a day (`tests/sim.ts`):
+
+| | |
+|---|---|
+| Rift odds | Common 76%, Rare 19.2%, Epic 4.2%, Legendary 0.55%, Mythic 0.05%. Legendary or better within 80 rifts, 4% of those Mythic. Skills raise the best three. |
+| Where from | Commons and Rares only from places already reached. Epics and better from anywhere. |
+| Rift keys | About 50 on the first day, then about 15 to 20 a day |
+| Gilded | 0.8%, twice that for strays |
+| Main story (stage 60) | 9 to 14 days |
+| Second night (stage 120) | 6 to 8 weeks |
+| All Legendaries, wishing each time | about 6 weeks |
+| Every creature, wishing each time | about 11 months |
+
+The grind may never become a reason to sell shortcuts: keys, creatures, dice and time are not for sale.
 

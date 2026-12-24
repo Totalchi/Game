@@ -84,7 +84,7 @@ export function creaturesPanel(app: App): Panel {
   dex.classList.add('adv');
   const one = h('button', { class: 'btn', onclick: () => rift(app, 1) }, 'Open 1');
   const ten = h('button', { class: 'btn adv', onclick: () => rift(app, 10) }, 'Open 10');
-  const pages = h('div', { class: 'pages adv', role: 'tablist' }), prize = h('div', { class: 'setprize adv' }), chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Show one element' }), more = h('button', { class: 'btn ghost', onclick: () => { all = !all; app.snd.tap(); show(); } });
+  const pages = h('div', { class: 'album adv', role: 'tablist' }), prize = h('div', { class: 'setprize adv' }), chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Show one element' }), more = h('button', { class: 'btn ghost', onclick: () => { all = !all; app.snd.tap(); show(); } });
   let only: El | '' = '', all = false, page = -1;
   const wait = h('small', {}), pity = h('small', {}), wish = h('small', { class: 'wish' }), cap = h('p', { class: 'note' });
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
@@ -200,6 +200,7 @@ export function creatureSheet(app: App, id: string): void {
 /** With so many kinds around, you may name the one you hope for. */
 function wishRow(app: App, id: string): HTMLElement {
   const s = app.s, on = s.wish === id, r = RARITY[SP[id].rarity].name;
+  if (!A.canCome(s, id)) return h('p', { class: 'note' }, `Rifts can bring this one once you reach ${REGIONS.find((q) => q.id === HOME_OF[id])!.name}.`);
   return h('button', { class: `wishrow ${on ? 'on' : ''}`, 'aria-pressed': String(on), onclick: () => { A.setWish(s, on ? null : id); app.snd.buy(); app.refresh(); app.persist(); creatureSheet(app, id); } }, icon('wand-sparkles'), h('span', {}, h('b', {}, on ? 'This is your wish' : 'Wish for this one'), h('small', {}, `Half of every ${r} you get from the rift will be this one. One wish at a time.`)));
 }
 /** Fights together bring memories back. */
@@ -267,9 +268,9 @@ export function wheel(app: App): void {
 }
 function oddsSheet(app: App): void {
   const o = A.odds(app.st.mods.luck ?? 0);
-  app.openModal(app.sheet('odds', h('h2', {}, 'Rift odds'), ...RARITIES.slice().reverse().map((r) => h('div', { class: 'row' }, h('span', { style: `color:${RARITY[r].color}` }, RARITY[r].name), h('b', {}, `${(o[r] * 100).toFixed(o[r] < 0.05 ? 2 : 1)}%`))),
-    h('p', {}, `Within every ${PITY} rifts you are sure to get a Legendary or better. Any creature has a ${((SHINY_ODDS + (app.st.mods.shiny ?? 0)) * 100).toFixed(1)}% chance to be Gilded, which adds 10% health and damage.`),
-    h('p', { class: 'note' }, 'Your first two rifts always bring a new Common and a new Rare. Every creature of one rarity is equally likely, except your wish: when its rarity comes up, half the time it is the one you wished for. Keys come from goals, bosses, sieges, Jory’s dice and time. Strays you bind on the road count as copies too. They are never sold.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
+  app.openModal(app.sheet('oddsheet', h('h2', {}, 'Rift odds'), ...RARITIES.slice().reverse().map((r) => h('div', { class: 'row' }, h('span', { style: `color:${RARITY[r].color}` }, RARITY[r].name), h('b', {}, `${(o[r] * 100).toFixed(o[r] < 0.05 ? 2 : 1)}%`))),
+    h('p', {}, `Within every ${PITY} rifts you are sure to get a Legendary or better (Mythic 1 in 25). Any creature has a ${((SHINY_ODDS + (app.st.mods.shiny ?? 0)) * 100).toFixed(1)}% chance to be Gilded, which adds 10% health and damage.`),
+    h('p', { class: 'note' }, 'Your first two rifts always bring a new Common and a new Rare. Commons and Rares come from places you have reached, Epics and better from anywhere. Every creature of one rarity is equally likely, except your wish: when its rarity comes up, half the time it is the one you wished for. Keys come from goals, bosses, sieges, Jory’s dice and time. Strays you bind on the road count as copies too. They are never sold.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
 }
 function rift(app: App, n: number): void {
   if (app.s.keys < n) {

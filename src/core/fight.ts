@@ -117,7 +117,7 @@ export function seeded(seed: number): () => number {
 // ---------------------------------------------------------------- who stands in the way
 const SLOPE = 2.1;
 /** Levels stop at the last Hearth, so after the first night the road climbs far more gently: strength then comes from stars, skills and charms. */
-const LATE_SLOPE = 0.65;
+const LATE_SLOPE = 0.75;
 export const stageLevel = (stage: number): number => 1 + (Math.min(stage, 60) - 1) * SLOPE + Math.max(0, stage - 60) * LATE_SLOPE;
 const traitPool = (region: number): Trait[] => TRAITS.slice(0, region + 1).flat();
 /** Elites stand last, so a trait about the others would mean nothing. */

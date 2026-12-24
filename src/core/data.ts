@@ -48,14 +48,14 @@ const m = (name: string, cost: number, pow: number, aim: Aim, fx: Fx[] = [], hit
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export const RARITIES: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
 export const RARITY: Record<Rarity, { name: string; odds: number; stat: number; color: string }> = {
-  common: { name: 'Common', odds: 0.6, stat: 1, color: '#a9b4b8' },
-  rare: { name: 'Rare', odds: 0.28, stat: 1.12, color: '#4fb3ff' },
-  epic: { name: 'Epic', odds: 0.092, stat: 1.27, color: '#c98bff' },
-  legendary: { name: 'Legendary', odds: 0.025, stat: 1.45, color: '#ffb43d' },
-  mythic: { name: 'Mythic', odds: 0.003, stat: 1.7, color: '#ff5f8a' },
+  common: { name: 'Common', odds: 0.76, stat: 1, color: '#a9b4b8' },
+  rare: { name: 'Rare', odds: 0.192, stat: 1.12, color: '#4fb3ff' },
+  epic: { name: 'Epic', odds: 0.042, stat: 1.27, color: '#c98bff' },
+  legendary: { name: 'Legendary', odds: 0.0055, stat: 1.45, color: '#ffb43d' },
+  mythic: { name: 'Mythic', odds: 0.0005, stat: 1.7, color: '#ff5f8a' },
 };
-export const PITY = 40;
-export const SHINY_ODDS = 0.02;
+export const PITY = 80;
+export const SHINY_ODDS = 0.008;
 
 export type Role = 'Striker' | 'Guardian' | 'Caster' | 'Mender';
 export const ROLE: Record<Role, { hp: number; atk: number; note: string }> = {
@@ -148,16 +148,16 @@ export const PATHS: Record<Role, [Path, Path]> = {
 // ---------------------------------------------------------------- strays: Wraiths that still have their colour
 /** Points needed over three rings: a Perfect gives 2, a Good gives 1. */
 export const BIND_NEED: Record<Rarity, number> = { common: 2, rare: 3, epic: 4, legendary: 5, mythic: 6 };
-export const STRAY_WEIGHT: Record<Rarity, number> = { common: 10, rare: 6, epic: 2.5, legendary: 0.5, mythic: 0.06 };
+export const STRAY_WEIGHT: Record<Rarity, number> = { common: 10, rare: 5, epic: 1.5, legendary: 0.12, mythic: 0.01 };
 /** Wins between two sightings, and how many strays can wait at once. */
-export const STRAY_EVERY = 8, STRAY_MAX = 3;
+export const STRAY_EVERY = 11, STRAY_MAX = 3;
 /** Levels at which a creature changes shape. */
 export const EVOLVE = [15, 40] as const;
 export const EVOLVE_MULT = 1.2;
 export const ULTIMATE_LEVEL = 5;
 export const MAX_LEVEL = 100;
 /** Copies needed to go from star n to n+1. */
-export const STAR_COST = [1, 2, 3, 5, 8, 12] as const;
+export const STAR_COST = [1, 2, 4, 7, 12, 20] as const;
 export const STAR_BONUS = 0.12;
 
 // ---------------------------------------------------------------- reactions: a hit on a mark of another element
@@ -420,7 +420,7 @@ export const TREE: readonly Node[] = [
   n('l3', 'storm', 'Lucky Star', 'star', { luck: 0.04 }, 10, 2, 'l2', 3, -1),
   n('l4', 'storm', 'Kinship', 'layers', { bond: 0.001 }, 10, 1, 'l1', 2, 0),
   n('l5', 'storm', 'Trailblazer', 'flag', { trip: 0.08 }, 10, 1, 'l1', 2, 1),
-  n('l6', 'storm', 'Strange Light', 'sparkles', { shiny: 0.004 }, 10, 2, 'l5', 3, 1),
+  n('l6', 'storm', 'Strange Light', 'sparkles', { shiny: 0.001 }, 10, 2, 'l5', 3, 1),
   n('l7', 'storm', 'Spark of Will', 'zap', { startSpirit: 3 }, 10, 1, 'l4', 3, 0),
   n('l8', 'storm', 'Deeper Pockets', 'plus', { flask: 1 }, 1, 15, 'l7', 4, 0),
   n('l9', 'storm', 'Endless Bond', 'infinity', { bond: 0.0005 }, 999, 3, 'l8', 5, 0),

@@ -178,8 +178,8 @@ describe('rewards', () => {
   it('settles time away once, and ignores a clock that runs backwards', () => {
     const s = fresh(NOW);
     s.best = 5;
-    const st = calc(s), a = A.comeBack(s, st, NOW + 8 * 3600e3);
-    expect(a.secs).toBe(8 * 3600);
+    const st = calc(s), a = A.comeBack(s, st, NOW + 10 * 3600e3);
+    expect(a.secs).toBe(10 * 3600);
     expect(a.keys).toBeGreaterThan(0);
     expect(s.patrol).toBeLessThanOrEqual(st.hours * 3600);
     const keys = s.keys;
@@ -329,10 +329,10 @@ describe('splits in the road', () => {
 
 describe('the long and the short goals', () => {
   it('pay every page once, and make you a little stronger', () => {
-    for (const x of TRACKS) { expect(x.tiers).toHaveLength(TIER_KEYS.length); for (let i = 1; i < 5; i++) expect(x.tiers[i]).toBeGreaterThan(x.tiers[i - 1]); expect(x.tiers[0]).toBeGreaterThan(0); }
-    expect(TRACK.kinds.tiers[4]).toBeLessThanOrEqual(SPECIES.length);
-    expect(TRACK.mem.tiers[4]).toBeLessThanOrEqual(SPECIES.length * 3);
-    for (const k of ['grown', 'gold']) expect(TRACK[k].tiers[4]).toBeLessThanOrEqual(SPECIES.length);
+    for (const x of TRACKS) { expect(x.tiers).toHaveLength(TIER_KEYS.length); for (let i = 1; i < x.tiers.length; i++) expect(x.tiers[i]).toBeGreaterThan(x.tiers[i - 1]); expect(x.tiers[0]).toBeGreaterThan(0); }
+    expect(TRACK.kinds.tiers[6]).toBeLessThanOrEqual(SPECIES.length);
+    expect(TRACK.mem.tiers[6]).toBeLessThanOrEqual(SPECIES.length * 3);
+    for (const k of ['grown', 'gold']) expect(TRACK[k].tiers[6]).toBeLessThanOrEqual(SPECIES.length);
     const s = fresh(NOW);
     expect(claimTier(s, 'perf')).toBe(0);
     expect(claimTier(s, 'nope')).toBe(0);
@@ -343,7 +343,7 @@ describe('the long and the short goals', () => {
     expect(s.keys).toBe(keys + 2);
     expect(calc(s).mods.perfect!).toBeCloseTo(p + 0.06);
     expect(decode(encode(s), NOW)!.book).toEqual({ perf: 2 });
-    expect(sanitize({ ...JSON.parse(JSON.stringify(s)), book: { perf: 99, x: 3 } }, NOW)!.book).toEqual({ perf: 5 });
+    expect(sanitize({ ...JSON.parse(JSON.stringify(s)), book: { perf: 99, x: 3 } }, NOW)!.book).toEqual({ perf: TIER_KEYS.length });
   });
   it('always offer three different tasks that can be done', () => {
     const s = fresh(NOW), r = seeded(6), kinds = new Set<string>(), pays = new Set<string>();

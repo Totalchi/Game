@@ -6,19 +6,19 @@ import type { State } from './state';
 /** The long goals in Pim's book, the short ones Bram hands out, and what stands on the wall. */
 const owned = (s: State) => Object.values(s.owned);
 export interface Track { id: string; name: string; unit: string; icon: string; tiers: readonly number[]; have: (s: State) => number; mods: Mods }
-export const TIER_KEYS = [1, 1, 2, 2, 4] as const;
+export const TIER_KEYS = [1, 1, 1, 2, 3, 5, 8] as const;
 const t = (id: string, name: string, unit: string, icon: string, tiers: number[], mods: Mods, have: Track['have']): Track => ({ id, name, unit, icon, tiers, mods, have });
 export const TRACKS: readonly Track[] = [
-  t('kinds', 'New friends', 'kinds found', 'paw-print', [4, 10, 20, 35, 55], { atk: 0.02, hp: 0.02 }, (s) => owned(s).length),
-  t('strays', 'Open hands', 'strays bound', 'heart-handshake', [1, 5, 15, 35, 70], { stray: 0.08 }, (s) => s.stats.bound),
-  t('grown', 'All grown up', 'fully evolved', 'arrow-up', [1, 4, 8, 16, 30], { hp: 0.03 }, (s) => owned(s).filter((o) => formOf(o.lv) >= 2).length),
-  t('gold', 'Something shiny', 'Gilded creatures', 'crown', [1, 3, 6, 12, 24], { luck: 0.04 }, (s) => owned(s).filter((o) => o.shiny).length),
-  t('mem', 'Bedtime stories', 'memories heard', 'heart', [1, 6, 15, 40, 100], { spirit: 0.03 }, (s) => owned(s).reduce((a, o) => a + o.mem, 0)),
-  t('perf', 'Exactly on time', 'Perfects', 'crosshair', [100, 500, 2000, 6000, 15000], { perfect: 0.03 }, (s) => s.stats.perfects),
-  t('stars', 'Counting stars', 'stars', 'star', [20, 60, 120, 180, 300], { atk: 0.03 }, (s) => totalStars(s)),
-  t('siege', 'The gate holds', 'sieges won', 'castle', [1, 10, 25, 60, 120], { boss: 0.03 }, (s) => s.stats.sieges),
-  t('deep', 'All the way down', 'floors deep', 'arrow-down-to-line', [5, 15, 30, 50, 80], { essence: 0.05 }, (s) => s.deep),
-  t('built', 'Hammer and nails', 'building levels', 'hammer', [10, 30, 60, 100, 150], { build: 0.02 }, (s) => s.base.reduce((a, p) => a + (p?.lv ?? 0), 0)),
+  t('kinds', 'New friends', 'kinds found', 'paw-print', [4, 10, 20, 35, 45, 55, 60], { atk: 0.02, hp: 0.02 }, (s) => owned(s).length),
+  t('strays', 'Open hands', 'strays bound', 'heart-handshake', [1, 5, 15, 35, 70, 150, 300], { stray: 0.08 }, (s) => s.stats.bound),
+  t('grown', 'All grown up', 'fully evolved', 'arrow-up', [1, 4, 8, 16, 30, 45, 60], { hp: 0.03 }, (s) => owned(s).filter((o) => formOf(o.lv) >= 2).length),
+  t('gold', 'Something shiny', 'Gilded creatures', 'crown', [1, 3, 6, 12, 20, 35, 60], { luck: 0.04 }, (s) => owned(s).filter((o) => o.shiny).length),
+  t('mem', 'Bedtime stories', 'memories heard', 'heart', [1, 6, 15, 40, 80, 130, 180], { spirit: 0.03 }, (s) => owned(s).reduce((a, o) => a + o.mem, 0)),
+  t('perf', 'Exactly on time', 'Perfects', 'crosshair', [100, 500, 2000, 6000, 15000, 40000, 100000], { perfect: 0.03 }, (s) => s.stats.perfects),
+  t('stars', 'Counting stars', 'stars', 'star', [20, 60, 120, 180, 300, 400, 500], { atk: 0.03 }, (s) => totalStars(s)),
+  t('siege', 'The gate holds', 'sieges won', 'castle', [1, 10, 25, 60, 120, 250, 500], { boss: 0.03 }, (s) => s.stats.sieges),
+  t('deep', 'All the way down', 'floors deep', 'arrow-down-to-line', [5, 15, 30, 50, 80, 110, 150], { essence: 0.05 }, (s) => s.deep),
+  t('built', 'Hammer and nails', 'building levels', 'hammer', [10, 30, 60, 100, 150, 175, 195], { build: 0.02 }, (s) => s.base.reduce((a, p) => a + (p?.lv ?? 0), 0)),
 ];
 export const TRACK: Record<string, Track> = Object.fromEntries(TRACKS.map((x) => [x.id, x]));
 export const tierReady = (s: State, id: string): boolean => { const k = s.book[id] ?? 0, x = TRACK[id]; return k < x.tiers.length && x.have(s) >= x.tiers[k]; };

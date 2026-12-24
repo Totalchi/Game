@@ -112,7 +112,7 @@ export function calc(s: State): Stats {
     builders: 1 + (hearthOf(s) >= 4 ? 1 : 0) + (mods.builder ?? 0),
     flasks: (garden >= 8 ? 3 : garden >= 4 ? 2 : garden >= 1 ? 1 : 0) + (mods.flask ?? 0),
     tripSlots: watch ? 1 + Math.floor(watch / 3) + 2 * (mods.caravan ?? 0) : 0,
-    keyEvery: (4 * 3600) / (1 + (mods.key ?? 0)),
+    keyEvery: (9 * 3600) / (1 + (mods.key ?? 0)),
     tower,
     slots: s.best >= 3 ? 3 : 2,
     power: 0,

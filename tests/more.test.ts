@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as A from '../src/core/actions';
 import { HOME_OF, KIN } from '../src/core/bestiary';
 import { bondOf, calc } from '../src/core/calc';
-import { ALT, MOD_TEXT, RARITIES, REGIONS, SP, SPECIES, WARDS, type Role } from '../src/core/data';
+import { ALT, MOD_TEXT, PITY, RARITIES, REGIONS, SP, SPECIES, WARDS, type Role } from '../src/core/data';
 import { DICE_EVERY, DICE_MAX, FACES, HOLLOW, LANTERNS, RUNGS, STAR, TOP, luckOf, prizeAt, risk, rungOf, takePot, throwDice } from '../src/core/dice';
 import { seeded } from '../src/core/fight';
 import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
@@ -65,6 +65,24 @@ describe('sixty creatures', () => {
     expect(hits / commons).toBeLessThan(0.58);
     A.setWish(s, 'wrenecho');
     expect(s.wish).toBe(null);
+  });
+});
+
+describe('the long grind', () => {
+  it('only brings commons and rares from places you have reached', () => {
+    const s = at(4), st = calc(s), r = seeded(2);
+    for (let i = 0; i < 1500; i++) { s.keys = 1; const p = A.openRift(s, st, r)!; if (p.rarity === 'common' || p.rarity === 'rare') expect(HOME_OF[p.id], p.id).toBe('cinder'); }
+    expect(SPECIES.every((x) => A.canCome(at(60), x.id) && A.canCome(at(75), x.id))).toBe(true);
+    expect(A.canCome(s, 'fleecloud')).toBe(false);
+  });
+  it('makes Legendaries very rare and Mythics extremely rare, with a promise you can count on', () => {
+    const s = at(60), st = calc(s), r = seeded(8), n: Record<string, number> = {};
+    let gap = 0, worst = 0;
+    for (let i = 0; i < 40000; i++) { s.keys = 1; const p = A.openRift(s, st, r)!; n[p.rarity] = (n[p.rarity] ?? 0) + 1; gap = p.rarity === 'legendary' || p.rarity === 'mythic' ? 0 : gap + 1; worst = Math.max(worst, gap); }
+    expect(n.legendary / 40000).toBeLessThan(0.025);
+    expect(n.mythic / 40000).toBeLessThan(0.002);
+    expect(n.mythic).toBeGreaterThan(5);
+    expect(worst).toBeLessThan(PITY);
   });
 });
 

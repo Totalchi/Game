@@ -1,4 +1,4 @@
-import { KIN } from './bestiary';
+import { HOME_OF, KIN } from './bestiary';
 import { earnThrow } from './dice';
 import {
   BOONS, BOON, BUILD, LAND, CHARM, CHARMS, MAX_BUILD, NODE, PITY, RARITIES, RARITY, SHINY_ODDS, SPECIES, SP, STAR_COST, STRAY_EVERY, STRAY_MAX, STRAY_WEIGHT, REGIONS, TREE, LEARN, TRIPS, kindOf, regionOf, stepOf,
@@ -83,7 +83,7 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
     xp: (8 + stage * 2) * (kind === 'fight' ? 1 : 2) * (first ? 1.5 : 1), insight: Math.max(0, fresh - (had ? 0 : 1)),
   });
   if (first) {
-    if (stage === 2 || step === 3 || step === 6 || step === 10) l.keys += step === 10 ? 3 : 1;
+    if (stage === 2 || step === 3 && stage < 10 || step === 6 || step === 10) l.keys += step === 10 ? (stage > 10 ? 2 : 3) : 1;
     if (kind !== 'fight') l.charms.push(rollCharm(s, rnd));
     s.best = stage;
   } else if (kind !== 'fight' && rnd() < 0.12) l.charms.push(rollCharm(s, rnd));
@@ -321,7 +321,7 @@ export function openRift(s: State, st: Stats, rnd: () => number = Math.random): 
   s.pity++;
   const o = odds(st.mods.luck ?? 0);
   let rarity: Rarity = 'common';
-  if (s.pity >= PITY) rarity = rnd() < 0.1 ? 'mythic' : 'legendary';
+  if (s.pity >= PITY) rarity = rnd() < 0.04 ? 'mythic' : 'legendary';
   else {
     let x = rnd();
     for (const r of RARITIES) {
@@ -331,9 +331,9 @@ export function openRift(s: State, st: Stats, rnd: () => number = Math.random): 
     }
   }
   if (rarity === 'legendary' || rarity === 'mythic') s.pity = 0;
-  let pool = SPECIES.filter((x) => x.rarity === rarity);
+  let pool = SPECIES.filter((x) => x.rarity === rarity && canCome(s, x.id));
   // The very first rifts always bring someone new, so the third team place is never empty.
-  if (s.stats.pulls < 2) pool = SPECIES.filter((x) => !s.owned[x.id] && x.rarity === (s.stats.pulls ? 'rare' : 'common'));
+  if (s.stats.pulls < 2) pool = SPECIES.filter((x) => !s.owned[x.id] && canCome(s, x.id) && x.rarity === (s.stats.pulls ? 'rare' : 'common'));
   if (!pool.length) pool = SPECIES.filter((x) => x.rarity === rarity);
   // With sixty kinds around, a wish keeps the one you are after within reach.
   const wished = pool.find((x) => x.id === s.wish);
@@ -343,6 +343,9 @@ export function openRift(s: State, st: Stats, rnd: () => number = Math.random): 
   return welcome(s, sp.id, shiny);
 }
 
+/** Commons and Rares only come from places you have reached. Epics and better travel from anywhere. */
+export const reached = (s: State, id: string): boolean => s.best >= 60 || REGIONS.findIndex((r) => r.id === HOME_OF[id]) <= regionOf(s.best + 1);
+export const canCome = (s: State, id: string): boolean => RARITIES.indexOf(SP[id].rarity) >= 2 || reached(s, id);
 /** When a rift brings the rarity of your wish, this is the chance that it is the one you wished for. */
 export const WISH = 0.5;
 export function setWish(s: State, id: string | null): void {

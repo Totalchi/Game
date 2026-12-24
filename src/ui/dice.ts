@@ -1,4 +1,4 @@
-import { CHARM, SP, WARDS } from '../core/data';
+import { CHARM, SP, SPECIES, WARDS } from '../core/data';
 import * as K from '../core/dice';
 import { fmt } from '../core/num';
 import { h, icon, toast } from './dom';
@@ -9,7 +9,7 @@ const face = (n: number): HTMLElement => (n === K.STAR ? h('span', { class: 'df 
 const FACE_NAME = [...WARDS.map((w) => w[0].toUpperCase() + w.slice(1)), 'Star', 'Hollow'];
 function prizeText(app: App, rung: number): string {
   const p = K.prizeAt(app.s, rung), out: string[] = [];
-  if (rung === K.RUNGS.length) return 'Someone new';
+  if (rung === K.RUNGS.length) return SPECIES.some((x) => (x.rarity === 'rare' || x.rarity === 'epic') && !app.s.owned[x.id]) ? 'Someone new' : 'An Epic friend';
   if (p.keys) out.push('1 rift key');
   if (p.insight) out.push('1 insight');
   if (rung === 5) out.push('a charm');

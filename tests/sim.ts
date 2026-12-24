@@ -84,9 +84,9 @@ export function manage(s: State, r: () => number): void {
   }
 }
 /** A whole career: `sessions` a day of `mins` minutes. */
-export function career(days: number, sessions: number, mins: number, k: Skill, seed: number, log?: (line: string) => void): State {
+export function career(days: number, sessions: number, mins: number, k: Skill, seed: number, log?: (line: string) => void, daily?: (day: number, s: State) => void): State {
   const r = seeded(seed), s = fresh(0);
-  let clock = 0, fails = 0, played = 0;
+  let clock = 0, fails = 0, row = 0, played = 0;
   for (let d = 0; d < days; d++) for (let q = 0; q < sessions; q++) {
     for (let t = 0; t < mins * 60;) {
       manage(s, r);
@@ -96,12 +96,12 @@ export function career(days: number, sessions: number, mins: number, k: Skill, s
       else if (A.siegeReady(s) && fails === 0) { const f = A.startSiege(s, st, r); secs = playFight(f, k, r); if (f.phase === 'won') A.winSiege(s, st, f, r); else fails = 1; }
       else {
         // After a loss, replay the last stage a few times before trying again.
-        const stage = fails > 0 ? Math.max(1, s.best) : s.strays[0]?.st ?? s.best + 1;
+        const stage = fails > 0 ? Math.max(1, s.best - row) : s.strays[0]?.st ?? s.best + 1;
         const f = A.startStage(s, st, stage, r);
         secs = playFight(f, k, r);
         if (f.got) A.tame(s, stage, f.got.sp, f.got.shiny); else s.strays = s.strays.filter((x) => x.st !== stage);
-        if (f.phase === 'won') { const w = A.winStage(s, st, f, stage, r); if (w.first) log?.(`d${d} ${Math.round((played + t) / 60)}min stage ${stage} lv ${s.team.map((i) => s.owned[i].lv).join('/')} hearth ${hearthOf(s)} rounds ${f.round} ${secs.toFixed(0)}s stars ${A.countStars(w.stars)}`); fails = Math.max(0, fails - 1); }
-        else fails = 3;
+        if (f.phase === 'won') { const w = A.winStage(s, st, f, stage, r); if (w.first) log?.(`d${d} ${Math.round((played + t) / 60)}min stage ${stage} lv ${s.team.map((i) => s.owned[i].lv).join('/')} hearth ${hearthOf(s)} rounds ${f.round} ${secs.toFixed(0)}s stars ${A.countStars(w.stars)}`); fails = Math.max(0, fails - 1); if (w.first) row = 0; }
+        else { fails = 3; row = Math.min(12, row + 1); }
       }
       secs += 12;
       A.passTime(s, st, secs);
@@ -110,6 +110,7 @@ export function career(days: number, sessions: number, mins: number, k: Skill, s
     }
     played += mins * 60;
     A.passTime(s, calc(s), 86400 / sessions - mins * 60);
+    if (q === sessions - 1) daily?.(d + 1, s);
   }
   void clock; void INTENT;
   return s;

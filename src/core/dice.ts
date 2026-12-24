@@ -6,7 +6,7 @@ import type { State } from './state';
  * Jory's dice. Nothing is ever staked: throws are earned by winning fights and cannot be bought with anything,
  * so the only thing that can be lost is the pot itself. Every chance is shown before the choice.
  */
-export const DICE_AT = 7, DICE_EVERY = 5, DICE_MAX = 20, LANTERNS = 3;
+export const DICE_AT = 7, DICE_EVERY = 8, DICE_MAX = 20, LANTERNS = 3;
 /** 0-3 are the four signs, then the Star and the Hollow face. */
 export const STAR = 4, HOLLOW = 5, FACES = 6;
 export interface Dice {
@@ -86,8 +86,8 @@ export function takePot(s: State, rnd: () => number = Math.random): Prize | null
   if (rung === 5) { const c = rollCharm(s, rnd); gainCharm(s, c); p.charms.push(c); }
   if (rung === RUNGS.length) {
     // Someone you have not met, as long as there is anyone left.
-    const x = rnd(), want = x < 0.62 ? 1 : x < 0.92 ? 2 : 3;
-    const pools = [want, 2, 1, 3, 0].map((r) => SPECIES.filter((q) => RARITIES.indexOf(q.rarity) === r && !s.owned[q.id])), pool = pools.find((q) => q.length) ?? SPECIES.filter((q) => q.rarity === 'epic');
+    const x = rnd(), want = x < 0.75 ? 1 : 2;
+    const pools = [want, 3 - want].map((r) => SPECIES.filter((q) => RARITIES.indexOf(q.rarity) === r && !s.owned[q.id])), pool = pools.find((q) => q.length) ?? SPECIES.filter((q) => q.rarity === 'epic');
     p.guest = welcome(s, pool[Math.floor(rnd() * pool.length)].id, false);
   }
   return p;
