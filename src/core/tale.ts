@@ -21,6 +21,7 @@ export const PEOPLE: readonly Person[] = [
   { id: 'pim', job: 'Looks after creatures', here: (s) => s.stats.bound >= 1 || s.best >= 12, idle: ['Do Wraiths get hiccups?', 'I’m not small. Everything here is just really tall.', 'I drew you! That’s your arm. That’s also your arm.'] },
   { id: 'hale', job: 'Warden, retired', here: (s) => s.best >= 20, idle: ['You look tired. That was not an insult.', 'I still count the beats. Old habit.', 'The fire is good tonight.'] },
   { id: 'ilse', job: 'Herbalist', here: (s) => s.best >= 14, idle: ['Speak up, or stand on my good side.', 'Drink it hot. If you can taste it, it isn’t working.', 'The mint is winning again. I admire it.'] },
+  { id: 'quill', job: 'Trader', here: (s) => s.seen.includes('quill') || s.best >= 16, idle: ['Everything on this cart has a story. Some of them are true.', 'I don’t haggle. I sigh. It works better.', 'If it’s broken, it’s antique. If it’s whole, it’s suspicious.'] },
   { id: 'mourne', job: 'Learning to sleep', here: (s) => s.ending === 1, idle: ['Quiet is different when somebody else is in it.', 'Your fire is crooked. Leave it.', 'I slept for an hour. It was enormous.'] },
   { id: 'lantern', job: 'Mourne left it here', here: (s) => s.ending === 2, idle: ['It burns low and steady.', 'Someone has wiped the glass. Nobody admits to it.', 'If you stand close, it almost hums.'] },
 ];
@@ -69,6 +70,7 @@ export const TALKS: readonly Talk[] = [
   t('p4', 'pim', (s) => Object.values(s.owned).some((o) => o.shiny), [l('pim', 'That one is GOLD. Is it rich? Can it buy a horse?'), l('you', 'I don’t think it wants a horse.'), l('pim', 'Everyone wants a horse.')]),
   t('p5', 'pim', (s) => s.best >= 31, [l('pim', 'Wren said the Knell sounds like someone knocking. Who’s knocking?'), l('you', 'I think it’s everyone.'), l('pim', 'We should open the door, then.')]),
   t('p6', 'pim', (s) => Object.values(s.owned).some((o) => o.mem >= 1), [l('pim', 'It told you too! About before.'), l('pim', 'I don’t remember my before. So I borrow theirs. They said that’s all right.')], { keys: 1 }),
+  t('p9', 'pim', (s) => s.stats.kind >= 2, [l('pim', 'I heard you helped one that was hurt. More than one.'), l('pim', 'I’m keeping count for you. You’re at the top of the list. It’s a list of one but still.')], { insight: 1 }),
   t('p7', 'pim', (s) => s.best >= 50, [l('pim', 'If you see a blue coat out there, a tall one, with a patch on the elbow…'), l('pim', '…it doesn’t matter. It’s probably a common sort of coat.')]),
   t('p8', 'pim', (s) => s.ending > 0, [l('pim', 'It’s really loud today. The knocking. It sounds happy.'), l('pim', 'I’m staying, by the way. I told Rook. Rook had to go and look at some smoke.')]),
   // Hale
@@ -80,6 +82,13 @@ export const TALKS: readonly Talk[] = [
   t('h6', 'hale', (s) => s.best >= 52, [l('hale', 'When we get there, I will want to talk to her first.'), l('hale', 'If it does not work, you do what you do. I will not hold your arm.')], { keys: 1 }),
   t('h7', 'hale', (s) => s.ending === 1, [l('hale', 'She took the chair. My chair.'), l('you', 'Do you want it back?'), l('hale', 'Don’t you dare.')]),
   t('h8', 'hale', (s) => s.ending === 2, [l('hale', 'I counted all night, in case it stopped. It did not stop.'), l('hale', 'I think I may have retired.')]),
+  // Quill
+  t('q1', 'quill', () => true, [l('quill', 'Ah! A customer, or a very polite robber. Quill. Buyer of rubbish, seller of treasures.'), l('you', 'What’s the difference?'), l('quill', 'About a day’s walk.')]),
+  t('q2', 'quill', (s) => s.stats.kind >= 1, [l('quill', 'You patched up a Wraith in a ditch. I saw. I was in the other ditch.'), l('you', 'Hiding?'), l('quill', 'Taking stock.')], { insight: 1 }),
+  t('q3', 'quill', (s) => s.best >= 22, [l('quill', 'I sold Wren a kettle once. Best sale of my life. Wren talked me down to nothing and I thanked them for it.')]),
+  t('q4', 'quill', (s) => s.best >= 36, [l('quill', 'The mask? It’s a crow. Crows remember who was good to them. I find it reassures people.'), l('you', 'Does it?'), l('quill', 'Not even slightly.')]),
+  t('q5', 'quill', (s) => s.best >= 45, [l('quill', 'I came through the Pale Pyre last week. They keep a book there with everyone’s name in it.'), l('quill', 'I looked up mine. It says “owes”.')], { keys: 1 }),
+  t('q6', 'quill', (s) => s.best >= 51, [l('quill', 'Tall man, blue coat, patch on the elbow. Passed him on the Span, going the other way. Asking after a child.'), l('you', 'Did you tell him about this place?'), l('quill', 'I gave him a map. Gave. Don’t spread it around.')]),
   // Ilse
   t('i1', 'ilse', (s) => s.best >= 14, [l('ilse', 'You’ve a garden going to waste. I’m Ilse. I’ll brew you something for the road, if you bring firewood.'), l('you', 'Can you hear the Knell from here?'), l('ilse', 'Never heard it in my life. Born with one bad ear and one stubborn one.')]),
   t('i2', 'ilse', (s) => s.best >= 21, [l('ilse', 'Everybody talks about the sound. I feel it in dough. In a cat. In the bark of a birch in March.'), l('ilse', 'It was never only a sound, love. That’s just the part you lot notice.')], { insight: 1 }),

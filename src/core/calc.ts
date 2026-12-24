@@ -3,6 +3,7 @@ import {
   type BuildId, type Mod, type Mods,
 } from './data';
 import type { Plot, State } from './state';
+import { BLESSINGS } from './ways';
 import { BOND_BONUS, BREWS, ENDING } from './tale';
 
 /** Every level, for you and for the Wraiths, multiplies health and attack by this. */
@@ -81,6 +82,8 @@ export function calc(s: State): Stats {
   if (s.ending) add(mods, ENDING[s.ending - 1].mods);
   const brew = BREWS.find((b) => b.id === s.brew?.id);
   if (brew) add(mods, brew.mods);
+  const bless = BLESSINGS.find((b) => b.id === s.bless?.id);
+  if (bless) add(mods, bless.mods);
   const extra = mods.worker ?? 0;
   const rate = { essence: 0, timber: 0, stone: 0 };
   let store = 0, tower = 0;

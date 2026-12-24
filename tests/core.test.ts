@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD, BUILDINGS, CHARM, CHARMS, LAND, NODE, PITY, RARITIES, SP, SPECIES, STORY, TREE, type BuildId } from '../src/core/data';
+import { BUILD, BUILDINGS, CHARM, CHARMS, FEARS, LAND, NODE, PITY, RARITIES, SP, SPECIES, STORY, TREE, WARDS, type BuildId, type Ward } from '../src/core/data';
 import { BREW_FIGHTS, MEMORY, TALKS, comfort, endTalk, newTalks, peopleHere, talkOf } from '../src/core/tale';
 import * as A from '../src/core/actions';
+import * as R from '../src/core/roadside';
+import { BLESS_FIGHTS, MEETINGS, type WayId } from '../src/core/ways';
 import { calc, hearthOf, heroMods, landCount, levelCap, makeRate, nearBonus, workerBonus } from '../src/core/calc';
 import { rehearse, seeded } from '../src/core/fight';
 import { GOALS, claimGoal, goalAt } from '../src/core/goals';
@@ -265,6 +267,58 @@ describe('the people by the fire', () => {
     expect(calc(s).mods.hp ?? 0).toBeCloseTo(hp + 0.08);
     expect(sanitize({ ...JSON.parse(JSON.stringify(s)), ending: 7, best: 60 }, NOW)!.ending).toBeLessThanOrEqual(2);
     expect(sanitize({ ...JSON.parse(JSON.stringify(s)), ending: 1, best: 12, stars: Array(12).fill(1) }, NOW)!.ending).toBe(0);
+  });
+});
+
+describe('splits in the road', () => {
+  const split = (a: WayId, b: WayId, best = 25, seed = 7): State => { const s = rich(); s.best = best; s.essence = 1e9; s.fork = { a, b, seed, pick: -1 }; return s; };
+  it('come after certain stages, wait forever, and survive a save', () => {
+    const s = fresh(NOW), r = seeded(3);
+    let n = 0;
+    for (let q = 1; q <= 30; q++) { const f = A.startStage(s, calc(s), q, r); A.winStage(s, calc(s), f, q, r); if (s.fork) { n++; if (q === 6) expect([s.fork.a, s.fork.b]).toEqual(['wraith', 'trader']); expect(s.fork.a).not.toBe(s.fork.b); expect(decode(encode(s), NOW)!.fork).toEqual(s.fork); R.walkOn(s); } }
+    expect(n).toBe(10);
+    for (let q = 0; q < 12; q++) { expect(s.fork).toBeNull(); A.winStage(s, calc(s), A.startStage(s, calc(s), 3, r), 3, r); }
+    expect(s.fork).not.toBeNull();
+    expect(sanitize({ ...JSON.parse(JSON.stringify(s)), fork: { a: 'x', b: 'camp' }, bless: { id: 'root', left: 5 } }, NOW)).toMatchObject({ fork: null, bless: null });
+  });
+  it('reward each way once, and only the way you took', () => {
+    let s = split('wraith', 'ruin');
+    expect(R.help(s)).toBeNull();
+    expect(R.takeWay(s, 0)).toBe('wraith');
+    expect(R.takeWay(s, 1)).toBeNull();
+    expect(R.openDoor(s, 'ember')).toBeNull();
+    const id = R.help(s)!;
+    expect(s.strays.map((x) => x.sp)).toEqual([id]);
+    expect(R.help(s)).toBeNull();
+    expect(R.takeLight(s)).toBe(0);
+    for (const w of WARDS) { s = split('ruin', 'camp', 25, 40 + WARDS.indexOf(w)); R.takeWay(s, 0); const a = R.openDoor(s, FEARS[R.riddle(s)] as Ward, () => 0.5)!; expect(a.right).toBe(true); expect(s.charms[a.charm!]).toBeDefined(); }
+    s = split('shrine', 'camp'); R.takeWay(s, 0);
+    expect(R.pray(s, 'nope')).toBe(false);
+    expect(R.pray(s, R.shrineOffer(s)[0].id)).toBe(true);
+    for (let i = 0; i < BLESS_FIGHTS; i++) { expect(s.bless).not.toBeNull(); A.tally(s, A.startStage(s, calc(s), 1), true); }
+    expect(s.bless).toBeNull();
+    s = split('short', 'camp'); R.takeWay(s, 0);
+    const f = R.startShort(s, calc(s), seeded(1));
+    expect(R.winShort(s, f)).toBeNull();
+    f.phase = 'won';
+    const keys = s.keys;
+    expect(R.winShort(s, f)).not.toBeNull();
+    expect(R.winShort(s, f)).toBeNull();
+    expect(s.keys).toBe(keys + 1);
+    const met = new Set<string>();
+    s = split('camp', 'short');
+    for (let i = 0; i < MEETINGS.length; i++) { s.fork = { a: 'camp', b: 'short', seed: i * 13, pick: 0 }; met.add(R.meeting(s).id); expect(R.answer(s, (i % 2) as 0 | 1)).not.toBeNull(); }
+    expect(met.size).toBe(MEETINGS.length);
+  });
+  it('sell fair: everything once per stock, never without paying', () => {
+    const s = split('trader', 'camp');
+    R.takeWay(s, 0);
+    expect(peopleHere(s).some((p) => p.id === 'quill')).toBe(true);
+    for (let i = 0; i < 4; i++) { const w = R.stock(s)[i], had = s[w.pay]; expect(R.buy(s, calc(s), i), w.id).toBe(true); expect(s[w.pay]).toBeLessThanOrEqual(had - (w.id === 'cart' ? 0 : w.cost)); expect(R.buy(s, calc(s), i)).toBe(false); }
+    expect(R.buy(s, calc(s), 9)).toBe(false);
+    s.stats.wins += 12;
+    s.essence = s.timber = s.stone = 0;
+    for (let i = 0; i < 4; i++) expect(R.buy(s, calc(s), i)).toBe(false);
   });
 });
 

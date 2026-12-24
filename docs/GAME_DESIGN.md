@@ -63,6 +63,7 @@ People gather around the campfire at the bottom of the sanctuary. A yellow mark 
 | Wren | Stage 1, until stage 30 | Teaches. Afterwards the journal is on the bench |
 | Rook | Stage 6 | Recasts three spare charm copies into one of the next rarity |
 | Pim | First stray, or stage 12 | Looks after one creature, so it grows closer without fighting |
+| Quill | First trader met, or stage 16 | Sells for essence, timber and stone. Never for money |
 | Ilse | Stage 14 | Brews something for 10 fights, paid in timber |
 | Sister Hale | Stage 20 | Tells the story again |
 | Mourne, or a lantern | After the ending | Depends on the choice at stage 60 |
@@ -70,6 +71,19 @@ People gather around the campfire at the bottom of the sanctuary. A yellow mark 
 - After a defeat someone at the fire says something. The first defeats also open new talks.
 - Every creature has three memories, at 10, 40 and 120 wins together. Each gives 1 insight, 4% damage and 4% health.
 - At stage 60 the player chooses once: hold the Knell together (+8% health, Mourne comes home) or let it rest (+8% damage, Mourne leaves and writes).
+
+## Where the road splits
+
+After first wins at steps 2, 4, 6 and 9 of a region (from stage 6), and later once per 12 repeat wins, the road splits into two pictures. You take one. It never runs out and never blocks the road. Data in `src/core/ways.ts`, rules in `src/core/roadside.ts`.
+
+| Way | Choice |
+|---|---|
+| Something in the ditch | Pay timber to help a wounded Wraith, which then waits as a stray, or take its light for essence |
+| A cart with bells | Quill sells four wares. Quill then also joins the campfire, with new goods every 12 wins |
+| A door without a house | Which element beats this one? Right: a charm and 1 insight. Wrong: some essence |
+| The dangerous shortcut | A very hard fight for a rift key and a charm. Trying again is free |
+| An old shrine | One of three blessings with a drawback, for 12 fights |
+| A stranger’s fire | Eight meetings with two answers each |
 
 ## Sanctuary
 

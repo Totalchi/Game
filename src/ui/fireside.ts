@@ -7,6 +7,7 @@ import { h, icon, sprite, toast } from './dom';
 import { frames } from './creatures';
 import { portrait } from './portraits';
 import { creatureSheet, face, modText } from './panels';
+import { wares } from './wayside';
 import type { App } from './app';
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -25,7 +26,7 @@ export function visit(app: App, who: Who): void {
 function personSheet(app: App, who: Who): void {
   const p = PEOPLE.find((x) => x.id === who)!, line = pick(p.idle);
   const close = h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close');
-  const kids = who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'pim' ? friend(app) : who === 'hale' || who === 'journal' ? tales(app) : [];
+  const kids = who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? friend(app) : who === 'hale' || who === 'journal' ? tales(app) : [];
   app.snd.tap();
   app.openModal(app.sheet('person', h('div', { class: 'who' }, sprite(portrait(who)), h('div', {}, h('b', {}, WHO[who]), h('small', {}, p.job), h('p', {}, line))), ...kids, close));
 }

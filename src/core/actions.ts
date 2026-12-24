@@ -4,6 +4,7 @@ import {
 } from './data';
 import { add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
 import { Fight, deepWaves, heroUnits, siegeWaves, stageLevel, stageWaves } from './fight';
+import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREW_FIGHTS, BREWS } from './tale';
 import { own, type Plot, type State, type Stray } from './state';
 
@@ -87,6 +88,7 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
   s.stars[stage - 1] = got | had;
   tally(s, f, true);
   smell(s, st, rnd);
+  split(s, stage, first, rnd);
   const after = calc(s);
   give(s, after, l);
   return { loot: l, first, stars: got, hurried: hurry(s) };
@@ -95,11 +97,21 @@ export function tally(s: State, f: Fight, won: boolean): void {
   if (won) s.stats.wins++;
   else s.stats.losses++;
   if (s.brew && --s.brew.left <= 0) s.brew = null;
+  if (s.bless && --s.bless.left <= 0) s.bless = null;
   if (won) for (const id of new Set([...f.heroes.map((h) => h.sp), ...(s.friend ? [s.friend] : [])])) if (s.owned[id]) s.owned[id].bond++;
   s.stats.perfects += f.counts.perfects + f.counts.parries;
   s.stats.parries += f.counts.parries;
   s.stats.reactions += f.counts.reactions;
   s.stats.breaks += f.counts.breaks;
+}
+/** The road splits now and then. The first time you always meet someone who needs you, or someone who sells to you. */
+function split(s: State, stage: number, first: boolean, rnd: () => number): void {
+  if (!first) s.steps++;
+  if (s.fork || s.best < SPLIT_FROM || !(first ? SPLIT_STEPS.includes(stepOf(stage)) : s.steps >= SPLIT_EVERY)) return;
+  s.steps = 0;
+  const seed = 1 + Math.floor(rnd() * 99999), all = WAY_IDS.slice();
+  const take = (): (typeof all)[number] => all.splice(Math.floor(rnd() * all.length), 1)[0];
+  s.fork = stage === SPLIT_FROM && first ? { a: 'wraith', b: 'trader', seed, pick: -1 } : { a: take(), b: take(), seed, pick: -1 };
 }
 // ---------------------------------------------------------------- strays
 export const strayAt = (s: State, stage: number): Stray | undefined => s.strays.find((x) => x.st === stage);

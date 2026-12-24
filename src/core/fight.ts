@@ -135,6 +135,12 @@ export function stageWaves(stage: number): Foe[][] {
   if (stage === 2) return [[{ sp: 'ashling', lv: 1, rank: 0 }, { sp: 'sporeling', lv: 1, rank: 0 }]];
   return [pack(2), pack(stage < 5 ? 2 : r() < 0.5 ? 3 : 2)];
 }
+/** The dangerous shortcut: one wave less, but everything in it is stronger. */
+export function shortcutWaves(stage: number, seed: number): Foe[][] {
+  const r = seeded(seed * 131 + stage), pool = REGIONS[regionOf(stage)].pool, lv = stageLevel(stage) + 1 + Math.floor(stage / 20), traits = traitPool(regionOf(stage) + 1);
+  const foe = (rank: 0 | 1): Foe => ({ sp: pool[Math.floor(r() * pool.length)], lv, rank, trait: rank ? elite(traits[Math.floor(r() * traits.length)]) : null });
+  return [[foe(1), foe(0)], [foe(1), foe(1)]];
+}
 export function siegeWaves(level: number, n: number): Foe[][] {
   const r = seeded(n * 104729 + 7), all = REGIONS.flatMap((x) => x.pool), pool = traitPool(1 + n);
   const pack = (k: number, rank: 0 | 1 = 0): Foe[] => Array.from({ length: k }, () => ({ sp: all[Math.floor(r() * all.length)], lv: level, rank, trait: r() < 0.45 ? pool[Math.floor(r() * pool.length)] : null }));

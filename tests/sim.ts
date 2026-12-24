@@ -1,7 +1,8 @@
 import * as A from '../src/core/actions';
-import { BUILDINGS, INTENT, TREE, type BuildId } from '../src/core/data';
+import { BUILDINGS, FEARS, INTENT, TREE, type BuildId, type Ward } from '../src/core/data';
 import { calc, hearthOf, levelCap, powerOf } from '../src/core/calc';
 import { Fight, autoPick, seeded, type Grade } from '../src/core/fight';
+import * as R from '../src/core/roadside';
 import { claimGoal } from '../src/core/goals';
 import { fresh, type State } from '../src/core/state';
 
@@ -52,6 +53,17 @@ export function manage(s: State, r: () => number): void {
   for (const c of Object.keys(s.charms)) A.upCharm(s, c);
   const spare = Object.keys(s.charms).filter((c) => !Object.values(s.owned).some((o) => o.charms.includes(c)));
   for (const id of s.team) if (s.owned[id].charms.length < A.charmSlots(s) && spare.length) A.wear(s, id, spare.pop()!);
+  // Splits: help when there is timber, solve the riddle half the time, pray, talk, and buy the key.
+  if (s.fork) {
+    if (s.fork.pick < 0) R.takeWay(s, r() < 0.5 ? 0 : 1);
+    const w = R.wayPicked(s);
+    if (w === 'wraith' && !R.help(s)) R.takeLight(s);
+    if (w === 'ruin') R.openDoor(s, r() < 0.7 ? FEARS[R.riddle(s)] as Ward : 'ember', r);
+    if (w === 'shrine') R.pray(s, R.shrineOffer(s)[0].id);
+    if (w === 'camp') R.answer(s, r() < 0.5 ? 0 : 1);
+    if (w === 'trader') R.walkOn(s);
+  }
+  if (s.seen.includes('quill')) for (const i of [0, 1]) if (R.stock(s)[i].cost < s[R.stock(s)[i].pay] * 0.5) R.buy(s, st, i);
   st = calc(s);
   if (free().length && s.trips.length < st.tripSlots) A.startTrip(s, st, free()[0], 1);
   for (let k = 0; k < 4; k++) {
@@ -73,7 +85,8 @@ export function career(days: number, sessions: number, mins: number, k: Skill, s
       manage(s, r);
       const st = calc(s);
       let secs: number;
-      if (A.siegeReady(s) && fails === 0) { const f = A.startSiege(s, st, r); secs = playFight(f, k, r); if (f.phase === 'won') A.winSiege(s, st, f, r); else fails = 1; }
+      if (R.wayPicked(s) === 'short' && fails === 0) { const f = R.startShort(s, st, r); secs = playFight(f, k, r); if (!R.winShort(s, f, r)) R.walkOn(s); }
+      else if (A.siegeReady(s) && fails === 0) { const f = A.startSiege(s, st, r); secs = playFight(f, k, r); if (f.phase === 'won') A.winSiege(s, st, f, r); else fails = 1; }
       else {
         // After a loss, replay the last stage a few times before trying again.
         const stage = fails > 0 ? Math.max(1, s.best) : s.strays[0]?.st ?? s.best + 1;

@@ -1,6 +1,7 @@
 import { ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, STORY, WHO, kindOf, nightOf, regionOf, type Line } from '../core/data';
 import { calc, formOf, skinOf, levelOf, xpNeed, type Stats } from '../core/calc';
 import * as A from '../core/actions';
+import * as R from '../core/roadside';
 import { claimGoal, goalAt, type Where } from '../core/goals';
 import type { Fight } from '../core/fight';
 import { decode, encode, fresh, sanitize, type State } from '../core/state';
@@ -220,6 +221,18 @@ export class App {
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
       if (w.first && stage === 10) this.tell('siege');
     }, first ? 1 : 0, stage);
+  }
+  /** The dangerous shortcut from a split in the road. */
+  fightShort(): void {
+    if (this.battle.active || this.s.run) { if (this.s.run) this.fightStage(1); return; }
+    const k = regionOf(Math.max(1, this.s.best));
+    this.enter(R.startShort(this.s, this.st), 'The shortcut', REGIONS[k].id, k, false, (won, f) => {
+      const w = won ? R.winShort(this.s, f) : null;
+      if (!w) { A.tally(this.s, f, false); return this.lost(() => this.fightShort(), 'They were ready for you. The shortcut stays open, so you can come back stronger.'); }
+      this.snd.fanfare(true);
+      this.later(() => this.results('Out the other side', { essence: w.essence, timber: 0, stone: 0, keys: 1, insight: 0, xp: 0, charms: [w.charm], levels: 0 }, 0, 0, null));
+      this.panels.road.show();
+    });
   }
   fightSiege(): void {
     if (!A.siegeReady(this.s)) { this.snd.deny(); toast(`Quiet for now. The next siege comes in ${dur(A.SIEGE_EVERY - this.s.siege)}.`); return; }

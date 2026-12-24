@@ -1,3 +1,4 @@
+import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
 import { BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
 
 export interface Owned {
@@ -81,9 +82,17 @@ export interface State {
   ending: number;
   /** What Ilse brewed, and for how many fights it lasts. */
   brew: { id: string; left: number } | null;
+  /** Where the road split, and which way was taken (-1: not yet). */
+  fork: { a: WayId; b: WayId; seed: number; pick: number } | null;
+  /** Repeat wins since the last split. */
+  steps: number;
+  /** A shrine's blessing, and for how many fights it lasts. */
+  bless: { id: string; left: number } | null;
+  /** Quill's stock: which one, what is sold out, and the stage it was priced for. */
+  shop: { n: number; got: number[]; lv: number };
   /** The creature Pim looks after. */
   friend: string | null;
-  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number };
+  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number };
   opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean };
 }
 const TILES = COLS * ROWS;
@@ -96,8 +105,8 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null,
-    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0 },
+    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 },
+    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0 },
     opts: { music: true, sfx: true, shake: true, fast: false, auto: false },
   };
 }
@@ -154,6 +163,13 @@ export function sanitize(raw: unknown, now: number): State | null {
   s.ending = s.best >= 60 ? int(r.ending, 0, 0, 2) : 0;
   const brew = rec(r.brew);
   if (['root', 'pepper', 'clear'].includes(String(brew.id)) && int(brew.left, 0) > 0) s.brew = { id: String(brew.id), left: int(brew.left, 1, 1, 10) };
+  const bless = rec(r.bless);
+  if (BLESSINGS.some((b) => b.id === bless.id) && int(bless.left, 0) > 0) s.bless = { id: String(bless.id), left: int(bless.left, 1, 1, BLESS_FIGHTS) };
+  const fork = rec(r.fork), way = (v: unknown): v is WayId => (WAY_IDS as readonly unknown[]).includes(v);
+  if (way(fork.a) && way(fork.b) && fork.a !== fork.b) s.fork = { a: fork.a, b: fork.b, seed: int(fork.seed, 1, 1, 1e9), pick: int(fork.pick, -1, -1, 1) };
+  s.steps = int(r.steps, 0);
+  const shop = rec(r.shop);
+  s.shop = { n: int(shop.n, -1, -1), got: Array.isArray(shop.got) ? shop.got.filter((x): x is number => [0, 1, 2, 3].includes(x as number)).slice(0, 4) : [], lv: int(shop.lv, 1, 1) };
   s.friend = has(s.owned, r.friend) ? r.friend : null;
   const run = rec(r.run);
   if (int(run.floor, 0) > 0) {
