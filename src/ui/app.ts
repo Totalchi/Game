@@ -12,6 +12,8 @@ import { Sound } from './audio';
 import { BattleView } from './battle';
 import { homePanel } from './home';
 import { roadPanel } from './road';
+import { askEnding, quote } from './fireside';
+import { comfort } from '../core/tale';
 import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, type Panel } from './panels';
 
 const KEY = 'wardbound.v6';
@@ -64,6 +66,7 @@ export class App {
     else if (loaded) this.welcomeBack();
     else if (veteran) this.later(() => toast('Thank you for playing the first version. 5 rift keys are yours.', 'gold'));
     this.tell('r0');
+    if (this.s.best >= 60 && !this.s.ending) { this.speak(STORY.b5); askEnding(this); }
     for (const k of ['essence', 'timber', 'stone'] as const) this.shown[k] = this.s[k];
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -210,9 +213,10 @@ export class App {
       const w = A.winStage(this.s, this.st, f, stage);
       this.refresh();
       this.snd.fanfare(true);
-      const more = stage + 1 <= this.s.best + 1, last = stage % PER_REGION === 0;
+      const more = stage + 1 <= this.s.best + 1 && !(w.first && STORY[`s${stage}`]), last = stage % PER_REGION === 0;
       this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, more && !(last && w.first) ? () => this.fightStage(stage + 1) : null));
-      if (w.first && last && nightOf(stage) === 0) { this.tell(`b${k}`); this.tell(`r${k + 1}`); }
+      if (w.first && last && nightOf(stage) === 0) { this.tell(`b${k}`); if (k === 5) askEnding(this); this.tell(`r${k + 1}`); }
+      if (w.first) this.tell(`s${stage}`);
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
       if (w.first && stage === 10) this.tell('siege');
     }, first ? 1 : 0, stage);
@@ -255,7 +259,8 @@ export class App {
   }
   private lost(again: (() => void) | null, text = ''): void {
     this.snd.miss();
-    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), h('p', {}, text || 'Nothing is lost. Raise levels, add a charm, build a Proving Yard, or bring the element your foes fear. Earlier stages still pay well.'),
+    const kind = comfort(this.s);
+    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), h('p', {}, text || 'Nothing is lost. Raise levels, add a charm, build a Proving Yard, or bring the element your foes fear. Earlier stages still pay well.'),
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Back' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); again(); } }, 'Try again') : null))));
   }
   haul(title: string, l: A.Loot): void {
@@ -316,12 +321,16 @@ export class App {
   tell(key: string): void {
     if (this.s.seen.includes(key) || !STORY[key]) return;
     this.s.seen.push(key);
-    this.later(() => {
-      const lines: Line[] = STORY[key].slice();
+    this.speak(STORY[key]);
+  }
+  /** A conversation, one line per tap. Skipping counts as having heard it. */
+  speak(said: readonly Line[], done?: () => void): void {
+    const talk = (): void => {
+      const lines = said.slice(), end = (): void => { this.closeModal(); done?.(); };
       const pic = h('div', { class: 'face' }), who = h('b', {}), text = h('p', {});
       const next = (): void => {
         const l = lines.shift();
-        if (!l) return this.closeModal();
+        if (!l) return end();
         this.snd.tap();
         const img = sprite(portrait(l.who));
         img.animate([{ transform: 'translateY(8px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 180 });
@@ -330,9 +339,11 @@ export class App {
         setText(text, l.text);
       };
       this.openModal(h('div', { class: 'modal talk', role: 'dialog', 'aria-modal': 'true', onclick: () => next() },
-        h('div', { class: 'say' }, pic, h('div', { class: 'words' }, who, text), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); this.closeModal(); } }, 'Skip'), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right')))));
+        h('div', { class: 'say' }, pic, h('div', { class: 'words' }, who, text), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); end(); } }, 'Skip'), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right')))));
       next();
-    });
+    };
+    // From inside a dialog the talk takes its place; otherwise it waits its turn.
+    if (this.modal && this.tab === 'home' && !this.queue.length) talk(); else this.later(talk);
   }
   private evolved(id: string): void {
     const o = this.s.owned[id], f = formOf(o.lv), skin = skinOf(o);
@@ -422,6 +433,9 @@ export class App {
     if (this.slow > 0.25 && !this.battle.active) { this.slow = 0; this.pump(); this.tick(); }
     this.saveT += dt;
     if (this.saveT > 5) this.save();
+  }
+  persist(): void {
+    this.save();
   }
   private save(): void {
     if (this.saveT < -1) return;

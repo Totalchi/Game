@@ -6,6 +6,9 @@ import { h, icon, setText, sprite, toast, toggle } from './dom';
 import { building, tierOf } from './world';
 import { Yard } from './yard';
 import { face, glyph, lootRow, modText, type Panel } from './panels';
+import { WHO } from '../core/data';
+import { newTalks, peopleHere } from '../core/tale';
+import { visit } from './fireside';
 import type { App } from './app';
 
 const GOODS = { essence: 'essence', timber: 'timber', stone: 'stone' } as const;
@@ -16,9 +19,10 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
   const el = h('div', { class: 'pane home' });
   const cv = h('canvas', { class: 'yard', 'aria-label': 'Your sanctuary' });
   const builders = h('span', { class: 'chipline' }), all = h('button', { class: 'btn', onclick: () => collectAll() }, 'Collect all');
-  const card = h('div', { class: 'plotcard' }), trips = h('div', { class: 'tripbox' });
-  el.append(h('div', { class: 'yardbox' }, cv), h('div', { class: 'bar' }, builders, all), card, trips);
+  const card = h('div', { class: 'plotcard' }), trips = h('div', { class: 'tripbox' }), folk = h('div', { class: 'folk' });
+  el.append(h('div', { class: 'yardbox' }, h('div', { class: 'ground' }, cv, folk)), h('div', { class: 'bar' }, builders, all), card, trips);
   const yard = new Yard(cv, (i) => tap(i));
+  const drawFolk = (): void => folk.replaceChildren(...yard.spots(app.s).map((p) => h('button', { style: `left:${p.x * 100}%;top:${p.y * 100}%`, 'aria-label': `Talk to ${WHO[p.who]}${p.news ? ', something new' : ''}`, onclick: () => visit(app, p.who) })));
   let sig = '', live: (() => void)[] = [];
 
   function collectAll(): void {
@@ -43,7 +47,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     yard.sel = i;
     show();
   }
-  const signature = (): string => { const s = app.s; return JSON.stringify([yard.sel, yard.moving, landCount(s), s.base.map((p) => p && [p.b, p.lv, p.left > 0, p.worker]), s.trips.map((t) => [t.id, t.left <= 0]), s.team, Object.keys(s.owned).length]); };
+  const signature = (): string => { const s = app.s; return JSON.stringify([yard.sel, yard.moving, landCount(s), s.base.map((p) => p && [p.b, p.lv, p.left > 0, p.worker]), s.trips.map((t) => [t.id, t.left <= 0]), s.team, Object.keys(s.owned).length, peopleHere(s).map((p) => p.id), newTalks(s)]); };
   const price = (c: { timber: number; stone: number; secs: number }): HTMLElement => {
     const t = h('span', {}, icon('tree-pine', 'timber'), fmt(c.timber)), q = h('span', {}, icon('mountain', 'stone'), fmt(c.stone));
     live.push(() => { toggle(t, 'short', app.s.timber < c.timber); toggle(q, 'short', app.s.stone < c.stone); });
@@ -69,6 +73,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     const s = app.s;
     live = [];
     yard.layout(s);
+    drawFolk();
     const i = yard.sel, p = i >= 0 ? s.base[i] : null;
     if (yard.moving >= 0) card.replaceChildren(h('h2', {}, `Move the ${BUILD[s.base[yard.moving]!.b].name}`), h('p', {}, 'Tap a plot. The numbers show what neighbours would add there. Tapping a building swaps them.'), h('button', { class: 'btn', onclick: () => { yard.moving = -1; show(); } }, 'Cancel'));
     else if (p) building_(i);
@@ -180,6 +185,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     el, show, update, frame: (dt) => yard.frame(dt, app.s, app.st),
     badge: () => {
       const s = app.s, st = app.st;
+      if (newTalks(s)) return newTalks(s) > 1 ? newTalks(s) : 1;
       if (s.trips.some((t) => t.left <= 0) || s.base.some((p, i) => p && BUILD[p.b].makes && p.bank > 5 && p.bank >= bankCap(s, i, p, st) * 0.9)) return 1;
       return A.busyBuilders(s) < st.builders && (s.base.some((p, i) => p && A.canUpgrade(s, st, i) === 'ok') || BUILDINGS.some((b) => { const t = A.bestTile(s, b.id); return t >= 0 && A.canBuild(s, st, t, b.id) === 'ok'; })) ? 1 : 0;
     },

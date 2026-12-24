@@ -5,9 +5,12 @@ import type { State } from '../core/state';
 import { fmt } from '../core/num';
 import { FOOT, frames, type Skin } from './creatures';
 import { building, seeded, tierOf } from './world';
+import { peopleHere, talkOf } from '../core/tale';
+import { figure } from './portraits';
+import type { Who } from '../core/data';
 import { hex, mix, type RGB } from './pixel';
 
-const TW = 41, TH = 37, TOP = 32, BOTTOM = 8, PAD = 5;
+const TW = 41, TH = 37, TOP = 32, BOTTOM = 42, PAD = 5;
 const VW = COLS * TW + PAD * 2;
 const FONT = '"Baloo 2", system-ui, sans-serif';
 const css = (c: RGB): string => `rgb(${c.map(Math.round).join(',')})`;
@@ -43,6 +46,14 @@ export class Yard {
       if (c >= 0 && c < COLS && q >= this.rows[0] && q <= this.rows[1]) onTile(q * COLS + c);
     });
   }
+  /** Where everyone stands around the fire, in shares of the drawing. */
+  spots(s: State): { who: Who; x: number; y: number; news: boolean }[] {
+    const list = peopleHere(s), left = Math.ceil(list.length / 2);
+    return list.map((p, i) => {
+      const side = i < left ? -1 : 1, k = i < left ? left - 1 - i : i - left;
+      return { who: p.id, x: (VW / 2 + side * (18 + k * 19)) / VW, y: (this.low.height - 7 - (k % 2) * 7) / this.low.height, news: !!talkOf(s, p.id) };
+    });
+  }
   /** Only show rows that hold open land or land that opens next. */
   layout(s: State): void {
     const n = Math.min(LAND.length, landCount(s) + 2), rows = LAND.slice(0, n).map((i) => Math.floor(i / COLS));
@@ -50,7 +61,7 @@ export class Yard {
     this.dpr = Math.min(3, window.devicePixelRatio || 1);
     const box = this.cv.parentElement?.clientWidth ?? 360;
     const vh = TOP + (this.rows[1] - this.rows[0] + 1) * TH + BOTTOM;
-    this.z = Math.max(1, Math.floor(Math.min(box * this.dpr / VW, (window.innerHeight * (window.innerHeight < 521 ? 0.74 : 0.62) * this.dpr) / vh)));
+    this.z = Math.max(1, Math.floor(Math.min(box * this.dpr / VW, (window.innerHeight * (window.innerHeight < 521 ? 0.8 : 0.7) * this.dpr) / vh)));
     const W = VW * this.z, H = vh * this.z;
     if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
     this.cv.style.width = `${W / this.dpr}px`;
@@ -91,6 +102,14 @@ export class Yard {
         }
       }
     });
+    // The place around the fire.
+    const by = vh - BOTTOM + 8;
+    for (let y = by; y < vh; y++) for (let x = 0; x < VW; x++) {
+      const d = Math.hypot((x - VW / 2) / (VW * 0.52), (y - (vh - 14)) / 22) + (r() - 0.5) * 0.09;
+      if (d > 1) continue;
+      g.fillStyle = css(mix(hex('#8b6a48'), hex('#d8a55a'), Math.max(0, 0.95 - d * 1.5) + (r() < 0.12 ? 0.12 : 0)));
+      g.fillRect(x, y, 1, 1);
+    }
     this.ground = c;
   }
   pop(i: number, text: string, color: string): void {
@@ -138,6 +157,16 @@ export class Yard {
       const x = VW / 2 + Math.sin(a) * VW * 0.4, y = (h0 + h1) / 2 + Math.sin(a * 1.7 + k) * (h1 - h0) * 0.36;
       things.push({ y, draw: () => this.walker(id, formOf(o.lv), skinOf(o), x, y, Math.cos(a) > 0, 0.48, k) });
     });
+    const vh = this.low.height;
+    for (const p of this.spots(s)) {
+      const x = p.x * VW, y = p.y * vh, img = figure(p.who, 0), hop = p.news ? Math.abs(Math.sin(t * 4 + x)) * 1.6 : 0;
+      things.push({ y, draw: () => {
+        lg.fillStyle = 'rgba(20,8,30,.3)'; lg.beginPath(); lg.ellipse(x, y, 7, 2, 0, 0, 6.3); lg.fill();
+        lg.save(); lg.translate(Math.round(x), Math.round(y - hop)); if (x > VW / 2) lg.scale(-1, 1);
+        lg.drawImage(img, -Math.round(img.width / 2), -img.height + 2, img.width, img.height + (Math.sin(t * 2 + x) > 0.4 ? 1 : 0)); lg.restore();
+      } });
+    }
+    if (s.best) things.push({ y: vh - 10, draw: () => this.fire(VW / 2, vh - 10) });
     things.sort((a, b) => a.y - b.y).forEach((q) => q.draw());
 
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -151,6 +180,16 @@ export class Yard {
     for (const p of this.pops) { p.t += dt; g.globalAlpha = Math.max(0, Math.min(1, (1.1 - p.t) * 3)); this.text(p.text, p.x, p.y - p.t * 12, 9, p.color); }
     this.pops = this.pops.filter((p) => p.t < 1.1);
     g.globalAlpha = 1;
+  }
+  private fire(x: number, y: number): void {
+    const g = this.lg, f = Math.floor(this.t * 9), wob = [0, 1, 0, -1][f % 4];
+    g.globalAlpha = 0.16 + 0.05 * Math.sin(this.t * 6); g.fillStyle = '#ffc25a'; g.beginPath(); g.ellipse(x, y - 4, 30, 15, 0, 0, 6.3); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#24132b'; g.fillRect(x - 9, y - 3, 18, 5); g.fillStyle = '#7a4a2c'; g.fillRect(x - 8, y - 2, 16, 3); g.fillStyle = '#a5683c'; g.fillRect(x - 8, y - 2, 6, 1); g.fillRect(x + 2, y - 2, 5, 1);
+    for (const [c, w, hgt] of [['#d8401f', 11, 15], ['#ff8a2a', 8, 11], ['#ffd34f', 5, 7], ['#fff3c4', 2, 3]] as const) {
+      g.fillStyle = c;
+      for (let k = 0; k < hgt; k++) { const q = Math.max(1, Math.round(w * (1 - (k / hgt) ** 1.6))), sx = Math.round(x - q / 2 + (k > hgt * 0.45 ? wob * (k / hgt) * 1.6 : 0)); g.fillRect(sx, y - 3 - k, q, 1); }
+    }
+    for (let k = 0; k < 3; k++) { const a = (this.t * 0.7 + k / 3) % 1; g.fillStyle = a < 0.6 ? '#ffd34f' : '#ff8a2a'; g.fillRect(Math.round(x + Math.sin(a * 7 + k * 2) * 4), Math.round(y - 16 - a * 16), 1, 1); }
   }
   private walker(id: string, form: number, skin: Skin, x: number, y: number, right: boolean, size: number, k: number): void {
     const g = this.lg, img = frames(id, Math.min(1, form), skin, size)[(Math.floor(this.t * 5) + k) % 4];
@@ -176,6 +215,7 @@ export class Yard {
   }
   private overlay(s: State, st: Stats, inRow: (i: number) => boolean): void {
     const g = this.g, open = landCount(s), t = this.t;
+    for (const p of this.spots(s)) if (p.news) this.news(p.x * VW, p.y * this.low.height - (p.who === 'pim' ? 27 : 36));
     // Bonds between neighbours: green helps, red hurts.
     s.base.forEach((p, i) => {
       if (!p || p.lv < 1 || !inRow(i)) return;
@@ -218,6 +258,12 @@ export class Yard {
         g.fillStyle = '#24132b'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(fmt(p.bank), l + 9, top + 5);
       }
     });
+  }
+  private news(x: number, y: number): void {
+    const g = this.g, b = Math.sin(this.t * 5 + x) * 1.2;
+    g.fillStyle = '#24132b'; g.beginPath(); g.arc(x, y + b, 6, 0, 6.3); g.fill();
+    g.fillStyle = '#ffe14f'; g.beginPath(); g.arc(x, y + b, 5, 0, 6.3); g.fill(); g.beginPath(); g.moveTo(x - 2, y + b + 4); g.lineTo(x + 2, y + b + 4); g.lineTo(x, y + b + 7.5); g.fill();
+    g.fillStyle = '#24132b'; g.fillRect(x - 0.9, y + b - 3, 1.8, 3.6); g.fillRect(x - 0.9, y + b + 1.5, 1.8, 1.6);
   }
   private tag(v: string, x: number, y: number): void {
     const g = this.g;

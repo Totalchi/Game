@@ -11,6 +11,8 @@ import { h, hold, icon, setText, sprite, toast, toggle } from './dom';
 import { frames } from './creatures';
 import { EL_COLOR, EL_DARK, GLYPH } from './theme';
 import { KIND, moveText } from './battle';
+import { BOND, BOND_BONUS } from '../core/tale';
+import { memorySheet } from './fireside';
 import type { App } from './app';
 
 export interface Panel {
@@ -84,7 +86,7 @@ export function creaturesPanel(app: App): Panel {
     h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, list, h('h2', {}, 'Charms'), charmNote, charms, dexTitle, bond, dex);
 
   let rows: (() => void)[] = [], sig = '';
-  const signature = (): string => { const s = app.s; return JSON.stringify([s.team, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.busyWith(s, k)]; })]); };
+  const signature = (): string => { const s = app.s; return JSON.stringify([s.team, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };
   function show(): void {
     const s = app.s;
     sig = signature();
@@ -112,7 +114,7 @@ export function creaturesPanel(app: App): Panel {
       });
       return h('article', { class: `row creature ${busy === 'team' ? 'on' : ''}` }, pic,
         h('div', { class: 'info' }, h('div', { class: 'nm' }, h('b', {}, sp.name), h('span', { class: 'stars' }, stars(o.star))), h('div', { class: 'sub' }, lv, power), h('div', { class: 'sub' }, h('small', {}, sp.role), next),
-          h('div', { class: 'acts' }, join, h('button', { class: can || A.needsPath(s, id) ? 'star can' : 'star', onclick: () => (A.needsPath(s, id) ? pathSheet(app, id) : creatureSheet(app, id)) }, A.needsPath(s, id) ? 'Choose path!' : can ? 'Star up!' : 'Details'))), buy.el);
+          h('div', { class: 'acts' }, join, h('button', { class: can || A.needsPath(s, id) || A.memoryReady(s, id) ? 'star can' : 'star', onclick: () => (A.needsPath(s, id) ? pathSheet(app, id) : creatureSheet(app, id)) }, A.needsPath(s, id) ? 'Choose path!' : can ? 'Star up!' : A.memoryReady(s, id) ? 'A memory!' : 'Details'))), buy.el);
     }));
     const forge = levelOf(s, 'forge');
     setText(charmNote, Object.keys(s.charms).length ? (forge ? `Each creature wears ${A.charmSlots(s)}. The Ward Forge improves them up to level ${forge}.` : 'Each creature wears one. Build a Ward Forge to improve them.') : 'Elites, bosses and expeditions drop charms. Each creature can wear one.');
@@ -139,7 +141,7 @@ export function creaturesPanel(app: App): Panel {
     setText(dexTitle, `Collection ${n}/${SPECIES.length}`);
     setText(bond, `Every kind you find strengthens the whole team. Now +${pct(n * (0.01 + (st.mods.bond ?? 0)))} damage and health.`);
   }
-  return { el, show, update, badge: () => app.s.keys + Object.keys(app.s.owned).filter((id) => { const o = app.s.owned[id]; return o.copies >= (STAR_COST[o.star] ?? Infinity) || A.needsPath(app.s, id); }).length };
+  return { el, show, update, badge: () => app.s.keys + Object.keys(app.s.owned).filter((id) => { const o = app.s.owned[id]; return o.copies >= (STAR_COST[o.star] ?? Infinity) || A.needsPath(app.s, id) || A.memoryReady(app.s, id); }).length };
 }
 /** Everything about one creature, with the actions that go with it. */
 export function creatureSheet(app: App, id: string): void {
@@ -159,6 +161,7 @@ export function creatureSheet(app: App, id: string): void {
     h('div', { class: 'moveslist' }, h('div', {}, h('b', {}, sp.passive.name), h('span', {}, `${modText(passiveMods(s, id))}${sp.passive.aura ? ', for the whole team' : ''}`)),
       h('div', {}, h('b', {}, FLOW[sp.role].name), h('small', {}, sp.role), h('span', {}, FLOW[sp.role].text)),
       formOf(o.lv) ? h('button', { class: `pathrow ${o.path ? '' : 'hot'}`, onclick: () => pathSheet(app, id) }, h('b', {}, o.path ? PATHS[sp.role][o.path - 1].name : 'Choose a path'), h('small', {}, o.path ? 'Change' : 'New!'), h('span', {}, o.path ? modText(times(PATHS[sp.role][o.path - 1].mods, formOf(o.lv))) : 'It evolved and can grow in one of two directions.')) : h('div', {}, h('b', {}, 'Path'), h('small', {}, 'Level 15'), h('span', {}, 'At its first evolution you choose the direction it grows in.'))),
+    bondBox(app, id),
     h('h3', {}, 'Moves'), h('div', { class: 'moveslist' }, ...[0, 1, 3, 2].map((i) => {
       const now = movesOf(o.lv, id, o.kit)[i], other = o.kit[i] && o.lv >= LEARN[i] ? sp.moves[i] : ALT[id][i], open = o.lv >= LEARN[i];
       const about = (m: Move): string => `${m.pow ? `${pct(m.pow)} attack` : ''}${m.pow && moveText(m) ? ', ' : ''}${moveText(m)}`;
@@ -167,6 +170,13 @@ export function creatureSheet(app: App, id: string): void {
     })),
     h('div', { class: 'wear' }, ...worn.map((c) => h('button', { class: 'charm', style: `--c:${c ? RARITY[CHARM[c].rarity].color : '#7d6a86'}`, onclick: () => pickCharm(app, id) }, icon(c ? CHARM[c].icon : 'plus'), h('b', {}, c ? CHARM[c].name : 'Add a charm'), c ? h('small', {}, modText(charmMods(c, s.charms[c].lv))) : null))),
     h('div', { class: 'two' }, star, h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.join(id); } }, s.team.includes(id) ? 'Take off team' : 'Add to team')), close));
+}
+/** Fights together bring memories back. */
+function bondBox(app: App, id: string): HTMLElement {
+  const s = app.s, o = s.owned[id], ready = A.memoryReady(s, id), need = BOND[Math.min(2, o.mem)];
+  return h('div', { class: 'bondbox' }, h('div', { class: 'line' }, h('span', {}, 'Bond'), h('small', {}, o.mem < 3 ? `${Math.min(o.bond, need)} of ${need} fights together` : 'It remembers everything')),
+    h('div', { class: 'mems' }, ...BOND.map((_, k) => k < o.mem ? h('button', { class: 'on', 'aria-label': `Read memory ${k + 1}`, onclick: () => memorySheet(app, id, k) }, icon('heart')) : k === o.mem && ready ? h('button', { class: 'hot', onclick: () => { const n = A.remember(s, id); app.refresh(); if (n >= 0) memorySheet(app, id, n, true); } }, icon('heart'), 'It wants to tell you something') : h('span', { 'aria-hidden': 'true' }, icon('heart')))),
+    h('small', {}, o.mem ? `+${pct(o.mem * BOND_BONUS)} damage and health from ${o.mem === 1 ? 'its memory' : 'its memories'}` : `Each memory gives +${pct(BOND_BONUS)} damage and health.`));
 }
 const times = (m: Mods, k: number): Mods => Object.fromEntries((Object.keys(m) as Mod[]).map((x) => [x, m[x]! * k]));
 /** Two directions to grow in. */

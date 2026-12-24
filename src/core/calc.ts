@@ -3,6 +3,7 @@ import {
   type BuildId, type Mod, type Mods,
 } from './data';
 import type { Plot, State } from './state';
+import { BOND_BONUS, BREWS, ENDING } from './tale';
 
 /** Every level, for you and for the Wraiths, multiplies health and attack by this. */
 export const GROWTH = 1.075;
@@ -77,6 +78,9 @@ export function calc(s: State): Stats {
   const bond = kinds * (0.01 + (mods.bond ?? 0));
   add(mods, { atk: bond, hp: bond });
   if (mods.homefire) { const w = s.base.filter((p) => p?.worker).length * 0.02; add(mods, { atk: w, hp: w }); }
+  if (s.ending) add(mods, ENDING[s.ending - 1].mods);
+  const brew = BREWS.find((b) => b.id === s.brew?.id);
+  if (brew) add(mods, brew.mods);
   const extra = mods.worker ?? 0;
   const rate = { essence: 0, timber: 0, stone: 0 };
   let store = 0, tower = 0;
@@ -133,6 +137,7 @@ export function heroMods(s: State, id: string, team: string[], global: Mods, boo
   const m = add(add({}, global), boons);
   for (const t of team) if (SP[t].passive.aura || t === id) add(m, passiveMods(s, t));
   const o = s.owned[id], f = o ? formOf(o.lv) : 0;
+  if (o?.mem) add(m, { atk: BOND_BONUS, hp: BOND_BONUS }, o.mem);
   if (o?.path && f) add(m, PATHS[SP[id].role][o.path - 1].mods, f);
   for (const c of s.owned[id]?.charms ?? []) if (s.charms[c]) add(m, charmMods(c, charmLevel(s, c)));
   return m;

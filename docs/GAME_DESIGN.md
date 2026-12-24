@@ -54,6 +54,23 @@ Two tries per fight. A stray that slips away waits at the same stage. Bound stra
 - At level 15 a creature takes one of two paths for its role; level 40 doubles it. The first choice is free. The second path has its own colours.
 - Each skill branch ends in two keystones that change a rule. You can have one of each pair; a reset is free.
 
+## Story and people
+
+People gather around the campfire at the bottom of the sanctuary. A yellow mark means someone has something new to say. All of it lives in `src/core/tale.ts`.
+
+| Who | Arrives | What they do |
+|---|---|---|
+| Wren | Stage 1, until stage 30 | Teaches. Afterwards the journal is on the bench |
+| Rook | Stage 6 | Recasts three spare charm copies into one of the next rarity |
+| Pim | First stray, or stage 12 | Looks after one creature, so it grows closer without fighting |
+| Ilse | Stage 14 | Brews something for 10 fights, paid in timber |
+| Sister Hale | Stage 20 | Tells the story again |
+| Mourne, or a lantern | After the ending | Depends on the choice at stage 60 |
+
+- After a defeat someone at the fire says something. The first defeats also open new talks.
+- Every creature has three memories, at 10, 40 and 120 wins together. Each gives 1 insight, 4% damage and 4% health.
+- At stage 60 the player chooses once: hold the Knell together (+8% health, Mourne comes home) or let it rest (+8% damage, Mourne leaves and writes).
+
 ## Sanctuary
 
 Twenty plots that open with the Hearth. The Hearth also sets the highest level for creatures and buildings.

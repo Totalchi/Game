@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD, BUILDINGS, CHARMS, LAND, NODE, PITY, RARITIES, SP, SPECIES, STORY, TREE, type BuildId } from '../src/core/data';
+import { BUILD, BUILDINGS, CHARM, CHARMS, LAND, NODE, PITY, RARITIES, SP, SPECIES, STORY, TREE, type BuildId } from '../src/core/data';
+import { BREW_FIGHTS, MEMORY, TALKS, comfort, endTalk, newTalks, peopleHere, talkOf } from '../src/core/tale';
 import * as A from '../src/core/actions';
-import { calc, hearthOf, landCount, levelCap, makeRate, nearBonus, workerBonus } from '../src/core/calc';
+import { calc, hearthOf, heroMods, landCount, levelCap, makeRate, nearBonus, workerBonus } from '../src/core/calc';
 import { rehearse, seeded } from '../src/core/fight';
 import { GOALS, claimGoal, goalAt } from '../src/core/goals';
 import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
@@ -211,6 +212,59 @@ describe('strays and choices', () => {
     expect(A.choosePath(s, 'ashling', 2)).toBe(true);
     expect(A.swapMove(s, 'ashling', 0)).toBe(true);
     expect(A.swapMove(s, 'ashling', 1)).toBe(false);
+  });
+});
+
+describe('the people by the fire', () => {
+  const late = (best: number, ending = 0): ReturnType<typeof fresh> => { const s = fresh(NOW); s.best = best; s.ending = ending; s.stats.losses = 9; s.stats.bound = 1; s.stats.sieges = 5; return s; };
+  it('tell each thing once, always have a reason to visit, and never talk before they arrive', () => {
+    expect(new Set(TALKS.map((x) => x.id)).size).toBe(TALKS.length);
+    expect(peopleHere(fresh(NOW))).toHaveLength(0);
+    for (const best of [1, 6, 14, 20, 29, 30, 60, 80]) for (const e of best >= 60 ? [1, 2] : [0]) {
+      const s = late(best, e);
+      for (const p of peopleHere(s)) { let x, n = 0; while ((x = talkOf(s, p.id)) && n++ < 30) { expect(x.lines.length).toBeGreaterThan(0); expect(endTalk(s, x)).toBe(true); expect(endTalk(s, x)).toBe(false); } expect(n).toBeLessThan(30); }
+      expect(newTalks(s)).toBe(0);
+      expect(comfort(s)!.text.length).toBeGreaterThan(5);
+      expect(decode(encode(s), NOW)!.seen).toEqual(s.seen);
+    }
+    expect(peopleHere(late(30)).some((p) => p.id === 'wren')).toBe(false);
+  });
+  it('have three memories for every creature, earned by winning together', () => {
+    for (const sp of SPECIES) expect(MEMORY[sp.id]).toHaveLength(3);
+    const s = fresh(NOW);
+    s.friend = 'ashling';
+    expect(A.remember(s, 'ashling')).toBe(-1);
+    s.owned.ashling.bond = 9;
+    const f = A.startStage(s, calc(s), 1), before = calc(s);
+    f.phase = 'won';
+    A.winStage(s, before, f, 1);
+    expect(s.owned.ashling.bond).toBe(10);
+    const had = s.insight;
+    expect(A.remember(s, 'ashling')).toBe(0);
+    expect(A.remember(s, 'ashling')).toBe(-1);
+    expect(s.insight).toBe(had + 1);
+    expect(heroMods(s, 'ashling', ['ashling'], {}).atk!).toBeGreaterThan(0);
+  });
+  it('recast, brew and end the night without cheating', () => {
+    const s = late(60), c = CHARMS.find((x) => x.rarity === 'common')!;
+    s.charms[c.id] = { lv: 1, n: 3 };
+    const got = A.recast(s, c.id, () => 0)!;
+    expect(CHARM[got].rarity).toBe('rare');
+    expect(s.charms[c.id].n).toBe(0);
+    expect(A.recast(s, c.id)).toBeNull();
+    s.timber = 0;
+    expect(A.brew(s, 'root')).toBe(false);
+    s.timber = 1e9;
+    expect(A.brew(s, 'nope')).toBe(false);
+    const hp = calc(s).mods.hp ?? 0;
+    expect(A.brew(s, 'root')).toBe(true);
+    expect(calc(s).mods.hp!).toBeGreaterThan(hp);
+    for (let i = 0; i < BREW_FIGHTS; i++) A.tally(s, A.startStage(s, calc(s), 1), false);
+    expect(s.brew).toBeNull();
+    s.ending = 1;
+    expect(calc(s).mods.hp ?? 0).toBeCloseTo(hp + 0.08);
+    expect(sanitize({ ...JSON.parse(JSON.stringify(s)), ending: 7, best: 60 }, NOW)!.ending).toBeLessThanOrEqual(2);
+    expect(sanitize({ ...JSON.parse(JSON.stringify(s)), ending: 1, best: 12, stars: Array(12).fill(1) }, NOW)!.ending).toBe(0);
   });
 });
 

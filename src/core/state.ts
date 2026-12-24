@@ -10,6 +10,9 @@ export interface Owned {
   kit: number[];
   /** 0 until chosen, then 1 or 2. */
   path: number;
+  /** Fights won together, and how many memories came back. */
+  bond: number;
+  mem: number;
 }
 /** A Wraith that kept its colour and can be bound. */
 export interface Stray {
@@ -74,12 +77,18 @@ export interface State {
   strays: Stray[];
   /** Wins since the last sighting. */
   scent: number;
-  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number };
+  /** 0 until Mourne's question is answered, then 1 (held) or 2 (rested). */
+  ending: number;
+  /** What Ilse brewed, and for how many fights it lasts. */
+  brew: { id: string; left: number } | null;
+  /** The creature Pim looks after. */
+  friend: string | null;
+  stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number };
   opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean };
 }
 const TILES = COLS * ROWS;
 const NODES_EX = TREE.filter((n) => n.ex).map((n) => [n.id, n.ex!] as const);
-export const own = (lv = 1, shiny = false): Owned => ({ lv, star: 0, copies: 0, shiny, charms: [], kit: [0, 0, 0, 0], path: 0 });
+export const own = (lv = 1, shiny = false): Owned => ({ lv, star: 0, copies: 0, shiny, charms: [], kit: [0, 0, 0, 0], path: 0, bond: 0, mem: 0 });
 
 export function fresh(now: number): State {
   const base: (Plot | null)[] = Array.from({ length: TILES }, () => null);
@@ -87,8 +96,8 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0,
-    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0 },
+    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null,
+    stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0 },
     opts: { music: true, sfx: true, shake: true, fast: false, auto: false },
   };
 }
@@ -142,6 +151,10 @@ export function sanitize(raw: unknown, now: number): State | null {
   for (const id of Object.keys(tree)) if (has(NODE, id)) s.tree[id] = int(tree[id], 0, 0, NODE[id].max);
   for (const a of NODES_EX) if (s.tree[a[0]] && s.tree[a[1]]) delete s.tree[a[1]];
   s.strays = list(r.strays).map(rec).filter((x) => has(SP, x.sp) && int(x.st, 0) >= 1 && int(x.st, 0) <= s.best && kindOf(int(x.st, 0)) === 'fight').slice(0, STRAY_MAX).map((x) => ({ st: int(x.st, 1), sp: x.sp as string, shiny: x.shiny === true }));
+  s.ending = s.best >= 60 ? int(r.ending, 0, 0, 2) : 0;
+  const brew = rec(r.brew);
+  if (['root', 'pepper', 'clear'].includes(String(brew.id)) && int(brew.left, 0) > 0) s.brew = { id: String(brew.id), left: int(brew.left, 1, 1, 10) };
+  s.friend = has(s.owned, r.friend) ? r.friend : null;
   const run = rec(r.run);
   if (int(run.floor, 0) > 0) {
     const boon = (v: unknown): string[] => list(v).filter((x): x is string => has(BOON, x)).slice(0, 400);
@@ -158,7 +171,7 @@ function readOwned(s: State, r: Rec): void {
   for (const id of Object.keys(owned)) {
     if (!has(SP, id)) continue;
     const o = rec(owned[id]);
-    out[id] = { lv: int(o.lv, 1, 1, MAX_LEVEL), star: int(o.star, 0, 0, STAR_COST.length), copies: int(o.copies, 0), shiny: o.shiny === true, charms: [], kit: [0, 1, 2, 3].map((i) => int(list(o.kit)[i], 0, 0, 1)), path: int(o.path, 0, 0, 2) };
+    out[id] = { lv: int(o.lv, 1, 1, MAX_LEVEL), star: int(o.star, 0, 0, STAR_COST.length), copies: int(o.copies, 0), shiny: o.shiny === true, charms: [], kit: [0, 1, 2, 3].map((i) => int(list(o.kit)[i], 0, 0, 1)), path: int(o.path, 0, 0, 2), bond: int(o.bond, 0), mem: int(o.mem, 0, 0, 3) };
   }
   if (Object.keys(out).length) s.owned = out;
 }

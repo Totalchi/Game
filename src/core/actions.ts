@@ -4,6 +4,7 @@ import {
 } from './data';
 import { add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
 import { Fight, deepWaves, heroUnits, siegeWaves, stageLevel, stageWaves } from './fight';
+import { BOND, BREW_FIGHTS, BREWS } from './tale';
 import { own, type Plot, type State, type Stray } from './state';
 
 export interface Loot {
@@ -92,6 +93,9 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
 }
 export function tally(s: State, f: Fight, won: boolean): void {
   if (won) s.stats.wins++;
+  else s.stats.losses++;
+  if (s.brew && --s.brew.left <= 0) s.brew = null;
+  if (won) for (const id of new Set([...f.heroes.map((h) => h.sp), ...(s.friend ? [s.friend] : [])])) if (s.owned[id]) s.owned[id].bond++;
   s.stats.perfects += f.counts.perfects + f.counts.parries;
   s.stats.parries += f.counts.parries;
   s.stats.reactions += f.counts.reactions;
@@ -135,6 +139,31 @@ export function welcome(s: State, id: string, shiny: boolean): Pull {
     s.owned[id] = own(Math.max(1, Math.floor(best * 0.6)), shiny);
   }
   return { id, isNew: !had, shiny, rarity: SP[id].rarity };
+}
+// ---------------------------------------------------------------- the people by the fire
+export const memoryReady = (s: State, id: string): boolean => { const o = s.owned[id]; return !!o && o.mem < 3 && o.bond >= BOND[o.mem]; };
+/** A memory comes back. Worth a little strength and 1 insight. Returns which one it was. */
+export function remember(s: State, id: string): number {
+  if (!memoryReady(s, id)) return -1;
+  s.insight++;
+  return s.owned[id].mem++;
+}
+/** Rook melts three spare copies into one charm of the next rarity. */
+export function recast(s: State, id: string, rnd: () => number = Math.random): string | null {
+  const c = s.charms[id], next = c && RARITIES[RARITIES.indexOf(CHARM[id].rarity) + 1];
+  if (!c || !next || c.n < 3) return null;
+  c.n -= 3;
+  const list = CHARMS.filter((x) => x.rarity === next), fresh = list.filter((x) => !s.charms[x.id]), from = fresh.length ? fresh : list;
+  const got = from[Math.floor(rnd() * from.length)].id;
+  gainCharm(s, got);
+  return got;
+}
+export const brewCost = (s: State): number => Math.round(stageGoods(Math.max(1, s.best)) * 6);
+export function brew(s: State, id: string): boolean {
+  if (!BREWS.some((b) => b.id === id) || s.timber < brewCost(s)) return false;
+  s.timber -= brewCost(s);
+  s.brew = { id, left: BREW_FIGHTS };
+  return true;
 }
 /** Use the other move in this slot. */
 export function swapMove(s: State, id: string, i: number): boolean {

@@ -412,12 +412,12 @@ export const TREE: readonly Node[] = [
 export const NODE: Record<string, Node> = Object.fromEntries(TREE.map((x) => [x.id, x]));
 
 // ---------------------------------------------------------------- story
-export type Who = 'wren' | 'hale' | 'mourne' | 'you';
+export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern';
 export interface Line {
   who: Who;
   text: string;
 }
-export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You' };
+export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You', rook: 'Rook', pim: 'Pim', ilse: 'Ilse', bram: 'Bram', quill: 'Quill', journal: 'Wren’s journal', lantern: 'Mourne’s lantern' };
 const l = (who: Who, text: string): Line => ({ who, text });
 /** Keys: "r0".."r5" on entering a region, "b0".."b5" after its lord falls, others when something opens. */
 export const STORY: Record<string, Line[]> = {
@@ -432,7 +432,21 @@ export const STORY: Record<string, Line[]> = {
   r4: [l('hale', 'The Pale Pyre. They burned their own names here so that no one would have to grieve them.'), l('you', 'It didn’t work.'), l('hale', 'No. It never does.')],
   b4: [l('hale', 'I am coming with you to the Hollow. I would like to be wrong about her in person.')],
   r5: [l('mourne', 'Here is where it broke. Put your hand on the ground. Do you feel how tired it is?'), l('you', 'I do. I feel it getting up again every time.')],
-  b5: [l('mourne', 'It… still beats. After all that.'), l('you', 'It isn’t healed. It’s held. Come and help hold it.'), l('hale', 'Three Wardens. That is a start.'), l('you', 'Night is falling again out there. Let’s go round once more.')],
+  b5: [l('mourne', 'It… still beats. After all that.'), l('mourne', 'It is in your hands now. You can hold it, as Wren did, until your hands give out.'), l('mourne', 'Or you can let it rest, once, and see if it starts again by itself. I was always too afraid to find out.'), l('hale', 'I cannot tell you which. Nobody can.')],
+  // Along the way, after a stage is cleared for the first time.
+  s4: [l('you', 'That last one looked at me before it fell. As if it knew me.'), l('wren', 'They were all somebody’s something. A hearth, a song, a dog. The Knell held them together. It’s letting go.')],
+  s7: [l('wren', 'Smell that? Bread, under all this ash.'), l('wren', 'She’s close. Be kind, if you can. If you can’t, be quick.')],
+  s14: [l('you', 'There are bells under the water.'), l('hale', 'You are not the first Warden to walk here with an open mouth. Close it. Listen for the one that is out of time.')],
+  s17: [l('hale', 'He was king of three streets and a fish market. He was very good at it.'), l('hale', 'When the sea came, he counted everyone twice.')],
+  s23: [l('wren', 'My knees say rain. My ears say nothing at all, which is new.'), l('you', 'We can go back.'), l('wren', 'We can’t. But it’s nice of you to lie.')],
+  s27: [l('wren', 'I was going to give you a speech here. I had it all ready.'), l('wren', 'It went: you’re doing fine.')],
+  s33: [l('you', 'It’s heavier than I thought.'), l('hale', 'Yes.'), l('you', 'How did Wren laugh so much?'), l('hale', 'I believe that was how.')],
+  s37: [l('mourne', 'I can hear you counting. One, two, one, two. Does it not make you tired?'), l('you', 'All the time.'), l('mourne', '…At least you are honest. Wren never was.')],
+  s43: [l('hale', 'They thought that if nobody remembered them, nobody would hurt.'), l('you', 'Pyrelich remembers. It says the names while it burns.'), l('hale', 'Then somebody should tell it to rest its voice. We can carry some.')],
+  s47: [l('mourne', 'Turn around. Please. I am asking, not threatening.'), l('mourne', 'I have done such a lot of threatening. I am so tired of the sound of me.')],
+  s52: [l('hale', 'This is where the three of us stood, the first time. Wren made a joke. Mourne laughed too early.'), l('hale', 'I told them both to be serious. I would give a great deal to take that back.')],
+  s54: [l('you', 'It’s so quiet I can hear my own heart.'), l('mourne', 'That is not yours.')],
+  s57: [l('hale', 'I had a whole list of things to say to her.'), l('you', 'And now?'), l('hale', 'Now it is mostly “hello”.')],
   base: [l('wren', 'This was a sanctuary once. Clear a spot, put something up. What you build here fights beside you out there.'), l('wren', 'Mind what stands next to what. A forge beside a library makes for poor reading.')],
   siege: [l('hale', 'The Wraiths have found your fire. They will come here now, and they will come in numbers.'), l('you', 'Then we hold them at the gate.')],
   deep: [l('wren', 'The Loom goes down further than I ever did. Take what it offers, and come back up.')],
