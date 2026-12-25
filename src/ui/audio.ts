@@ -1,3 +1,4 @@
+import type { Cue } from '../core/data';
 import { mute, voiceId } from '../core/voice';
 
 /** Effects are made on the spot. Music and voices are recordings, fetched when they are first needed: see tools/music and tools/voice. */
@@ -7,9 +8,13 @@ const EDGE = 0.52;
 /** Beats and tempo of every song, from tools/music/score.py. The loop has to be exact: half a millisecond too long is a click every time it comes round. */
 export const SCORE: Record<string, [beats: number, bpm: number]> = {
   home: [128, 88], home2: [128, 88], memory: [64, 88], story: [64, 66], boss: [128, 138], night: [128, 128],
+  home1: [128, 88], last1: [64, 88], last2: [64, 56], last3: [128, 88], last4: [160, 100], below: [160, 126],
+  keepers: [32, 60], choir: [32, 58], unbound: [32, 96], archive: [32, 76],
   cinder: [128, 104], reach: [96, 118], rot: [128, 96], span: [128, 112], pyre: [128, 92], hollow: [128, 84],
 };
 export const songLength = (name: string): number => { const [beats, bpm] = SCORE[name.replace('_f', '')]; return beats * 60 / bpm; };
+/** The skipping rhyme, line by line: semitones above A3, and beats. The same notes as in tools/music/score.py. */
+const RHYME: readonly (readonly [number, number][])[] = [[[15, 1], [15, 0.5], [12, 0.5], [17, 1], [15, 1]], [[13, 1], [13, 0.5], [10, 0.5], [15, 1], [12, 1]], [[12, 1], [12, 0.5], [8, 0.5], [10, 2]], [[12, 1], [15, 0.5], [17, 0.5], [20, 1], [15, 1]], [[17, 1], [15, 0.5], [12, 0.5], [10, 1], [12, 1], [15, 1]]];
 /** Decoded music is large. Three songs is a place, its fight, and home. */
 const KEEP_SONGS = 3, KEEP_LINES = 6;
 /** Someone is talking: the music steps back about 20 decibels below the voice, the distance WCAG asks for. */
@@ -116,6 +121,10 @@ export class Sound {
       src.start(t, EDGE + (from % len));
       this.now = { name, src, gain, at: t, from, len };
     });
+  }
+  /** How long this song has been playing, or null when it is not. */
+  since(name: string): number | null {
+    return this.now?.name === name && this.ac ? this.ac.currentTime - this.now.at : null;
   }
   private leave(secs: number): void {
     const n = this.now;
@@ -239,6 +248,17 @@ export class Sound {
     const t = this.ac!.currentTime;
     (big ? [0, 4, 7, 12, 16, 19, 24] : [0, 4, 7, 12]).forEach((k, i) => this.tone(N(12 + k), t + i * 0.075, 0.42, 0.22, 'triangle', this.sfx));
     this.hiss(t, 0.35, 0.12, 6000, this.sfx);
+  }
+  /** What belongs to a line of the story: a music box with so many lines of the rhyme, somebody at the door, or the bell. */
+  cue(what: Cue): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime + 0.05;
+    if (what === 'knock') for (const s of [0, 0.34, 0.68]) { this.tone(118, t + s, 0.09, 0.5, 'sine', this.sfx, 0.6); this.hiss(t + s, 0.05, 0.25, 420, this.sfx); }
+    else if (what === 'four') for (let i = 0; i < 4; i++) { this.tone(N(-9), t + i * 0.68, 0.62, 0.2, 'sine', this.sfx); this.tone(N(10), t + i * 0.68, 0.4, 0.06, 'triangle', this.sfx); }
+    else {
+      let at = t;
+      for (const line of RHYME.slice(0, Number(what[5]))) for (const [k, beats] of line) { this.tone(N(12 + k), at, 0.7, 0.085, 'sine', this.sfx); this.tone(N(24 + k), at, 0.22, 0.03, 'triangle', this.sfx); at += beats * 0.4; }
+    }
   }
   /** The thump of a blow. `v` is how well it was timed. */
   hit(v: number, sharp: boolean): void {

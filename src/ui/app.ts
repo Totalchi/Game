@@ -90,7 +90,7 @@ export class App {
     if (loaded && loaded.best > 3) for (const t of Object.keys(this.nav) as TourId[]) if (this.open(t as Tab) && newTour(this.s, t) && grown) this.s.seen.push('tour' + t);
     if (grown) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'The story has found its voice'), h('p', {}, 'Everybody speaks now, and the book can read itself to you. There is much more in it, also about places you have already been.'), h('p', {}, this.s.best >= 10 ? 'You can live through the old days yourself, and bring something back.' : 'There are exercises in Wren’s yard, for whenever you want to practise.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this, 0); } }, 'Read it')))));
     // Whoever is far along already hears it once: there is more, and nothing of it is lost.
-    if (acts && missed(this.s)) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'There is more to it'), h('p', {}, `The story has grown. There are ${missed(this.s)} scenes in places you have already been, and some of them ask you something.`), h('p', {}, 'They are in your book, in their own chapters, whenever you like. Your fights, creatures and buildings have not changed.'),
+    if (acts && !grown && missed(this.s)) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'There is more to it'), h('p', {}, `The story has grown. There are ${missed(this.s)} scenes in places you have already been, and some of them ask you something.`), h('p', {}, 'They are in your book, in their own chapters, whenever you like. Your fights, creatures and buildings have not changed.'),
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': true, onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', onclick: () => { this.closeModal(); storybook(this); } }, 'Open the book')))));
     this.tell('r0');
     if (this.s.best >= 60 && !this.s.ending) { this.play('x5'); askEnding(this); }
@@ -193,6 +193,8 @@ export class App {
       if (this.s.best >= 6) this.tell('folk');
       if (this.s.ending) this.tell('fire');
       if (!this.real) knock(this);
+      // The tune at home has a hole in it now. Said once, quietly, for who plays without sound.
+      if (this.s.best >= 30 && !this.s.ending && !this.s.seen.includes('noflute')) { this.s.seen.push('noflute'); this.later(() => toast('♪ The same tune. Nobody is playing the flute.')); }
     }
     this.tick();
   }

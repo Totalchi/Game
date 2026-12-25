@@ -455,6 +455,7 @@ export const NODE: Record<string, Node> = Object.fromEntries(TREE.map((x) => [x.
 
 // ---------------------------------------------------------------- story
 export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern' | 'jory' | 'tam' | 'edda' | 'four' | 'teller' | 'wraith' | 'maud' | 'lull' | 'fray' | 'ott' | 'averil' | 'wick' | 'paper';
+export type Cue = 'rhyme3' | 'rhyme4' | 'rhyme5' | 'knock' | 'four';
 export interface Line {
   who: Who;
   text: string;
@@ -469,6 +470,8 @@ export interface Line {
   live?: boolean;
   /** What there is to hear, for whoever does not hear it. */
   note?: string;
+  /** A small sound that belongs to this line: so many lines of the rhyme, a knock, or four beats of the bell. The note says the same for who cannot hear it. */
+  cue?: Cue;
 }
 export interface Reply {
   id: string;

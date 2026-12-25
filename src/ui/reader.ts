@@ -80,6 +80,7 @@ export function talk(app: App, said: readonly Line[], done: () => void, song = s
         say.append(h('div', { class: 'replies' }, ...all.map((x) => h('button', { onclick: (ev: Event) => { ev.stopPropagation(); answer(all, x); } }, x.say))));
       }
     }
+    if (l.cue) app.snd.cue(l.cue);
     speakLine(app, l, (spoken) => { if (mine === turn && !asking) breath(app, el, spoken, () => { if (mine === turn) step(1); }); });
     readyLine(app, list[i + 1]);
   };

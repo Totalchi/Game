@@ -11,7 +11,7 @@ import { EL_COLOR, EL_DARK } from './theme';
 import { Timing, windows } from './timing';
 import { glyph } from './panels';
 import { portrait } from './portraits';
-import { ASIDES } from '../core/acts';
+import { ASIDES, TUNES, TUNE_SECS } from '../core/acts';
 import type { App } from './app';
 
 type Wait = number | (() => boolean);
@@ -181,7 +181,7 @@ export class BattleView {
     setText(e.title, job.title);
     toggle(this.el, 'simple', this.simple);
     toggle(e.law, 'none', !f.judge);
-    this.murmured = 0; this.hushIn = 0; e.aside.classList.remove('on');
+    this.murmured = this.hushIn = this.clock = this.tune = 0; e.aside.classList.remove('on');
     this.heroCards = f.heroes.map((u, i) => {
       const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {}), guard = h('span', { class: 'gmark' }, icon('shield')), mark = h('span', { class: 'lmark' }), flow = h('span', { class: 'flow', title: FLOW[SP[u.sp].role].name }, ...Array.from({ length: FLOW_MAX }, () => h('i', {})));
       const el = h('button', { class: 'hero', style: `--c:${EL_COLOR[u.el]};--d:${EL_DARK[u.el]}`, 'aria-label': u.name, onclick: () => { if (u.hp > 0 && !this.busy) { this.sel = i; this.app.snd.tap(); this.refresh(); } } },
@@ -667,16 +667,26 @@ export class BattleView {
   /** At two thirds and at one third of its health a boss says something. It is there to be read or not, and stops nobody. */
   private murmured = 0;
   private hushIn = 0;
+  private clock = 0;
+  private tune = 0;
+  private aside(text: string, secs: number): void {
+    setText(this.e.aside, text);
+    this.e.aside.classList.add('on');
+    this.hushIn = secs;
+  }
   private murmur(dt: number): void {
     const b = this.job!.fight.judge, say = b && ASIDES[b.name];
     if (this.hushIn > 0 && (this.hushIn -= dt) <= 0) this.e.aside.classList.remove('on');
     if (!say) return;
+    if (b.law === 'hand' && !this.app.blocked) {
+      this.clock += dt;
+      const k = Math.floor((this.app.snd.since('below') ?? this.clock) / TUNE_SECS);
+      if (k >= this.tune && k < TUNES.length && this.hushIn <= 0) { this.tune = k + 1; this.aside(TUNES[k], 3); }
+    }
     const at = b.hp < b.max / 3 ? 2 : b.hp < (b.max * 2) / 3 ? 1 : 0;
     if (at <= this.murmured) return;
     this.murmured = at;
-    setText(this.e.aside, say[at - 1]);
-    this.e.aside.classList.add('on');
-    this.hushIn = 5;
+    this.aside(say[at - 1], 5);
   }
   frame(dt: number, gap: number): void {
     if (!this.job) return;
