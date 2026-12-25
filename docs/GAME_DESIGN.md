@@ -152,7 +152,7 @@ From stage 4 the card of every stage has a switch (`src/core/hard.ts`). Normal i
 | Left alone | Who is not hurt for a round recovers | Leave nobody alone |
 
 - **Sharper timing.** The ring counts 15% shorter. Relaxed timing still works, and costs nothing.
-- **It stays hard.** Wraiths stand up to four levels higher on the first stages and hit 12% harder, but have no more health. Levels, stars, skills and charms count up to what fits the stage. So nobody can outgrow it, and nothing one could ever buy would help.
+- **It stays hard.** Wraiths stand up to four levels higher on the first stages and hit 12% harder, but have no more health. Levels, stars, skills and charms count up to what fits the stage. Skills and charms with an effect of their own still help. Measured with teams of level 30 and 70 that come back: stages 4 to 10 on Hard are won nearly always, stages 12 to 29 between 3% and 93%, mostly around two in three. On Normal the strongest of those teams never loses there.
 - **What it gives.** Half as much again on every win. The first win leaves a moon on the stage and pays like a new stage. Every third moon is a rift key, and twelve moons are the Moonlit Water regalia, which cannot be had in any other way.
 - **What it does not give.** No story, creature or strength that Normal does not have. The screen says so. A loss costs nothing and offers the same stage on Normal.
 - **No Auto** on Hard.

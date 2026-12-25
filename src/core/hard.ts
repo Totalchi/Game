@@ -29,7 +29,7 @@ export const HARD = {
 };
 /**
  * How strong a creature can be on a stage whose Wraiths have level `lv`: a little above where most people are when they first
- * get there, in levels and in everything else (stars, skills, charms, memories). So Hard stays Hard, however long you have played.
+ * get there, in levels and in everything else (stars, skills, charms, memories). So Hard stays a fight from the second region on, however long you have played; the first ten stages do get easy.
  */
 export const hardLimit = (stage: number, lv: number): { lv: number; extra: number } => ({ lv: Math.round(lv * (0.42 + 0.1 * Math.min(1, stage / 40)) + 1.5), extra: 1.12 + 0.045 * Math.min(stage, 60) + 0.02 * Math.max(0, stage - 60) });
 export const hardUp = (stage: number): number => HARD.up * Math.max(0, 1 - (stage - HARD.from) / (HARD.out - HARD.from));
