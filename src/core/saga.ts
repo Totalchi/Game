@@ -151,6 +151,10 @@ export const STORY: Record<string, Line[]> = {
   // ---------------------------------------------------------------- when something opens
   base: [l('wren', 'This was a sanctuary once. Clear a spot, put something up. What you build here fights beside you out there.'), l('wren', 'Mind what stands next to what. A forge beside a library makes for poor reading.')],
   folk: [l('rook', 'We don’t stand round this fire for our health, you know. Everybody here does something for you.'), l('rook', 'Names are under the boots, jobs are in the list below. Do one of us a good turn and we’ll help you more. That’s a village. I looked it up.')],
+  gate: [l('wren', 'Don’t turn round. There’s somebody by the gate.'), l('you', 'Who?'), l('wren', 'I don’t know. It goes when you look. It was here last night as well.'), l('wren', 'Leave something out for it. Then go and do something else. That’s the difficult part.')],
+  gate2: [l('pim', 'Don’t look at the gate. I said don’t look!'), l('you', 'What’s at the gate?'), l('pim', 'Somebody. It goes when you look. So I put a bowl out, and I didn’t look, and in the morning it was empty.'), l('pim', 'You can do the next one. You have to guess what it likes.')],
+  gate3: [l('wren', 'It could have gone anywhere, you know. It came back here.'), l('you', 'So did I.'), l('wren', '…Yes. I noticed.')],
+  gate4: [l('pim', 'It came in! It could have gone anywhere, and it came in.'), l('you', 'So did I.'), l('pim', 'That’s different. You live here.')],
   siege: [l('hale', 'The Wraiths have found your fire. They will come here now, and they will come in numbers.'), l('you', 'Then we hold them at the gate.')],
   deep: [l('wren', 'The Loom goes down further than I ever did. Take what it offers, and come back up.')],
   ...ACT_STORY,

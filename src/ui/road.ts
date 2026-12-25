@@ -20,6 +20,9 @@ import { chapter } from './course';
 import { chapterLine, storybook } from './story';
 import { paperAt } from '../core/papers';
 import { stairLine } from './below';
+import { emptyBowl, gateCalls, gateOpen } from '../core/gate';
+import { gateLine } from './gate';
+import { reportSheet } from './report';
 import type { App } from './app';
 
 /** Where the ten stages stand on the picture, in percent. */
@@ -37,8 +40,10 @@ export function roadPanel(app: App): Panel {
   const taleName = h('b', {}), taleSub = h('small', {}), tale = h('button', { class: 'chest talebtn adv', onclick: () => storybook(app) }, icon('book-open'), h('span', {}, taleName, taleSub));
   const yardText = h('small', {}), yard = h('button', { class: 'chest yardbtn', onclick: () => { const x = nextLesson(app.s), c = nextChapter(app.s); if (x) app.practise(x.id); else if (c) chapter(app, c.id); } }, icon('graduation-cap'), h('span', {}, h('b', {}, 'Practise with Wren'), yardText));
   const stairName = h('b', {}), stairSub = h('small', {}), stair = h('button', { class: 'chest stairbtn', onclick: () => app.below() }, icon('bell'), h('span', {}, stairName, stairSub));
+  const gateName = h('b', {}), gateSub = h('small', {}), gate = h('button', { class: 'chest gatebtn', onclick: () => { app.snd.tap(); app.atGate(); } }, icon('paw-print'), h('span', {}, gateName, gateSub));
+  const tell = h('button', { class: 'chest tellbtn', onclick: () => reportSheet(app) }, icon('message-square'), h('span', {}, h('b', {}, 'Tell how it goes'), h('small', {}, 'You are testing this game. Send what you found')));
   const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' });
-  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), stair, fork, strays, aid, card, yard, tale, h('div', { class: 'two extras' }, chest, siege), dice, watch);
+  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), stair, gate, fork, strays, aid, card, yard, tale, h('div', { class: 'two extras' }, chest, siege), dice, watch, tell);
   let page = 0, sel = 1, sig = '';
   const lead = (): number => app.s.best + 1;
   const signature = (): string => JSON.stringify([app.s.vow, app.s.best, app.s.seen.length, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
@@ -124,7 +129,12 @@ export function roadPanel(app: App): Panel {
   function update(): void {
     if (signature() !== sig) return draw();
     const s = app.s, st = app.st, r = A.patrolRate(s, st), hrs = s.patrol / 3600, full = s.patrol >= st.hours * 3600 - 1;
-    const ch = chapterLine(s), down = stairLine(s);
+    const ch = chapterLine(s), down = stairLine(s), here = gateOpen(s) && !app.practising;
+    toggle(gate, 'none', !here);
+    toggle(gate, 'can', here && gateCalls(s));
+    toggle(gate, 'later', here && !gateCalls(s));
+    if (here) { const x = gateLine(app); setText(gateName, x.title); setText(gateSub, x.sub); }
+    toggle(tell, 'none', !s.log.test || !s.best || app.practising);
     toggle(stair, 'none', !down);
     toggle(stair, 'can', !!down && !s.last);
     if (down) { setText(stairName, down.title); setText(stairSub, down.sub); }
@@ -146,5 +156,5 @@ export function roadPanel(app: App): Panel {
     toggle(siege, 'can', A.siegeReady(s));
     setText(siegeText, A.siegeReady(s) ? 'At the gate!' : `In ${dur(A.SIEGE_EVERY - s.siege)}`);
   }
-  return { el, show, update, badge: () => (app.s.fork || app.s.patrol >= app.st.hours * 3600 - 1 || A.siegeReady(app.s) ? 1 : 0) };
+  return { el, show, update, badge: () => (app.s.fork || emptyBowl(app.s) || app.s.patrol >= app.st.hours * 3600 - 1 || A.siegeReady(app.s) ? 1 : 0) };
 }

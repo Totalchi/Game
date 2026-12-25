@@ -260,6 +260,26 @@ Twenty plots that open with the Hearth. The Hearth also sets the highest level f
 
 Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 to 22 minutes of play and finish the story after 14 to 25 days.
 
+## Reasons to come back
+
+- **The guest at the gate** (from stage 4, `src/core/gate.ts`). Somebody stands there and goes when you look. You pick one of three sets of prints, read a hint and leave one of three foods out. It only comes closer while you do something else, also when the game is closed. The right food is two steps, any other is one. A Rare needs 5 steps, an Epic 12, a Legendary 40; Mythics never come this way. The reward is certain, so this is a question that stays open and not a gamble.
+- The waits are 10 minutes, then 1 hour, then 4, and 6 from then on. So there is something to find on the first day and again that evening. The introduction waits for a quiet moment, because every early stage already has its own scene.
+- It never goes back a step and never leaves. A bowl left alone for a month is worth exactly as much as one left for six hours.
+- **Leaving:** the bowl sheet lists what goes on without you (`src/core/ahead.ts`). **Returning:** what has happened, one of the people says something kind (never where you were), and after 20 hours a reminder of the chapter, its open question and the next goal.
+- There are no login streaks and no daily rewards that run out.
+
+## Where people stop
+
+- The game keeps a diary in the save (`src/core/journey.ts`): visits, minutes, when each stage was cleared, fights lost since the last new stage, and the screen at the last save. **Nothing is sent.** What a player can pass on holds no name and no date, only minutes since the start. It is copied or shared by hand under Settings, *Tell how it goes*, with a few questions.
+- Open the game with `?test` behind the address for testers: they get a button on the road and are asked once after a quarter of an hour.
+- `npx vite-node tools/journey.ts codes.txt` turns many of those messages into one overview: how far people came, where they are now, the slowest stages, what nearly made them stop.
+- This only shows people who cooperate. Whoever closes the game after one minute sends nothing. Counting everybody needs a server and a choice for the player, and is not built.
+
+## Keeping a game safe
+
+- A spare copy from the start of the last visit is used when the save is damaged. When the browser refuses to save, the player is told after the first win.
+- Safari may clear a site that was not opened for a week, but not one on the home screen. The game offers that once, when there is something to come back for. On an iPhone the home screen has its own storage, so the game is copied first and pasted there.
+
 ## Promises
 
 - Rift odds are shown in the game. Legendary or better is guaranteed within a fixed number of rifts.
@@ -295,6 +315,9 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/tale.ts`, `book.ts` | People, talks, memories, the hidden lesson; tracks, bounties, trophies |
 | `src/core/ways.ts`, `roadside.ts` | Splits in the road |
 | `src/core/weekly.ts` | The Long Watch |
+| `src/core/gate.ts`, `ahead.ts`, `src/ui/gate.ts` | The guest at the gate; what goes on while you are away |
+| `src/core/journey.ts`, `src/ui/report.ts`, `tools/journey.ts` | The diary: where people stop, how they tell it, the overview |
+| `src/ui/keep.ts` | Home screen, moving a game, warning when nothing is saved |
 | `src/ui/battle.ts`, `scene.ts`, `timing.ts` | Battle flow, drawing, rings |
 | `src/ui/yard.ts`, `home.ts` | Sanctuary drawing and actions |
 | `src/ui/fireside.ts`, `portraits.ts`, `wayside.ts`, `ledger.ts`, `watch.ts` | Campfire, splits, goals, weekly challenge |

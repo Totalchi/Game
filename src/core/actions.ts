@@ -10,6 +10,8 @@ import { LAST, fifthOpen, stairOpen } from './acts';
 import { Fight, echoWaves, firstWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves } from './fight';
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREWS } from './tale';
+import { emptyBowl, needOf } from './gate';
+import { fell } from './journey';
 import { brewFights, closer } from './folk';
 import { OLD, OLD_DAYS } from './olddays';
 import { LAG, fresh, keepRoom, own, type Plot, type State, type Stray } from './state';
@@ -126,7 +128,7 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
 }
 export function tally(s: State, f: Fight, won: boolean): void {
   if (won) { s.stats.wins++; earnThrow(s); }
-  else s.stats.losses++;
+  else { s.stats.losses++; fell(s); }
   if (s.brew && --s.brew.left <= 0) s.brew = null;
   if (s.bless && --s.bless.left <= 0) s.bless = null;
   if (won) {
@@ -225,6 +227,16 @@ export function welcome(s: State, id: string, shiny: boolean): Pull {
     s.owned[id] = own(Math.max(1, Math.floor(best * 0.6)), shiny);
   }
   return { id, isNew: !had, shiny, rarity: SP[id].rarity };
+}
+/** It comes in, and it already trusts you: its first memory is waiting. */
+export function letIn(s: State): Pull | null {
+  const g = s.gate, x = g.guest;
+  if (!x || x.near < needOf(x.sp)) return null;
+  g.guest = null;
+  g.in++;
+  const p = welcome(s, x.sp, false), o = s.owned[x.sp];
+  o.bond = Math.max(o.bond, BOND[0]);
+  return p;
 }
 // ---------------------------------------------------------------- the people by the fire
 export const memoryReady = (s: State, id: string): boolean => { const o = s.owned[id]; return !!o && o.mem < 3 && o.bond >= BOND[o.mem]; };
@@ -393,6 +405,9 @@ export function openRift(s: State, st: Stats, rnd: () => number = Math.random): 
   }
   if (rarity === 'legendary' || rarity === 'mythic') s.pity = 0;
   let pool = SPECIES.filter((x) => x.rarity === rarity && canCome(s, x.id));
+  // Whoever stands at your gate is not in the rift, unless you asked for it.
+  const gate = s.gate.guest?.sp, away = pool.filter((x) => x.id !== gate || x.id === s.wish);
+  if (away.length) pool = away;
   // The very first rifts always bring someone new, so the third team place is never empty. The third brings a copy, so that everyone learns what copies are for.
   if (s.stats.pulls < 2) pool = SPECIES.filter((x) => !s.owned[x.id] && canCome(s, x.id) && x.rarity === (s.stats.pulls ? 'rare' : 'common'));
   if (s.stats.pulls === 2 && !Object.values(s.owned).some((o) => o.star || o.copies)) pool = SPECIES.filter((x) => s.team.includes(x.id) && RARITIES.indexOf(x.rarity) < 2);
@@ -676,6 +691,7 @@ export function passTime(s: State, st: Stats, dt: number): BuildId[] {
   if (s.best >= 1) s.patrol = Math.min(st.hours * 3600, s.patrol + dt);
   for (const t of s.trips) t.left = Math.max(0, t.left - dt);
   if (siegeOpen(s)) s.siege = Math.min(SIEGE_EVERY, s.siege + dt);
+  if (s.gate.guest?.out) s.gate.guest.left = Math.max(0, s.gate.guest.left - dt);
   s.keyT += dt;
   const n = Math.floor(s.keyT / st.keyEvery);
   s.keyT -= n * st.keyEvery;
@@ -683,10 +699,10 @@ export function passTime(s: State, st: Stats, dt: number): BuildId[] {
   return done;
 }
 /** Settle everything that happened while the game was closed. */
-export function comeBack(s: State, st: Stats, now: number): { secs: number; done: BuildId[]; keys: number } {
-  const secs = Math.max(0, (now - s.t) / 1000), keys = s.keys;
+export function comeBack(s: State, st: Stats, now: number): { secs: number; done: BuildId[]; keys: number; bowl: boolean } {
+  const secs = Math.max(0, (now - s.t) / 1000), keys = s.keys, had = emptyBowl(s);
   // Nothing fills for longer than a month, however far the clock has jumped.
   const done = passTime(s, st, Math.min(secs, 30 * 86400));
   s.t = now;
-  return { secs, done, keys: s.keys - keys };
+  return { secs, done, keys: s.keys - keys, bowl: !had && emptyBowl(s) };
 }

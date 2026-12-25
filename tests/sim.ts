@@ -1,4 +1,5 @@
 import * as A from '../src/core/actions';
+import * as G from '../src/core/gate';
 import { takePot, throwDice } from '../src/core/dice';
 import { REGIONS, BUILDINGS, FEARS, INTENT, TREE, type BuildId, type Ward } from '../src/core/data';
 import { calc, hearthOf, levelCap, powerOf } from '../src/core/calc';
@@ -42,7 +43,15 @@ export function playFight(f: Fight, k: Skill, r: () => number): number {
 }
 const ORDER: BuildId[] = ['well', 'grove', 'quarry', 'hearth', 'garden', 'loom', 'yard', 'store', 'forge', 'tower', 'library', 'sEmber', 'sStorm', 'sBloom', 'sTide'];
 /** Everything a player does between fights. */
+/** The bowl at the gate: three times out of four the player reads the hint well. The first time round, take anyone; later the rarest. */
+export function guest(s: State, r: () => number): void {
+  if (!G.gateOpen(s)) return;
+  if (G.look(s)?.here) A.letIn(s);
+  if (!s.gate.guest) { G.prints(s, r); G.follow(s, 2); }
+  if (!s.gate.guest?.out) { const m = G.mood(s.gate); G.putOut(s, r() < 0.75 ? m.want : m.menu.find((f) => f !== m.want)!); }
+}
 export function manage(s: State, r: () => number): void {
+  guest(s, r);
   while (claimGoal(s));
   fillBounties(s, r);
   for (let i = 2; i >= 0; i--) claimBounty(s, i, r);

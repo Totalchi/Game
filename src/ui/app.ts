@@ -5,7 +5,7 @@ import { paperAt } from '../core/papers';
 import { asked, chapterNo, found, goBelow, knock } from './below';
 import { OLD, OLD_DAYS } from '../core/olddays';
 import { LESSONS, LESSON_OF, LOOK, needsWhere, newTour, type Lesson, type TourId } from '../core/lessons';
-import { chapterCard, landOf, nameSheet, reelFor, storybook, vision } from './story';
+import { chapterCard, chapterLine, landOf, nameSheet, reelFor, storybook, vision } from './story';
 import { SIZES, sizeText, talk } from './reader';
 import { keepsake } from './olddays';
 import { VOW_AT } from '../core/vows';
@@ -31,10 +31,15 @@ import { roadPanel } from './road';
 import { claimable, fillBounties } from '../core/book';
 import { ledger } from './ledger';
 import { askEnding, quote } from './fireside';
-import { LESSON, comfort } from '../core/tale';
+import { LESSON, comfort, hello } from '../core/tale';
+import * as J from '../core/journey';
+import { emptyBowl, gateOpen } from '../core/gate';
+import { gateSheet } from './gate';
+import { apple, bringSheet, canHome, hold, homeSheet, installed, offerHome, unsafeSheet } from './keep';
+import { reportSheet } from './report';
 import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, type Panel } from './panels';
 
-const KEY = 'wardbound.v6';
+const KEY = 'wardbound.v6', SPARE = 'wardbound.spare';
 const OLD_KEYS = ['wardbound.v5', 'wardbound.save.v4'];
 export type Tab = Where;
 
@@ -60,14 +65,26 @@ export class App {
   /** Your own game, while a lesson plays with borrowed things. */
   private real: { s: State; tab: Tab; queue: (() => void)[] } | null = null;
   private shown: Record<string, number> = {};
+  /** Seconds played since the diary was last kept, and the fight that was last begun. */
+  private played = 0;
+  private fightName = '';
+  /** The browser refuses to write anything down. */
+  unsafe = false;
+  private warned = false;
+  private held = false;
   private music = { region: 0, fight: false, boss: false, drill: false, below: false };
 
   constructor(private root: HTMLElement) {
     const now = Date.now();
     let loaded: State | null = null, moved = false, veteran = false, grown = false, acts = false;
     try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) { const old = JSON.parse(raw); loaded = sanitize(old, now); grown = !!loaded && loaded.best > 3 && !(old.gv >= 2); acts = !!loaded && loaded.best > 3 && !(old.gv >= 3); }
+      // The spare copy is from the start of the last visit, for when the save itself is damaged.
+      for (const k of [KEY, SPARE]) {
+        const raw = loaded ? null : localStorage.getItem(k);
+        if (!raw) continue;
+        try { const old = JSON.parse(raw); loaded = sanitize(old, now); grown = !!loaded && loaded.best > 3 && !(old.gv >= 2); acts = !!loaded && loaded.best > 3 && !(old.gv >= 3); } catch { /* damaged: try the other one */ }
+      }
+      if (loaded) localStorage.setItem(SPARE, JSON.stringify(loaded));
       if (!loaded) {
         const old = localStorage.getItem(OLD_KEYS[0]);
         loaded = old ? sanitize(JSON.parse(old), now) : null;
@@ -79,6 +96,8 @@ export class App {
     }
     this.s = loaded ?? fresh(now);
     if (veteran) this.s.keys += 5;
+    if (!this.s.log.visits.length) J.visit(this.s, now);
+    if (new URLSearchParams(location.search).has('test')) this.s.log.test = true;
     this.st = calc(this.s);
     this.build();
     this.applyOpts();
@@ -92,6 +111,8 @@ export class App {
     // Whoever is far along already hears it once: there is more, and nothing of it is lost.
     if (acts && !grown && missed(this.s)) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'There is more to it'), h('p', {}, `The story has grown. There are ${missed(this.s)} scenes in places you have already been, and some of them ask you something.`), h('p', {}, 'They are in your book, in their own chapters, whenever you like. Your fights, creatures and buildings have not changed.'),
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': true, onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', onclick: () => { this.closeModal(); storybook(this); } }, 'Open the book')))));
+    // On an iPhone the home screen has its own storage, so a game from Safari does not come along by itself.
+    if (!loaded && installed() && apple()) this.later(() => bringSheet(this));
     this.tell('r0');
     if (this.s.best >= 60 && !this.s.ending) { this.play('x5'); askEnding(this); }
     if (this.s.best >= 120) { if (!this.s.seen.includes('x11')) this.named(); else this.tell('x12'); }
@@ -268,6 +289,7 @@ export class App {
   private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, more: { lesson?: number; stage?: number; auto?: boolean; pays?: boolean; drill?: Lesson } = {}): void {
     clearToasts();
     this.snd.surge();
+    this.fightName = title;
     this.music = { region, fight: true, boss, drill: !!more.drill, below: land === 'below' };
     document.body.classList.add('fighting');
     this.battle.start({ fight, title, land, region, boss, lesson: 0, stage: 0, auto: false, pays: false, ...more, done: (won, f) => {
@@ -524,6 +546,15 @@ export class App {
     if (CHAPTERS[c]) this.later(() => chapterCard(this, c));
     this.speak(() => tellable(this.s, STORY[key]), done);
   }
+  /** Somebody stands at the gate. From here on there is always a bowl to think about. */
+  atGate(): void {
+    if (this.stranger) this.tell(this.s.best < 30 ? 'gate' : 'gate2');
+    this.later(() => gateSheet(this));
+  }
+  /** There is somebody at the gate that you have not heard about. */
+  private get stranger(): boolean {
+    return gateOpen(this.s) && !this.s.seen.includes('gate') && !this.s.seen.includes('gate2');
+  }
   /** The First Bell says your name, and only you can hear it. */
   private named(): void {
     this.tell('v11');
@@ -544,17 +575,21 @@ export class App {
   private welcomeBack(): void {
     if (this.real) { this.s.t = Date.now(); this.last = performance.now(); return; }
     const a = A.comeBack(this.s, this.st, Date.now());
+    if (a.secs >= J.NEW_VISIT) J.visit(this.s, Date.now());
     this.refresh();
     this.last = performance.now();
     if (a.secs < 600 || this.battle.active || !this.s.best) return;
+    const warm = a.secs > 3 * 3600 ? hello(this.s) : null, long = a.secs > 20 * 3600, story = chapterLine(this.s), next = goalAt(this.s.goal);
+    const news = (ic: string, text: string): HTMLElement => h('div', { class: 'can' }, icon(ic), h('span', {}, text));
     this.later(() => {
       const r = A.patrolRate(this.s, this.st), hrs = this.s.patrol / 3600;
       this.snd.fanfare();
-      this.openModal(this.sheet('back', h('div', { class: 'parade' }, ...this.s.team.map((id) => face(this, id))), h('h2', {}, 'While you were away'),
-        a.done.length ? h('p', {}, `Your builders finished the ${a.done.map((b) => BUILD[b].name).join(' and the ')}.`) : null,
+      this.openModal(this.sheet(long ? 'back long' : 'back', h('div', { class: 'parade' }, ...this.s.team.map((id) => face(this, id))), h('h2', {}, 'While you were away'),
+        warm && quote(warm),
+        h('div', { class: 'aheads' }, emptyBowl(this.s) ? news('paw-print', 'Somebody has been at the bowl') : null, ...a.done.map((b) => news('house', `The ${BUILD[b].name} is ready`)), ...this.s.trips.filter((t) => t.left <= 0).map((t) => news('footprints', `${SP[t.id].name} is home, with something`)), A.siegeReady(this.s) ? news('castle', 'Wraiths are gathering at the gate') : null),
         h('p', {}, 'Your patrol brought back:'), lootRow({ essence: r.essence * hrs, timber: r.timber * hrs, stone: r.stone * hrs, keys: a.keys }),
-        A.siegeReady(this.s) ? h('p', { class: 'note' }, 'Wraiths are gathering at the gate.') : null,
-        h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); if (A.claimPatrol(this.s, this.st)) this.snd.buy(); this.refresh(); } }, 'Collect')));
+        long ? h('div', { class: 'wherewe' }, h('b', {}, 'Where were we?'), h('span', {}, `${story.title}. ${story.sub}`), h('span', {}, icon('flag'), next.text)) : null,
+        h('button', { class: 'btn', 'data-go': true, onclick: () => { if (A.claimPatrol(this.s, this.st)) this.snd.buy(); this.refresh(); if (emptyBowl(this.s)) this.close(() => gateSheet(this)); else { this.closeModal(); offerHome(this); } } }, emptyBowl(this.s) ? 'Collect and look' : 'Collect')));
     });
   }
   settings(): void {
@@ -584,13 +619,14 @@ export class App {
       h('h3', {}, 'Sound'), slide('Music', 'music', () => undefined), slide('Effects', 'sfx', () => this.snd.good()), slide('Voices', 'voice', () => this.snd.say('wren', LESSONS[2].learned)), row('Read stories aloud', 'voice'), row('Go on by itself', 'read'), h('p', { class: 'facts' }, 'No sound on an iPhone? Look at the silent switch on the side.'),
       h('h3', {}, 'Playing'), sizes, row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'),
       h('p', { class: 'facts' }, `${fmt(st.wins)} fights won. ${fmt(st.perfects)} Perfects. ${fmt(st.reactions)} reactions. ${fmt(st.breaks)} breaks. Furthest stage ${s.best}. ${dur(st.play)} played.`),
-      h('h3', {}, 'Move your game to another device'), code,
+      h('h3', {}, 'Keep your game safe'), this.unsafe ? h('p', { class: 'bad' }, 'Your browser is not saving this game. Copy your code before you go.') : null, canHome() ? h('button', { class: 'btn ghost', onclick: () => homeSheet(this) }, icon('house'), 'Put it on my home screen') : null, h('p', { class: 'facts' }, 'With this code you can also play on another device. It is a copy of your whole game.'), code,
       h('div', { class: 'two' },
         h('button', { class: 'btn ghost', onclick: () => { code.value = encode(s); code.select(); navigator.clipboard?.writeText(code.value).then(() => toast('Save code copied'), () => toast('Select the code and copy it')); } }, 'Copy my code'),
         h('button', { class: 'btn ghost', onclick: () => { const n = decode(code.value, Date.now()); if (n) this.replace(n); else toast('That code does not work', 'bad'); } }, 'Load code')),
+      h('button', { class: 'btn ghost', onclick: () => reportSheet(this) }, icon('message-square'), 'Tell how it goes'),
       wipe, h('a', { class: 'link', href: 'licenses.txt', target: '_blank', rel: 'noopener' }, 'Credits and licences'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
   }
-  private replace(n: State): void {
+  replace(n: State): void {
     this.real = null;
     this.s = n;
     this.save();
@@ -632,10 +668,13 @@ export class App {
     if (gap > 30) this.welcomeBack();
     const dt = clamp(gap, 0, 0.1);
     this.s.stats.play += dt;
+    this.played += dt;
+    const had = emptyBowl(this.s);
     for (const b of A.passTime(this.s, this.st, clamp(gap, 0, 30))) {
       this.refresh();
       if (!this.battle.active) { this.snd.fanfare(); toast(`${BUILD[b].name} is ready`, 'gold'); }
     }
+    if (!had && emptyBowl(this.s) && !this.battle.active) { this.snd.good(); toast('Somebody has been at the bowl', 'gold'); }
     if (this.battle.active) this.battle.frame(dt, gap);
     else {
       if (this.tab === 'home') this.yardFrame(dt);
@@ -654,7 +693,11 @@ export class App {
   /** The first visit to a screen starts with a walk around it, once everything else has been said. */
   private introduce(): void {
     if (this.real) return;
-    const where = needsWhere(this.s);
+    const where = needsWhere(this.s), s = this.s;
+    // Whoever tests the game is asked once, at a quiet moment.
+    if (s.log.test && s.stats.play > 900 && !this.blocked && !this.queue.length && !s.seen.includes('asked')) { s.seen.push('asked'); return reportSheet(this); }
+    // Stages have their own scenes, so the guest waits for a moment when nothing else is going on.
+    if (this.stranger && !where && !newTour(s, this.tab) && (this.tab === 'road' || this.tab === 'home') && !this.blocked && !this.queue.length) { if (++this.calm > 5) { this.calm = 0; this.atGate(); } return; }
     if (this.blocked || this.queue.length || !(where || newTour(this.s, this.tab)) || (!where && this.tab === 'road' && this.s.best < 2)) { this.calm = 0; return; }
     if (++this.calm > 1) { this.calm = 0; const then = (): void => this.pump(); if (where) whereHelp(this, then); else tour(this, this.tab, then, true); }
   }
@@ -666,10 +709,14 @@ export class App {
     this.saveT = 0;
     if (this.real) return;
     this.s.t = Date.now();
+    J.note(this.s, this.played, this.battle.active ? `a fight: ${this.fightName}` : this.modal ? `${this.tab}, ${this.modal.classList[1] ?? 'a message'}` : this.tab);
+    this.played = 0;
     try {
       localStorage.setItem(KEY, JSON.stringify(this.s));
+      this.unsafe = false;
     } catch {
-      /* private mode or full: keep playing without saving */
+      // A private window, or a full device: play on, but do not keep it quiet.
+      this.unsafe = true;
     }
   }
   /** Everything that does not have to move every frame. */
@@ -700,6 +747,8 @@ export class App {
     guide(this, this.blocked);
     toggle(e.help, 'dot', newCourse(s) && !needsWhere(s));
     if (this.real) return;
+    if (this.unsafe && !this.warned && s.best && !this.battle.active) { this.warned = true; this.later(() => unsafeSheet(this)); }
+    if (!this.held && s.best >= 3) { this.held = true; hold(); }
     const got = REGALIA.filter((r) => r.earn && canWear(s, r.id)).map((r) => r.id);
     if (this.regalia) for (const id of got) if (!this.regalia.includes(id)) this.later(() => this.note('shirt', REGAL[id].name, 'You earned a set of regalia. Any of your creatures can wear it: open the Wardrobe under Creatures.', 'creatures'));
     this.regalia = got;

@@ -234,3 +234,31 @@ What to expect: in [GameAnalytics' figures](https://investgame.net/wp-content/up
 1. **Let ten people play** and count: where do they stop, how many rings do they miss, do they ever hold a creature back?
 2. **Listen.** Somebody should hear all voices once, and mark the lines that sound wrong. One line can be recorded again without touching the rest.
 3. **Show skill.** Resonance now pays for a clean fight. A page with your best fights would honour it too, without giving power.
+
+## Coming back
+
+The question was how people keep thinking about the game when it is closed, and where they stop.
+
+**What others found**
+
+- Interrupted tasks are picked up again more often than chance; that unfinished tasks are also *remembered* better does not hold up in a [2025 meta-analysis](https://www.nature.com/articles/s41599-025-05000-w). So: leave something open that can be continued at once, and do not count on the memory effect.
+- How often and how long people play in the first days predicts who stays: [35 prototypes](https://dl.acm.org/doi/10.1145/3815598.3815663), [Runge et al.](https://cdn.aaai.org/ojs/12856/12856-52-16372-1-2-20201228.pdf). That is a prediction, not proof that an extra visit makes somebody stay.
+- Daily rewards turn into a chore when they feel compulsory or when progress depends on them: [Frommel and Mandryk](https://dl.acm.org/doi/pdf/10.1145/3549489).
+- In the middle, 20% of players come back the next day, 4% after a week and under 1% after a month: [GameAnalytics](https://www.gameanalytics.com/benchmarks-hub).
+- Notifications on an iPhone only work for a web app on the home screen, after the player agrees, and need a server: [WebKit](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/). Safari clears [a site that was not used for seven days](https://webkit.org/tracking-prevention/), except on the home screen.
+
+These were read as summaries in search results, not always as whole papers.
+
+**What was built:** the guest at the gate, a warmer return, a diary and protection of the save. See the design document.
+
+**What the simulation said.** 24 careers of 28 days (four levels of skill, six seeds, three visits of 15 minutes a day), with and without the guest:
+
+| | Without | With |
+| --- | --- | --- |
+| Furthest stage | 80.2 | 79.3 |
+| Kinds of creatures | 50.8 | 52.5 |
+| Legendaries | 6.2 | 7.9 |
+| Days without a new stage | 7.0 | 7.2 |
+| Days without a new stage or creature | 4.7 | 4.4 |
+
+So the guest does not make the game easier, and it hardly shortens the dry spells around stages 43 to 50, 61 and 70. It gives those days a next step, not a new stage. Whether it brings people back cannot be simulated: only players can show that.

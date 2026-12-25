@@ -3,6 +3,7 @@ import { BUILD, COLS, LAND, REGIONS, type BuildId } from '../core/data';
 import { bankCap, formOf, landCount, neighbours, skinOf, type Stats } from '../core/calc';
 import { bestTile, nearFor } from '../core/actions';
 import type { State } from '../core/state';
+import { FOODS, bowlOut, gateOpen } from '../core/gate';
 import { fmt } from '../core/num';
 import { FOOT, frameAt, still, type Skin } from './creatures';
 import { building, seeded, tierOf } from './world';
@@ -220,6 +221,14 @@ export class Yard {
       g.fillStyle = '#fff5e4'; g.fillRect(x + 3, y - 3 + up, 1, 1); if (k > 0) g.fillRect(x + 2, y - 4 + up, 1, 1); if (k > 1) g.fillRect(x + 4, y - 2 + up, 1, 1); if (k > 2) g.fillRect(x + 4, y - 4 + up, 1, 1); if (k > 3) g.fillRect(x + 2, y - 2 + up, 1, 1);
     }
     g.globalAlpha = 1;
+    if (gateOpen(s)) {
+      // The bowl stands at the edge of the light. Prints say that somebody has been.
+      const bx = 10, by = vh - 5, x = s.gate.guest, full = bowlOut(s);
+      g.fillStyle = 'rgba(20,8,30,.28)'; g.beginPath(); g.ellipse(bx, by + 2, 8, 2, 0, 0, 6.3); g.fill();
+      g.fillStyle = '#24132b'; g.fillRect(bx - 7, by - 5, 14, 3); g.fillRect(bx - 6, by - 2, 12, 2); g.fillRect(bx - 4, by, 8, 2);
+      g.fillStyle = full ? FOODS[x!.out!].color : '#7a4224'; g.fillRect(bx - 6, by - 4, 12, 1); g.fillStyle = '#c9743f'; g.fillRect(bx - 6, by - 3, 12, 1); g.fillRect(bx - 5, by - 2, 10, 1); g.fillRect(bx - 3, by - 1, 6, 2);
+      if (!full) { g.fillStyle = '#24132b'; for (const [q, w] of [[-3, -9], [1, -13], [-4, -18], [0, -23]]) { g.fillRect(bx + q, by + w, 2, 1); g.fillRect(bx + q - 1, by + w - 2, 1, 1); g.fillRect(bx + q + 2, by + w - 2, 1, 1); } }
+    }
     if (s.seen.includes('s114')) {
       const kx = 9 + Math.sin(this.t * 1.1) * 1.4, ky = vh - this.bottom + 10 + Math.sin(this.t * 1.7);
       g.fillStyle = '#24132b'; g.beginPath(); g.moveTo(kx, ky - 7); g.lineTo(kx + 6, ky); g.lineTo(kx, ky + 8); g.lineTo(kx - 6, ky); g.fill(); g.fillStyle = '#e0533d'; g.beginPath(); g.moveTo(kx, ky - 5); g.lineTo(kx + 4, ky); g.lineTo(kx, ky + 6); g.lineTo(kx - 4, ky); g.fill(); g.fillStyle = '#ffd34f'; g.fillRect(kx - 0.5, ky - 4, 1, 9);

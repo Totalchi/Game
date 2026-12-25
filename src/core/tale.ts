@@ -179,6 +179,23 @@ const LOSS: Partial<Record<Who, string[]>> = {
   edda: ['Up you get. The wick isn’t broken. It only went out.', 'I’ve fallen off higher ladders than that one.'],
   mourne: ['I would offer advice, but I spent years on the other side of this.', 'You fall very well. I mean that.'],
 };
+/** Someone looks up when you come back. Nobody ever asks where you were. */
+const BACK: Partial<Record<Who, string[]>> = {
+  wren: ['There you are. I kept the good stump for you.', 'Nothing burned down. I checked twice.', 'Sit first. Then the road.'],
+  rook: ['The gate stuck while you were out. Fixed it.', 'Back, then. Kettle’s on.', 'I made a thing. Don’t ask what it’s for yet.'],
+  pim: ['You’re back! I had so much to tell you and I’ve forgotten all of it.', 'I looked after everyone. Only one of them ate a sock.', 'I did a drawing of you not being here. It’s mostly grass.'],
+  hale: ['You slept. Good. It shows.', 'The road is where you left it.'],
+  ilse: ['You look better for the rest. Don’t argue.', 'There’s something warm in the pot. Mostly mint.'],
+  edda: ['I left your lamp lit. It’s no trouble.', 'Come in. You’re letting the dark out.'],
+  jory: ['I had a bet with myself that you’d turn up. I won. I also lost.'],
+  mourne: ['It was quiet. I did not hate it. I prefer this.'],
+};
+export function hello(s: State): Line | null {
+  const who = peopleHere(s).map((p) => p.id).filter((w) => BACK[w]);
+  if (!who.length) return null;
+  const n = s.log.visits.length, w = who[n % who.length], list = BACK[w]!;
+  return l(w, list[Math.floor(n / who.length) % list.length]);
+}
 export function comfort(s: State): Line | null {
   const who = peopleHere(s).map((p) => p.id).filter((w) => LOSS[w]);
   if (!who.length) return null;
