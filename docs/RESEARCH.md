@@ -262,3 +262,7 @@ These were read as summaries in search results, not always as whole papers.
 | Days without a new stage or creature | 4.7 | 4.4 |
 
 So the guest does not make the game easier, and it hardly shortens the dry spells around stages 43 to 50, 61 and 70. It gives those days a next step, not a new stage. Whether it brings people back cannot be simulated: only players can show that.
+
+## Slotbound, Steam and a second game (December 2026)
+
+Why Slotbound sold so fast, what the odds are, and why we test a short separate game before choosing for Steam: see [NIGHT.md](NIGHT.md).

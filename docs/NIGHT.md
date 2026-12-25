@@ -1,0 +1,78 @@
+# Night at the Gate
+
+A short trial game next to Wardbound, at `night.html`. It exists to answer one question cheaply: **does a one-sentence version of what is good about Wardbound make people play again, and send it to somebody?**
+
+> Creatures storm your gate in time with the music. Whoever you ward off perfectly fights for you.
+
+## Why: what Slotbound did
+
+Read in December 2026. The sites themselves could not be opened from here, so this rests on search summaries of them; sales are what the developer reported.
+
+| What | Number | Source |
+|---|---|---|
+| Sold | 100,000 copies in 3 days, 211,139 in 6, about 18,000 refunded | [Inven Global](https://www.invenglobal.com/articles/29038/slotbound-sold-200000-copies-made-solo-by-first-time-developer) |
+| Money | $1.33 million **gross in the first week**, about $1.18 million on the dashboard before tax | [GamesRadar](https://www.gamesradar.com/games/roguelike/a-solo-developers-first-game-made-usd1-3-million-on-steam-in-a-week-despite-gen-ai-use/) |
+| Price | $9.99, 10% off at launch | [Yahoo Tech](https://tech.yahoo.com/gaming/articles/ai-assisted-slotbound-sells-200-105619157.html) |
+| Made by | one person, no earlier game, about 13 months, with AI tools for code and some art | idem |
+| Demo | 590 wishlists when it appeared on 10 July, over 50,000 after 17 days, about 175,000 at launch | [Indie Tooling](https://indietooling.com/posts/slotbound-solo-demo-marketing) |
+| Who came | streamers in China found it by themselves; about half of the reviews are Chinese; 13 languages | idem |
+| What people dislike | luck and too little control: 13 of the 23 negative English reviews in one sample | [CIX Gaming](https://cixgaming.com/articles/slotbound-first-look/) |
+
+What we take from it, in order of weight:
+
+1. **You understand it in three seconds of video.** A slot machine that spits out an army. No sentence needed.
+2. **The free demo did the selling**, four months before launch. Posts on Reddit and Threads did little.
+3. **Short runs that visibly end in something enormous.** The army grows on screen, so every run is worth watching.
+4. **A low price and many languages**, Chinese first.
+5. **AI was no obstacle** for buyers (8 of 319 reviews mention it), but Steam does want to be told about art, sound, text and voices.
+
+What we do not take: the slot machine. [Slots & Daggers](https://store.steampowered.com/app/3631290/Slots_Daggers/) already lets you stop the reels yourself, and stop buttons are known for creating [a false feeling of skill](https://pmc.ncbi.nlm.nih.gov/articles/PMC5846825). Its weak spot, luck without control, is exactly where a timing game is strong.
+
+### The odds, honestly
+
+About 300 of some 20,000 games released on Steam in 2025 grossed over a million dollars: 1.5%. The [median 2026 release](https://gameworldobserver.com/2026/09/01/the-median-revenue-of-games-on-steam-has-been-declining-for-12-consecutive-years) made about $1,700. [Around 7,000 wishlists](https://www.steampageanalyzer.com/blog/steam-wishlist-conversion-rates) are needed for Steam to show a launch to strangers at all, 30,000 to 50,000 for a quarter of a million. Nobody can plan a Slotbound. What can be planned is finding out early, for almost nothing, whether an idea pulls.
+
+### Steam, phone, or both
+
+Both, in this order. Balatro made [over $72 million on Steam and about $21 million on phones](https://gamesatlas.app/article/appmagic-data-shows-among-us-leads-indie-mobile-ports-with-522m-revenue), as a paid port after the PC version had made it known. PC first because streamers, demos and wishlists live there and a price of $5 to $10 is normal; the phone after that, with the same one-time price and no purchases inside. Wardbound itself stays what it is: a long free game with cosmetics.
+
+## The rules
+
+- Fifteen waves until dawn, with a boss in 5, 10 and 15. A night takes about ten minutes. After dawn you can go on.
+- Every creature belongs to the ward of its colour. It lands on a beat or a half beat of the song.
+- **Perfect** (64 ms either side): it stays and fights for you. **Good** (135 ms): it is kept out, and two Goods on the same kind also make one stay. **Miss**: you lose light.
+- Tapping a path where nobody is, while somebody stands elsewhere, costs a little light. Pressing all four at once ends a run in wave 2.
+- Copies stack: 3, 9 and 27 make a creature grow. Seven kinds have a seat; when it is full only somebody stronger gets in.
+- Your side fights by itself, on the beat: Strikers every second beat, Guardians every fourth and they take a miss for you, Casters and Menders on a Perfect in their colour.
+- 2, 4 or 6 of one colour wake something up. Hollow creatures count for every colour.
+- A leader that still stands when the song ends bites. A boss does not leave.
+- Between waves: one of three charms (30 in all), and then **you choose who attacks you next**. That is the draft: the enemies you let come are the army you get.
+- Ten nights, each harder. Whoever reaches its last form can stand beside you from the start.
+- A link sends the same night to a friend.
+
+`src/night/core.ts` holds all rules, `stage.ts` draws, `main.ts` is the flow, the clock and the input, `save.ts` the small save (`wardbound.night.v1`, apart from the save of Wardbound).
+
+## Measured with simulated players
+
+`tests/night.sim.ts` plays whole nights; `tests/night.test.ts` guards the shape. 300 nights each:
+
+| Player | Perfect / Good | Chooses | Night 1 won | Night 6 won | Usual end |
+|---|---|---|---|---|---|
+| Beginner | 36% / 40% | at random | 0% | 0% | wave 8 |
+| Middling | 62% / 28% | at random | 35% | 2% | wave 15 |
+| Middling | 62% / 28% | with thought | 85% | 29% | dawn |
+| Expert | 85% / 13% | with thought | 100% | 90% | dawn |
+
+So the same hands win more than twice as often with better choices. That is the point: Slotbound was blamed for luck. **How well real people tap is a guess** until real people have played.
+
+In the browser the landings lie within 7 ms of the music, also after a pause and in the boss song.
+
+## What would tell us to go on
+
+Let five to ten people play who owe us nothing, and watch without helping.
+
+- Do they understand it without a word from you, within half a minute?
+- Do they press "Once more" by themselves after the first loss? If fewer than half do, the idea does not pull and we stop here.
+- Does anybody show it to somebody else, or come back the next day?
+
+If yes: more creatures on screen, a real opening, more charms and a second enemy type, a Steam page with a demo, and translations. A Steam page costs $100 once per game.

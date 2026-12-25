@@ -4,7 +4,7 @@ import { mute, voiceId } from '../core/voice';
 /** Effects are made on the spot. Music and voices are recordings, fetched when they are first needed: see tools/music and tools/voice. */
 const N = (semi: number): number => 220 * Math.pow(2, semi / 12);
 /** Every song file carries 0.4 seconds of its neighbours on both sides, so it can be looped anywhere inside that margin. */
-const EDGE = 0.52;
+const EDGE = 0.52, FIRST = 0.4;
 /** Beats and tempo of every song, from tools/music/score.py. The loop has to be exact: half a millisecond too long is a click every time it comes round. */
 export const SCORE: Record<string, [beats: number, bpm: number]> = {
   home: [128, 88], home2: [128, 88], memory: [64, 88], story: [64, 66], boss: [128, 138], night: [128, 128],
@@ -125,6 +125,15 @@ export class Sound {
   /** How long this song has been playing, or null when it is not. */
   since(name: string): number | null {
     return this.now?.name === name && this.ac ? this.ac.currentTime - this.now.at : null;
+  }
+  /** Milliseconds until the next bar of the music is heard, and how long a bar lasts. Null while nothing plays. */
+  bar(): [next: number, len: number] | null {
+    const n = this.now, ac = this.ac;
+    if (!n || !ac || ac.state !== 'running') return null;
+    const [, bpm] = SCORE[n.name.replace('_f', '')], len = 240 / bpm, late = ac.outputLatency || ac.baseLatency || 0;
+    // The first beat of every file falls FIRST seconds in, and playback starts a little after that.
+    const at = n.from + ac.currentTime - late - n.at + EDGE - FIRST;
+    return [(len - (((at % len) + len) % len)) * 1000, len * 1000];
   }
   private leave(secs: number): void {
     const n = this.now;

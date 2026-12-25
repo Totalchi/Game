@@ -4,6 +4,8 @@ A turn-based creature RPG for phone and desktop. You choose who does what, and y
 
 **Play:** https://totalchi.github.io/Game/
 
+**Night at the Gate**, a separate ten-minute trial game: https://totalchi.github.io/Game/night.html. What it is for: [docs/NIGHT.md](docs/NIGHT.md).
+
 ## How to play
 
 - **Attack:** pick a creature and a move. Tap the button again when the ring lands on it for more damage.

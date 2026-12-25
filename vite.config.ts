@@ -19,6 +19,6 @@ const csp: Plugin = {
 // Relative base so the build can be opened from any path or static host.
 export default defineConfig({
   base: './',
-  build: { target: 'es2020' },
+  build: { target: 'es2020', rollupOptions: { input: ['index.html', 'night.html'] } },
   plugins: [csp],
 });
