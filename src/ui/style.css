@@ -314,3 +314,6 @@ b { font-weight: 800; } small { font-size: 13px; color: var(--soft); } em { font
 .vision:not(.chapter) { grid-template-rows: minmax(0, max-content) auto auto; } .vision:not(.chapter) .film { align-self: stretch; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; } .vision:not(.chapter) .film .reel { min-height: 0; height: 100%; object-fit: contain; }
 @media (max-width: 374px), (max-height: 520px) { .vision:not(.chapter) { padding-bottom: calc(var(--sab) + 10px); gap: 8px; } }
 @media (max-height: 520px) { .vision:not(.chapter) .film { width: min(88vw, 680px); } }
+/* Very long line, very big letters, very small phone: the words can be scrolled, the buttons stay where they are. */
+.talk .say:not(.ask) .under { position: sticky; bottom: -10px; margin-bottom: -10px; padding: 4px 0 10px; background: inherit; border-radius: 0 0 14px 14px; }
+@media (max-width: 374px) { .talk .say:not(.told) { grid-template-columns: 60px 1fr; gap: 6px 8px; } .talk .face .spr { width: 60px; height: 63px; } }
