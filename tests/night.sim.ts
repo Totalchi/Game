@@ -4,6 +4,7 @@ import type { State } from '../src/core/state';
 import { calc } from '../src/core/calc';
 import * as N from '../src/night/core';
 import * as G from '../src/night/siege';
+import { NOKIT, type Kit } from '../src/night/keep';
 
 /** Hands and head of a simulated player: share of Perfects and Goods, and how much thought goes into a choice. */
 export interface Who { perfect: number; good: number; wise: boolean; road?: string }
@@ -58,10 +59,11 @@ export function wave(r: N.Run, x: N.Road, w: Who, q: () => number, parts = 14): 
   return beats;
 }
 export interface Tale { run: N.Run; won: boolean; left: number[]; light: number[]; beats: number }
-export function play(seed: number, w: Who, night = 1, last = N.DAWN, spy: (r: N.Run) => void = () => undefined, parts = 14, extra: N.CharmId[] = []): Tale {
-  const r = N.begin(seed, night, ['ashling', 'drippet', 'sporeling', 'zephyrkin'][seed % 4]), q = seeded(seed * 31 + 7), left: number[] = [], light: number[] = [];
+export function play(seed: number, w: Who, night = 1, last = N.DAWN, spy: (r: N.Run) => void = () => undefined, parts = 14, extra: N.CharmId[] = [], kit: Kit = NOKIT): Tale {
+  const r = N.begin(seed, night, ['ashling', 'drippet', 'sporeling', 'zephyrkin'][seed % 4], night, kit), q = seeded(seed * 31 + 7), left: number[] = [], light: number[] = [];
   let beats = 0;
   r.extra = extra;
+  if (kit.house.pocket) N.take(r, charm(r, N.charmsFor(r, true), w, q));
   for (;;) {
     const x = road(r, w, q);
     beats += wave(r, x, w, q, parts);
@@ -71,12 +73,14 @@ export function play(seed: number, w: Who, night = 1, last = N.DAWN, spy: (r: N.
     spy(r);
     if (r.over) return { run: r, won: false, left, light, beats };
     if (r.wave >= last) return { run: r, won: true, left, light, beats };
+    // Somebody who thinks sends a poor offer back, others do now and then.
+    if (N.rollsLeft(r) > 0 && (w.wise ? N.charmsFor(r).every((c) => c.rare === 0) : q() < 0.3)) r.rolls++;
     N.take(r, charm(r, N.charmsFor(r), w, q));
     N.next(r);
   }
 }
-export function many(n: number, w: Who, night = 1): { won: number; wave: number; beats: number; left: number[]; bound: number; top: number } {
-  const all = Array.from({ length: n }, (_, i) => play(i + 1, w, night)), mid = (v: number[]): number => v.sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? 0;
+export function many(n: number, w: Who, night = 1, kit: Kit = NOKIT, extra: N.CharmId[] = []): { won: number; wave: number; beats: number; left: number[]; bound: number; top: number } {
+  const all = Array.from({ length: n }, (_, i) => play(i + 1, w, night, N.DAWN, undefined, 14, extra, kit)), mid = (v: number[]): number => v.sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? 0;
   return { won: all.filter((t) => t.won).length / n, wave: mid(all.map((t) => t.run.wave)), beats: mid(all.map((t) => t.beats)), bound: mid(all.map((t) => t.run.bound)), top: mid(all.map((t) => t.run.top)), left: Array.from({ length: 15 }, (_, i) => { const v = all.filter((t) => t.left.length > i).map((t) => t.left[i]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : -1; }) };
 }
 

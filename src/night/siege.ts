@@ -6,7 +6,7 @@ import type { State } from '../core/state';
 import * as N from './core';
 
 /**
- * Hold the gate: a siege of the sanctuary, played as three waves of Night at the Gate.
+ * Hold the gate: a siege of the sanctuary, played as three waves of Beatstiary.
  * Your own team stands there, your Watchtower shoots along, and your Hearth keeps the lantern burning.
  */
 /** Perfects on the same creature before it may stay for good. */

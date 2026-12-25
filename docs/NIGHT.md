@@ -1,6 +1,6 @@
-# Night at the Gate
+# Beatstiary
 
-A small game next to Wardbound, at `night.html`. It began as a trial to answer one question cheaply: **does a one-sentence version of what is good about Wardbound make people play again, and send it to somebody?** The first two people who finished it both wanted more, so it now has ten nights with a rule of their own, a night of today and goals. The question still stands for people who owe us nothing.
+A small game next to Wardbound, at `night.html`. Until 25 December 2026 it was called Night at the Gate; see [the name](#the-name). It began as a trial to answer one question cheaply: **does a one-sentence version of what is good about Wardbound make people play again, and send it to somebody?** The first two people who finished it both wanted more, so it now has ten nights with a rule of their own, a night of today, goals, and everything under [what stays](#what-stays-between-nights). The question still stands for people who owe us nothing.
 
 > Creatures storm your gate in time with the music. Whoever you ward off perfectly fights for you.
 
@@ -38,7 +38,7 @@ Both, in this order. Balatro made [over $72 million on Steam and about $21 milli
 
 ## The rules
 
-- Fifteen waves until dawn, with a boss in 5, 10 and 15. A night takes about ten minutes. After dawn you can go on.
+- Fifteen waves until dawn, with a boss in 5, 10 and 15. A night takes about five minutes of music, and the choices in between. After dawn you can go on.
 - Every creature belongs to the ward of its colour. It lands on a beat or a half beat of the song.
 - **Perfect** (64 ms either side): it stays and fights for you. **Good** (135 ms): it is kept out, and two Goods on the same kind also make one stay. **Miss**: you lose light.
 - Tapping a path where nobody is, while somebody stands elsewhere, costs a little light. Pressing all four at once ends a run in wave 2.
@@ -85,9 +85,34 @@ One night a day that is the same for everybody: same creatures, same first frien
 
 Twelve goals, each with a charm that joins the bag for good. Nine are reached within one night (40 in a row, gold, dawn, a clean wave, a boss before half its song, all colours, 300 creatures, dawn with 8 light or less, the last night), three add up over all nights (25 guests, 30 sleepwalkers, 12 new first friends). The charms are other ways to play, not stronger ones; see the last table below. Nothing here can be bought.
 
-`src/night/core.ts` holds all rules, `stage.ts` draws, `play.ts` is one night at the gate (clock, hands, pause, lesson, choice of charms) and is used by both games, `main.ts` is the flow of this game, `save.ts` its small save (`wardbound.night.v1`, apart from the save of Wardbound). Everything both games show has a name that starts with `ng-`, so that the styles do not touch Wardbound's own.
+### What stays between nights
+
+Everything here is in `src/night/keep.ts`; the pages are in `src/night/pages.ts`.
+
+| Part | What it is |
+|---|---|
+| **Sparks** | 2 for every wave held, 8 more for a boss, 1 for every ten Perfects. Later nights, omens and quick songs pay more. Losing pays too |
+| **Gatehouse** | Eight upgrades, 28 steps, 3,475 sparks in all: light, healing, stronger doors, damage, sending charms back, one more of your first friend, a charm to begin with, a second friend |
+| **Keeper level** | All sparks you ever earned, also the ones you spent. Every level up to 20 brings something: eight songs, five sounds for a Perfect, six colours for your light |
+| **Songbook** | Eleven songs from 84 to 138 beats a minute. You choose one for each part of the night. Several do something, such as 30% more damage for one colour; High Water is a waltz, so the creatures come in threes. Three stars a song for 70, 85 and 95% Perfect in one wave |
+| **Your Beatstiary** | How many of every kind you have won over in all your nights. Four ranks each, 240 in all. Whoever trusts you brings one more of its kind as your friend, and whoever is sworn to you two |
+| **Omens** | Up to eight for every night you have held, each on top of the ones before. 15% more sparks each. Ten nights with zero to eight omens make 90 dawns to see |
+| **Grit** | Every night you lose makes you hit 5% harder and miss 5% cheaper, up to twelve times. A dawn takes half of it away. It does not go with omens |
+
+Rules we keep to: nothing here can be bought with money. The night of today takes none of it along, so everybody meets the same night there. The siege in Wardbound takes none of it along either.
+
+Why it is built like this:
+
+- **A lost night has to be worth something, but skill has to stay in charge.** Permanent strength makes losing feel useful, and can also turn a game of skill into a game of waiting ([Game Maker's Toolkit](https://amara.org/subtitles/7doGHxwrhRpX/en/1/download/Roguelikes%20Persistency%20and%20Progression%20%20Game%20Makers%20Toolkit.en.txt)). So the strength is small and ends, and most of what you unlock is [another way to play, not a stronger one](https://saschb2b.github.io/game-mechanics/concepts/meta-as-variety-not-power). Wardrum, the closest game to this one, was praised for what you keep after a loss and criticised because [progress weighed more than skill](https://nichegamer.com/reviews/wardrum-review/).
+- **Songs as the main reward.** In a game about rhythm another speed is another game: people tap [less precisely at slow speeds](https://link.springer.com/article/10.3758/s13423-012-0371-2), and a [medium amount of syncopation](https://doaj.org/article/743d9013fbde436999b78a244c718d37) makes people want to move most. Beat Slayer was told its soundtrack was [a few songs short](https://www.pcgamer.com/games/action/beat-slayer-scratches-both-my-hi-fi-rush-and-hades-itches-even-if-its-functional-soundtrack-is-short-a-few-bangers).
+- **Omens for whoever is done.** Slay the Spire and Balatro let good players make it harder step by step, and turn that into [a list to complete](https://saschb2b.github.io/game-mechanics/games/balatro/decks-and-stakes).
+- **Grit for whoever is stuck.** Taken from God Mode in Hades, which makes you [a little tougher after every death](https://inverse.com/gaming/hades-god-mode-interview). Ours is always on, so nobody has to ask for help in a menu.
+
+`src/night/core.ts` holds all rules, `stage.ts` draws, `play.ts` is one night at the gate (clock, hands, pause, lesson, choice of charms) and is used by both games, `keep.ts` is what stays, `pages.ts` shows that, `main.ts` is the flow of this game, `save.ts` its small save (`wardbound.night.v1`, apart from the save of Wardbound). Everything both games show has a name that starts with `ng-`, so that the styles do not touch Wardbound's own.
 
 ## In Wardbound: the siege
+
+**Before that, once per stage.** From stage 2 to 9 a few strays follow you home after every new stage. Two short waves, about a minute, so that players know the gate long before the real sieges. A loss costs nothing and they wait for another try. The prize is on the card beforehand: a rift key, somebody who may stay, or a charm. **The first gate you ever hold gives a regalia set of your own choice out of three**, also to players who were past stage 10 before this existed. Measured: a beginner holds stage 2 to 8 in 77 to 100% of tries and stage 9 in 57%, somebody who does nothing never does, and with or without these gates a simulated player reaches stage 10 in the same 22 to 26 minutes.
 
 From stage 10 the sanctuary is attacked every six hours. Wardbound asks how you want to meet it: hold the gate, or fight turn by turn. `src/night/siege.ts` has the rules, `src/ui/hold.ts` the screens, `winGate`, `loseGate` and `letStay` in `src/core/actions.ts` what it pays.
 
@@ -109,7 +134,7 @@ Beginners have the ordinary fight, relaxed timing, and as many tries as they lik
 
 ## Measured with simulated players
 
-`tests/night.sim.ts` plays whole nights; `tests/night.test.ts` guards the shape. 200 nights each, without the charms from goals. How often they see the dawn:
+`tests/night.sim.ts` plays whole nights; `tests/night.test.ts` guards the shape. 200 nights each, without the charms from goals and without anything that stays. How often they see the dawn:
 
 | Night | Beginner (36% Perfect, 40% Good) | Middling, chooses at random (62%, 28%) | Middling, chooses with thought | Expert (85%, 13%) |
 |---|---|---|---|---|
@@ -126,6 +151,18 @@ Beginners have the ordinary fight, relaxed timing, and as many tries as they lik
 
 So the same hands win two to four times as often with better choices. That is the point: Slotbound was blamed for luck. **How well real people tap is a guess** until real people have played; that rings are gone, or that somebody walks slower, is only a guess about how much it hurts.
 
+What the things that stay do, 200 nights each:
+
+| | Beginner, night 1 | Middling at random, night 1 / 5 | Middling with thought, night 1 / 5 / 10 | Expert, night 1 / 5 / 10 |
+|---|---|---|---|---|
+| Nothing | 0% | 31 / 7% | 86 / 30 / 8% | 100 / 91 / 80% |
+| The whole gatehouse | 1% | 62 / 16% | 98 / 60 / 17% | 100 / 99 / 95% |
+| The whole gatehouse and all grit | 40% | 94 / 66% | | |
+| The whole gatehouse and 4 omens | | | 92 / 42 / 11% | 100 / 98 / 89% |
+| The whole gatehouse and 8 omens | | | 53 / 6 / 1% | 100 / 87 / 66% |
+
+An expert with nothing still beats a middling player with everything, and a test guards that. A whole career, twelve simulated players each: a beginner sees the first dawn after 15 nights (12 to 18), a middling player after 2, an expert after 1. The gatehouse is complete after about 56, 28 and 20 nights. Choosing another song changes these numbers by 4 points at most, but the simulated players do not know what a slow or a quick song does to real hands.
+
 What one charm does for a player who chooses at random (72% Perfect), taken in wave 2 of night 3. 500 nights each, so differences of 3 points mean nothing. Without it, 41% see the dawn.
 
 | Behind a goal | Dawn | Always in the bag, to compare | Dawn |
@@ -140,7 +177,11 @@ What one charm does for a player who chooses at random (72% Perfect), taken in w
 
 So what the goals give is other ways to play, not a stronger bag. All or Nothing is meant for people who never miss.
 
-In the browser the landings lie within 7 ms of the music, also after a pause and in the boss song. Holding a ward was tried with real touches and real keys: too soon, to the end, another ward meanwhile, a pause, a touch the phone takes away.
+In the browser the landings of all eleven songs lie within 12 ms of the music, also after a pause and in the waltz. Holding a ward was tried with real touches and real keys: too soon, to the end, another ward meanwhile, a pause, a touch the phone takes away.
+
+## The name
+
+A gate, a night and "of Hell" already belong to another game: Night at the Gates of Hell is a horror game on Steam, and somebody who looks for ours would find that. **Beatstiary** is beat and bestiary, the old word for a book of beasts, in one word that nobody has to explain twice. Two rounds of web searches found no game, app or band with that name. The stores themselves could not be opened from here, and this is not a trademark search: both have to happen before money is spent on the name.
 
 ## What would tell us to go on
 

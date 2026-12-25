@@ -247,8 +247,9 @@ Twenty plots that open with the Hearth. The Hearth also sets the highest level f
 - **Workers:** creatures that are not on the team can work. A matching element works best.
 - **Effect on fights:** damage, health, elements, flasks, charms, siege support and the Descent all come from buildings.
 - **Fights speed up building:** each win takes 45 seconds per Hearth level off the work.
+- **Strays:** once after every new stage from 2 to 9, two short waves at the gate. It costs nothing to lose. The first one you win gives a regalia set of your choice.
 - **Sieges:** every six hours, from stage 10. The Watchtower helps. You choose how to meet one:
-  - **Hold the gate:** three waves of [Night at the Gate](NIGHT.md#in-wardbound-the-siege), about two minutes in time with the music, the last one with a boss. Your team stands at the gate, the Hearth gives light, the Watchtower shoots every bar. Whoever you ward off perfectly five times or more may stay afterwards: you choose one, as a new creature or a copy. Until you have held it once, a loss costs no waiting.
+  - **Hold the gate:** three waves of [Beatstiary](NIGHT.md#in-wardbound-the-siege), about two minutes in time with the music, the last one with a boss. Your team stands at the gate, the Hearth gives light, the Watchtower shoots every bar. Whoever you ward off perfectly five times or more may stay afterwards: you choose one, as a new creature or a copy. Until you have held it once, a loss costs no waiting.
   - **Fight them:** turn by turn, as before, with a chance of a charm.
   - Both pay the same: two rift keys, essence, timber and stone. More Perfects give up to double essence, as Resonance does in a fight.
 - **Expeditions:** creatures travel for hours and bring back goods, keys and charms.
@@ -374,16 +375,18 @@ A regalia set is a complete look that any of the sixty creatures can wear, in al
 | Set | What it is | How you get it |
 | --- | --- | --- |
 | Black Sun | A burning eclipse, living shadow and a rim of light | Shop later |
-| Starborn | A moving galaxy, orbiting moons and falling stars | Shop later |
+| Starborn | A moving galaxy, orbiting moons and falling stars | First gate, or shop later |
 | Seraph | Beating wings of light, a halo and drifting feathers | Shop later |
-| Heart of the Forge | Obsidian skin, flowing lava and a crown of fire | Shop later |
-| Rose Window | Living stained glass and a turning window | Shop later |
+| Heart of the Forge | Obsidian skin, flowing lava and a crown of fire | First gate, or shop later |
+| Rose Window | Living stained glass and a turning window | First gate, or shop later |
 | Grand Clockwork | Brass plates, turning gears and a winding key | Shop later |
 | A Thousand Springs | Porcelain mended with gold, and a cherry tree in bloom | Hear 25 memories |
 | Winter Crown | Cut ice, a crown of frost and falling snow | Win stage 120 |
 
 - Regalia never change a number in a fight, and a test guards that.
-- There is no shop and no payment yet. `FREE_TRIAL` in `src/core/regalia.ts` lets everybody wear the shop sets while we test. When it is switched off, a save that claims an unearned set loses it on loading. A save lives on the player's device, so real purchases need to be checked with the store or a server, not with the save.
+- **One set is free.** The first gate you hold, from stage 2, lets you choose between Heart of the Forge, Starborn and Rose Window. You see it on your own creature before you choose. Choosing for yourself [raises motivation](https://pubmed.ncbi.nlm.nih.gov/18298272/) (41 studies).
+- **Where you put it on:** open a creature and tap the shirt under its picture. The wardrobe shows all sets, and how to get the ones you do not have.
+- There is no shop and no payment yet. The other shop sets are locked and say so. Whoever wore some while everybody could try them keeps those. A save that claims an unearned set loses it on loading. A save lives on the player's device, so real purchases need to be checked with the store or a server, not with the save.
 - One set fits all creatures, so a buyer never needs to buy it twice, and new creatures get every set for free.
 - Gilded stays something you can only find. A creature in regalia is still Gilded underneath.
 - With reduced motion, or with shake and flashes switched off, the ultimate entrance is skipped.

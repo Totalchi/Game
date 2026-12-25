@@ -12,6 +12,8 @@ export const SCORE: Record<string, [beats: number, bpm: number]> = {
   keepers: [32, 60], choir: [32, 58], unbound: [32, 96], archive: [32, 76],
   cinder: [128, 104], reach: [96, 118], rot: [128, 96], span: [128, 112], pyre: [128, 92], hollow: [128, 84],
 };
+/** Beats in a bar, where it is not four. */
+const BAR: Record<string, number> = { reach: 3 };
 export const songLength = (name: string): number => { const [beats, bpm] = SCORE[name.replace('_f', '')]; return beats * 60 / bpm; };
 /** The skipping rhyme, line by line: semitones above A3, and beats. The same notes as in tools/music/score.py. */
 const RHYME: readonly (readonly [number, number][])[] = [[[15, 1], [15, 0.5], [12, 0.5], [17, 1], [15, 1]], [[13, 1], [13, 0.5], [10, 0.5], [15, 1], [12, 1]], [[12, 1], [12, 0.5], [8, 0.5], [10, 2]], [[12, 1], [15, 0.5], [17, 0.5], [20, 1], [15, 1]], [[17, 1], [15, 0.5], [12, 0.5], [10, 1], [12, 1], [15, 1]]];
@@ -130,7 +132,7 @@ export class Sound {
   bar(): [next: number, len: number] | null {
     const n = this.now, ac = this.ac;
     if (!n || !ac || ac.state !== 'running') return null;
-    const [, bpm] = SCORE[n.name.replace('_f', '')], len = 240 / bpm, late = ac.outputLatency || ac.baseLatency || 0;
+    const tune = n.name.replace('_f', ''), [, bpm] = SCORE[tune], len = ((BAR[tune] ?? 4) * 60) / bpm, late = ac.outputLatency || ac.baseLatency || 0;
     // The first beat of every file falls FIRST seconds in, and playback starts a little after that.
     const at = n.from + ac.currentTime - late - n.at + EDGE - FIRST;
     return [(len - (((at % len) + len) % len)) * 1000, len * 1000];
@@ -224,9 +226,18 @@ export class Sound {
   private get on(): boolean {
     return !!this.ac && this.level.sfx > 0 && this.ac.state === 'running';
   }
+  /** What a Perfect sounds like at the gate. The notes stay the same, only the instrument changes. */
+  drum = 'chime';
   perfect(combo: number): void {
     if (!this.on) return;
-    const t = this.ac!.currentTime, k = [0, 3, 5, 7, 10, 12][Math.floor(combo / 4) % 6];
+    const t = this.ac!.currentTime, k = [0, 3, 5, 7, 10, 12][Math.floor(combo / 4) % 6], to = this.sfx;
+    switch (this.drum) {
+      case 'wood': this.tone(N(24 + k), t, 0.07, 0.42, 'square', to, 0.86); this.hiss(t, 0.025, 0.3, 2400, to); return;
+      case 'box': this.tone(N(36 + k), t, 0.5, 0.2, 'sine', to); this.tone(N(48 + k), t, 0.16, 0.08, 'sine', to); return;
+      case 'glass': this.tone(N(31 + k), t, 0.7, 0.18, 'sine', to); this.tone(N(31 + k) * 2.76, t, 0.3, 0.07, 'sine', to); return;
+      case 'drum': this.tone(150, t, 0.26, 0.55, 'sine', to, 0.36); this.tone(N(12 + k), t, 0.1, 0.16, 'triangle', to); this.hiss(t, 0.06, 0.2, 900, to); return;
+      case 'choir': for (const [i, d] of [0, 7, 12].entries()) this.tone(N(12 + k + d) * (1 + (i - 1) * 0.004), t, 0.42, 0.12, 'triangle', to); return;
+    }
     this.tone(N(24 + k), t, 0.16, 0.3, 'triangle', this.sfx);
     this.tone(N(31 + k), t + 0.05, 0.2, 0.2, 'sine', this.sfx);
     this.hiss(t, 0.05, 0.25, 5000, this.sfx);

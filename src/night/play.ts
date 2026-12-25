@@ -115,8 +115,8 @@ export class Play {
    * after a pause we go back a little, so that nobody has to start in the middle of somebody's jump.
    */
   private align(lead: number, back: number | null = null): void {
-    const now = performance.now(), b = this.host.snd.bar(), next = b ? b[0] : 0, bar = 4 * this.ms;
-    if (back !== null) { this.t0 = b ? now + next - 4 * Math.floor((back - 1.5 + next / this.ms) / 4) * this.ms : now - (back - 3) * this.ms; return; }
+    const now = performance.now(), b = this.host.snd.bar(), next = b ? b[0] : 0, beats = this.mode === 'wave' ? N.barOf(this.run) : 4, bar = beats * this.ms;
+    if (back !== null) { this.t0 = b ? now + next - beats * Math.floor((back - 1.5 + next / this.ms) / beats) * this.ms : now - (back - 3) * this.ms; return; }
     let t = now + next;
     if (b) while (t < now + lead) t += bar; else t = now + lead;
     this.t0 = t;
@@ -203,7 +203,8 @@ export class Play {
     setText(this.wave, this.host.name(r)); setText(this.foe, name);
     this.pips.replaceChildren(...Array.from({ length: last }, (_, i) => h('i', { class: `${i + 1 < wave ? 'did' : i + 1 === wave ? 'now' : ''}${(r.siege ? i + 1 === last : N.isBoss(i + 1)) ? ' b' : ''}` })));
     this.hud(true);
-    this.shout(boss ? name : this.host.name(r), boss ? 'Only leaves when it is beaten' : N.TWIST[road.twist].name);
+    const tune = N.songAt(r);
+    this.shout(boss ? name : this.host.name(r), boss ? 'Only leaves when it is beaten' : tune ? `♪ ${tune.name}` : N.TWIST[road.twist].name);
     // The song has to be there before the beats can be laid on it. Without sound, or on a slow line, we do not wait for ever.
     const born = performance.now(), go = (): void => {
       if (this.mode !== 'wave' || this.run !== r || r.wave !== wave) return;
@@ -460,11 +461,12 @@ export class Play {
     }));
   }
   /** Three charms, one of which you take along. */
-  charms(then: () => void, sub: string | null = null): void {
-    const r = this.run;
+  charms(then: () => void, sub: string | null = null, early = false): void {
+    const r = this.run, left = N.rollsLeft(r);
     this.show('ng-pickone', [
       h('h2', {}, 'Choose a charm'), sub ? h('p', { class: 'ng-sub' }, sub) : null, this.side(),
-      h('div', { class: 'ng-opts' }, ...N.charmsFor(r).map((c) => h('button', { class: `ng-pick ng-charm r${c.rare}`, onclick: () => { N.take(r, c.id); this.host.snd.buy(); N.next(r); then(); } }, h('span', { class: 'ng-med' }, icon(c.icon)), h('span', { class: 'ng-tx' }, h('b', {}, c.name), h('small', {}, c.text)), c.rare ? h('em', {}, ['', 'Rare', 'Risky'][c.rare]) : null))),
+      h('div', { class: 'ng-opts' }, ...N.charmsFor(r, early).map((c) => h('button', { class: `ng-pick ng-charm r${c.rare}`, onclick: () => { N.take(r, c.id); this.host.snd.buy(); if (!early) N.next(r); then(); } }, h('span', { class: 'ng-med' }, icon(c.icon)), h('span', { class: 'ng-tx' }, h('b', {}, c.name), h('small', {}, c.text)), c.rare ? h('em', {}, ['', 'Rare', 'Risky'][c.rare]) : null))),
+      left > 0 ? h('button', { class: 'ng-chip ng-again', onclick: () => { r.rolls++; this.host.snd.tap(); this.charms(then, sub, early); } }, icon('shuffle'), left > 1 ? `Show me others (${left} left)` : 'Show me others') : null,
       this.kin(),
     ]);
   }

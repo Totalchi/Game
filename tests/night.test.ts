@@ -7,7 +7,7 @@ import * as S from './night.sim';
 const note = (sp: string, el = SP[sp].el as N.Note['el']): N.Note => ({ beat: 0, sp, el, from: el });
 const plain = (): N.Run => { const r = N.begin(1); N.open(r, { sp: ['ashling', 'drippet', 'sporeling'], twist: 'plain', leader: 'drippet', notes: 12 }); r.hp = r.full = 1e9; return r; };
 
-describe('Night at the Gate', () => {
+describe('Beatstiary', () => {
   it('keeps whoever you ward perfectly, and two Goods make one', () => {
     const r = plain();
     N.ward(r, note('drippet'), 'perfect');

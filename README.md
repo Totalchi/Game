@@ -4,7 +4,7 @@ A turn-based creature RPG for phone and desktop. You choose who does what, and y
 
 **Play:** https://totalchi.github.io/Game/
 
-**Night at the Gate**, a separate small game: ten nights of ten minutes each, a night of today for everybody, and goals: https://totalchi.github.io/Game/night.html. Rules, numbers and what it is for: [docs/NIGHT.md](docs/NIGHT.md).
+**Beatstiary**, a separate small game about warding off creatures in time with the music: ten nights, a gatehouse to build, eleven songs, sixty creatures to win over, and a night of today for everybody: https://totalchi.github.io/Game/night.html. Rules, numbers and what it is for: [docs/NIGHT.md](docs/NIGHT.md).
 
 ## How to play
 

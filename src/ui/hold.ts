@@ -11,7 +11,7 @@ import { robeSheet } from './wardrobe';
 import { EL_COLOR } from './theme';
 import type { App } from './app';
 
-/** The siege of the sanctuary as three waves of Night at the Gate. The rules are in src/night, the pay is in core/actions.ts. */
+/** The siege of the sanctuary as three waves of Beatstiary. The rules are in src/night, the pay is in core/actions.ts. */
 const SONGS = ['cinder_f', 'span_f', 'boss'] as const;
 
 /** What there is to win at the gate besides essence. */

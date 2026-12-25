@@ -266,3 +266,17 @@ So the guest does not make the game easier, and it hardly shortens the dry spell
 ## Slotbound, Steam and a second game (December 2026)
 
 Why Slotbound sold so fast, what the odds are, and why we test a short separate game before choosing for Steam: see [NIGHT.md](NIGHT.md).
+
+## An early taste, a free set and a deeper second game (December 2026)
+
+Five questions, what others found, and what we did with it.
+
+| Question | What others found | What we did |
+| --- | --- | --- |
+| Show the gate before stage 10? | Feeling able and free to choose predicts enjoyment, and only weakly how long people play ([Ballou and others](https://nballou.github.io/basic-needs-in-games/index.docx)) | Two easy waves once per stage from 2 to 9, free to lose |
+| Give or let them choose a free set? | Choosing raises motivation in 41 studies, most with two to four choices in a row ([Patall and others, 2008](https://pubmed.ncbi.nlm.nih.gov/18298272/)) | You win it, then choose one of three on your own creature |
+| Does a free set sell others later? | People value what they own more, and in RuneScape most of all when they are new ([MPRA 8977](https://mpra.ub.uni-muenchen.de/8977/1/MPRA_paper_8977.pdf)). **We found no study that shows a free skin raises later sales** | It is a present, not a proven sales trick |
+| Permanent upgrades in a game of skill? | They make a loss count, and can drown skill | Small, finite, and measured: see [NIGHT.md](NIGHT.md#what-stays-between-nights) |
+| What is worth unlocking in a rhythm game? | Songs: another speed is another task for the hands | Eleven songs, one of them a waltz, plus sounds and lights |
+
+What this does not prove: every number about difficulty comes from simulated players. Whether real people come back more often shows only when real people play.

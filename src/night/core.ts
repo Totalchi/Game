@@ -1,8 +1,9 @@
 import { RARITIES, REGIONS, SP, SPECIES, WARDS, type El, type Rarity, type Role, type Ward } from '../core/data';
 import { seeded, type Grade } from '../core/fight';
+import { GRIT, GRIT_MISS, NOKIT, OMEN_PAY, quickPay, rareStep, SONG, UP, type Kit, type Song, type UpId } from './keep';
 
 /**
- * Night at the Gate: creatures storm the gate in time with the music, and whoever you ward off perfectly stays and fights for you.
+ * Beatstiary: creatures storm the gate in time with the music, and whoever you ward off perfectly stays and fights for you.
  * Only rules in here, no pictures and no clock, so that simulated players can play thousands of nights (tests/night.test.ts).
  */
 export const DAWN = 15, BOSS_EVERY = 5, SEATS = 7, LIGHT = 100;
@@ -143,6 +144,10 @@ export interface Run {
   feats: GoalId[]; guests: number; sleepers: number; saved: boolean;
   /** Where we are in the wave, in beats, and how every wave went: 2 without losing light, 1 with, 0 it went out. */
   now: number; before: number; tale: number[];
+  /** What you took along from the gatehouse, the omens you called, and which charms you sent back. */
+  kit: Kit; rolls: number;
+  /** Sparks for this night so far, and what this wave was played well for. */
+  sparks: number; clear: readonly [perfects: number, wards: number]; heard: { song: Song; share: number; n: number } | null;
 }
 export type Ev =
   | { t: 'shot'; u: Unit; dmg: number; big?: boolean } | { t: 'join'; u: Unit; fresh: boolean; k: number } | { t: 'grow'; u: Unit } | { t: 'print'; sp: string } | { t: 'leave'; sp: string }
@@ -163,6 +168,10 @@ export const got = (r: Run, id: CharmId): boolean => r.charms.includes(id);
 export const seats = (r: Run): number => (r.siege?.room ?? SEATS) + count(r, 'table');
 /** The last wave before dawn, whether this one has to be beaten, and how deep in the night it feels. */
 export const lastWave = (r: Run): number => r.siege?.roads.length ?? DAWN;
+/** The song of a wave. Bosses bring their own. */
+export const songAt = (r: Run, wave = r.wave): Song | null => (r.siege || isBoss(wave) ? null : SONG[r.kit.set[Math.min(2, Math.floor((wave - 1) / BOSS_EVERY)) as 0 | 1 | 2]]);
+const has2 = (r: Run, id: UpId): number => r.kit.house[id] * UP[id].step;
+const omen = (r: Run, n: number): boolean => r.kit.omen >= n;
 export const bossNow = (r: Run): boolean => (r.siege ? r.wave >= r.siege.roads.length : isBoss(r.wave));
 export const depth = (r: Run): number => (r.siege ? r.wave * 2 + 1 : r.wave);
 /** Hollow creatures belong to everybody. */
@@ -177,7 +186,7 @@ export const powOf = (u: Unit): number => POW[SP[u.sp].rarity] * u.n * Math.pow(
 export const size = (r: Run): number => r.team.reduce((a, u) => a + u.n, 0);
 /** Everything that makes the whole side stronger. */
 export function force(r: Run): number {
-  let k = (1 + kinOf(r, 'ember') / 100) * (1 + Math.min(60, r.gift) * 0.01);
+  let k = (1 + kinOf(r, 'ember') / 100) * (1 + Math.min(60, r.gift) * 0.01) * (1 + has2(r, 'bell') / 100) * (1 + GRIT * r.kit.grit);
   if (got(r, 'showoff')) k *= 1 + Math.min(0.8, r.streak * 0.02);
   if (got(r, 'nerves') && r.light < 40) k *= 1.7;
   if (got(r, 'grudge')) k *= 1 + 0.12 * r.grudge;
@@ -193,16 +202,16 @@ export function force(r: Run): number {
   return k;
 }
 /** How much wider the moment for a Perfect is. */
-export const ease = (r: Run): number => (1 + kinOf(r, 'tide') / 100) * (1 + 0.15 * count(r, 'steady'));
+export const ease = (r: Run): number => (1 + kinOf(r, 'tide') / 100) * (1 + 0.15 * count(r, 'steady')) * (omen(r, 6) ? 0.9 : 1);
 /** Milliseconds between the first glimpse of a creature and the gate. */
 export function travel(r: Run): number {
   const t = 1750 - Math.min(depth(r), 20) * 32 - (r.night - 1) * 18;
-  return Math.max(760, t * (r.road?.twist === 'rush' ? 0.76 : 1) * (got(r, 'fast') ? 0.85 : 1) * (ruleOf(r).quick ?? 1));
+  return Math.max(760, t * (r.road?.twist === 'rush' ? 0.76 : 1) * (got(r, 'fast') ? 0.85 : 1) * (ruleOf(r).quick ?? 1) * (omen(r, 1) ? 0.92 : 1));
 }
 export const hidden = (r: Run): boolean => r.road?.twist === 'veils' || got(r, 'blindfold');
 /** Light lost by a miss (and per wave), regained after a wave (and in a siege), lost when the night is still standing (and per wave). */
 export const RULE = { miss: 3, missUp: 0.62, heal: 14, siege: 3, rest: 8, burn: 6, burnUp: 3, siegeBurn: 12, bite: 23, biteUp: 1.8, rude: 5, guest: 3, encore: 35 };
-export const missCost = (r: Run): number => (r.siege ? RULE.siege + r.wave - 1 : Math.round((RULE.miss + depth(r) * RULE.missUp) * (1 + 0.08 * (r.night - 1))));
+export const missCost = (r: Run): number => (r.siege ? RULE.siege + r.wave - 1 : Math.round((RULE.miss + depth(r) * RULE.missUp) * (1 + 0.08 * (r.night - 1)) * (omen(r, 5) ? 1.25 : 1) * (1 - GRIT_MISS * r.kit.grit)));
 /** What the night can take. Measured with simulated players, see docs/NIGHT.md. */
 export const HP: { waves: number[]; on: number; night: number } = { waves: [50, 150, 400, 800, 2600, 4500, 9000, 15500, 25000, 70000, 78000, 125000, 200000, 300000, 750000], on: 1.3, night: 1.14 };
 export const nightHp = (wave: number, night: number): number => Math.round((HP.waves[wave - 1] ?? HP.waves[DAWN - 1] * Math.pow(HP.on, wave - DAWN)) * Math.pow(HP.night, (night - 1) * Math.min(1, wave / 6)));
@@ -224,11 +233,13 @@ export function rarityAt(wave: number, lucky: number, r: () => number): Rarity {
 /** The four everybody knows, one in every colour. */
 export const COMMON = ['ashling', 'drippet', 'sporeling', 'zephyrkin'] as const;
 export const startCopies = (sp: string): number => ({ common: 3, rare: 2, epic: 1, legendary: 1, mythic: 1 })[SP[sp].rarity];
-export const empty = (seed: number, night = 1): Run => ({ seed: seed >>> 0, night, wave: 1, light: LIGHT, max: LIGHT, team: [], charms: [], roads: [], road: null, prints: {}, hp: 0, full: 0, streak: 0, best: 0, perfects: 0, hits: 0, misses: 0, bound: 0, gift: 0, grudge: 0, spare: 0, top: 0, phrase: 0, byMiss: 0, byNight: 0, met: [], over: false, caught: {}, siege: null, rule: night, extra: [], feats: [], guests: 0, sleepers: 0, saved: false, now: 0, before: LIGHT, tale: [] });
-export function begin(seed: number, night = 1, friend = 'ashling', rule = night): Run {
+export const empty = (seed: number, night = 1): Run => ({ seed: seed >>> 0, night, wave: 1, light: LIGHT, max: LIGHT, team: [], charms: [], roads: [], road: null, prints: {}, hp: 0, full: 0, streak: 0, best: 0, perfects: 0, hits: 0, misses: 0, bound: 0, gift: 0, grudge: 0, spare: 0, top: 0, phrase: 0, byMiss: 0, byNight: 0, met: [], over: false, caught: {}, siege: null, rule: night, extra: [], feats: [], guests: 0, sleepers: 0, saved: false, now: 0, before: LIGHT, tale: [], kit: NOKIT, rolls: 0, sparks: 0, clear: [0, 0], heard: null });
+export function begin(seed: number, night = 1, friend = 'ashling', rule = night, kit: Kit = NOKIT): Run {
   const r = empty(seed, night);
-  r.rule = rule;
-  bind(r, friend, startCopies(friend), []);
+  r.rule = rule; r.kit = kit;
+  r.max = r.light = r.before = LIGHT + has2(r, 'lantern') - (omen(r, 3) ? 15 : 0);
+  bind(r, friend, startCopies(friend) + has2(r, 'bowl') + kit.bring, []);
+  if (kit.house.bench && kit.second && kit.second.sp !== friend) bind(r, kit.second.sp, startCopies(kit.second.sp) + kit.second.bring, []);
   r.bound = 0; r.caught = {};
   // The first wave is not a choice: your own creature and two in other colours, so that a new player reads the wards.
   const others = COMMON.filter((x) => x !== friend && SP[x].el !== SP[friend].el).slice(0, 2);
@@ -271,15 +282,24 @@ const RHYTHM: readonly (readonly (readonly number[])[])[] = [
  * One phrase of attackers: bars that repeat, as in a song, so that a player can learn it while it happens.
  * `n` creatures over `beats` beats. The first bars are the calmest.
  */
+/** The same for a waltz: three beats in a bar. */
+const WALTZ: typeof RHYTHM = [
+  [[0], [0]],
+  [[0, 1], [0, 2]],
+  [[0, 1, 2], [0, 1.5, 2], [0, 1, 1.5]],
+  [[0, 1, 1.5, 2], [0, 0.5, 1, 2], [0, 1, 2, 2.5]],
+  [[0, 0.5, 1, 1.5, 2], [0, 1, 1.5, 2, 2.5], [0, 0.5, 1, 2, 2.5]],
+];
+export const barOf = (r: Run): number => (songAt(r)?.waltz ? 3 : 4);
 export function phrase(r: Run, road: Road, beats: number, n: number, salt = 0): Note[] {
-  const q = rnd(r, 20 + salt), bars = beats / 4, out: Note[] = [];
+  const three = barOf(r) === 3, bar = three ? 3 : 4, q = rnd(r, 20 + salt), bars = Math.floor(beats / bar), out: Note[] = [];
   // Who comes, in the right proportions, as a bag to draw from.
   const w = road.sp.map((id) => SHARE[SP[id].rarity]), sum = w.reduce((a, b) => a + b, 0), bag: string[] = [];
   road.sp.forEach((id, i) => { for (let k = Math.max(1, Math.round((w[i] / sum) * n)); k > 0; k--) bag.push(id); });
   while (bag.length < n) bag.push(road.sp[0]);
   for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(q() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
   // Two bars of every kind, that come back as the need arises: a tune, not a random row.
-  const tunes = RHYTHM.map((v) => [pick(v, q), pick(v, q)]);
+  const tunes = (three ? WALTZ : RHYTHM).map((v) => [pick(v, q), pick(v, q)]);
   const alone = road.twist === 'pairs' ? Math.ceil(bag.length * 0.72) : bag.length;
   let at = 0;
   for (let b = 0; b < bars && at < alone; b++) {
@@ -288,7 +308,7 @@ export function phrase(r: Run, road: Road, beats: number, n: number, salt = 0): 
     for (const x of tune) {
       if (at >= alone) break;
       const sp = bag[at++], el = wardOf(sp, q);
-      out.push({ beat: b * 4 + x, sp, el, from: el });
+      out.push({ beat: b * bar + x, sp, el, from: el });
     }
   }
   // What did not fit walks beside somebody else, on the strong beats.
@@ -339,8 +359,8 @@ function mingle(out: Note[], kinds: readonly Kind[], beats: number, q: () => num
 }
 
 export function open(r: Run, road: Road): Note[] {
-  r.road = road; r.phrase = 0; r.grudge = 0; r.now = 0; r.before = r.light; r.spare = got(r, 'second') ? 2 : 0;
-  r.full = r.hp = r.siege?.hp[r.wave - 1] ?? nightHp(r.wave, r.night);
+  r.road = road; r.phrase = 0; r.clear = [r.perfects, r.hits + r.misses]; r.grudge = 0; r.now = 0; r.before = r.light; r.spare = got(r, 'second') ? 2 : 0;
+  r.full = r.hp = r.siege?.hp[r.wave - 1] ?? Math.round(nightHp(r.wave, r.night) * (omen(r, 2) ? 1.2 : 1) * (omen(r, 8) ? 1.5 : 1));
   for (const u of r.team) u.rest = 0;
   return phrase(r, road, beatsNow(r), road.notes);
 }
@@ -356,9 +376,10 @@ export function again(r: Run, ev: Ev[]): Note[] {
 }
 
 /** What a charm does for this one alone. */
-function alone(r: Run, u: Unit): number {
-  const x = SP[u.sp];
+export function alone(r: Run, u: Unit): number {
+  const x = SP[u.sp], s = songAt(r);
   let k = x.role === 'Striker' && got(r, 'teeth') ? 1.6 : 1;
+  if (s) { if (s.el && (x.el === s.el || x.el === 'hollow')) k *= 1.3; if (s.rare && rareStep(u.sp) > 1) k *= 1 + s.rare; if (s.all) k *= 1 + s.all; }
   if (u.lv > 2 && got(r, 'gilded')) k *= 1.6;
   if (got(r, 'escort') && RARITIES.indexOf(x.rarity) > 1) k *= 1.8;
   if (got(r, 'oddone') && r.team.filter((y) => SP[y.sp].el === x.el).length === 1) k *= 2;
@@ -393,7 +414,7 @@ function hurt(r: Run, n: number, ev: Ev[], sure = false): void {
   ev.push({ t: 'hurt', n, free: false });
   if (r.light > 0) return;
   if (got(r, 'encore') && !r.saved) { r.saved = true; r.light = Math.min(r.max, RULE.encore); ev.push({ t: 'encore' }); return; }
-  r.over = true; r.tale.push(0); ev.push({ t: 'out' });
+  r.over = true; r.tale.push(0); score(r); ev.push({ t: 'out' });
 }
 /** `k` copies of somebody come to stand on your side. */
 export function bind(r: Run, sp: string, k: number, ev: Ev[]): void {
@@ -505,25 +526,36 @@ export function beat(r: Run, b: number): Ev[] {
 }
 /** The wave is over: what was not driven off bites. Then supper, and everybody catches their breath. */
 export function close(r: Run): { bite: number; heal: number; ev: Ev[] } {
-  const ev: Ev[] = [], left = r.hp / r.full, bite = Math.round(left * (RULE.bite + depth(r) * RULE.biteUp));
+  const ev: Ev[] = [], left = r.hp / r.full, bite = Math.round(left * (RULE.bite + depth(r) * RULE.biteUp) * (1 - has2(r, 'doors') / 100));
   if (bite) { r.byNight += Math.min(r.light, bite); hurt(r, bite, ev, true); }
   else if (r.road) bind(r, r.road.leader, bossNow(r) ? 2 : 1, ev);
   if (r.over) return { bite, heal: 0, ev };
+  score(r);
   if (r.light <= 8) feat(r, 'close');
   if (!r.grudge && r.wave >= 5) feat(r, 'clean');
   if (r.wave >= DAWN && !r.siege) { feat(r, 'dawn'); if (r.night >= NIGHTS.length) feat(r, 'last'); }
   r.tale.push(r.light >= r.before ? 2 : 1);
   const was = r.light;
-  heal(r, Math.round(((r.siege ? RULE.rest : RULE.heal) + 8 * count(r, 'supper') + (bossNow(r) ? 15 : 0)) * (ruleOf(r).heal ?? 1)) + (got(r, 'clean') && r.grudge < 2 ? 15 : 0), ev);
+  heal(r, Math.round(((r.siege ? RULE.rest : RULE.heal) + 8 * count(r, 'supper') + (bossNow(r) ? 15 : 0) + has2(r, 'wick') + (songAt(r)?.light ?? 0) - (omen(r, 4) ? 4 : 0)) * (ruleOf(r).heal ?? 1)) + (got(r, 'clean') && r.grudge < 2 ? 15 : 0), ev);
   const k = kinOf(r, 'bloom');
   if (k) for (const u of r.team) if (SP[u.sp].el === 'bloom' || SP[u.sp].el === 'hollow') u.grow *= 1 + k / 100;
   return { bite, heal: Math.round(r.light - was), ev };
 }
+/** What a wave pays in sparks, held or not, and how well its song was played. Later nights, omens and quick songs pay more. */
+export function score(r: Run): void {
+  if (r.siege) return;
+  const p = r.perfects - r.clear[0], n = r.hits + r.misses - r.clear[1], s = songAt(r);
+  r.sparks += ((r.over ? 0 : 2 + (isBoss(r.wave) ? 8 : 0)) + p * 0.1) * (1 + 0.12 * (r.night - 1)) * (1 + OMEN_PAY * r.kit.omen) * (1 + (s ? quickPay(s) : 0) / 100);
+  r.heard = s && !r.over ? { song: s, share: p / Math.max(1, n), n } : null;
+  r.clear = [r.perfects, r.hits + r.misses];
+}
 /** Charms that need a whole night to be worth anything. A siege is over in three waves. */
 const SLOW: readonly CharmId[] = ['table', 'magnet', 'gift', 'signpost', 'cradle', 'supper', 'few', 'fast'];
-export function charmsFor(r: Run): Charm[] {
-  const q = rnd(r, 2), pool = CHARMS.filter((c) => !(r.siege && SLOW.includes(c.id)) && (!c.goal || r.extra.includes(c.id)) && count(r, c.id) < (c.max ?? 1) && (!c.needs || c.needs(r))), out: Charm[] = [];
-  while (out.length < 3 && pool.length) {
+/** `early`: a charm before the first wave. */
+export const rollsLeft = (r: Run): number => has2(r, 'bag') - r.rolls;
+export function charmsFor(r: Run, early = false): Charm[] {
+  const q = rnd(r, (early ? 3 : 2) + r.rolls * 100), pool = CHARMS.filter((c) => !(r.siege && SLOW.includes(c.id)) && (!c.goal || r.extra.includes(c.id)) && count(r, c.id) < (c.max ?? 1) && (!c.needs || c.needs(r))), out: Charm[] = [];
+  while (out.length < (omen(r, 7) ? 2 : 3) && pool.length) {
     const w = pool.map((c) => [10, 5, 2.5][c.rare] * (c.id === 'oil' && r.light < 45 ? 2 : 1));
     let x = q() * w.reduce((a, b) => a + b, 0), i = 0;
     while (i < pool.length - 1 && (x -= w[i]) > 0) i++;

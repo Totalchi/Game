@@ -313,11 +313,15 @@ export class Stage {
     void r;
   }
   private lampPic: HTMLCanvasElement | null = null;
+  private tint = '#ffb24a';
+  /** The colour of your light. */
+  set light(c: string) { if (c !== this.tint) { this.tint = c; this.lampPic = null; } }
   private lamp(g: CanvasRenderingContext2D, pulse: number): void {
     if (!this.lampPic) {
       const c = (this.lampPic = document.createElement('canvas')); c.width = c.height = 128;
       const q = c.getContext('2d')!, k = q.createRadialGradient(64, 64, 4, 64, 64, 64);
-      k.addColorStop(0, 'rgba(255,196,96,.62)'); k.addColorStop(0.5, 'rgba(255,150,70,.2)'); k.addColorStop(1, 'rgba(255,130,60,0)');
+      const t = hex(this.tint), at = (m: number, a: number): string => `rgba(${t.map((v) => Math.round(v + (255 - v) * m)).join(',')},${a})`;
+      k.addColorStop(0, at(0.22, 0.62)); k.addColorStop(0.5, at(0, 0.22)); k.addColorStop(1, at(0, 0));
       q.fillStyle = k; q.fillRect(0, 0, 128, 128);
     }
     const s = Math.max(this.col * 7, 300) * (0.45 + this.glow * 0.7 + pulse * 0.03);
