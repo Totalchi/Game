@@ -18,6 +18,8 @@ import { nextLesson } from '../core/lessons';
 import { nextChapter } from '../core/course';
 import { chapter } from './course';
 import { chapterLine, storybook } from './story';
+import { paperAt } from '../core/papers';
+import { stairLine } from './below';
 import type { App } from './app';
 
 /** Where the ten stages stand on the picture, in percent. */
@@ -34,11 +36,12 @@ export function roadPanel(app: App): Panel {
   const diceText = h('small', {}), dice = h('button', { class: 'chest dicebtn', onclick: () => diceSheet(app) }, icon('dices'), h('span', {}, h('b', {}, 'Jory’s dice'), diceText));
   const taleName = h('b', {}), taleSub = h('small', {}), tale = h('button', { class: 'chest talebtn adv', onclick: () => storybook(app) }, icon('book-open'), h('span', {}, taleName, taleSub));
   const yardText = h('small', {}), yard = h('button', { class: 'chest yardbtn', onclick: () => { const x = nextLesson(app.s), c = nextChapter(app.s); if (x) app.practise(x.id); else if (c) chapter(app, c.id); } }, icon('graduation-cap'), h('span', {}, h('b', {}, 'Practise with Wren'), yardText));
+  const stairName = h('b', {}), stairSub = h('small', {}), stair = h('button', { class: 'chest stairbtn', onclick: () => app.below() }, icon('bell'), h('span', {}, stairName, stairSub));
   const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' });
-  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, yard, tale, h('div', { class: 'two extras' }, chest, siege), dice, watch);
+  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), stair, fork, strays, aid, card, yard, tale, h('div', { class: 'two extras' }, chest, siege), dice, watch);
   let page = 0, sel = 1, sig = '';
   const lead = (): number => app.s.best + 1;
-  const signature = (): string => JSON.stringify([app.s.vow, app.s.best, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
+  const signature = (): string => JSON.stringify([app.s.vow, app.s.best, app.s.seen.length, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
 
   function turn(d: number): void {
     const to = clamp(page + d, 0, Math.floor((lead() - 1) / PER_REGION));
@@ -106,6 +109,7 @@ export function roadPanel(app: App): Panel {
       h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank, f.night ? 'night' : 'wild')), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? '' : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
       kind === 'boss' ? lawBox(bossOf(sel).law) : null,
       kinds.length ? h('div', { class: 'traits' }, ...kinds.map((q) => h('div', {}, icon(TRAIT[q].icon), h('b', { style: `color:${TRAIT[q].color}` }, TRAIT[q].name), h('span', {}, TRAIT[q].text)))) : null,
+      paperAt(s, sel) && (!isNew || sel % 10 === 5) ? h('p', { class: 'hintline' }, icon('scroll-text'), h('span', {}, 'Somebody left a paper here. Win to pick it up.')) : null,
       h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(sel)} rounds`)),
       s.best >= VOW_AT ? vowRow(app, sel, draw) : null,
       h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), isNew ? 'Fight' : 'Fight again')].flatMap((x) => (x ? [x] : [])));
@@ -120,7 +124,10 @@ export function roadPanel(app: App): Panel {
   function update(): void {
     if (signature() !== sig) return draw();
     const s = app.s, st = app.st, r = A.patrolRate(s, st), hrs = s.patrol / 3600, full = s.patrol >= st.hours * 3600 - 1;
-    const ch = chapterLine(s);
+    const ch = chapterLine(s), down = stairLine(s);
+    toggle(stair, 'none', !down);
+    toggle(stair, 'can', !!down && !s.last);
+    if (down) { setText(stairName, down.title); setText(stairSub, down.sub); }
     setText(taleName, ch.title);
     setText(taleSub, ch.sub);
     setText(chestText, s.best ? `Patrol chest` : 'Patrol chest');

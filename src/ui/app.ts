@@ -1,6 +1,8 @@
 import { endWatch, startWatch, weekOf } from '../core/weekly';
 import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, kindOf, nightOf, regionOf, type Line } from '../core/data';
-import { CHAPTERS, STORY, VISION, chapterAt, tellable } from '../core/saga';
+import { CHAPTERS, STORY, VISION, chapterNow, missed, tellable } from '../core/saga';
+import { paperAt } from '../core/papers';
+import { asked, chapterNo, found, goBelow, knock } from './below';
 import { OLD, OLD_DAYS } from '../core/olddays';
 import { LESSONS, LESSON_OF, LOOK, needsWhere, newTour, type Lesson, type TourId } from '../core/lessons';
 import { chapterCard, landOf, nameSheet, reelFor, storybook, vision } from './story';
@@ -58,14 +60,14 @@ export class App {
   /** Your own game, while a lesson plays with borrowed things. */
   private real: { s: State; tab: Tab; queue: (() => void)[] } | null = null;
   private shown: Record<string, number> = {};
-  private music = { region: 0, fight: false, boss: false, drill: false };
+  private music = { region: 0, fight: false, boss: false, drill: false, below: false };
 
   constructor(private root: HTMLElement) {
     const now = Date.now();
-    let loaded: State | null = null, moved = false, veteran = false, grown = false;
+    let loaded: State | null = null, moved = false, veteran = false, grown = false, acts = false;
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) { const old = JSON.parse(raw); loaded = sanitize(old, now); grown = !!loaded && loaded.best > 3 && !(old.gv >= 2); }
+      if (raw) { const old = JSON.parse(raw); loaded = sanitize(old, now); grown = !!loaded && loaded.best > 3 && !(old.gv >= 2); acts = !!loaded && loaded.best > 3 && !(old.gv >= 3); }
       if (!loaded) {
         const old = localStorage.getItem(OLD_KEYS[0]);
         loaded = old ? sanitize(JSON.parse(old), now) : null;
@@ -87,6 +89,9 @@ export class App {
     // Whoever has played for a while knows where everything is.
     if (loaded && loaded.best > 3) for (const t of Object.keys(this.nav) as TourId[]) if (this.open(t as Tab) && newTour(this.s, t) && grown) this.s.seen.push('tour' + t);
     if (grown) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'The story has found its voice'), h('p', {}, 'Everybody speaks now, and the book can read itself to you. There is much more in it, also about places you have already been.'), h('p', {}, this.s.best >= 10 ? 'You can live through the old days yourself, and bring something back.' : 'There are exercises in Wren’s yard, for whenever you want to practise.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this, 0); } }, 'Read it')))));
+    // Whoever is far along already hears it once: there is more, and nothing of it is lost.
+    if (acts && missed(this.s)) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'There is more to it'), h('p', {}, `The story has grown. There are ${missed(this.s)} scenes in places you have already been, and some of them ask you something.`), h('p', {}, 'They are in your book, in their own chapters, whenever you like. Your fights, creatures and buildings have not changed.'),
+      h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': true, onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', onclick: () => { this.closeModal(); storybook(this); } }, 'Open the book')))));
     this.tell('r0');
     if (this.s.best >= 60 && !this.s.ending) { this.play('x5'); askEnding(this); }
     if (this.s.best >= 120) { if (!this.s.seen.includes('x11')) this.named(); else this.tell('x12'); }
@@ -187,6 +192,7 @@ export class App {
       this.tell('base');
       if (this.s.best >= 6) this.tell('folk');
       if (this.s.ending) this.tell('fire');
+      if (!this.real) knock(this);
     }
     this.tick();
   }
@@ -260,7 +266,7 @@ export class App {
   private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, more: { lesson?: number; stage?: number; auto?: boolean; pays?: boolean; drill?: Lesson } = {}): void {
     clearToasts();
     this.snd.surge();
-    this.music = { region, fight: true, boss, drill: !!more.drill };
+    this.music = { region, fight: true, boss, drill: !!more.drill, below: land === 'below' };
     document.body.classList.add('fighting');
     this.battle.start({ fight, title, land, region, boss, lesson: 0, stage: 0, auto: false, pays: false, ...more, done: (won, f) => {
       this.music.fight = false;
@@ -301,6 +307,8 @@ export class App {
         this.remind(stage);
       }
       if (w.first) this.tell(`s${stage}`);
+      const paper = !w.first || stage % 10 === 5 ? paperAt(this.s, stage) : null;
+      if (paper) this.later(() => found(this, paper));
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
       if (w.first && stage === 10) this.tell('siege');
       if (this.s.best >= VOW_AT && !this.s.seen.includes('vows')) { this.s.seen.push('vows'); this.later(() => vowSheet(this)); }
@@ -370,6 +378,20 @@ export class App {
       this.speak(LESSON.after, () => { if (fresh) toast('Wren’s walking stick: +15% damage on Perfect strikes, +10% spirit. And 5 rift keys and 10 insight.', 'gold'); });
     }));
   }
+  /** Down the stair, to the first Warden. */
+  fightFirst(again = false): void {
+    if (this.battle.active || this.s.run) { if (this.s.run) toast('Return from the Descent first'); return; }
+    const go = (): void => this.enter(A.startFirst(this.s, this.st), 'Under the First Bell', 'below', 5, true, (won, f) => {
+      A.tally(this.s, f, won);
+      if (!won) return this.lost(f, () => this.fightFirst(true), '“Sh,” she says. “You’ll wake her.” She has not moved from her place.');
+      asked(this);
+    });
+    if (again) return go();
+    if (!this.s.seen.includes('z1')) this.s.seen.push('z1');
+    this.speak(() => tellable(this.s, STORY.z1), go, false, 'memory');
+  }
+  /** The stair under the bell, from the map or the book. */
+  below(): void { goBelow(this); }
   fightSiege(): void {
     if (!A.siegeReady(this.s)) { this.snd.deny(); toast(`Quiet for now. The next siege comes in ${dur(A.SIEGE_EVERY - this.s.siege)}.`); return; }
     if (this.s.run) return this.fightStage(1);
@@ -508,8 +530,8 @@ export class App {
     this.tell('x12');
   }
   /** A conversation. From inside a dialog the talk takes its place; otherwise it waits its turn. */
-  speak(said: readonly Line[] | (() => Line[]), done?: () => void, first = false): void {
-    const start = (): void => { const lines = typeof said === 'function' ? said() : said; if (lines.length) talk(this, lines, () => this.close(done)); else this.close(done); };
+  speak(said: readonly Line[] | (() => Line[]), done?: () => void, first = false, song?: string): void {
+    const start = (): void => { const lines = typeof said === 'function' ? said() : said; if (lines.length) talk(this, lines, () => this.close(done), song); else this.close(done); };
     if (first) this.close(start); else if (this.modal && this.tab === 'home' && !this.queue.length) start(); else this.later(start);
   }
   private evolved(id: string): void {
@@ -575,7 +597,7 @@ export class App {
   }
   /** The first thing you see. It also gives the browser the tap it wants before there may be sound. */
   private title(): void {
-    const s = this.s, c = chapterAt(s.best), last = s.best ? `Chapter ${c + 1}: ${CHAPTERS[c].name}` : 'A light in the dark, and somebody to hold it';
+    const s = this.s, c = chapterNow(s), last = s.best ? `${chapterNo(c)}: ${CHAPTERS[c].name}` : 'A light in the dark, and somebody to hold it';
     this.openModal(h('div', { class: 'modal titlescreen', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Wardbound', onclick: () => { this.snd.unlock(); this.snd.good(); this.closeModal(); } }, reelFor({ land: landOf(c), text: '' }),
       h('div', { class: 'parade' }, ...s.team.map((id) => face(this, id))), h('div', { class: 'logo' }, h('h1', {}, 'Wardbound'), h('p', {}, last)), h('button', { class: 'btn start', 'data-go': true }, s.best ? 'Continue' : 'Begin'), h('small', {}, 'Best with sound')));
   }
@@ -583,11 +605,15 @@ export class App {
   private song(): string {
     if (this.real) return 'home';
     const m = this.music, at = (n: number): string => REGIONS[n % REGIONS.length].id, on = (cls: string): boolean => !!this.modal?.classList.contains(cls);
-    if (this.battle.active) return m.drill ? 'home' : m.boss ? (m.region >= REGIONS.length ? 'night' : 'boss') : `${at(m.region)}_f`;
-    if (on('titlescreen')) return 'home';
+    const own = this.modal?.dataset.song;
+    if (own !== undefined) return own;
+    if (this.battle.active) return m.drill ? 'home' : m.below ? 'below' : m.boss ? (m.region >= REGIONS.length ? 'night' : 'boss') : `${at(m.region)}_f`;
+    // Home sounds like who is there: a flute while Wren lives, a gap where it was, and after that whatever you decided.
+    const s = this.s, home = s.last ? `last${s.last}` : s.ending ? 'home2' : s.best >= 30 ? 'home1' : 'home';
+    if (on('titlescreen')) return home;
     if (on('vision') || on('pages') || on('storybook') || on('memory')) return 'memory';
     if (on('talk')) return 'story';
-    return this.tab === 'home' ? (this.s.ending ? 'home2' : 'home') : at(regionOf(this.s.best + 1));
+    return this.tab === 'home' ? home : at(regionOf(this.s.best + 1));
   }
   applyOpts(): void {
     const { set, opts } = this.s;

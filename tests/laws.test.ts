@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { NIGHT2, REGIONS, ECHO } from '../src/core/data';
+import { FIRST, NIGHT2, REGIONS, ECHO } from '../src/core/data';
 import { calc } from '../src/core/calc';
-import { debrief, echoWaves, Fight, heroUnits, rehearse, seeded, stageWaves, type Grade, type Unit } from '../src/core/fight';
+import { debrief, echoWaves, Fight, firstWaves, heroUnits, rehearse, seeded, stageWaves, type Grade, type Unit } from '../src/core/fight';
 import { LAW, LAWS, LESSONS, lawLine, lawMark, lawTag, type Law } from '../src/core/laws';
 import { fresh, own } from '../src/core/state';
 
-const all = [...REGIONS.map((r) => r.boss), ...NIGHT2, ECHO], stageOf = (q: Law): number => { const i = REGIONS.findIndex((r) => r.boss.law === q), j = NIGHT2.findIndex((b) => b.law === q); return i >= 0 ? i * 10 + 10 : j * 10 + 70; };
+const all = [...REGIONS.map((r) => r.boss), ...NIGHT2, ECHO, FIRST], stageOf = (q: Law): number => { const i = REGIONS.findIndex((r) => r.boss.law === q), j = NIGHT2.findIndex((b) => b.law === q); return i >= 0 ? i * 10 + 10 : j * 10 + 70; };
 /** A boss that cannot fall, against three creatures that cannot faint, unless a test says so. */
 function meet(q: Law, ids = ['ashling', 'drippet', 'zephyrkin'], seed = 3): { f: Fight; b: Unit; h: Unit[] } {
   const s = fresh(0);
   for (const id of ids) s.owned[id] = own(60);
   s.team = ids.slice();
-  const f = new Fight({ heroes: heroUnits(s, calc(s).mods), waves: q === 'lessons' ? echoWaves(80) : stageWaves(stageOf(q)), flasks: 0, rnd: seeded(seed) }), b = f.judge!;
+  const f = new Fight({ heroes: heroUnits(s, calc(s).mods), waves: q === 'lessons' ? echoWaves(80) : q === 'hand' ? firstWaves() : stageWaves(stageOf(q)), flasks: 0, rnd: seeded(seed) }), b = f.judge!;
   b.max = b.hp = 1e9; b.trait = b.next = null; b.guard = b.guardMax = 99;
   for (const h of f.heroes) { h.max = h.hp = 1e6; h.atk = 1000; h.mods = {}; }
   return { f, b, h: f.heroes };
@@ -22,8 +22,8 @@ const dealt = (b: Unit, go: () => void): number => { const v = b.hp; go(); retur
 
 describe('the laws of the bosses', () => {
   it('are one for each boss, all different, and all explained', () => {
-    expect(all.length).toBe(13);
-    expect(new Set(all.map((b) => b.law)).size).toBe(13);
+    expect(all.length).toBe(14);
+    expect(new Set(all.map((b) => b.law)).size).toBe(14);
     expect(new Set(all.map((b) => b.law))).toEqual(new Set(Object.keys(LAW)));
     for (const x of Object.values(LAW)) { expect(x.text.length).toBeGreaterThan(20); expect(x.answer.length).toBeGreaterThan(15); expect(x.text + x.answer).not.toMatch(/NaN|undefined/); expect(new Set([x.name, x.icon]).size).toBe(2); }
   });

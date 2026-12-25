@@ -124,6 +124,7 @@ The first version of this page ended with a wish: bosses that ask a question. Th
 | The Ferryman | 1.01 | 13% | 20% ± 2 | 8% ± 4 |
 | The First Bell | 1.01 | 7% | 17% ± 2 | 12% ± 3 |
 | Wren | 1.01 | 20% | 24% ± 4 | 8% ± 4 |
+| Averil, under the First Bell | 1.02 | new | 21% ± 2 | 14% ± 3 |
 | **Average** | 1.01 | **14%** | **20%** | **11%** |
 
 A level is worth 7.5%, so understanding a law is worth about a level and a half.

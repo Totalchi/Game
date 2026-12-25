@@ -9,22 +9,24 @@ import { seeded } from '../src/core/fight';
 import { CHAPTERS, NAME_MAX, PARTS, QUESTIONS, STORY, VISION, answered, catchUp, cleanName, cluesOf, partsOf, placeOf, reply, tellable } from '../src/core/saga';
 import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
 import { PEOPLE, TALKS, peopleHere } from '../src/core/tale';
+import { ACT_STORY, AFTER, LAST } from '../src/core/acts';
+import { PAPERS } from '../src/core/papers';
 
 const NOW = 1_700_000_000_000;
 const at = (best: number, ending = 0): State => { const s = fresh(NOW); s.best = best; s.stars = Array(best).fill(1); s.ending = ending; return s; };
 const raw = (s: State): Record<string, unknown> => JSON.parse(JSON.stringify(s));
 const flat = (ls: readonly Line[]): Line[] => ls.flatMap((x) => [x, ...(x.ask ?? []).flatMap((r) => flat(r.then))]);
-const lines = Object.values(STORY).flatMap(flat), replies = lines.flatMap((x) => x.ask ?? []);
+const lines = [...Object.values(STORY), ...PAPERS.map((x) => x.lines), ...LAST.map((x) => x.lines)].flatMap(flat), replies = lines.flatMap((x) => x.ask ?? []);
 
 describe('the story', () => {
   it('has a chapter for every place in both nights, with enough to tell and never at a boss stage', () => {
-    expect(CHAPTERS.length).toBe(12);
+    expect(CHAPTERS.length).toBe(13);
     for (let c = 0; c < 12; c++) {
       for (const k of [`r${c}`, `b${c}`]) expect(STORY[k]?.length, k).toBeGreaterThan(0);
       expect(PARTS.filter((k) => placeOf(k) > c * 10 && placeOf(k) < c * 10 + 10 && k[0] === 's').length, `chapter ${c + 1}`).toBeGreaterThanOrEqual(2);
     }
     for (const k of PARTS.filter((x) => x[0] === 's')) { expect(Number(k.slice(1)) % 10, k).not.toBe(0); expect(Number(k.slice(1))).toBeLessThan(120); }
-    for (const k of Object.keys(VISION)) { expect(k).toMatch(/^v([0-9]|1[01])$/); expect(VISION[k].frames.length).toBeGreaterThan(2); }
+    for (const k of Object.keys(VISION)) { expect(k).toMatch(/^(v([0-9]|1[01])|w[1-4])$/); expect(VISION[k].frames.length).toBeGreaterThan(2); }
   });
   it('keeps every line short enough to read on a small phone', () => {
     for (const x of lines) { expect(x.text.length, x.text).toBeGreaterThan(0); expect(x.text.length, x.text).toBeLessThanOrEqual(175); }
@@ -44,7 +46,7 @@ describe('the story', () => {
     expect(tellable(s, STORY.b5).length).toBe(n);
   });
   it('can answer every question it raises, with clues that really are in the game', () => {
-    const real = new Set([...Object.keys(STORY), ...Object.keys(VISION), ...TALKS.map((x) => x.id)]);
+    const real = new Set([...Object.keys(STORY), ...Object.keys(VISION), ...TALKS.map((x) => x.id), ...PAPERS.map((x) => x.id)]);
     for (const x of QUESTIONS) { expect(real.has(x.key), x.key).toBe(true); for (const [k] of x.clues) expect(real.has(k), k).toBe(true); expect(x.clues.length).toBeGreaterThanOrEqual(3); }
     const s = at(0);
     expect(QUESTIONS.every((x) => !cluesOf(s, x).length && !answered(s, x))).toBe(true);
@@ -53,10 +55,12 @@ describe('the story', () => {
   });
   it('puts every part in exactly one chapter of the book', () => {
     const s = at(130, 1);
-    s.seen = PARTS.slice();
+    s.seen = PARTS.slice(); s.last = 3;
     const all = CHAPTERS.flatMap((_, c) => partsOf(s, c));
-    expect(all.length).toBe(PARTS.length);
-    expect(new Set(all).size).toBe(PARTS.length);
+    // Of the four endings the book only tells the one you chose.
+    expect(all.length).toBe(PARTS.length - LAST.length + 1);
+    expect(all).toContain('w3');
+    expect(new Set(all).size).toBe(all.length);
     expect(all.map(placeOf)).toEqual(all.map(placeOf).sort((a, b) => a - b));
   });
   it('gives an older save the parts it walked past, and nothing from further on', () => {
@@ -69,6 +73,8 @@ describe('the story', () => {
     const late = at(125, 1); catchUp(late);
     expect(late.seen).toContain('x5');
     expect(late.seen).not.toContain('x11');
+    // What was written later is not passed over in silence: it waits in the book.
+    for (const k of [...Object.keys(ACT_STORY), ...Object.keys(AFTER)]) expect(late.seen, k).not.toContain(k);
     const none = raw(at(0)); delete none.gv;
     expect(sanitize(none, NOW)!.seen).toEqual([]);
   });

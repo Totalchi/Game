@@ -10,7 +10,7 @@
 import { INTENT, SPECIES, type Ward } from '../src/core/data';
 import { calc } from '../src/core/calc';
 import { LAWS, pricks } from '../src/core/laws';
-import { autoPick, echoWaves, Fight, heroUnits, RULES, seeded, stageLevel, stageWaves, type Grade, type Unit } from '../src/core/fight';
+import { autoPick, echoWaves, Fight, firstWaves, heroUnits, RULES, seeded, stageLevel, stageWaves, type Grade, type Unit } from '../src/core/fight';
 import { fresh, own } from '../src/core/state';
 
 export interface Act { h: Unit; i: number; t: Unit | null }
@@ -88,14 +88,14 @@ export const spam: Policy = (f) => { const h = f.heroes.find((x) => f.canUse(x, 
 export const greedy: Policy = (f) => { let b: Act | null = null, top = 0; for (const a of options(f)) { if (a.t?.hero || !f.moveOf(a.h, a.i).pow) continue; const v = (f.moveOf(a.h, a.i).aim === 'foes' ? f.up : [a.t!]).reduce((q, x) => q + f.preview(a.h, a.i, x).dmg, 0) / a.h.atk; if (v > top) { top = v; b = a; } } return b; };
 
 export interface Result { won: boolean; rounds: number; used: number[]; acts: number; reactions: number; breaks: number; hp: number }
-/** Stage 0 is Wren, behind the torn page. */
+/** Stage 0 is Wren, behind the torn page. Stage -1 is under the First Bell. */
 export function fight(team: string[], stage: number, power: number, p: Policy, k: Timing, seed: number, tweak?: (f: Fight) => void): Result {
-  const r = seeded(seed), s = fresh(0), at = stage || 122, lv = Math.max(3, Math.min(100, Math.round(stageLevel(at)) + 2));
+  const r = seeded(seed), s = fresh(0), at = stage > 0 ? stage : 122, lv = Math.max(3, Math.min(100, Math.round(stageLevel(at)) + 2));
   for (const id of team) s.owned[id] = own(lv);
   s.team = team.slice();
   const heroes = heroUnits(s, calc(s).mods);
   for (const h of heroes) { h.max *= power; h.hp = h.max; h.atk *= power; }
-  const f = new Fight({ heroes, waves: stage ? stageWaves(stage) : echoWaves(stageLevel(at)), flasks: 1, rnd: r }), used = [0, 0, 0, 0];
+  const f = new Fight({ heroes, waves: stage > 0 ? stageWaves(stage) : stage ? firstWaves() : echoWaves(stageLevel(at)), flasks: 1, rnd: r }), used = [0, 0, 0, 0];
   tweak?.(f);
   let acts = 0;
   for (let g = 0; g < 900 && f.round < 40; g++) {
@@ -143,7 +143,7 @@ function plan(f: Fight, b: Unit, allow: (h: Unit, i: number) => boolean = () => 
       return;
     }
     walk(k + 1, focus, sum, list);
-    one[k].forEach((p, i) => { const cost = i === 2 ? 0 : f.moveOf(ready[k], i).cost; if (p && cost <= focus) { const v = p.dmg * (p.weak ? 1.15 : 1) + (p.breaks ? ready[k].atk * 1.5 : 0); walk(k + 1, focus - cost, sum + v, [...list, [{ h: ready[k], i, t: b }, v]]); } });
+    one[k].forEach((p, i) => { const cost = f.price(ready[k], i); if (p && cost <= focus) { const v = p.dmg * (p.weak ? 1.15 : 1) + (p.breaks ? ready[k].atk * 1.5 : 0); walk(k + 1, focus - cost, sum + v, [...list, [{ h: ready[k], i, t: b }, v]]); } });
   };
   walk(0, f.focus, 0, []);
   return go[0] ?? null;
@@ -192,9 +192,9 @@ export const reader: Policy = (f) => {
 };
 /** The same player, who has never heard of the law and sees the numbers of an ordinary fight. */
 export const ignorer: Policy = (f) => {
-  const b = f.judge, law = b?.law ?? null, mute = new Set(f.live.filter((h) => f.mute(h)));
+  const b = f.judge, law = b?.law ?? null, mute = new Set(f.live.filter((h) => f.mute(h))), dear = new Set(f.live.flatMap((h) => [0, 1, 2, 3].filter((i) => !f.canUse(h, i)).map((i) => `${h.uid}.${i}`)));
   if (b) b.law = null;
-  const a = boxer(f, (h) => !mute.has(h));
+  const a = boxer(f, (h, i) => !mute.has(h) && !dear.has(`${h.uid}.${i}`));
   if (b) b.law = law;
   return a;
 };

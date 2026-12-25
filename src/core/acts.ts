@@ -145,18 +145,21 @@ const WAY_DOWN = ['s18', 's53', 's71', 's95', 's99', 's108', 's109', 's112'] as 
 export const beforeStair = (s: State): string[] => WAY_DOWN.filter((k) => !s.seen.includes(k));
 
 // ---------------------------------------------------------------- what you decided
-export interface Decision { q: string; name: string; of: Partial<Record<'a' | 'b' | 'c', string>> }
+/** `at`: the scene it is asked in, for whoever closed the book in the middle of the question. */
+export interface Decision { q: string; at: string; name: string; of: Partial<Record<'a' | 'b' | 'c', string>> }
 /** For the book: what you chose, in plain words. Nothing here says what would have been better. */
 export const DECISIONS: readonly Decision[] = [
-  { q: 'q9', name: 'A kite', of: { a: 'You let go of the string.', b: 'You held on to the string.' } },
-  { q: 'q10', name: 'Quill’s jar', of: { a: 'You gave Quill the memory back.', b: 'You said that it was jam.', c: 'You asked Quill whether it was wanted.' } },
-  { q: 'q11', name: 'Nan’s fever', of: { a: 'You held the fourth beat still for one night.', b: 'You let it beat. Maud sat with her.' } },
-  { q: 'q12', name: 'The bell in the lower town', of: { a: 'You gave Lull the clapper. Nobody up here remembers who sang.', b: 'You left the bell where it was.' } },
-  { q: 'q13', name: 'The Loose End', of: { a: 'You built them a gate.', b: 'You went and sat in the gap.' } },
-  { q: 'q14', name: 'Your card in the Long Room', of: { a: 'It says what happened.', b: 'It says that it was the wind.', c: 'There is a blank line on it.' } },
-  { q: 'q15', name: 'The minutes', of: { a: 'You read them out by the fire.', b: 'You gave them to Hale.', c: 'You burned them.' } },
-  { q: 'q16', name: 'Number eighty-eight', of: { a: 'You told Tam that Bram should know.', b: 'You left Bram his jokes.', c: 'You asked Tam what he wanted.' } },
+  { q: 'q9', at: 's38', name: 'A kite', of: { a: 'You let go of the string.', b: 'You held on to the string.' } },
+  { q: 'q10', at: 's48', name: 'Quill’s jar', of: { a: 'You gave Quill the memory back.', b: 'You said that it was jam.', c: 'You asked Quill whether it was wanted.' } },
+  { q: 'q11', at: 's68', name: 'Nan’s fever', of: { a: 'You held the fourth beat still for one night.', b: 'You let it beat. Maud sat with her.' } },
+  { q: 'q12', at: 's75', name: 'The bell in the lower town', of: { a: 'You gave Lull the clapper. Nobody up here remembers who sang.', b: 'You left the bell where it was.' } },
+  { q: 'q13', at: 's86', name: 'The Loose End', of: { a: 'You built them a gate.', b: 'You went and sat in the gap.' } },
+  { q: 'q14', at: 's93', name: 'Your card in the Long Room', of: { a: 'It says what happened.', b: 'It says that it was the wind.', c: 'There is a blank line on it.' } },
+  { q: 'q15', at: 's95', name: 'The minutes', of: { a: 'You read them out by the fire.', b: 'You gave them to Hale.', c: 'You burned them.' } },
+  { q: 'q16', at: 'ct3', name: 'Number eighty-eight', of: { a: 'You told Tam that Bram should know.', b: 'You left Bram his jokes.', c: 'You asked Tam what he wanted.' } },
 ];
+/** Heard, but never answered. */
+export const undecided = (s: State): Decision[] => DECISIONS.filter((d) => d.at[0] === 's' && s.seen.includes(d.at) && !['a', 'b', 'c'].some((k) => s.seen.includes(d.q + k)));
 export const decided = (s: State): { name: string; text: string }[] => DECISIONS.flatMap((d) => (['a', 'b', 'c'] as const).filter((k) => d.of[k] && s.seen.includes(d.q + k)).map((k) => ({ name: d.name, text: d.of[k]! })));
 
 // ---------------------------------------------------------------- new conversations by the fire
@@ -220,3 +223,22 @@ export const ACT_TALKS: readonly ActTalk[] = [
   t('f8', 'fray', (s) => s.last > 0, [l('fray', 'So that’s that. I thought that afterwards I’d feel like going.'), l('you', 'And do you?'), l('fray', 'I packed. I got as far as the gate. And then the captain said, “See you at supper,” as if it was nothing. …I’ll go tomorrow. Probably tomorrow.')]),
   t('k8', 'ott', (s) => s.last > 0, [l('ott', 'I have written it all down, exactly as it happened. It contradicts itself in four places.'), l('ott', 'I have left them in.')], { insight: 2 }),
 ];
+
+// ---------------------------------------------------------------- in the middle of a fight
+/** What a boss says or does at two thirds and at one third of its health. Never more than one line, and nobody has to stop for it. */
+export const ASIDES: Record<string, readonly [string, string]> = {
+  'Old Kilnmother': ['“Is it out? Is it out yet?”', '“I kept them warm. I kept all of them warm.”'],
+  'The Sunken King': ['He shifts his weight. Something above him creaks.', 'He does not look at you. He looks up, at what he is carrying.'],
+  'Antlered Quiet': ['In the middle of a blow it stops, and steps over a seedling.', '“Don’t look round,” says Wren. “I’m only sitting down.”'],
+  'Mother of Gales': ['Under one wing she is holding something, very carefully.', 'She turns her back to the wind. Not to you.'],
+  'The Ash Bishop': ['“Goss. Agathe. Little Tomas.” He keeps his finger on the line.', 'He has come to the last page. He looks at your thumb.'],
+  'Mourne, the Hollowed': ['“One. Two. Three.” She waits. “You hear it too. Do not pretend.”', '“You drop your left. I used to know somebody who did that.”'],
+  'The Duellist': ['Two swords. They salute you as if they had practised it.', '“…You are late,” say the swords. They sound relieved.'],
+  'The Drowned Choir': ['They are on the second verse. Somebody comes in too early.', 'They have kept a place free, at the back.'],
+  'Grandmother Bramble': ['There is a gap in the thorns. It would fit you, if you were seven.', 'Somewhere behind her something squeaks.'],
+  'The Unsent Thunder': ['“One,” counts somebody, under a blanket. “Two.”', 'It has got as far as four before. Never further.'],
+  'The Ferryman': ['He has not put down the oars. Not once.', '“One place left,” he says. “There is always one place left.”'],
+  'The First Bell': ['It rings a name. By your fire somebody looks up.', 'Listen. There is something lying on the fourth stroke.'],
+  Wren: ['“You’re dropping your left.”', '“There. That’s it. Again.”'],
+  Averil: ['“One is for waking,” she sings, very softly. “Two is for knowing.”', '“Three is for…” She has forgotten how it goes on.'],
+};

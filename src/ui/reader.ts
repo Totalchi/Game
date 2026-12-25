@@ -1,5 +1,6 @@
 import { REGIONS, WHO, type Line, type Reply } from '../core/data';
 import { CHAPTERS, STORY, VISION, partsOf, reply, tellable } from '../core/saga';
+import { LAST } from '../core/acts';
 import { ENDING } from '../core/tale';
 import { KNOWN, scorched } from '../core/olddays';
 import { speakerOf } from '../core/voice';
@@ -46,11 +47,17 @@ export const breath = (app: App, el: HTMLElement, spoken: boolean, next: () => v
   window.setTimeout(() => { if (el.isConnected && app.s.opts.read && app.s.opts.voice && !document.hidden) next(); }, ms);
 };
 
+/** Each of the four who come from outside brings a sound of their own. Two at once do not. */
+const SOUND: Partial<Record<Line['who'], string>> = { maud: 'keepers', lull: 'choir', fray: 'unbound', ott: 'archive' };
+const soundOf = (list: readonly Line[]): string | undefined => { const all = new Set(list.map((x) => SOUND[x.who]).filter(Boolean)); return all.size === 1 ? [...all][0] : undefined; };
+/** What there is to hear, written down. */
+const caption = (l: Line): HTMLElement | null => (l.note ? h('em', { class: 'note1' }, icon('music'), l.note) : null);
 /** A conversation, one line per tap. Skipping counts as having heard it, but a question to you is never skipped over. */
-export function talk(app: App, said: readonly Line[], done: () => void): void {
+export function talk(app: App, said: readonly Line[], done: () => void, song = soundOf(said)): void {
   const s = app.s, list = said.slice();
   const pic = h('div', { class: 'face' }), who = h('b', {}), text = h('p', { 'aria-live': 'polite' }), more = h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'));
   let i = -1, asking = false, turn = 0;
+  const hear = h('div', { class: 'hear' });
   const say = h('div', { class: 'say' }), el = h('div', { class: 'modal talk', role: 'dialog', 'aria-modal': 'true', onclick: () => step(1) }, say);
   const answer = (all: Reply[], x: Reply): void => { asking = false; reply(s, all, x.id); app.persist(); say.querySelector('.replies')?.remove(); say.classList.remove('ask'); put(x); step(1); };
   /** What you said the first time is what you said. */
@@ -61,7 +68,8 @@ export function talk(app: App, said: readonly Line[], done: () => void): void {
     pic.replaceChildren(img);
     setText(who, it.name);
     setText(text, wording(s, l));
-    toggle(say, 'told', l.who === 'teller');
+    hear.replaceChildren(...[caption(l)].filter((x): x is HTMLElement => !!x));
+    toggle(say, 'told', l.who === 'teller' || l.who === 'paper');
     toggle(say, 'first', i === 0);
     if (l.ask) {
       const all = l.ask, had = all.find((x) => s.seen.includes(x.id));
@@ -85,7 +93,8 @@ export function talk(app: App, said: readonly Line[], done: () => void): void {
     show();
   };
   const skip = (): void => { if (asking) return; let k = i + 1; while (k < list.length && !list[k].ask) k++; i = k - 1; step(1); };
-  say.append(pic, h('div', { class: 'words' }, who, text), h('div', { class: 'under' }, tools(app, () => step(-1), show), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); skip(); } }, 'Skip'), more));
+  say.append(pic, h('div', { class: 'words' }, who, text, hear), h('div', { class: 'under' }, tools(app, () => step(-1), show), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); skip(); } }, 'Skip'), more));
+  if (song !== undefined) el.dataset.song = song;
   app.openModal(el);
   step(1);
 }
@@ -121,16 +130,16 @@ export function page(app: App, title: string, sub: string, blocks: Block[], back
   } }, icon('headphones'), 'Read it to me');
   const body = h('div', { class: 'pagebody' }, ...blocks.map((b) => {
     if ('head' in b) { last = ''; return h('h3', {}, b.head); }
-    const l = b.line, it = speaker(s, l), told = l.who === 'teller', same = last === it.name;
+    const l = b.line, it = speaker(s, l), told = l.who === 'teller' || l.who === 'paper', same = last === it.name;
     last = it.name;
-    const el = h('div', { class: `pline ${told ? 'told' : ''} ${same ? 'same' : ''} ${l.who === 'you' ? 'mine' : ''}`, role: 'button', tabindex: 0, onclick: () => { if (!s.opts.voice) return; play(rows.findIndex((x) => x.el === el)); } }, b.pic ?? null, told || same ? null : h('span', { class: 'pface' }, sprite(it.img)), h('div', {}, told || same ? null : h('b', {}, it.name), h('p', {}, wording(s, l))));
+    const el = h('div', { class: `pline ${told ? 'told' : ''} ${same ? 'same' : ''} ${l.who === 'you' ? 'mine' : ''}`, role: 'button', tabindex: 0, onclick: () => { if (!s.opts.voice) return; play(rows.findIndex((x) => x.el === el)); } }, b.pic ?? null, told || same ? null : h('span', { class: 'pface' }, sprite(it.img)), h('div', {}, told || same ? null : h('b', {}, it.name), h('p', {}, wording(s, l)), caption(l)));
     rows.push({ el, l });
     return el;
   }));
   const close = (): void => { now = -1; app.snd.hush(); app.closeModal(); back(); };
   app.snd.tap();
   app.openModal(h('div', { class: 'modal pages', role: 'dialog', 'aria-modal': 'true' }, h('header', { class: 'phead' }, h('button', { class: 'tool', 'aria-label': 'Back', onclick: close }, icon('chevron-left')), h('div', {}, h('small', {}, sub), h('b', {}, title)), h('button', { class: 'tool', 'aria-label': 'Size of the letters', onclick: () => { s.set.text = (s.set.text + 1) % SIZES.length; sizeText(app); } }, icon('a-large-small'))),
-    h('div', { class: 'pscroll' }, body, h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: close }, 'Back to the book'), on ? h('button', { class: 'btn', onclick: () => { now = -1; app.closeModal(); on.go(); } }, on.text) : null)), listen));
+    h('div', { class: 'pscroll' }, body, h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: close }, 'Back'), on ? h('button', { class: 'btn', onclick: () => { now = -1; app.closeModal(); on.go(); } }, on.text) : null)), listen));
 }
 export const linesOf = (s: State, k: string): Line[] => (VISION[k] ? VISION[k].frames.map((f) => ({ who: 'teller' as const, text: f.text })) : flat(s, STORY[k] ?? []));
 /** Every part of a chapter you have lived through, one after the other. */
@@ -139,6 +148,7 @@ export function chapterBlocks(s: State, c: number, said: (k: string) => string, 
   for (const k of partsOf(s, c)) {
     out.push({ head: said(k) }, ...linesOf(s, k).map((line, i) => (VISION[k] ? { line, pic: still(k, i) } : { line })));
     if (k === 'x5' && s.ending) out.push({ head: ENDING[s.ending - 1].name }, ...flat(s, ENDING[s.ending - 1].lines).map((line) => ({ line })));
+    if (k === 'z2' && s.last) out.push({ head: LAST[s.last - 1].name }, ...flat(s, LAST[s.last - 1].lines).map((line) => ({ line })));
   }
   return out;
 }

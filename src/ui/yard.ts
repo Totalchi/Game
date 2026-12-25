@@ -15,11 +15,12 @@ import { hex, mix, type RGB } from './pixel';
 const TW = 41, TH = 37, PAD = 5;
 const VW = COLS * TW + PAD * 2;
 /** What people are called around the fire: short enough to fit under their boots. */
-const CALL: Partial<Record<Who, string>> = { wren: 'Wren', journal: 'Journal', rook: 'Rook', pim: 'Pim', bram: 'Bram', hale: 'Hale', ilse: 'Ilse', quill: 'Quill', tam: 'Tam', mourne: 'Mourne', lantern: 'Lantern', jory: 'Jory' };
-/** Four stand in front by the fire, the others behind it. */
-const FRONT = [57, 117, 27, 147], BACK = [72, 102, 42, 132, 12, 162];
+const CALL: Partial<Record<Who, string>> = { wren: 'Wren', journal: 'Journal', rook: 'Rook', pim: 'Pim', bram: 'Bram', hale: 'Hale', ilse: 'Ilse', quill: 'Quill', tam: 'Tam', mourne: 'Mourne', lantern: 'Lantern', jory: 'Jory', edda: 'Edda', maud: 'Maud', lull: 'Lull', fray: 'Fray', ott: 'Ott', averil: 'Averil', wick: 'Wick' };
+/** Four stand in front by the fire, the others in two rows behind it. */
+const FRONT = [57, 117, 27, 147], BACK = [72, 102, 42, 132, 12, 162], FAR = [87, 62, 112, 37, 137, 12, 162];
+const PLACES = [...FRONT.map((x) => [x, 12]), ...BACK.map((x) => [x, 49]), ...FAR.map((x) => [x, 86])] as const;
 const roams = (who: Who): number => (who === 'pim' ? 9 : who === 'bram' ? 5 : 0);
-const camp = (n: number): number => (n > FRONT.length ? 90 : 54);
+const camp = (n: number): number => (n > FRONT.length + BACK.length ? 126 : n > FRONT.length ? 90 : 54);
 const FONT = '"Baloo 2", system-ui, sans-serif';
 const css = (c: RGB): string => `rgb(${c.map(Math.round).join(',')})`;
 
@@ -61,7 +62,7 @@ export class Yard {
   /** Where everyone stands around the fire, in shares of the drawing. */
   spots(s: State): { who: Who; x: number; y: number; news: News | null }[] {
     const vh = this.low.height;
-    return peopleHere(s).slice(0, FRONT.length + BACK.length).map((p, i) => ({ who: p.id, x: (i < 4 ? FRONT[i] : BACK[i - 4]) / VW, y: (vh - (i < 4 ? 12 : 49)) / vh, news: newsOf(s, p.id) }));
+    return peopleHere(s).slice(0, PLACES.length).map((p, i) => ({ who: p.id, x: PLACES[i][0] / VW, y: (vh - PLACES[i][1]) / vh, news: newsOf(s, p.id) }));
   }
   /** Only show rows that hold open land or land that opens next. */
   layout(s: State): void {
@@ -194,6 +195,7 @@ export class Yard {
     }
     if (this.top > 40) for (let i = 0; i < 6; i++) things.push({ y: 0, draw: () => this.trophy(i, trophyLv(s, i)) });
     if (s.best) things.push({ y: vh - 14, draw: () => this.fire(VW / 2, vh - 14) });
+    this.traces(s, vh);
     things.sort((a, b) => a.y - b.y).forEach((q) => q.draw());
 
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -207,6 +209,22 @@ export class Yard {
     for (const p of this.pops) { p.t += dt; g.globalAlpha = Math.max(0, Math.min(1, (1.1 - p.t) * 3)); this.text(p.text, p.x, p.y - p.t * 12, 9, p.color); }
     this.pops = this.pops.filter((p) => p.t < 1.1);
     g.globalAlpha = 1;
+  }
+  /** Small things nobody explains: how far the hopscotch goes, and whether there is a kite in the tree. */
+  private traces(s: State, vh: number): void {
+    const g = this.lg, n = s.last === 4 ? 5 : s.ending ? 4 : s.best >= 13 ? 3 : 0, x0 = VW - 11 - n * 7, y = vh - 5;
+    for (let k = 0; k < n; k++) {
+      // Harmony keeps its lines dead straight. After the silence the last one is only just there.
+      const up = s.last === 1 ? 0 : [0, -1, 1, 0, -1][k], x = x0 + k * 7;
+      g.globalAlpha = s.last === 2 && k === 3 ? 0.25 : 0.7; g.strokeStyle = '#fff5e4'; g.lineWidth = 1; g.strokeRect(x + 0.5, y - 5.5 + up, 6, 6);
+      g.fillStyle = '#fff5e4'; g.fillRect(x + 3, y - 3 + up, 1, 1); if (k > 0) g.fillRect(x + 2, y - 4 + up, 1, 1); if (k > 1) g.fillRect(x + 4, y - 2 + up, 1, 1); if (k > 2) g.fillRect(x + 4, y - 4 + up, 1, 1); if (k > 3) g.fillRect(x + 2, y - 2 + up, 1, 1);
+    }
+    g.globalAlpha = 1;
+    if (s.seen.includes('s114')) {
+      const kx = 9 + Math.sin(this.t * 1.1) * 1.4, ky = vh - this.bottom + 10 + Math.sin(this.t * 1.7);
+      g.fillStyle = '#24132b'; g.beginPath(); g.moveTo(kx, ky - 7); g.lineTo(kx + 6, ky); g.lineTo(kx, ky + 8); g.lineTo(kx - 6, ky); g.fill(); g.fillStyle = '#e0533d'; g.beginPath(); g.moveTo(kx, ky - 5); g.lineTo(kx + 4, ky); g.lineTo(kx, ky + 6); g.lineTo(kx - 4, ky); g.fill(); g.fillStyle = '#ffd34f'; g.fillRect(kx - 0.5, ky - 4, 1, 9);
+      for (let k = 1; k < 5; k++) g.fillRect(kx + Math.sin(this.t * 2 + k) * 1.6, ky + 7 + k * 3, 1, 1);
+    }
   }
   private phase = (who: Who): number => this.t * (who === 'pim' ? 1.9 : 0.7);
   /** What everyone is busy with, right beside them. */

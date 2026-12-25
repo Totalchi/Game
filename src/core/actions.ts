@@ -201,7 +201,7 @@ export function winEcho(s: State, f: Fight): boolean {
 export const startFirst = (s: State, st: Stats, rnd?: () => number): Fight => new Fight({ heroes: heroUnits(s, st.mods), waves: firstWaves(), flasks: st.flasks, rnd });
 /** What the bell will do from now on. The first time you also bring something back up. */
 export function decide(s: State, n: number): boolean {
-  if (n < 1 || n > LAST.length || !stairOpen(s) || (n === 4 && !fifthOpen(s))) return false;
+  if (!LAST[n - 1] || !stairOpen(s) || (n === 4 && !fifthOpen(s))) return false;
   const fresh = !s.last;
   s.last = n;
   if (fresh) { s.keys += 10; s.insight += 15; }

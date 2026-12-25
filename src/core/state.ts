@@ -213,7 +213,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   for (const a of NODES_EX) if (s.tree[a[0]] && s.tree[a[1]]) delete s.tree[a[1]];
   s.strays = list(r.strays).map(rec).filter((x) => has(SP, x.sp) && !PEOPLE_SP.includes(x.sp) && int(x.st, 0) >= 1 && int(x.st, 0) <= s.best && kindOf(int(x.st, 0)) === 'fight').slice(0, STRAY_MAX).map((x) => ({ st: int(x.st, 1), sp: x.sp as string, shiny: x.shiny === true }));
   s.ending = s.best >= 60 ? int(r.ending, 0, 0, 2) : 0;
-  s.last = s.best >= 120 && s.ending ? int(r.last, 0, 0, 4) : 0;
+  s.last = s.best >= 120 && s.ending ? ([1, 2, 3, 4].includes(r.last as number) ? (r.last as number) : 0) : 0;
   const brew = rec(r.brew);
   if (['root', 'pepper', 'clear'].includes(String(brew.id)) && int(brew.left, 0) > 0) s.brew = { id: String(brew.id), left: int(brew.left, 1, 1, 10 + 2 * HEARTS) };
   const bless = rec(r.bless);

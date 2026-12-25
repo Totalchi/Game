@@ -1,5 +1,7 @@
 /** Everything that is spoken in the game. `npx vite-node tools/voice/print.ts` writes it out as [{id, who, text}]. */
 import type { Line } from '../../src/core/data';
+import { LAST } from '../../src/core/acts';
+import { PAPERS } from '../../src/core/papers';
 import { CHAPTERS, STORY, VISION } from '../../src/core/saga';
 import { ENDING, LESSON, MEMORY, TALKS } from '../../src/core/tale';
 import { FOLK } from '../../src/core/folk';
@@ -21,6 +23,8 @@ export function spoken(): Spoken[] {
   for (const t of TALKS) talk(t.lines);
   talk(LESSON.before); talk(LESSON.after);
   for (const e of ENDING) talk(e.lines);
+  for (const e of LAST) talk(e.lines);
+  for (const x of PAPERS) talk(x.lines);
   for (const f of Object.values(FOLK)) for (const e of f!.errands) { talk(e.ask); talk(e.done); }
   for (const m of Object.values(MEMORY)) for (const t of m) say('teller', t);
   for (const x of [...LESSONS, LOOK]) { for (const s of x.steps) say('wren', s.say); if (x.learned) say('wren', x.learned); }
