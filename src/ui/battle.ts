@@ -11,6 +11,7 @@ import { EL_COLOR, EL_DARK } from './theme';
 import { Timing, windows } from './timing';
 import { glyph } from './panels';
 import { portrait } from './portraits';
+import { ASIDES, TUNES, TUNE_SECS } from '../core/acts';
 import type { App } from './app';
 
 type Wait = number | (() => boolean);
@@ -82,6 +83,7 @@ export class BattleView {
     e.bindName = h('b', {});
     e.bind = h('button', { class: 'bind', onclick: () => this.ask({ k: 'bind' }) }, icon('heart-handshake'), h('span', {}, e.bindName, e.bindNote));
     e.coach = h('div', { class: 'coach', role: 'status' });
+    e.aside = h('div', { class: 'baside', role: 'status' });
     e.drillText = h('p', { 'aria-live': 'polite' });
     e.drillDots = h('div', { class: 'drilldots' });
     e.drillOk = h('button', { class: 'btn', 'data-go': true, onclick: () => { this.app.snd.tap(); this.told({ k: 'ok' }); } }, 'I see');
@@ -106,7 +108,7 @@ export class BattleView {
     }
     e.cmd = h('div', { class: 'cmd' }, h('div', { class: 'cmdrow' }, e.pips, e.flask, e.end), e.moves, pad);
     this.el = h('div', { class: 'battle' }, h('section', { class: 'bstage' }, cv,
-      h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.banner, e.hum, e.bind, e.coach), e.drill,
+      h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.aside, e.banner, e.hum, e.bind, e.coach), e.drill,
     h('section', { class: 'bpanel' }, e.law, e.hint, e.heroes, e.cmd));
     this.scene = new Scene(cv, () => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top);
     this.timing = new Timing(pad);
@@ -179,6 +181,7 @@ export class BattleView {
     setText(e.title, job.title);
     toggle(this.el, 'simple', this.simple);
     toggle(e.law, 'none', !f.judge);
+    this.murmured = this.hushIn = this.clock = this.tune = 0; e.aside.classList.remove('on');
     this.heroCards = f.heroes.map((u, i) => {
       const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {}), guard = h('span', { class: 'gmark' }, icon('shield')), mark = h('span', { class: 'lmark' }), flow = h('span', { class: 'flow', title: FLOW[SP[u.sp].role].name }, ...Array.from({ length: FLOW_MAX }, () => h('i', {})));
       const el = h('button', { class: 'hero', style: `--c:${EL_COLOR[u.el]};--d:${EL_DARK[u.el]}`, 'aria-label': u.name, onclick: () => { if (u.hp > 0 && !this.busy) { this.sel = i; this.app.snd.tap(); this.refresh(); } } },
@@ -245,7 +248,7 @@ export class BattleView {
       if (!u || !f.canUse(u, w.i)) {
         this.app.snd.deny();
         const m = u && u.moves[w.i];
-        setText(this.e.hint, u && f.mute(u) ? `${u.name} is silent this round: it had the last word. It guards.` : !u || u.acted ? 'This creature already acted. Pick another one.' : w.i === 3 && u.cool > 0 ? `Tricks need rest. Ready in ${u.cool} round${u.cool > 1 ? 's' : ''}.` : w.i === 3 && f.focus >= m!.cost ? 'Use this after another creature has acted.' : w.i === 2 ? (u.lv < ULTIMATE_LEVEL ? `Ultimates open at level ${ULTIMATE_LEVEL}.` : 'Fill the spirit bar to use this.') : `Needs ${m!.cost} focus. End your turn to get focus back.`);
+        setText(this.e.hint, u && f.holds(u) && !u.acted && f.focus < f.price(u, w.i) ? `She holds ${u.name} by the hand. Pulling it loose takes ${f.price(u, w.i)} focus with this move.` : u && f.mute(u) ? `${u.name} is silent this round: it had the last word. It guards.` : !u || u.acted ? 'This creature already acted. Pick another one.' : w.i === 3 && u.cool > 0 ? `Tricks need rest. Ready in ${u.cool} round${u.cool > 1 ? 's' : ''}.` : w.i === 3 && f.focus >= m!.cost ? 'Use this after another creature has acted.' : w.i === 2 ? (u.lv < ULTIMATE_LEVEL ? `Ultimates open at level ${ULTIMATE_LEVEL}.` : 'Fill the spirit bar to use this.') : `Needs ${m!.cost} focus. End your turn to get focus back.`);
         return;
       }
     }
@@ -596,6 +599,7 @@ export class BattleView {
       toggle(c.el, 'full', c.u.spirit >= 100);
       const lm = c.u.hp > 0 ? lawMark(f, c.u) ?? '' : '';
       toggle(c.el, 'mute', lm === 'moon');
+      toggle(c.el, 'held', lm === 'hand');
       if (c.mark.dataset.v !== lm) { c.mark.dataset.v = lm; c.mark.replaceChildren(...(lm ? [icon(lm)] : [])); }
       c.hp.style.transform = `scaleX(${Math.max(0, c.u.hp / c.u.max)})`;
       c.sp.style.transform = `scaleX(${c.u.spirit / 100})`;
@@ -625,7 +629,8 @@ export class BattleView {
       b.el.style.setProperty('--c', EL_COLOR[u.el]);
       b.el.style.setProperty('--d', EL_DARK[u.el]);
       setText(b.name, m.name);
-      if (b.cost.dataset.v !== `${m.name}`) { b.cost.dataset.v = `${m.name}`; b.cost.replaceChildren(...(i === 2 ? [icon('zap')] : Array.from({ length: m.cost }, () => h('i', {})))); }
+      const held = f.holds(u), price = `${m.name}${held}`;
+      if (b.cost.dataset.v !== price) { b.cost.dataset.v = price; b.cost.replaceChildren(...(i === 2 && !held ? [icon('zap')] : Array.from({ length: f.price(u, i) }, () => h('i', {})))); }
       b.el.style.setProperty('--fill', i === 2 ? String(u.lv < ULTIMATE_LEVEL ? 0 : u.spirit / 100) : '1');
       const p = t && !t.hero && m.pow ? f.preview(u, i, t) : null;
       setText(b.dmg, p ? fmt(Math.max(1, p.dmg)) : m.pow ? '' : m.aim === 'foe' ? 'Stop' : 'Support');
@@ -659,6 +664,30 @@ export class BattleView {
     if (!t) return '';
     return ` ${t.name} ${f.guardOf(w) === t && !t.st.taunt ? 'steps in front' : 'takes it'}${t.el === el ? ', halved' : t.el !== 'hollow' && FEARS[t.el] === el ? ` and fears ${EL_NAME[el]}` : ''}.`;
   }
+  /** At two thirds and at one third of its health a boss says something. It is there to be read or not, and stops nobody. */
+  private murmured = 0;
+  private hushIn = 0;
+  private clock = 0;
+  private tune = 0;
+  private aside(text: string, secs: number): void {
+    setText(this.e.aside, text);
+    this.e.aside.classList.add('on');
+    this.hushIn = secs;
+  }
+  private murmur(dt: number): void {
+    const b = this.job!.fight.judge, say = b && ASIDES[b.name];
+    if (this.hushIn > 0 && (this.hushIn -= dt) <= 0) this.e.aside.classList.remove('on');
+    if (!say) return;
+    if (b.law === 'hand' && !this.app.blocked) {
+      this.clock += dt;
+      const k = Math.floor((this.app.snd.since('below') ?? this.clock) / TUNE_SECS);
+      if (k >= this.tune && k < TUNES.length && this.hushIn <= 0) { this.tune = k + 1; this.aside(TUNES[k], 3); }
+    }
+    const at = b.hp < b.max / 3 ? 2 : b.hp < (b.max * 2) / 3 ? 1 : 0;
+    if (at <= this.murmured) return;
+    this.murmured = at;
+    this.aside(say[at - 1], 5);
+  }
   frame(dt: number, gap: number): void {
     if (!this.job) return;
     if (this.tell && !this.app.blocked) { this.tell = false; this.app.snd.say('wren', this.job.drill!.steps[this.step].say); }
@@ -680,6 +709,7 @@ export class BattleView {
     if (!this.job) return;
     toggle(this.e.cmd, 'live', this.timing.mode !== 'off');
     this.scene.frame(dt * (this.app.s.opts.fast ? 1.4 : 1));
+    this.murmur(dt);
     if (!this.app.blocked) this.timing.frame(dt, gap);
   }
 }

@@ -6,7 +6,7 @@ import type { Fight, Unit } from './fight';
  * always all focus. Unlike a trait it also works while the boss is Broken: more than half of all damage falls then, so a
  * law that stopped there would hardly be one.
  */
-export type Law = 'stoke' | 'tides' | 'regrow' | 'wind' | 'names' | 'quiet' | 'duel' | 'choir' | 'thorns' | 'store' | 'toll' | 'bell' | 'lessons';
+export type Law = 'stoke' | 'tides' | 'regrow' | 'wind' | 'names' | 'quiet' | 'duel' | 'choir' | 'thorns' | 'store' | 'toll' | 'bell' | 'lessons' | 'hand';
 export const LAWS = {
   /** Old Kilnmother: flames gained each round, the most she can have, and what each adds to her blows. */
   heat: 2, flames: 6, flame: 0.12,
@@ -29,6 +29,8 @@ export const LAWS = {
   /** Added to the damage on the Unsent Thunder while it is Broken. */
   store: 1,
   paid: 0.7, owed: 1.6,
+  /** Averil: focus to pull a creature loose, what it adds to its strike on her, and below which health she holds on to two. */
+  loose: 1, freed: 1.5, both: 0.5,
 };
 /** The laws Wren goes through, one each round. */
 export const LESSONS: readonly Law[] = ['wind', 'names', 'duel', 'quiet'];
@@ -50,6 +52,7 @@ export const LAW: Record<Law, { name: string; icon: string; text: string; answer
   toll: { name: 'The toll', icon: 'coins', text: `He wants 1 focus when your turn ends. Paid, he hits ${pct(LAWS.paid)} softer. Unpaid, ${pct(LAWS.owed)} harder.`, answer: 'Keep 1 focus back. Some rounds it is worth more to spend it.', lost: (n) => `${n} times you ended your turn without paying. Keep 1 focus back when his blow will hurt.` },
   bell: { name: 'It answers', icon: 'audio-waveform', text: 'It strikes back in the element you last struck it with.', answer: 'Let the creature it aims at strike last: it shrugs off half of its own element.', lost: (n) => `${n} of its blows came in an element your creature fears. The element you strike with last is the one that comes back.` },
   lessons: { name: 'Every lesson', icon: 'book-open', text: 'Each round another lesson comes back: the wind, the burned names, the duel, the last word.', answer: 'Read the line at the top before you move.', lost: (n) => `${n} strikes went against the lesson of that round. The line at the top names it.` },
+  hand: { name: 'Just for tonight', icon: 'hand', text: `Every round she takes one of your creatures by the hand, and later two. Nothing can hurt it, and it cannot step in front of anybody.`, answer: `Any move of its own pulls it loose for ${LAWS.loose} extra focus, and does ${pct(LAWS.freed)} more to her.`, lost: (n) => `${n} rounds ended with a creature still in her hand and focus to spare. Pull it loose, or leave it safe on purpose.` },
 };
 
 /** What the law of this fight means right now, in one line. */
@@ -71,6 +74,7 @@ export function lawLine(f: Fight): { law: Law; name: string; text: string; bad: 
     case 'store': return say(b.broken ? 'Broken: it takes triple damage!' : 'Its guard closes when your turn ends.');
     case 'toll': return b.broken === 2 ? say('Broken: no toll this round.') : f.focus >= 1 || f.paid ? say(`You can pay. He will hit ${pct(LAWS.paid)} softer.`) : say(`No focus to pay him: he hits ${pct(LAWS.owed)} harder.`, true);
     case 'bell': return say(b.intent && b.wards.length ? `It will answer in ${EL_NAME[b.wards[0]]}.` : 'It listens to your last strike.');
+    case 'hand': { const h = f.held.map(who).filter(Boolean); return h.length ? say(`She holds ${h.join(' and ')}: safe, and ${LAWS.loose} extra focus to pull loose.`) : say('Her hand is empty. Strike now.'); }
     default: return say('');
   }
 }
@@ -86,11 +90,12 @@ export function lawTag(f: Fight, h: Unit, i: number, t: Unit | null): { text: st
     case 'choir': return k < 1 ? tag('Singer') : null;
     case 'regrow': return hits && !f.sealed && !f.preview(h, i, t!).react ? tag('Grows back') : null;
     case 'thorns': return hits && pricks(i) ? tag('Thorns') : null;
+    case 'hand': return f.held.includes(h.uid) ? tag('Pull loose', true) : null;
     case 'toll': return t?.broken !== 2 && i !== 2 && f.focus >= mv.cost && f.focus - mv.cost < 1 ? tag('No toll') : null;
     default: return null;
   }
 }
 /** The mark on the card of a creature the law has singled out. */
 export function lawMark(f: Fight, h: Unit): string | null {
-  return f.mute(h) ? 'moon' : f.law === 'wind' && f.wind === h.uid ? 'wind' : f.law === 'duel' && f.rival === h.uid ? 'swords' : null;
+  return f.mute(h) ? 'moon' : f.law === 'wind' && f.wind === h.uid ? 'wind' : f.law === 'duel' && f.rival === h.uid ? 'swords' : f.holds(h) ? 'hand' : null;
 }

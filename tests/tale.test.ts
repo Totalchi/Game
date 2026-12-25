@@ -169,7 +169,7 @@ describe('voices', () => {
   });
   it('has all the music the game asks for', () => {
     for (const id of ['cinder', 'reach', 'rot', 'span', 'pyre', 'hollow']) for (const x of ['', '_f']) expect(SONGS).toContain(`${id}${x}.mp3`);
-    for (const m of ['home', 'home2', 'memory', 'story', 'boss', 'night']) expect(SONGS).toContain(`${m}.mp3`);
+    for (const m of ['home', 'home1', 'home2', 'last1', 'last2', 'last3', 'last4', 'below', 'keepers', 'choir', 'unbound', 'archive', 'memory', 'story', 'boss', 'night']) expect(SONGS).toContain(`${m}.mp3`);
     expect(SONGS.map((f) => f.slice(0, -4).replace('_f', '')).filter((n) => !SCORE[n])).toEqual([]);
   });
 });

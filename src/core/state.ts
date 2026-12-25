@@ -5,7 +5,7 @@ import { KEEP, OLD_DAYS } from './olddays';
 import { catchUp, cleanName } from './saga';
 import { TASKS, TASK_IDS, TRACKS, type Bounty, type Task } from './book';
 import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
-import { ECHO, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
+import { PEOPLE_SP, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
 import { KIN } from './bestiary';
 import { canWear, isRegalia, type RegaliaId } from './regalia';
 
@@ -96,6 +96,8 @@ export interface State {
   scent: number;
   /** 0 until Mourne's question is answered, then 1 (held) or 2 (rested). */
   ending: number;
+  /** What you decided under the First Bell: 0 until then, otherwise the place in LAST plus one. */
+  last: number;
   /** What Ilse brewed, and for how many fights it lasts. */
   brew: { id: string; left: number } | null;
   /** Where the road split, and which way was taken (-1: not yet). */
@@ -137,7 +139,7 @@ export interface State {
 }
 const TILES = COLS * ROWS;
 /** Goals that were added in between later on: where, so that an older save keeps its place. */
-const GV = 2, NEW_GOALS: readonly number[][] = [[15, 17], [21]];
+const GV = 3, NEW_GOALS: readonly number[][] = [[15, 17], [21]];
 /** Keepsakes you can carry at the same time. */
 export const keepRoom = (s: { best: number }): number => (s.best >= 90 ? 2 : 1);
 const NODES_EX = TREE.filter((n) => n.ex).map((n) => [n.id, n.ex!] as const);
@@ -151,7 +153,7 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
+    patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, last: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     hand: [0.5, 0.35, 0],
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0, games: 0, brews: 0, buys: 0, met: 0 },
     opts: { shake: true, fast: false, auto: false, relax: false, voice: true, read: true },
@@ -159,6 +161,8 @@ export function fresh(now: number): State {
   };
 }
 
+/** Everything there is to see, hear and answer fits in here several times over. */
+const SEEN_MAX = 3000;
 type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : {});
 const num = (v: unknown, def: number, min = 0, max = 1e15): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def);
@@ -207,8 +211,9 @@ export function sanitize(raw: unknown, now: number): State | null {
   const tree = rec(r.tree);
   for (const id of Object.keys(tree)) if (has(NODE, id)) s.tree[id] = int(tree[id], 0, 0, NODE[id].max);
   for (const a of NODES_EX) if (s.tree[a[0]] && s.tree[a[1]]) delete s.tree[a[1]];
-  s.strays = list(r.strays).map(rec).filter((x) => has(SP, x.sp) && x.sp !== ECHO.species && int(x.st, 0) >= 1 && int(x.st, 0) <= s.best && kindOf(int(x.st, 0)) === 'fight').slice(0, STRAY_MAX).map((x) => ({ st: int(x.st, 1), sp: x.sp as string, shiny: x.shiny === true }));
+  s.strays = list(r.strays).map(rec).filter((x) => has(SP, x.sp) && !PEOPLE_SP.includes(x.sp) && int(x.st, 0) >= 1 && int(x.st, 0) <= s.best && kindOf(int(x.st, 0)) === 'fight').slice(0, STRAY_MAX).map((x) => ({ st: int(x.st, 1), sp: x.sp as string, shiny: x.shiny === true }));
   s.ending = s.best >= 60 ? int(r.ending, 0, 0, 2) : 0;
+  s.last = s.best >= 120 && s.ending ? ([1, 2, 3, 4].includes(r.last as number) ? (r.last as number) : 0) : 0;
   const brew = rec(r.brew);
   if (['root', 'pepper', 'clear'].includes(String(brew.id)) && int(brew.left, 0) > 0) s.brew = { id: String(brew.id), left: int(brew.left, 1, 1, 10 + 2 * HEARTS) };
   const bless = rec(r.bless);
@@ -231,7 +236,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   }
   s.friend = has(s.owned, r.friend) ? r.friend : null;
   for (const id of Object.keys(s.owned)) if (s.owned[id].look && !canWear(s, s.owned[id].look!)) delete s.owned[id].look;
-  s.wish = has(SP, r.wish) && r.wish !== ECHO.species ? r.wish : null;
+  s.wish = has(SP, r.wish) && !PEOPLE_SP.includes(r.wish) ? r.wish : null;
   s.sets = REGIONS.map((x) => x.id).filter((id) => list(r.sets).includes(id) && KIN[id].every((k) => s.owned[k]));
   if (r.dice) {
     const d = rec(r.dice), on = d.on === true;
@@ -254,7 +259,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   s.old = OLD_DAYS.filter((x) => s.best >= x.at && list(r.old).includes(x.id)).map((x) => x.id);
   s.keep = [...new Set(list(r.keep))].filter((k): k is string => has(KEEP, k) && OLD_DAYS.some((x) => x.keep.id === k && s.old.includes(x.id))).slice(0, keepRoom(s));
   s.vow = s.best < VOW_AT ? [] : [...new Set(list(r.vow))].filter((k): k is VowId => has(VOW, k)).slice(0, VOW_MAX);
-  if (int(r.gv, 0) < GV) {
+  if (int(r.gv, 0) < 2) {
     for (const list of NEW_GOALS.slice(int(r.gv, 0))) for (const at of list) if (s.goal >= at) s.goal++;
     if (s.best) catchUp(s);
   }
@@ -264,7 +269,7 @@ function readOwned(s: State, r: Rec): void {
   const owned = rec(r.owned);
   const out: Record<string, Owned> = {};
   for (const id of Object.keys(owned)) {
-    if (!has(SP, id) || id === ECHO.species) continue;
+    if (!has(SP, id) || PEOPLE_SP.includes(id)) continue;
     const o = rec(owned[id]);
     out[id] = { lv: int(o.lv, 1, 1, MAX_LEVEL), star: int(o.star, 0, 0, STAR_COST.length), copies: int(o.copies, 0), shiny: o.shiny === true, charms: [], kit: [0, 1, 2, 3].map((i) => int(list(o.kit)[i], 0, 0, 1)), path: int(o.path, 0, 0, 2), bond: int(o.bond, 0), mem: int(o.mem, 0, 0, 3) };
     if (isRegalia(o.look)) out[id].look = o.look;
@@ -272,7 +277,7 @@ function readOwned(s: State, r: Rec): void {
   if (Object.keys(out).length) s.owned = out;
 }
 function readCommon(s: State, r: Rec): void {
-  s.seen = list(r.seen).filter((x): x is string => typeof x === 'string').slice(0, 800);
+  s.seen = list(r.seen).filter((x): x is string => typeof x === 'string').slice(0, SEEN_MAX);
   const st = rec(r.stats), o = rec(r.opts), q = list(r.hand);
   s.hand = [num(q[0], 0.5, 0, 1), num(q[1], 0.35, 0, 1), num(q[2], 0, -LAG, LAG * 2)];
   s.hand[1] = Math.min(s.hand[1], 1 - s.hand[0]);

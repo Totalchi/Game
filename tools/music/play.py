@@ -46,10 +46,15 @@ def build(name):
             for p, q0, d in notes:
                 if d >= 1 and q0 == int(q0) and p % 12 not in ts and not (q0 % 2): warn.append((sec, b + 1, p, c))
             for ch, (kind, prog, vol, o) in enumerate(layers):
-                hum = lambda v, k=1.0: max(1, min(127, int(v * lift * k + rnd.uniform(-4, 4))))
-                put = lambda p, v, s, d: out.append((prog, kind, p, v, t0 + s + rnd.uniform(-0.012, 0.012) * (kind != 'drums'), d))
+                # Strict: nobody breathes, nobody is late. Learning: often a little late, and now and then hardly there.
+                exact = 0 if o.get('strict') else 1; late = 0.05 if o.get('learn') else 0
+                hum = lambda v, k=1.0: max(1, min(127, int(v * (lift if exact else 1) * k + rnd.uniform(-4, 4) * exact - (18 if late and rnd.random() < 0.08 else 0))))
+                put = lambda p, v, s, d: out.append((prog, kind, p, v, t0 + s + rnd.uniform(-0.012, 0.012) * (kind != 'drums') * exact + (rnd.uniform(0, late) if late else 0), d))
                 if kind == 'mel':
                     ns = list(notes)
+                    if o.get('line'):
+                        ns, q = [], 0.0
+                        for tok in o['line'][b % len(o['line'])].split(): n, d = tok.split(':'); ns.append((midi(n), q, float(d))); q += float(d)
                     if o.get('fill') and beats == 4 and m.endswith('r:1'): ns.append((near(notes[-1][0] - 4, ts, notes[-1][0] - 9, notes[-1][0] - 1), 3.0, 1.0))
                     for i, (p, s, d) in enumerate(ns):
                         p += 12 * o.get('oct', 0)
@@ -82,11 +87,15 @@ def build(name):
                         if b % 4 == 0: put(48 + root if root < 8 else 36 + root, hum(vol), 0, 3.5)
                     elif b % 4 == 3:
                         p = near(60, ts, 53, 65)
-                        for i in range(4 if o['answer'] else 3): put(p if i < 3 else near(p - 5, ts, p - 9, p - 1), hum(vol, 0.8 + (i == 3) * 0.35), i, 0.9 if i < 3 else 2.4)
+                        for i in range(o.get('n', 4) if o['answer'] else 3): put(p if i < 3 else near(p - 5, ts, p - 9, p - 1), hum(vol, 0.8 + (i == 3) * 0.35), i, 0.9 if i < 3 else 2.4)
                 elif kind == 'drums':
                     D = lambda key, s, v: out.append((-1, kind, key, max(1, min(127, int(vol * v + rnd.uniform(-5, 5)))), t0 + s + rnd.uniform(-0.006, 0.006), 0.2))
                     kit, full, last = o['kit'], o.get('full'), b % 8 == 7
-                    if kit == 'frame':
+                    if kit == 'clock':
+                        # Thirty-four ticks in the time of thirty-two: it does not agree with the harpsichord.
+                        for i in range(34):
+                            if b * 4 <= i * 32 / 34 < b * 4 + 4: D(76 if i % 2 else 77, i * 32 / 34 - b * 4, 0.6)
+                    elif kit == 'frame':
                         D(64, 0, 0.9); D(63, 1.5, 0.5); D(64, 2, 0.7); D(63, 3, 0.6); D(63, 3.5, 0.45)
                     elif kit == 'wood':
                         D(77, 0, 0.7); D(76, 1.5, 0.5); D(77, 2.5, 0.5); D(70, 1, 0.4); D(70, 3, 0.45)

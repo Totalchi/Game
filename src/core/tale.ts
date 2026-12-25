@@ -1,4 +1,5 @@
 import { MORE_MEMORY } from './bestiary';
+import { ACT_TALKS } from './acts';
 import type { Line, Mods, Who } from './data';
 import { hearthOf, levelOf } from './calc';
 import type { State } from './state';
@@ -33,6 +34,13 @@ export const PEOPLE: readonly Person[] = [
   { id: 'mourne', job: 'Learning to sleep', here: (s) => s.ending === 1, idle: ['Quiet is different when somebody else is in it.', 'Your fire is crooked. Leave it.', 'I slept for an hour. It was enormous.'] },
   { id: 'lantern', job: 'Mourne left it here', here: (s) => s.ending === 2, idle: ['It burns low and steady.', 'Someone has wiped the glass. Nobody admits to it.', 'If you stand close, it almost hums.'] },
   { id: 'jory', job: 'Used to be lucky', here: (s) => s.best >= 7, idle: ['Three dice, three lanterns. The rest is nerves.', 'I don’t take stakes. I know what’s at the end of that road, I’ve got a house there.', 'The dice don’t remember the last throw. I do, but I’m working on it.', 'Stopping is also a move. Took me thirty years to learn that one.'] },
+  // They came to supper with a good plan each, and stayed for the washing-up.
+  { id: 'maud', job: 'Provost of Low Tarry', here: (s) => told(s, 's99'), idle: ['Have you eaten? That’s not what I asked.', 'I’m only waiting for the dough.', 'You’ve got a draught here, love. …No, leave it.'] },
+  { id: 'lull', job: 'Sits with people', here: (s) => told(s, 's99'), idle: ['I don’t want to be in the…', 'I’ve brought my own sandwiches. I always do.', 'It’s a B flat, that gate. I’ve been trying not to mention it.'] },
+  { id: 'fray', job: 'Not staying', here: (s) => told(s, 's99'), idle: ['I’m off tomorrow. Probably tomorrow.', 'Who put a peg up for my coat? I didn’t ask for a peg.', 'I’m not leaning on the gate. It’s leaning on me.'] },
+  { id: 'ott', job: 'Archivist', here: (s) => told(s, 's99'), idle: ['I have labelled the biscuits. You will thank me.', 'I am not writing anything down. I am resting the pen on the paper.', 'There are nine spoons. I have them down as eleven. It is a strange feeling.'] },
+  { id: 'averil', job: 'Up for some air', here: (s) => s.last > 2, idle: ['Is there something this hand could do? It isn’t used to being open.', 'I’d forgotten about birds.', 'Is it always this loud? …Leave it on.'] },
+  { id: 'wick', job: 'Six and three hundred', here: (s) => s.last === 4, idle: ['I can hop all the way to five.', 'I’ve got a snail. You can’t hold it. It’s busy.', 'Knock knock. …You have to say WHO.'] },
 ];
 /** The torn page turns up for someone who listened to everyone. */
 export const pageOpen = (s: State): boolean => s.best >= 60 && Object.values(s.owned).reduce((a, o) => a + o.mem, 0) >= 12 && ['cj1', 'cj2', 'cj3', 'cj4', 'cj5'].every((k) => told(s, k));
@@ -131,7 +139,7 @@ export const TALKS: readonly Talk[] = [
   t('i2', 'ilse', (s) => s.best >= 21, [l('ilse', 'Everybody talks about the sound. I feel it in dough. In a cat. In the bark of a birch in March.'), l('ilse', 'It was never only a sound, love. That’s just the part you lot notice.')], { insight: 1 }),
   t('i3', 'ilse', (s) => s.stats.losses >= 8, [l('ilse', 'Show me your hands. Hm. Those are the hands of someone who won’t be told.'), l('ilse', 'Good. Hold still.')]),
   t('i4', 'ilse', (s) => s.best >= 31, [l('ilse', 'I sat with Wren at the end, while you were out. We didn’t say much.'), l('ilse', 'Asked me if I was sorry I never heard it. I said no. Asked if I’d listen now anyway. So I put my hand on that old chest and I did.')]),
-  t('i5', 'ilse', (s) => s.best >= 38, [l('ilse', 'The boy asked me for a plaster for a sword.'), l('ilse', 'Third one this week. I’ve started cutting them in the right shape.')]),
+  t('i5', 'ilse', (s) => s.best >= 38, [l('ilse', 'Pim’s been in, for a plaster. It was for a sword.'), l('ilse', 'Third one this week. I’ve started cutting them in the right shape.')]),
   t('i6', 'ilse', (s) => s.ending > 0, [l('ilse', 'My cat sat up last night, all at once, and purred at nothing. So I knew you’d done it.')], { keys: 1 }),
   // Edda
   t('e1', 'edda', (s) => s.best > LAMP_AT, [l('edda', 'I’m only here for the oil.'), l('you', 'There’s a chair.'), l('edda', 'I’ve seen the chair.'), l('pim', 'It’s Hale’s. She won’t mind. She will mind, but quietly.'), l('edda', '…Ten minutes.')]),
@@ -149,6 +157,7 @@ export const TALKS: readonly Talk[] = [
   t('n2', 'lantern', (s) => s.ending === 2 && s.best >= 63, [l('lantern', 'A new note. “There is a town by the sea where they ring a bell for lunch. I cried. They gave me soup.”')], { insight: 2 }),
   t('n3', 'lantern', (s) => s.ending === 2 && s.best >= 70, [l('lantern', 'A new note, with sand in it. “I missed a beat today. I was asleep. Do you understand? I missed one, and nothing happened.”')]),
   t('n4', 'lantern', (s) => s.ending === 2 && s.best >= 80, [l('lantern', 'A drawing this time. A hill, a kettle, and four people. One of them is you.'), l('you', 'She gave Hale the good chair.')], { keys: 2 }),
+  ...ACT_TALKS,
 ];
 /** What this person has to say now, if anything. */
 export const talkOf = (s: State, who: Who): Talk | null => TALKS.find((x) => x.who === who && !told(s, x.id) && x.when(s)) ?? null;

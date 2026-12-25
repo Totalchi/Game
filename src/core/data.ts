@@ -129,7 +129,11 @@ export const TUNE: Record<string, number> = {
 };
 /** Someone who can be met but never owned, so not in the collection. */
 export const ECHO_SP: Species = s('wrenecho', 'Wren', 'storm', 'mythic', 'Caster', 'striker', 'Old Habits', {}, false, [m('Tap', 1, 1, 'foe'), m('Lesson', 2, 1.8, 'foe'), m('Lecture', 0, 3, 'foes'), m('Joke', 1, 0.5, 'foe')], 'Still early for dinner.');
-export const SP: Record<string, Species> = Object.fromEntries([...SPECIES, ECHO_SP].map((x) => [x.id, x]));
+/** The first Warden, who only wanted one night more. */
+export const FIRST_SP: Species = s('firsthand', 'Averil', 'hollow', 'mythic', 'Mender', 'hexer', 'Just for Tonight', {}, false, [m('Hush', 1, 1, 'foe'), m('Hold still', 2, 1.8, 'foe'), m('One more night', 0, 3, 'foes'), m('Tuck in', 1, 0.5, 'foe')], 'She has been awake for three hundred years.');
+/** Who can be met in a fight but never found, wished for or owned. */
+export const PEOPLE_SP: readonly string[] = [ECHO_SP.id, FIRST_SP.id];
+export const SP: Record<string, Species> = Object.fromEntries([...SPECIES, ECHO_SP, FIRST_SP].map((x) => [x.id, x]));
 /** A second move for every slot, learned at the levels in LEARN. The player picks one of the two. */
 export const LEARN = [10, 20, 50, 30] as const;
 export const ALT: Record<string, [Move, Move, Move, Move]> = {
@@ -262,6 +266,8 @@ export const NIGHT2: readonly Boss[] = [
 ];
 /** Behind the torn page. */
 export const ECHO: Boss = { species: 'wrenecho', name: 'Wren', pattern: ['flurry', 'heavy', 'sweep', 'flurry', 'charge', 'nova'], law: 'lessons', heft: 1.03, calls: 'ashling', traits: ['nimble', 'veiled'] };
+/** Under the First Bell, with her hand on it. */
+export const FIRST: Boss = { species: 'firsthand', name: 'Averil', pattern: ['heavy', 'flurry', 'mend', 'sweep', 'heavy', 'charge', 'nova'], law: 'hand', heft: 1, calls: 'ashling', traits: ['veiled', 'plated'] };
 export const bossOf = (stage: number): Boss => (nightOf(stage) % 2 ? NIGHT2 : REGIONS.map((x) => x.boss))[regionOf(stage)];
 export const regionOf = (stage: number): number => Math.floor((stage - 1) / PER_REGION) % REGIONS.length;
 export const nightOf = (stage: number): number => Math.floor((stage - 1) / (PER_REGION * REGIONS.length));
@@ -448,7 +454,8 @@ export const TREE: readonly Node[] = [
 export const NODE: Record<string, Node> = Object.fromEntries(TREE.map((x) => [x.id, x]));
 
 // ---------------------------------------------------------------- story
-export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern' | 'jory' | 'tam' | 'edda' | 'four' | 'teller' | 'wraith';
+export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern' | 'jory' | 'tam' | 'edda' | 'four' | 'teller' | 'wraith' | 'maud' | 'lull' | 'fray' | 'ott' | 'averil' | 'wick' | 'paper';
+export type Cue = 'rhyme3' | 'rhyme4' | 'rhyme5' | 'knock' | 'four';
 export interface Line {
   who: Who;
   text: string;
@@ -461,10 +468,14 @@ export interface Line {
   ask?: Reply[];
   /** Has your own name in it, so nobody could record it. */
   live?: boolean;
+  /** What there is to hear, for whoever does not hear it. */
+  note?: string;
+  /** A small sound that belongs to this line: so many lines of the rhyme, a knock, or four beats of the bell. The note says the same for who cannot hear it. */
+  cue?: Cue;
 }
 export interface Reply {
   id: string;
   say: string;
   then: Line[];
 }
-export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You', rook: 'Rook', pim: 'Pim', ilse: 'Ilse', bram: 'Bram', quill: 'Quill', jory: 'Jory', tam: 'Tam', edda: 'Edda', four: 'Somebody', teller: 'Long ago', journal: 'Wren’s journal', lantern: 'Mourne’s lantern', wraith: 'A Wraith' };
+export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You', rook: 'Rook', pim: 'Pim', ilse: 'Ilse', bram: 'Bram', quill: 'Quill', jory: 'Jory', tam: 'Tam', edda: 'Edda', four: 'Somebody', teller: 'Long ago', journal: 'Wren’s journal', lantern: 'Mourne’s lantern', wraith: 'A Wraith', maud: 'Provost Maud', lull: 'Brother Lull', fray: 'Fray', ott: 'Ott', averil: 'Averil', wick: 'Wick', paper: 'It says' };

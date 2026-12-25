@@ -122,6 +122,8 @@ export const THEMES: Record<string, Theme> = {
   span: T(['#3b47a8', '#7793e6', '#cfcdf6', '#ffe6d0'], { x: 0.78, y: 30, r: 12, c: '#ffffff' }, ['#a6aee6', '#7a7dcb', '#4f4d9f'], ['#e6def4', '#a49bd6', '#554c9c'], '#ffffff', isles),
   pyre: T(['#4a3b42', '#97767a', '#e3c7b0', '#fff2e0'], { x: 0.4, y: 40, r: 17, c: '#ffffff' }, ['#cfb3a8', '#a08085', '#6e5058'], ['#f4e8da', '#c4a69c', '#745258'], '#ffffff', spires),
   hollow: T(['#0d0818', '#34114a', '#9a2361', '#ff7a8c'], { x: 0.55, y: 40, r: 22, c: '#12061c' }, ['#6a1d62', '#431349', '#240a30'], ['#8a2f74', '#4c1756', '#1c0828'], '#ff8fb4', shards),
+  // Under the First Bell. The light comes from the hand.
+  below: T(['#0b0a1c', '#1d1f42', '#4a4470', '#d9a441'], { x: 0.5, y: 46, r: 15, c: '#ffe6a0' }, ['#3a3560', '#262347', '#151330'], ['#5a4f86', '#322c58', '#120f28'], '#ffd98a', arches),
   home: T(['#23395c', '#5d7f9c', '#f0b483', '#ffe6ae'], { x: 0.2, y: 50, r: 15, c: '#fff6cf' }, ['#7d9a8a', '#4f7668', '#2f5550'], ['#8fae58', '#5b8447', '#2f5440'], '#ffe08a', homes),
 };
 

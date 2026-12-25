@@ -9,6 +9,7 @@ import { TRACKS, TROPHIES, trophyLv } from './book';
 import { BLESSINGS } from './ways';
 import { STICK, BOND_BONUS, BREWS, ENDING } from './tale';
 import { folkMods } from './folk';
+import { LAST } from './acts';
 
 /** Every level, for you and for the Wraiths, multiplies health and attack by this. */
 export const GROWTH = 1.075;
@@ -86,6 +87,7 @@ export function calc(s: State): Stats {
   add(mods, { atk: bond, hp: bond });
   if (mods.homefire) { const w = s.base.filter((p) => p?.worker).length * 0.02; add(mods, { atk: w, hp: w }); }
   if (s.ending) add(mods, ENDING[s.ending - 1].mods);
+  if (s.last) add(mods, LAST[s.last - 1].mods);
   const brew = BREWS.find((b) => b.id === s.brew?.id);
   if (brew) add(mods, brew.mods);
   const bless = BLESSINGS.find((b) => b.id === s.bless?.id);

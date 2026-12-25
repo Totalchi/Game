@@ -91,6 +91,12 @@ export const FOLK: Partial<Record<Who, Folk>> = {
     reach(100, 110, 'Clear stage 110', (s) => s.best, [l('mourne', 'I would like to thank somebody, and it is difficult, because it is you. Go and do your next great thing. I will practise.')], [l('mourne', 'Thank you for my wrist.'), l('you', 'You’re welcome.'), l('mourne', 'I practised for days. It was supposed to be longer.')]),
   ] },
   edda: { use: 'Tells you whose lamp you have lit', perk: () => 'Every star you earn lights a lamp in Candlewick', errands: [] },
+  maud: { use: 'Knows what it is like to keep everybody safe', perk: () => 'She does not do anything for you. She only looks whether you have eaten', errands: [] },
+  lull: { use: 'Knows what it is like to sit with somebody', perk: () => 'He does not do anything for you. He only stays', errands: [] },
+  fray: { use: 'Knows what it is like to leave', perk: () => 'They do not do anything for you. They would like that to be clear', errands: [] },
+  ott: { use: 'Knows where everything was put', perk: () => 'He does not do anything for you. He has made a note of it', errands: [] },
+  averil: { use: 'Would like something to do with her hands', perk: () => 'She does not have to do anything', errands: [] },
+  wick: { use: 'Comes and goes', perk: () => 'She lets you hear the snail', errands: [] },
   tam: { use: 'Holds the lamp, so your builders work faster', perk: () => 'Building takes 10% less time', errands: [] },
 };
 /** What Mourne writes when she has gone travelling instead. */

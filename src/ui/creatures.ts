@@ -229,6 +229,18 @@ LOOK.wrenecho = { pal: ['#3f7a6c', '#e9e2d4', '#b98a6a', '#ffe9a0', '#2a1a22'], 
   p.limb(17, 0, 18 + w * 0.3, -33 + y, 1.8, 1.8, D, { t: 3 }); p.ell(18 + w * 0.3, -35 + y, 3.4, 3.4, E, { soft: true, t: 4 });
 } };
 
+// The first Warden, sitting where she sat down. One hand is flat on the bell, and has been for three hundred years.
+LOOK.firsthand = { pal: ['#6f7f9c', '#d9d4e2', '#d8c6bc', '#ffd98a', '#d99a3a'], draw: (p, _f, b, w) => {
+  const y = -b * 0.5;
+  p.poly([[6, 0], [8, -8], [10, -15], [16, -19], [23, -15], [25, -8], [27, 0]], E); p.limb(6, -1, 27, -1, 3.4, 3.4, E, { d: 1 }); p.limb(11, -12, 22, -12, 1.4, 1.4, E, { t: 1, soft: true });
+  p.poly([[-17, 0], [-15, -9 + y], [-9, -24 + y], [-3, -28 + y], [5, -27 + y], [9, -20 + y], [8, -8], [10, 0]], A); p.poly([[-6, 0], [-3, -10], [5, -9], [10, 0]], A, { d: -1 });
+  p.poly([[-12, -10 + y], [-11, -34 + y], [-5, -42 + y], [4, -43 + y], [10, -37 + y], [9, -27 + y], [-2, -20 + y], [-7, -6 + y + w * 0.4]], B); p.ell(3, -33 + y, 6.8, 7.8, C, { t: 2 });
+  p.poly([[-4, -32 + y], [-2, -40 + y], [4, -42 + y], [9, -37 + y], [9, -33 + y], [4, -37 + y]], B, { d: 1 });
+  p.limb(2, -31.5 + y, 4, -31 + y, 1, 1, A, { t: 0, soft: true }); p.limb(7, -31 + y, 8.6, -31.5 + y, 1, 1, A, { t: 0, soft: true }); p.limb(4, -27 + y, 6.4, -27.2 + y, 1, 1, A, { t: 1, soft: true });
+  p.limb(6, -22 + y, 13, -24 + y, 5, 4, A); p.limb(13, -24 + y, 16, -20.5, 3.4, 3, C); p.ell(16.5, -19.6, 5, 2.4, C, { t: 3 }); p.ell(16.5, -18, 6 + w * 0.3, 1.6, D, { soft: true, t: 4 });
+  p.limb(-9, -20 + y, -14, -9 + y, 4.4, 3.6, A); p.ell(-14.5, -7 + y, 2.6, 2.6, C, { t: 2 });
+} };
+
 Object.assign(LOOK, MORE_LOOK);
 
 const FRAMES = 4;

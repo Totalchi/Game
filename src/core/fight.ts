@@ -1,7 +1,7 @@
 import { VOW_K, vowPay, type VowId } from './vows';
 import type { RegaliaId } from './regalia';
 import {
-  ALT, BIND_NEED, EL_NAME, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, ECHO, bossOf, nightOf, kindOf, reactionOf, regionOf, stepOf,
+  ALT, BIND_NEED, EL_NAME, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, ECHO, FIRST, bossOf, nightOf, kindOf, reactionOf, regionOf, stepOf,
   type El, type Fx, type Intent, type Mod, type Mods, type Move, type Reaction, type Status, type Trait, type Ward, type Boss,
 } from './data';
 import { formOf, grow, heroMods, heroStats, skinOf } from './calc';
@@ -195,6 +195,8 @@ export function shortcutWaves(stage: number, seed: number): Foe[][] {
   return [[foe(1), foe(0)], [foe(1), foe(1)]];
 }
 export const echoWaves = (lv: number): Foe[][] => [[{ sp: ECHO.species, lv, rank: 2, boss: ECHO, night: true }]];
+/** Under the First Bell. Always the same strength: the last step of the road, not a new one. */
+export const firstWaves = (): Foe[][] => [[{ sp: FIRST.species, lv: stageLevel(121) + 1, rank: 2, boss: FIRST, night: true }]];
 export function siegeWaves(level: number, n: number): Foe[][] {
   const r = seeded(n * 104729 + 7), all = REGIONS.flatMap((x) => x.pool), pool = traitPool(1 + n);
   const pack = (k: number, rank: 0 | 1 = 0): Foe[] => Array.from({ length: k }, () => ({ sp: all[Math.floor(r() * all.length)], lv: level, rank, trait: r() < 0.45 ? pool[Math.floor(r() * pool.length)] : null }));
@@ -357,8 +359,20 @@ export class Fight {
       // Decided when the move begins; before that it is a promise on the button.
       case 'quiet': return this.closing(h) ? LAWS.word : 1;
       case 'choir': return this.up.length > 1 ? LAWS.choir : 1;
+      case 'hand': return this.holds(h) || this.freed === h.uid ? LAWS.freed : 1;
       default: return 1;
     }
+  }
+  /** Whom Averil has by the hand this round, and who has just been pulled loose. */
+  held: number[] = [];
+  private freed = 0;
+  /** Held: nothing can hurt it, and it does nothing by itself. */
+  holds(h: Unit): boolean {
+    return this.law === 'hand' && this.held.includes(h.uid);
+  }
+  /** What a move costs right now. */
+  price(h: Unit, i: number): number {
+    return (i === 2 ? 0 : this.moveOf(h, i).cost) + (this.holds(h) ? LAWS.loose : 0);
   }
   /** Has everyone else acted who still could? */
   private closing(h: Unit): boolean {
@@ -390,12 +404,19 @@ export class Fight {
     this.focus = Math.min(this.focusMax, this.carry + Math.max(1, this.heroes.length - (this.vows.includes('breath') ? 1 : 0)));
     this.carry = 0;
     for (const h of this.heroes) { if (!h.acted) h.used = -1; h.acted = false; h.cool = Math.max(0, h.cool - 1); }
-    this.silent = this.rival = this.wound = 0;
+    this.silent = this.rival = this.wound = this.freed = 0;
+    const had = this.held;
+    this.held = [];
     this.sealed = this.paid = false;
     const boss = this.judge, law = this.law, live = this.live;
     if (boss && law === 'stoke' && this.round > 1 && !boss.broken) boss.count = Math.min(LAWS.flames, boss.count + LAWS.heat);
     if (law === 'wind') { const next = live.filter((h) => h.uid !== this.wind || live.length < 2); this.wind = next[Math.floor(this.r() * next.length)]?.uid ?? 0; }
     if (law === 'quiet' && live.length > 1) this.silent = live.find((h) => h.uid === this.last)?.uid ?? 0;
+    // Never the only one left, and never the same one twice if there is another.
+    if (boss && law === 'hand' && live.length > 1) for (let n = boss.hp < boss.max * LAWS.both && live.length > 2 ? 2 : 1; n > 0; n--) {
+      const free = live.filter((h) => !this.held.includes(h.uid)), other = free.filter((h) => !had.includes(h.uid)), from = other.length ? other : free;
+      this.held = [...this.held, from[Math.floor(this.r() * from.length)].uid];
+    }
     this.last = 0;
     if (this.yard) for (const x of [...this.heroes, ...this.foes]) { x.hp = x.max; x.shield = 0; }
     for (const f of this.up) {
@@ -421,7 +442,7 @@ export class Fight {
     f.intent = it;
     const n = INTENT[it].hits;
     f.wards = Array.from({ length: n }, () => (f.el === 'hollow' ? WARDS[Math.floor(this.r() * 4)] : f.rank > 0 && this.r() < 0.35 ? WARDS[Math.floor(this.r() * 4)] : f.el));
-    const live = this.live;
+    const live = this.live.filter((h) => !this.holds(h));
     f.aim = live.length ? live[Math.floor(this.r() * live.length)].uid : 0;
   }
   /** Attack of a Wraith with a leader next to it and the law of a boss counted in. */
@@ -434,7 +455,7 @@ export class Fight {
    * every blow goes to the one that would have most health left after it.
    */
   private covers(): Map<number, number> {
-    const out = new Map<number, number>(), live = this.live, wait = live.filter((h) => !h.acted);
+    const out = new Map<number, number>(), live = this.live.filter((h) => !this.holds(h)), wait = live.filter((h) => !h.acted);
     if (!RULES.guard || !wait.length || wait.length === live.length) return out;
     const left = new Map(wait.map((h) => [h.uid, h.hp + h.shield]));
     for (const f of this.up) {
@@ -454,7 +475,7 @@ export class Fight {
   }
   /** The damage of the announced blow of a Wraith on a creature that misses every ward. */
   private toll(f: Unit, t: Unit): number {
-    if (!f.intent) return 0;
+    if (!f.intent || this.holds(t)) return 0;
     let v = 0;
     for (const w of f.wards) v += this.might(f) * INTENT[f.intent].pow * this.brace(t, w);
     return v * (f.st.weak ? 0.7 : 1) * (t.st.expose ? 1.25 : 1) * (1 - Math.min(0.6, t.mods.armor ?? 0));
@@ -474,7 +495,7 @@ export class Fight {
   /** Whom a Wraith will really hit: taunts, guards and fainted creatures change that. */
   aimOf(f: Unit): Unit | null {
     if (!f.intent || INTENT[f.intent].hits === 0 || INTENT[f.intent].all) return null;
-    return (f.law ? this.duellist : undefined) ?? this.live.find((h) => h.st.taunt > 0) ?? this.guardOf(f) ?? this.live.find((h) => h.uid === f.aim) ?? this.live[0] ?? null;
+    return (f.law ? this.duellist : undefined) ?? this.live.find((h) => h.st.taunt > 0) ?? this.guardOf(f) ?? this.live.find((h) => h.uid === f.aim && !this.holds(h)) ?? this.live.find((h) => !this.holds(h)) ?? this.live[0] ?? null;
   }
 
   // ------------------------------------------------------------ the player's turn
@@ -484,7 +505,7 @@ export class Fight {
   canUse(h: Unit, i: number): boolean {
     if (this.phase !== 'player' || h.hp <= 0 || h.acted || this.mute(h)) return false;
     if (i === 3 && (h.cool > 0 || (this.moveOf(h, 3).fx.some(([k]) => k === 'again') && !this.friend(h)))) return false;
-    return i === 2 ? h.spirit >= 100 && h.lv >= ULTIMATE_LEVEL : this.focus >= this.moveOf(h, i).cost;
+    return this.focus >= this.price(h, i) && (i !== 2 || (h.spirit >= 100 && h.lv >= ULTIMATE_LEVEL));
   }
   /** Silent this round, because it had the last word in the round before. */
   mute(h: Unit): boolean {
@@ -587,8 +608,9 @@ export class Fight {
     if (!this.canUse(h, i)) return 0;
     const mv = this.moveOf(h, i);
     const t = this.targetsOf(h, i, target), surge = this.surge(h, i), role = SP[h.sp].role;
+    this.focus -= this.price(h, i);
     if (i === 2) h.spirit = 0;
-    else this.focus -= mv.cost;
+    if (this.holds(h)) { this.held = this.held.filter((x) => x !== h.uid); this.freed = h.uid; this.say(h, 'Loose!', '#ffe98a'); }
     if (i === 3) h.cool = TRICK_REST - Math.min(2, h.mods.quick ?? 0);
     if (surge > 1) h.flow = 0;
     else if (i === 0 && (role === 'Striker' || role === 'Mender')) this.build(h, 1);
@@ -841,6 +863,7 @@ export class Fight {
       if (law === 'toll' && boss.broken !== 2) { this.paid = this.focus >= 1; if (this.paid) this.focus--; this.judged(!this.paid); }
       if (this.flood) for (const h of this.live) if (!h.acted) { this.gain(h, LAWS.float); this.say(h, `+${LAWS.float} spirit`, '#9fe4ff'); }
       if (law === 'stoke') this.judged(boss.count > 2);
+      if (law === 'hand') this.judged(this.held.length > 0 && this.focus >= LAWS.loose + 1);
       if (law === 'store' && !boss.broken) { this.judged(boss.guard < boss.guardMax); boss.guard = boss.guardMax; this.ev.push({ k: 'guard', u: boss.uid }); }
     }
     this.phase = 'enemy';
@@ -914,7 +937,7 @@ export class Fight {
     if (g !== 'good') this.stir((g === 'perfect' ? HUM.ward : HUM.open) / b.hits.length);
     if (i === 0 && !d.all) { this.log.blows++; if (targets[0]?.acted) this.log.open++; }
     for (const t of targets) {
-      if (t.hp <= 0) continue;
+      if (t.hp <= 0 || this.holds(t)) continue;
       this.ev.push({ k: 'block', u: t.uid, grade: g, el: ward });
       if (i === 0 && SP[t.sp].role === 'Guardian') this.build(t, 1);
       const through = g === 'perfect' ? d.pierce ?? 0 : BLOCK[g];

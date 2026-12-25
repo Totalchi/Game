@@ -131,7 +131,7 @@ b { font-weight: 800; } small { font-size: 13px; color: var(--soft); } em { font
 
 .pane > .bar:first-child { margin-top: -6px; }
 
-.bhint > * { flex: none; } .bhint i { flex: 0 0 100%; font-style: normal; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .flow { position: absolute; left: 8px; bottom: 4px; display: flex; gap: 4px; } .flow i { width: 6px; height: 6px; transform: rotate(45deg); background: rgba(20, 8, 26, .7); } .flow .on { background: #ffd86b; box-shadow: 0 0 5px #ffd86b; }
+.bhint { overflow: hidden; align-content: flex-start; row-gap: 3.5px; } .bhint > * { flex: none; } .bhint > span:not(.glyph) { flex: 1 1 0; min-width: 0; } .bhint i { flex: 0 0 100%; font-style: normal; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .flow { position: absolute; left: 8px; bottom: 4px; display: flex; gap: 4px; } .flow i { width: 6px; height: 6px; transform: rotate(45deg); background: rgba(20, 8, 26, .7); } .flow .on { background: #ffd86b; box-shadow: 0 0 5px #ffd86b; }
 .traits { display: grid; gap: 6px; text-align: left; } .traits > div { display: grid; grid-template-columns: 22px 1fr; gap: 0 8px; align-items: center; padding: 7px 10px; border-radius: 12px; background: var(--ink); line-height: 1.2; } .traits .ic { grid-row: 1 / 3; width: 22px; height: 22px; color: var(--soft); } .traits span:not(.ic) { font-size: 14px; color: var(--soft); }
 
 /* strays, paths and second moves */
@@ -295,3 +295,25 @@ b { font-weight: 800; } small { font-size: 13px; color: var(--soft); } em { font
 @media (orientation: landscape) and (max-height: 519px) { .aside #app { margin-left: calc(env(safe-area-inset-left, 0px) + 306px); max-width: none; } .aside .modal { left: calc(env(safe-area-inset-left, 0px) + 306px); } .aside .skills { grid-template-columns: minmax(0, 1fr); } .aside .skills > *, .aside .skills .map { grid-column: 1; grid-row: auto; } .tourcard { left: calc(env(safe-area-inset-left, 0px) + 10px); right: auto; width: 288px; } }
 @media (max-width: 350px) { .tourbar { gap: 6px; } .tourbar .btn { padding-left: 13px; padding-right: 13px; } }
 @media (orientation: portrait) { .borrowed .modal.rift { align-content: start; padding-top: calc(var(--sat) + 24px); } }
+
+/* The five acts: act titles, papers, the stair and the last question. */
+.chap h4 { margin: 0; padding: 12px 14px 0; font-size: 14px; color: #ffcf7a; } .chaphead .new { grid-column: 2; grid-row: 1 / span 2; justify-self: end; min-width: 24px; height: 24px; margin-right: -2px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center; background: #ff9f6b; color: #2a1620; font: 800 14px/1 inherit; font-style: normal; } .chaphead .new + .ic { display: none; }
+.chapter .title em { font-style: normal; font-weight: 800; font-size: 17px; color: #ffcf7a; }
+.stairbtn { width: 100%; background: linear-gradient(100deg, #1d1f42, #4a4470); } .stairbtn .ic { color: #ffd98a; } .stairbtn.none { display: none; } .stairbtn.can .ic { animation: toll 2.4s ease-in-out infinite; } @keyframes toll { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-14deg); } 80% { transform: rotate(11deg); } 90% { transform: rotate(-5deg); } }
+.paperbtn { width: 100%; background: linear-gradient(100deg, #55452f, #7a6540); } .paperbtn .ic { color: #efe2c2; }
+.hintline { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; text-align: left; font-size: 15px; line-height: 1.3; color: var(--soft); } .hintline .ic { width: 20px; height: 20px; margin-top: 1px; }
+.needs { display: grid; gap: 10px; width: 100%; padding: 0; margin: 0; list-style: none; text-align: left; } .needs li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 16px; line-height: 1.32; color: var(--soft); } .needs li.on { color: inherit; } .needs .ic { width: 20px; height: 20px; margin-top: 1px; } .needs .on .ic { color: #7fdc92; }
+.decided { display: grid; gap: 2px; width: 100%; padding: 10px 14px; border-radius: 14px; background: var(--ink); text-align: left; } .decided span { font-size: 15.5px; line-height: 1.3; color: var(--soft); }
+.last .fate.l0 { background: linear-gradient(120deg, #ffe6a8, #ffc27a); } .last .fate.l1 { background: linear-gradient(120deg, #d5dbe8, #9aa3bd); } .last .fate.l2 { background: linear-gradient(120deg, #c9f0dc, #7fc9c0); } .last .fate.l3 { background: linear-gradient(120deg, #ffd0c0, #ff9fb8); }
+.almost { font-style: italic; color: var(--soft); text-wrap: balance; }
+.hear { min-height: 0; } .note1 { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 6px; align-items: start; margin-top: 6px; font-size: calc(var(--tale, 19px) * .78); line-height: 1.3; opacity: .82; } .note1 .ic { width: 16px; height: 16px; margin-top: .15em; }
+.baside { position: absolute; left: 14px; right: 14px; bottom: 6px; z-index: 3; padding: 9px 14px; border-radius: 14px; background: rgba(24, 12, 34, .84); color: #ffeccc; font-size: 16px; font-style: italic; line-height: 1.3; text-align: center; text-wrap: balance; opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; pointer-events: none; } .baside.on { opacity: 1; transform: none; }
+.held { box-shadow: 0 0 0 2px #ffd98a; }
+@media (max-height: 520px) { .baside { font-size: 14px; } }
+/* A long line in big letters: the picture gives way, the words and the buttons stay. */
+.vision:not(.chapter) { grid-template-rows: minmax(0, max-content) auto auto; } .vision:not(.chapter) .film { align-self: stretch; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; } .vision:not(.chapter) .film .reel { min-height: 0; height: 100%; object-fit: contain; }
+@media (max-width: 374px), (max-height: 520px) { .vision:not(.chapter) { padding-bottom: calc(var(--sab) + 10px); gap: 8px; } }
+@media (max-height: 520px) { .vision:not(.chapter) .film { width: min(88vw, 680px); } }
+/* Very long line, very big letters, very small phone: the words can be scrolled, the buttons stay where they are. */
+.talk .say:not(.ask) .under { position: sticky; bottom: -10px; margin-bottom: -10px; padding: 4px 0 10px; background: inherit; border-radius: 0 0 14px 14px; }
+@media (max-width: 374px) { .talk .say:not(.told) { grid-template-columns: 60px 1fr; gap: 6px 8px; } .talk .face .spr { width: 60px; height: 63px; } }
