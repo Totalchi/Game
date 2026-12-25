@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
- * The server of the game, if there is one (see server/). The workflow fills it in after it has put the server online.
- * Without it the game has no questions about counting or bells, and never talks to anybody.
+ * The server of the game, if there is one (see server/). Its address is in server/address.txt.
+ * Without an address the game has no questions about counting or bells, and never talks to anybody.
  */
-const given = process.env.SERVER_URL ?? '', server = /^(https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev|http:\/\/localhost:\d+)$/.test(given) ? given : '';
+const given = (process.env.SERVER_URL ?? readFileSync('server/address.txt', 'utf8')).trim(), server = /^(https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev|http:\/\/localhost:\d+)$/.test(given) ? given : '';
 if (given && !server) console.warn('SERVER_URL is not an address of our server, so it is left out');
 
 /** The shipped page may only load its own files. Not applied in development, where Vite needs inline scripts. */

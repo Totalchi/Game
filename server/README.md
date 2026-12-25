@@ -7,20 +7,19 @@ A small Cloudflare Worker with one book (a Durable Object with SQLite, kept in t
 
 It runs on the free plan. When a limit of that plan is reached Cloudflare answers with an error instead of a bill, and the game goes on without the server.
 
-## Switching it on (once, about ten minutes)
+## Switching it on (once)
 
-1. Make a free account at https://dash.cloudflare.com/sign-up. Stay on the free plan.
-2. Open **Workers & Pages** once. Next to **Your subdomain**, choose a name that may be public, such as `totalchi`. Players can see this name, and Cloudflare may fill in something that is made from your own name.
-3. Make a key: **My Profile**, **API Tokens**, **Create Token**, the template **Edit Cloudflare Workers**. Under *Account Resources* choose your account, under *Zone Resources* choose *All zones* of that account. Copy the token.
-4. In this repository on GitHub: **Settings**, **Secrets and variables**, **Actions**, **New repository secret**. Make two:
-   - `CLOUDFLARE_API_TOKEN`: the token from step 3.
-   - `OWNER_KEY`: a password you make up yourself, at least 12 characters. It opens the page for the makers.
-   - Only if you have more than one Cloudflare account: `CLOUDFLARE_ACCOUNT_ID`.
-5. **Actions**, **Deploy WARDBOUND to GitHub Pages**, **Run workflow**.
+Cloudflare is connected to this repository (Workers & Pages, the worker `wardbound`). After every push it reads `wrangler.jsonc` in the main folder and puts the server online by itself. No key of Cloudflare is kept on GitHub.
 
-After that the game asks players by itself, and the overview is at https://totalchi.github.io/Game/owner.html. Never put the token or the password in the repository or in a chat.
+1. A free account at https://dash.cloudflare.com/sign-up. Stay on the free plan.
+2. **Workers & Pages**, **Create application**, choose this repository, project name `wardbound`, and leave the commands as they are: `npm run build` and `npx wrangler deploy`. Leave *Protect with Cloudflare Access* off, or the game cannot reach the server.
+3. **Workers & Pages**, **Your subdomain**: choose a name that may be public, such as `totalchi`. Players can see it, and Cloudflare may fill in something that is made from your own name.
+4. Open the worker `wardbound`, **Settings**, **Variables and Secrets**, **Add**. Type **Secret**, name `OWNER_KEY`, and as value a password you make up yourself, at least 12 characters. It opens the page for the makers.
+5. Put the address of the worker, `https://wardbound.<name>.workers.dev`, in `server/address.txt` and push. The address is not a secret. The password is: never put it in the repository or in a chat.
 
-**Switching it off:** delete the secret `CLOUDFLARE_API_TOKEN` and run the workflow. The game then sends nothing any more. To wipe everything that was kept, delete the worker `wardbound` in Cloudflare.
+After that the game asks players by itself, and the overview is at https://totalchi.github.io/Game/owner.html. The last step of the build job on GitHub says whether the server answers.
+
+**Switching it off:** empty `server/address.txt` and push. The game then sends nothing any more. To wipe everything that was kept, delete the worker `wardbound` in Cloudflare.
 
 ## The doors
 

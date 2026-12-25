@@ -1,7 +1,8 @@
 {
-  // One small worker and one book. Everything the players allow us to count is in that book, in the EU.
+  // The server in server/. Cloudflare is connected to this repository and looks for this file here, in the main folder.
+  // It puts the server online by itself after every push. One small worker and one book, kept in the EU.
   "name": "wardbound",
-  "main": "src/index.ts",
+  "main": "server/src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
