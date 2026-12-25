@@ -85,6 +85,11 @@ export class Yard {
     const key = `${landCount(s)}|${this.rows}|${this.top}|${this.bottom}`;
     if (key !== this.key) { this.key = key; this.paint(s, vh); }
   }
+  /** Where a plot is, in shares of the drawing: left, top, width, height. */
+  plot(i: number): [number, number, number, number] {
+    const vh = this.low.height;
+    return [(PAD + (i % COLS) * TW) / VW, (this.top + (Math.floor(i / COLS) - this.rows[0]) * TH) / vh, TW / VW, TH / vh];
+  }
   private at(i: number): [number, number] {
     return [PAD + (i % COLS) * TW + TW / 2, this.top + (Math.floor(i / COLS) - this.rows[0]) * TH + TH - 7];
   }

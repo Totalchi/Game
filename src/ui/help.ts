@@ -7,11 +7,12 @@ import { h, icon, sprite, toast, toggle } from './dom';
 import { lawBox } from './battle';
 import { portrait } from './portraits';
 import { wheel } from './panels';
+import { aside, find, put, show } from './spot';
+import { chapters, COURSE, nextChapter } from '../core/course';
+import { fullSheet } from './course';
 import type { App } from './app';
 
 /** Everything that explains: a tour of the screen you are on, the exercises in Wren's yard, and a place to look things up. All of it again whenever you like. */
-const find = (at: string): HTMLElement | null => { for (const q of at.split(', ')) { const el = [...document.querySelectorAll<HTMLElement>(q)].find((x) => x.offsetWidth > 0 && x.offsetHeight > 0); if (el) return el; } return null; };
-
 let stop: (() => void) | null = null;
 export const touring = (): boolean => stop !== null;
 export const endTour = (): void => stop?.();
@@ -20,34 +21,29 @@ export function tour(app: App, id: TourId, done?: () => void, first = false): vo
   stop?.();
   const s = app.s, stops: Stop[] = TOURS[id].filter((x) => (!first || x.now) && find(x.at));
   if (!s.seen.includes('tour' + id)) s.seen.push('tour' + id);
-  walk(app, stops, done, first);
+  // The first time only the most important things. Whoever wants to know the rest, can ask for it.
+  const rest = (): Stop[] => TOURS[id].filter((x) => !x.now && find(x.at));
+  walk(app, stops, done, first, undefined, first && rest().length ? () => walk(app, rest(), done) : undefined);
 }
 /** Points at the question mark, once, so that everybody knows where to find the tutorial again. */
 export function whereHelp(app: App, done?: () => void): void {
   app.s.seen.push('where');
   walk(app, find(WHERE.at) ? [WHERE] : [], done, false, () => howto(app));
 }
-function walk(app: App, stops: Stop[], done?: () => void, first = false, open?: () => void): void {
+function walk(app: App, stops: Stop[], done?: () => void, first = false, open?: () => void, more?: () => void): void {
   if (!stops.length) return done?.();
   const hole = h('div', { class: 'hole', 'aria-hidden': 'true' }), title = h('b', {}), text = h('p', { 'aria-live': 'polite' }), n = h('small', {});
   const back = h('button', { class: 'btn ghost', onclick: () => go(-1) }, 'Back'), next = h('button', { class: 'btn', 'data-go': true, onclick: () => go(1) }, 'Next');
-  const card = h('div', { class: 'tourcard' }, h('span', { class: 'pface' }, sprite(portrait('wren'))), h('div', {}, title, text), h('div', { class: 'tourbar' }, ...(open ? [h('span', { class: 'grow' }), h('button', { class: 'btn ghost', onclick: () => { end(); open(); } }, 'Open it'), next] : [h('button', { class: 'link', onclick: () => { end(); if (first) toast('You can find this again under the question mark'); } }, 'Skip'), n, back, next])));
+  const moreBtn = h('button', { class: 'btn ghost none', onclick: () => { done = undefined; end(); more?.(); } }, 'Tell me more');
+  const card = h('div', { class: 'tourcard' }, h('span', { class: 'pface' }, sprite(portrait('wren'))), h('div', {}, title, text), h('div', { class: 'tourbar' }, ...(open ? [h('span', { class: 'grow' }), h('button', { class: 'btn ghost', onclick: () => { end(); open(); } }, 'Open it'), next] : [h('button', { class: 'link', onclick: () => { end(); if (first) toast('You can find this again under the question mark'); } }, 'Skip'), n, moreBtn, back, next])));
   const el = h('div', { class: 'tour', role: 'dialog', 'aria-modal': 'true' }, hole, card);
   let i = -1, raf = 0;
   const place = (): void => {
     const at = find(stops[i].at);
-    if (at) {
-      const r = at.getBoundingClientRect(), pad = 5, top = Math.max(4, r.top - pad), bottom = Math.min(innerHeight - 4, r.bottom + pad), left = Math.max(4, r.left - pad), right = Math.min(innerWidth - 4, r.right + pad);
-      hole.style.cssText = `left:${left}px;top:${top}px;width:${Math.max(0, right - left)}px;height:${Math.max(0, bottom - top)}px`;
-      // The words stand where there is most room.
-      const c = card.offsetHeight, below = innerHeight - bottom, wide = innerWidth > innerHeight && innerHeight < 520;
-      card.style.top = wide ? `${Math.max(8, (innerHeight - c) / 2)}px` : `${below >= c + 20 ? bottom + 12 : top >= c + 20 ? top - c - 12 : innerHeight - c - 14}px`;
-      card.style.left = wide ? (left > innerWidth - right ? '12px' : 'auto') : '';
-      card.style.right = wide ? (left > innerWidth - right ? 'auto' : '12px') : '';
-    }
+    if (at) put(hole, card, at);
     raf = requestAnimationFrame(place);
   };
-  const end = (): void => { cancelAnimationFrame(raf); app.snd.hush(); el.remove(); stop = null; app.persist(); done?.(); };
+  const end = (): void => { cancelAnimationFrame(raf); app.snd.hush(); el.remove(); aside(false); stop = null; app.persist(); done?.(); };
   const go = (d: number): void => {
     if (i + d < 0) return;
     if (i + d >= stops.length) return end();
@@ -55,12 +51,14 @@ function walk(app: App, stops: Stop[], done?: () => void, first = false, open?: 
     const x = stops[i];
     app.snd.tap();
     title.textContent = x.title; text.textContent = x.text; n.textContent = `${i + 1} of ${stops.length}`;
-    toggle(back, 'none', i === 0);
+    toggle(back, 'none', i === 0 || (!!more && i === stops.length - 1));
+    if (more) toggle(moreBtn, 'none', i < stops.length - 1);
     next.textContent = i === stops.length - 1 ? 'Got it' : 'Next';
-    find(x.at)?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+    show(find(x.at), card);
     app.snd.say('wren', x.text);
   };
   stop = end;
+  aside(true);
   document.body.append(el);
   go(1);
   place();
@@ -90,10 +88,11 @@ export function lessonDone(app: App, id: string): void {
 }
 /** The question mark: what would you like to know? */
 export function howto(app: App): void {
-  const t: TourId = app.tab, next = nextLesson(app.s), NAMES: Record<TourId, string> = { road: 'the Road', creatures: 'Creatures', home: 'your Sanctuary', skills: 'Skills', deep: 'the Descent', battle: 'a fight' };
+  const t: TourId = app.tab, next = nextLesson(app.s), ch = nextChapter(app.s), NAMES: Record<TourId, string> = { road: 'the Road', creatures: 'Creatures', home: 'your Sanctuary', skills: 'Skills', deep: 'the Descent', battle: 'a fight', beast: 'a creature’s page' };
   const big = (ic: string, name: string, text: string, act: () => void): HTMLElement => h('button', { class: 'bigrow', onclick: act }, icon(ic), h('span', {}, h('b', {}, name), h('small', {}, text)), icon('chevron-right'));
   app.snd.tap();
   app.openModal(app.sheet('howto', h('h2', {}, 'How to play'), h('p', { class: 'note' }, 'You can come back here at any time.'),
+    big('book-open', 'The full tutorial', ch ? `${chapters(app.s)} of ${COURSE.length} chapters done. Next: ${ch.name}` : 'All chapters done. Do them again whenever you like', () => fullSheet(app)),
     big('map', 'Show me this screen', `Wren walks you through ${NAMES[t]}`, () => { app.closeModal(); tour(app, t); }),
     big('swords', 'Explain a fight', 'What everything in a battle means', () => { app.closeModal(); app.showFight(); }),
     big('graduation-cap', 'Practise in Wren’s yard', next ? `${learned(app.s)} of ${LESSONS.length} done. Next: ${next.name}` : `${learned(app.s)} of ${LESSONS.length} done`, () => practiceSheet(app)),

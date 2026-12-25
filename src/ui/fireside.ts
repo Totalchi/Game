@@ -48,7 +48,7 @@ export function folkList(app: App): HTMLElement[] {
   const s = app.s;
   return peopleHere(s).map((p) => {
     const news = newsOf(s, p.id);
-    return h('button', { class: `person1 ${news ? `n-${news}` : ''}`, onclick: () => visit(app, p.id) }, h('span', { class: 'pface' }, sprite(portrait(p.id))),
+    return h('button', { class: `person1 ${news ? `n-${news}` : ''}`, 'data-who': p.id, onclick: () => visit(app, p.id) }, h('span', { class: 'pface' }, sprite(portrait(p.id))),
       h('span', {}, h('b', {}, NAME(p.id), h('small', {}, p.job)), h('span', { class: 'does' }, doing(app, p.id))), FOLK[soul(p.id)]!.errands.length ? pips(hearts(s, p.id)) : null);
   });
 }

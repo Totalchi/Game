@@ -26,7 +26,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
   const card = h('div', { class: 'plotcard' }), trips = h('div', { class: 'tripbox' }), folk = h('div', { class: 'folk' }), fire = h('div', { class: 'byfire' });
   el.append(h('div', { class: 'yardbox' }, h('div', { class: 'ground' }, cv, folk)), h('div', { class: 'bar' }, builders, all), card, fire, trips);
   const yard = new Yard(cv, (i) => tap(i));
-  const drawFolk = (): void => folk.replaceChildren(...yard.spots(app.s).map((p) => h('button', { style: `left:${p.x * 100}%;top:${p.y * 100}%`, 'aria-label': `Talk to ${WHO[p.who]}${p.news ? ', something new' : ''}`, onclick: () => visit(app, p.who) })), ...(app.s.best >= 10 ? TROPHIES.map((x, i) => h('button', { class: 'tro', style: `left:${yard.trophyX(i) * 100}%`, 'aria-label': `Trophy: ${x.name}`, onclick: () => trophySheet(app, i) })) : []));
+  const drawFolk = (): void => folk.replaceChildren(...yard.spots(app.s).map((p) => h('button', { style: `left:${p.x * 100}%;top:${p.y * 100}%`, 'aria-label': `Talk to ${WHO[p.who]}${p.news ? ', something new' : ''}`, onclick: () => visit(app, p.who) })), ...(app.s.best >= 10 ? TROPHIES.map((x, i) => h('button', { class: 'tro', style: `left:${yard.trophyX(i) * 100}%`, 'aria-label': `Trophy: ${x.name}`, onclick: () => trophySheet(app, i) })) : []), ...(app.practising ? app.s.base.map((_, i) => { const [x, y, w, t] = yard.plot(i).map((v) => v * 100); return h('i', { class: 'mark', 'data-i': i, style: `left:${x}%;top:${y}%;width:${w}%;height:${t}%` }); }) : []));
   let sig = '', live: (() => void)[] = [];
 
   function collectAll(): void {
@@ -88,6 +88,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     yard.layout(s);
     drawFolk();
     const i = yard.sel, p = i >= 0 ? s.base[i] : null;
+    card.dataset.b = p?.b ?? '';
     if (yard.moving >= 0) card.replaceChildren(h('h2', {}, `Move the ${BUILD[s.base[yard.moving]!.b].name}`), h('p', {}, 'Tap a plot. The numbers show what neighbours would add there. Tapping a building swaps them.'), h('button', { class: 'btn', onclick: () => { yard.moving = -1; show(); } }, 'Cancel'));
     else if (p) building_(i);
     else if (i >= 0) options(i);
@@ -200,7 +201,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     toggle(all, 'can', app.s.base.some((p) => p && p.bank >= 1));
   }
   return {
-    el, show, update, frame: (dt) => yard.frame(dt, app.s, app.st),
+    el, show, update, frame: (dt) => yard.frame(dt, app.s, app.st), reset: () => { yard.sel = yard.moving = -1; led = app.s.goal; },
     badge: () => {
       const s = app.s, st = app.st;
       if (waiting(s)) return waiting(s);

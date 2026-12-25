@@ -127,7 +127,7 @@ export function pass(s: State, id: string): boolean {
 // ---------------------------------------------------------------- what is what
 /** What cannot wait is told at the first visit. The rest is for whoever asks. */
 export interface Stop { at: string; title: string; text: string; now?: true }
-export type TourId = 'road' | 'creatures' | 'home' | 'skills' | 'deep' | 'battle';
+export type TourId = 'road' | 'creatures' | 'home' | 'skills' | 'deep' | 'battle' | 'beast';
 export const TOURS: Record<TourId, Stop[]> = {
   road: [
     { at: '.region', title: 'The road', text: 'Ten stages in every place. The bright one is where you are, and the last one is a boss. You can always go back to an earlier stage.' },
@@ -135,29 +135,55 @@ export const TOURS: Record<TourId, Stop[]> = {
     { at: '.stagecard .fightbtn', title: 'Fight', text: 'This is how nearly everything in the game is earned. Next to the stage you can read how hard it will be for you.' },
     { at: '.goal', now: true, title: 'Your goal', text: 'If you don’t know what to do next, look here. Tap it to go there, and tap it again to collect your reward.' },
     { at: '.goods', now: true, title: 'What you own', text: 'Essence raises your creatures. Timber and stone are for building. The key opens a rift, and that is where new creatures come from.' },
-    { at: '.chest:not(.talebtn)', title: 'The patrol chest', text: 'Your creatures keep walking the road while you are away. Empty this chest now and then. That’s free.' },
+    { at: '.extras .chest:not(.siege)', title: 'The patrol chest', text: 'Your creatures keep walking the road while you are away. Empty this chest now and then. That’s free.' },
     { at: '.helpbtn', title: 'Not sure?', text: 'Tap the question mark, whenever you like. It explains this screen again, and you can practise in my yard.' },
     { at: '.talebtn', title: 'The story', text: 'Everything you have heard so far is in this book, and I can read it to you. The old days are in here too.' },
   ],
   creatures: [
     { at: '.team', title: 'Your team', text: 'These go with you into a fight. Different elements work best, because they react with each other. Tap one to see everything about it.' },
     { at: '.gate', title: 'The Rift', text: 'A key opens it, and out comes a creature. You find keys on the road and through your goals. They are never for sale.' },
+    { at: '.gate .link', title: 'The chances', text: 'Every chance is written down here. And within eighty rifts you are sure to meet somebody Legendary, or better.' },
+    { at: '.keeprow', title: 'Keepsakes', text: 'You bring these home from the old days. Each one gives you something, and asks for something back. Change them whenever you like.' },
+    { at: '.capnote', title: 'How high they go', text: 'For now, your creatures can’t grow past this level. Raise the Hearth in your sanctuary, and they can go on.' },
     { at: '.list .row .buy', now: true, title: 'Levels', text: 'Essence makes a creature stronger. At some levels it learns a new move, or grows into a new shape.' },
     { at: '.list .row .cop', now: true, title: 'Copies are stars', text: 'When you meet a creature you already have, you get a copy. Enough copies give it a star: stronger for good.' },
     { at: '.list .row .star', title: 'Details', text: 'Here you change its moves, give it charms to wear, and hear what it remembers.' },
+    { at: '.charms', title: 'Charms', text: 'Elites and bosses drop these. A charm only works when somebody wears it, so hand them out. Tap one here to make it better.' },
+    { at: '.dex', title: 'Your collection', text: 'Everybody you have found, and the shapes of those you haven’t. Every new kind makes the whole team a little stronger. Tap a dark one to wish for it.' },
+    { at: '.setprize', title: 'A full page', text: 'Find all ten from one place. You get keys for it, and your team grows stronger for good.' },
   ],
   home: [
     { at: '.yardbox', now: true, title: 'Your sanctuary', text: 'This is home. Tap an empty piece of ground to build something there. Every building helps you out on the road.' },
-    { at: '.folks, .person1, .yardbox', title: 'The people', text: 'Everybody here can do something for you. Tap them. Do them a favour, and their help grows stronger for good.' },
+    { at: '.home .chipline', title: 'Builders and stores', text: 'Here you see who is free, and how much your stores can hold. When they are full, nothing more goes in. A Storehouse makes them bigger.' },
+    { at: '.byfire .person1', title: 'The people', text: 'Everybody here can do something for you. Tap them. Do them a favour, and their help grows stronger for good.' },
+    { at: '.byfire .bar', title: 'Who does what', text: 'Rook melts charms, Ilse makes strong drinks, Quill trades, Jory has dice, and Bram has jobs. Pim looks after somebody who stays home. Some of them come later.' },
+    { at: '.tripbox', title: 'Expeditions', text: 'Send somebody who isn’t on your team out into the world. They come home with goods, and sometimes with a key or a charm.' },
+    { at: '.yardbox', title: 'What stands where', text: 'Some buildings help each other when they stand side by side. A green dot helps, a red one gets in the way. Moving is always free.' },
     { at: '.plotcard, .yardbox', title: 'A building', text: 'Raise it with timber and stone. Every fight you win pushes the work along. A creature that isn’t on your team can work here.' },
   ],
   skills: [
-    { at: '.tree, .pane', now: true, title: 'What you learn', text: 'Every Warden level gives you insight, and insight opens these. They work for all your creatures, always.' },
-    { at: '.nodecard, .pane', title: 'Choosing', text: 'Tap a star to read what it does. The big ones at the ends change a rule instead of a number. You can start over if you change your mind.' },
+    { at: '.map', now: true, title: 'What you learn', text: 'Every Warden level gives you insight, and insight opens these. They work for all your creatures, always.' },
+    { at: '.branches', title: 'Four branches', text: 'Fury is for hitting harder. Rhythm is for timing and staying alive. Haven helps your sanctuary, and Fate helps you find things.' },
+    { at: '.map .node.stone', title: 'Keystones', text: 'These don’t change a number, they change a rule. They come in pairs, and you can only have one of the two. Read them both first.' },
+    { at: '.nodecard', title: 'Choosing', text: 'Tap a star to read what it does. The big ones at the ends change a rule instead of a number. You can start over if you change your mind.' },
+    { at: '.skills > .link', title: 'Starting over', text: 'This gives you all your insight back, for free, as often as you like. So try things. You can’t spoil anything.' },
   ],
   deep: [
     { at: '.pane', now: true, title: 'The Descent', text: 'Floor after floor, as deep as you dare. Your team does not heal in between. After every floor you choose one gift, for this journey only.' },
-    { at: '.pane .btn, .pane', title: 'Coming back', text: 'You may go home at any time and keep what you have earned. If you fall, you keep it too.' },
+    { at: '.deep .foes', title: 'Who is there?', text: 'You always see who is waiting before you begin. Every fifth floor has an elite, and every tenth has something bigger.' },
+    { at: '.deep .team', title: 'Wounds stay', text: 'This is what makes it hard. After a fight your team only heals a little. Down here, a good block is worth more than a big hit.' },
+    { at: '.deep .offer3', title: 'Gifts', text: 'You take one of the three. They add up, so look for gifts that help each other.' },
+    { at: '.deep .btn.wide', title: 'Before you go', text: 'Your team can’t change until you come back up, so choose it well. Every journey starts at the first floor.' },
+    { at: '.deep .cash, .deep .btn, .pane', title: 'Coming back', text: 'You may go home at any time and keep what you have earned. If you fall, you keep it too.' },
+  ],
+  beast: [
+    { at: '.modal .stats', title: 'How strong it is', text: 'Its level, its health, its attack, and its stars. Levels cost essence. Stars cost copies.' },
+    { at: '.modal .starbox', title: 'Stars', text: 'A copy is the same creature once more. Here you see how many the next star needs. Every star makes it twelve percent stronger, and there are six.' },
+    { at: '.modal .stats + .starbox + .moveslist', title: 'What it is good at', text: 'First its talent, which always works. Then what its role builds up in a fight. And then its path, which you choose at level fifteen.' },
+    { at: '.modal .bondbox', title: 'Bond', text: 'Every fight you win together brings you closer. After ten it tells you something it remembers. Then after forty, and after a hundred and twenty.' },
+    { at: '.modal .bondbox + .wishrow', title: 'A wish', text: 'Would you like more copies of this one? Then wish for it. Half of the time its rarity comes up, it will be this creature.' },
+    { at: '.modal .mv', title: 'Moves', text: 'Every move has a second version, which it learns as it grows. Tap the one with the arrows to swap them. That’s free.' },
+    { at: '.modal .wear .charm', title: 'Its charm', text: 'This is where it wears a charm. Tap it to choose one of yours. Once your Ward Forge is level five, there is room for two.' },
   ],
   battle: [
     { at: '.bstage', title: 'The Wraiths', text: 'Tap one to aim at it. Under its health are the signs it fears and the diamonds of its guard. The bubble shows its next attack.' },
@@ -171,6 +197,6 @@ export const TOURS: Record<TourId, Stop[]> = {
 };
 /** Whether a screen still has to introduce itself. */
 /** Told once, after the first win: the tutorial is there for whoever wants it, and nobody has to. */
-export const WHERE: Stop = { at: '.helpbtn', title: 'The tutorial is in here', text: 'If you want it, that is. Short exercises, every screen explained, and a place to look things up. You can come back as often as you like.' };
+export const WHERE: Stop = { at: '.helpbtn', title: 'The tutorial is in here', text: 'If you want it, that is. One tutorial that teaches you everything, short exercises, and a place to look things up. You can come back as often as you like.' };
 export const needsWhere = (s: State): boolean => s.best >= 1 && !s.seen.includes('where');
 export const newTour = (s: State, t: TourId): boolean => !s.seen.includes('tour' + t);

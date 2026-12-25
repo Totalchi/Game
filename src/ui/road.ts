@@ -15,6 +15,8 @@ import { forkCard, helpers } from './wayside';
 import { VOW_AT } from '../core/vows';
 import { vowRow } from './vows';
 import { nextLesson } from '../core/lessons';
+import { nextChapter } from '../core/course';
+import { chapter } from './course';
 import { chapterLine, storybook } from './story';
 import type { App } from './app';
 
@@ -31,7 +33,7 @@ export function roadPanel(app: App): Panel {
   const watchText = h('small', {}), watch = h('button', { class: 'chest watch', onclick: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }, icon('moon'), h('span', {}, h('b', {}, 'The Long Watch'), watchText));
   const diceText = h('small', {}), dice = h('button', { class: 'chest dicebtn', onclick: () => diceSheet(app) }, icon('dices'), h('span', {}, h('b', {}, 'Jory’s dice'), diceText));
   const taleName = h('b', {}), taleSub = h('small', {}), tale = h('button', { class: 'chest talebtn adv', onclick: () => storybook(app) }, icon('book-open'), h('span', {}, taleName, taleSub));
-  const yardText = h('small', {}), yard = h('button', { class: 'chest yardbtn', onclick: () => { const x = nextLesson(app.s); if (x) app.practise(x.id); } }, icon('graduation-cap'), h('span', {}, h('b', {}, 'Practise with Wren'), yardText));
+  const yardText = h('small', {}), yard = h('button', { class: 'chest yardbtn', onclick: () => { const x = nextLesson(app.s), c = nextChapter(app.s); if (x) app.practise(x.id); else if (c) chapter(app, c.id); } }, icon('graduation-cap'), h('span', {}, h('b', {}, 'Practise with Wren'), yardText));
   const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' });
   el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, yard, tale, h('div', { class: 'two extras' }, chest, siege), dice, watch);
   let page = 0, sel = 1, sig = '';
@@ -124,9 +126,9 @@ export function roadPanel(app: App): Panel {
     setText(chestText, s.best ? `Patrol chest` : 'Patrol chest');
     setText(chestSub, !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence`);
     toggle(chest, 'can', s.patrol >= 600);
-    const les = nextLesson(s);
-    toggle(yard, 'none', !les || !s.best || s.best > 14);
-    if (les) setText(yardText, `${les.name}: about a minute, and nobody can fall`);
+    const les = nextLesson(s), part = nextChapter(s);
+    toggle(yard, 'none', !(les || part) || !s.best || s.best > 14 || app.practising);
+    setText(yardText, les ? `${les.name}: about a minute, and nobody can fall` : part ? `${part.name}: a minute or two, in a practice game` : '');
     toggle(dice, 'none', s.best < DICE_AT);
     toggle(dice, 'can', s.dice.left > 0 || s.dice.on);
     setText(diceText, diceLine(app));

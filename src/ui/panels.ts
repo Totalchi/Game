@@ -20,6 +20,7 @@ import { memorySheet } from './fireside';
 import { dressing, wardrobe } from './wardrobe';
 import { keepSheet, owned } from './olddays';
 import { KEEP } from '../core/olddays';
+import { tour } from './help';
 import type { App } from './app';
 
 export interface Panel {
@@ -28,6 +29,8 @@ export interface Panel {
   show(): void;
   /** Refresh numbers a few times per second. */
   update(): void;
+  /** Forgets what was chosen on this screen, for when another game takes its place. */
+  reset?(): void;
   /** How many useful things are waiting here. */
   badge(): number;
 }
@@ -132,12 +135,12 @@ export function creaturesPanel(app: App): Panel {
   const ten = h('button', { class: 'btn adv', onclick: () => rift(app, 10) }, 'Open 10');
   const pages = h('div', { class: 'album adv', role: 'tablist' }), prize = h('div', { class: 'setprize adv' }), chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Show one element' }), more = h('button', { class: 'btn ghost', onclick: () => { all = !all; app.snd.tap(); show(); } });
   let only: El | '' = '', all = false, page = -1;
-  const wait = h('small', {}), pity = h('small', {}), wish = h('small', { class: 'wish' }), cap = h('p', { class: 'note' });
-  const keepText = h('small', {}), keepBtn = h('button', { class: 'wishrow', onclick: () => keepSheet(app) }, icon('gift'), h('span', {}, h('b', {}, 'Keepsakes'), keepText));
+  const amount = qtyBar(() => update()), wait = h('small', {}), pity = h('small', {}), wish = h('small', { class: 'wish' }), cap = h('p', { class: 'note capnote' });
+  const keepText = h('small', {}), keepBtn = h('button', { class: 'wishrow keeprow', onclick: () => keepSheet(app) }, icon('gift'), h('span', {}, h('b', {}, 'Keepsakes'), keepText));
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
     h('div', { class: 'gate-t' }, h('h2', {}, 'The Rift'), wait, pity, wish, h('div', { class: 'two' }, one, ten), h('button', { class: 'link', onclick: () => oddsSheet(app) }, 'See the odds')));
   el.append(h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
-    keepBtn, h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, 'Eight sets of regalia for any creature'))), h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize);
+    keepBtn, h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, 'Eight sets of regalia for any creature'))), h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), amount), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize);
 
   let rows: (() => void)[] = [], sig = '';
   const signature = (): string => { const s = app.s; return JSON.stringify([s.keep, s.old, s.team, s.wish, s.sets, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };
@@ -182,7 +185,7 @@ export function creaturesPanel(app: App): Panel {
         setText(next, f ? `Evolves at ${f}` : 'Final form');
         buy.set(full ? (levelCap(s) >= 100 ? 'Max level' : 'Raise the Hearth') : `+${p.n} level${p.n > 1 ? 's' : ''}`, full ? 0 : p.cost, !full && s.essence >= p.cost);
       });
-      return h('article', { class: `row creature ${busy === 'team' ? 'on' : ''}` }, pic,
+      return h('article', { class: `row creature ${busy === 'team' ? 'on' : ''}`, 'data-id': id }, pic,
         h('div', { class: 'info' }, h('div', { class: 'nm' }, h('b', {}, sp.name), h('span', { class: 'stars' }, stars(o.star))), h('div', { class: 'sub' }, lv, power), h('div', { class: 'sub' }, h('small', {}, sp.role), next),
           h('div', { class: 'acts' }, join, h('button', { class: can || A.needsPath(s, id) || A.memoryReady(s, id) ? 'star can' : 'star', onclick: () => (A.needsPath(s, id) ? pathSheet(app, id) : creatureSheet(app, id)) }, A.needsPath(s, id) ? 'New path!' : can ? 'Star up!' : A.memoryReady(s, id) ? 'A memory!' : 'Details'))), buy.el);
     }));
@@ -219,7 +222,7 @@ export function creaturesPanel(app: App): Panel {
     setText(dexTitle, `Collection ${n}/${SPECIES.length}`);
     setText(bond, `Every kind you find strengthens the whole team. Now +${pct(bondOf(n) * (0.01 + (st.mods.bond ?? 0)))} damage and health.`);
   }
-  return { el, show, update, badge: () => app.s.keys + Object.keys(app.s.owned).filter((id) => { const o = app.s.owned[id]; return o.copies >= (STAR_COST[o.star] ?? Infinity) || A.needsPath(app.s, id) || A.memoryReady(app.s, id); }).length + REGIONS.filter((r) => A.setReady(app.s, r.id)).length };
+  return { el, show, update, reset: () => { if (qty !== 1) (amount.firstChild as HTMLElement).click(); only = ''; all = false; page = -1; }, badge: () => app.s.keys + Object.keys(app.s.owned).filter((id) => { const o = app.s.owned[id]; return o.copies >= (STAR_COST[o.star] ?? Infinity) || A.needsPath(app.s, id) || A.memoryReady(app.s, id); }).length + REGIONS.filter((r) => A.setReady(app.s, r.id)).length };
 }
 /** Everything about one creature, with the actions that go with it. */
 export function creatureSheet(app: App, id: string): void {
@@ -231,7 +234,7 @@ export function creatureSheet(app: App, id: string): void {
   if (!o) return app.openModal(app.sheet('lore', ...head, h('p', {}, `It comes from ${REGIONS.find((q) => q.id === HOME_OF[id])!.name}. Open rifts to meet it, or look for strays on the road.`), wishRow(app, id), close));
   const v = heroStats(s, id, heroMods(s, id, s.team.includes(id) ? s.team : [id], app.st.mods));
   const worn = Array.from({ length: A.charmSlots(s) }, (_, i) => o.charms[i]);
-  app.openModal(app.sheet('lore', ...head, h('p', { class: 'note' }, sp.lore),
+  app.openModal(app.sheet('lore', ...head, h('p', { class: 'note' }, sp.lore), app.practising ? null : h('button', { class: 'link', onclick: () => tour(app, 'beast') }, 'Explain this page'),
     h('div', { class: 'stats' }, h('div', {}, h('small', {}, 'Level'), h('b', {}, String(o.lv))), h('div', {}, h('small', {}, 'Health'), h('b', {}, fmt(v.hp))), h('div', {}, h('small', {}, 'Attack'), h('b', {}, fmt(v.atk))), h('div', {}, h('small', {}, 'Stars'), h('b', {}, `${o.star}/${STAR_COST.length}`))),
     starBox(app, id),
     h('div', { class: 'moveslist' }, h('div', {}, h('b', {}, sp.passive.name), h('span', {}, `${modText(passiveMods(s, id))}${sp.passive.aura ? ', for the whole team' : ''}`)),
@@ -394,7 +397,7 @@ export function skillsPanel(app: App): Panel {
   let cells: (() => void)[] = [];
   function show(): void {
     cells = [];
-    tabs.replaceChildren(...WARDS.map((w) => h('button', { role: 'tab', 'aria-selected': String(w === br), class: w === br ? 'sel' : '', style: `--c:${EL_COLOR[w]};--d:${EL_DARK[w]}`, onclick: () => { br = w; cur = TREE.find((n) => n.br === w)!.id; app.snd.tap(); show(); } }, glyph(w), BRANCH[w])));
+    tabs.replaceChildren(...WARDS.map((w) => h('button', { role: 'tab', 'data-w': w, 'aria-selected': String(w === br), class: w === br ? 'sel' : '', style: `--c:${EL_COLOR[w]};--d:${EL_DARK[w]}`, onclick: () => { br = w; cur = TREE.find((n) => n.br === w)!.id; app.snd.tap(); show(); } }, glyph(w), BRANCH[w])));
     const nodes = TREE.filter((n) => n.br === br);
     const X = (n: TreeNode): number => 50 + n.lane * 32, Y = (n: TreeNode): number => (n.ring - 0.5) * 20;
     const svg = document.createElementNS(NS, 'svg');
@@ -442,7 +445,7 @@ export function skillsPanel(app: App): Panel {
     setText(learn, n.ex && s.tree[n.ex] ? 'Closed' : k >= n.max ? 'Complete' : `Learn (${n.cost})`);
     toggle(learn, 'can', k < n.max && !(n.ex && s.tree[n.ex]) && A.nodeOpen(s, cur) && A.freeInsight(s) >= n.cost);
   }
-  return { el, show, update, badge: () => (TREE.some((n) => (app.s.tree[n.id] ?? 0) < n.max && !(n.ex && app.s.tree[n.ex]) && A.nodeOpen(app.s, n.id) && A.freeInsight(app.s) >= n.cost) ? A.freeInsight(app.s) : 0) };
+  return { el, show, update, reset: () => { br = 'ember'; cur = 'f1'; sure = false; setText(reset, 'Reset all skills for free'); }, badge: () => (TREE.some((n) => (app.s.tree[n.id] ?? 0) < n.max && !(n.ex && app.s.tree[n.ex]) && A.nodeOpen(app.s, n.id) && A.freeInsight(app.s) >= n.cost) ? A.freeInsight(app.s) : 0) };
 }
 
 // ---------------------------------------------------------------- the Descent
@@ -472,7 +475,7 @@ export function deepPanel(app: App): Panel {
     }
     const boons = h('div', { class: 'boonlist' }, ...[...new Set(run.boons)].map((b) => h('span', {}, `${BOON[b].name}${run.boons.filter((x) => x === b).length > 1 ? ` ×${run.boons.filter((x) => x === b).length}` : ''}`)));
     if (run.offer.length) {
-      return el.replaceChildren(top, h('h2', {}, 'Choose a gift'), ...run.offer.map((b) => h('button', { class: `boon ${BOON[b].big ? 'big' : ''}`, onclick: () => { A.takeBoon(s, b); app.snd.fanfare(); app.refresh(); show(); } }, h('b', {}, BOON[b].name), h('span', {}, modText(BOON[b].mods)))), ...(run.boons.length ? [h('h3', {}, 'You carry')] : []), boons);
+      return el.replaceChildren(top, h('h2', {}, 'Choose a gift'), h('div', { class: 'offer3' }, ...run.offer.map((b) => h('button', { class: `boon ${BOON[b].big ? 'big' : ''}`, onclick: () => { A.takeBoon(s, b); app.snd.fanfare(); app.refresh(); show(); } }, h('b', {}, BOON[b].name), h('span', {}, modText(BOON[b].mods))))), ...(run.boons.length ? [h('h3', {}, 'You carry')] : []), boons);
     }
     const foes = deepWaves(run.floor, A.deepLevel(s), Math.floor(run.lv * 977) + s.stats.pulls)[0], l = A.deepLoot(s, app.st);
     el.replaceChildren(top, h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank ? 1 : 0, 'wild')), glyph(SP[f.sp].el)))),

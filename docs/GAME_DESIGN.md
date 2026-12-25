@@ -123,11 +123,12 @@ The same creature again is a copy, and copies give it stars: 1, 2, 4, 7, 12 and 
 
 ## Learning to play
 
-`src/core/lessons.ts` holds what is said, `src/ui/help.ts` shows it. Three ways, and all of them can be repeated:
+`src/core/lessons.ts` holds what is said, `src/ui/help.ts` shows it. Four ways, and all of them can be repeated:
 
+- **The full tutorial.** Twelve chapters of a minute or two that together teach everything: the road, creatures, the Rift, copies and stars, charms, bond and keepsakes, building, work and expeditions, the people, skills, the Descent, and what comes later. It is an offer, never a duty. You do it yourself on the real screens, in a practice game from Wren: `src/core/course.ts` builds that game and holds the steps, `src/ui/course.ts` lights up one thing at a time and waits until you have done it. "Do it for me" presses the button for whoever is stuck. Your own game is saved first and put away (`lend` and `giveBack` in `src/ui/app.ts`); nothing is written until it is back, so closing the page halfway costs nothing. All twelve once: 1 key and 5 insight.
 - **Wren's yard.** Ten exercises of about a minute, one idea each: striking, blocking, focus and waiting, weak spots, reactions, reading the bubble, tricks and ultimates, strays, building up, and the law of a boss. A step goes on when you have really done it. Nobody can fall. The Road offers the one that fits where you are. All ten once: 1 key and 3 insight.
-- **A walk around.** Each screen introduces itself at the first visit with one to three cards. The question mark gives the whole walk.
-- **Knowing where it is.** After the first win one card points at the question mark and says that the tutorial is there for whoever wants it. It comes once, also for players from before. Skipping a walk repeats it in one line.
+- **A walk around.** Each screen introduces itself at the first visit with one to three cards, and "Tell me more" goes on with the rest. The question mark gives the whole walk, and a creature's own page has "Explain this page".
+- **Knowing where it is.** After the first win one card points at the question mark and says that the tutorial is there for whoever wants it. It comes once, also for players from before. Skipping a walk repeats it in one line. A small dot stays on the question mark until somebody has looked at the full tutorial.
 - **Look something up.** Every word, sign, building and person, with a search box. It is built from the same tables as the rules, so it cannot be out of date.
 
 ## Vows
@@ -279,7 +280,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/goals.ts`, `src/ui/guide.ts` | The goal bar, and the glow that leads new players |
 | `src/core/saga.ts`, `src/ui/story.ts` | The storyline: chapters, scenes, memories, questions; how they are shown |
 | `src/ui/reader.ts`, `src/core/voice.ts`, `tools/voice` | Talking, reading and listening; which recording belongs to a line; how the voices are made |
-| `src/core/olddays.ts`, `vows.ts`, `lessons.ts` | Memories, keepsakes and lamps; vows; exercises and tours |
+| `src/core/olddays.ts`, `vows.ts`, `lessons.ts`, `course.ts` | Memories, keepsakes and lamps; vows; exercises and tours; the full tutorial |
 | `src/ui/audio.ts`, `tools/music` | Music, effects and voices; the score of every song |
 | `src/core/folk.ts`, `advice.ts` | What people do, their favours and hearts; which team Hale would send |
 | `src/core/tale.ts`, `book.ts` | People, talks, memories, the hidden lesson; tracks, bounties, trophies |

@@ -8,6 +8,8 @@ import { SIZES, sizeText, talk } from './reader';
 import { keepsake } from './olddays';
 import { VOW_AT } from '../core/vows';
 import { vowSheet } from './vows';
+import { newCourse } from '../core/course';
+import { inCourse } from './course';
 import { howto, lessonDone, tour, touring, whereHelp } from './help';
 import { canWear, REGAL, REGALIA } from '../core/regalia';
 import { calc, formOf, skinOf, levelOf, xpNeed, type Stats } from '../core/calc';
@@ -53,6 +55,8 @@ export class App {
   private calm = 0;
   private modal: HTMLElement | null = null;
   private queue: (() => void)[] = [];
+  /** Your own game, while a lesson plays with borrowed things. */
+  private real: { s: State; tab: Tab; queue: (() => void)[] } | null = null;
   private shown: Record<string, number> = {};
   private music = { region: 0, fight: false, boss: false, drill: false };
 
@@ -100,7 +104,14 @@ export class App {
   }
   /** True while a dialog covers the game, so battles wait. */
   get blocked(): boolean {
-    return this.modal !== null || touring();
+    return this.modal !== null || touring() || inCourse();
+  }
+  get practising(): boolean {
+    return this.real !== null;
+  }
+  /** Something is waiting for its turn. */
+  get waiting(): boolean {
+    return this.queue.length > 0;
   }
 
   // ------------------------------------------------------------ layout
@@ -109,7 +120,7 @@ export class App {
     const good = (k: string, ic: HTMLElement): HTMLElement => h('button', { class: `good-${k}`, 'aria-label': k[0].toUpperCase() + k.slice(1), onclick: () => { this.snd.tap(); toast(GOOD_TEXT[k]); } }, ic, (e[k] = h('b', {})));
     const top = h('header', { class: 'top' }, h('div', { class: 'goods' }, good('essence', h('span', { class: 'gem sm' })), good('timber', icon('tree-pine', 'timber')), good('stone', icon('mountain', 'stone'))),
       h('button', { class: 'chip', 'aria-label': 'Rift keys', onclick: () => this.go('creatures') }, icon('key'), (e.keys = h('b', {}))),
-      h('button', { class: 'chip sq helpbtn', 'aria-label': 'How to play', onclick: () => howto(this) }, icon('circle-help')),
+      (e.help = h('button', { class: 'chip sq helpbtn', 'aria-label': 'How to play', onclick: () => howto(this) }, icon('circle-help'))),
       h('button', { class: 'chip sq', 'aria-label': 'Settings', onclick: () => this.settings() }, icon('settings')));
     e.goalText = h('span', {});
     e.goalWhy = h('small', {});
@@ -135,7 +146,7 @@ export class App {
     let width = window.innerWidth;
     window.addEventListener('resize', () => { if (window.innerWidth !== width) { width = window.innerWidth; if (this.tab === 'home') this.panels.home.show(); } });
     window.addEventListener('keydown', (ev) => {
-      if (!this.modal || ev.repeat || ev.target instanceof HTMLTextAreaElement) return;
+      if (!this.modal || this.real || touring() || ev.repeat || ev.target instanceof HTMLTextAreaElement) return;
       if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Escape') { ev.preventDefault(); (this.modal.querySelector('[data-go]') as HTMLElement | null)?.click(); }
     });
     // iPhones only start sound when a finger lifts, other browsers already when it lands.
@@ -178,6 +189,40 @@ export class App {
       if (this.s.ending) this.tell('fire');
     }
     this.tick();
+  }
+
+  // ------------------------------------------------------------ a borrowed game
+  /** For a lesson: puts another game in place of yours. Yours is saved first, and nothing is written until it is back. */
+  lend(s: State): void {
+    if (this.real || this.battle.active) return;
+    this.save();
+    this.real = { s: this.s, tab: this.tab, queue: this.queue };
+    this.modal?.remove();
+    this.modal = null;
+    this.queue = [];
+    this.swap(s, 'road');
+  }
+  giveBack(): void {
+    const r = this.real;
+    if (!r) return;
+    this.real = null;
+    this.modal?.remove();
+    this.modal = null;
+    this.queue = [];
+    this.swap(r.s, r.tab);
+    this.queue = r.queue;
+    // Your own buildings went on in the meantime.
+    this.welcomeBack();
+  }
+  private swap(s: State, t: Tab): void {
+    clearToasts();
+    this.s = s;
+    this.st = calc(s);
+    toggle(document.body, 'borrowed', !!this.real);
+    for (const k of ['essence', 'timber', 'stone'] as const) this.shown[k] = s[k];
+    for (const k of Object.keys(this.panels) as Tab[]) this.panels[k].reset?.();
+    this.go(t, true);
+    this.refresh();
   }
 
   // ------------------------------------------------------------ creatures
@@ -412,6 +457,11 @@ export class App {
     // One at a time, but something that shows nothing must not hold up the rest.
     while (!this.modal && this.queue.length && !this.battle?.active && !touring()) this.queue.shift()!();
   }
+  /** Closes everything that is open or waiting. Only for borrowed games. */
+  clear(): void {
+    if (this.real) this.queue = [];
+    this.closeModal();
+  }
   openModal(el: HTMLElement): void {
     const old = this.modal?.querySelector('.card')?.scrollTop ?? 0, same = !!this.modal;
     this.snd.hush();
@@ -439,7 +489,7 @@ export class App {
     return h('div', { class: `modal ${cls}`, role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'card' }, ...kids));
   }
   tell(key: string): void {
-    if (this.s.seen.includes(key) || !(STORY[key] || VISION[key])) return;
+    if (this.real || this.s.seen.includes(key) || !(STORY[key] || VISION[key])) return;
     this.s.seen.push(key);
     this.play(key);
   }
@@ -468,6 +518,7 @@ export class App {
     this.openModal(this.sheet('evo', h('div', { class: 'rays' }), h('div', { class: 'evos' }, sprite(still(id, f - 1, skin), 'was'), sprite(still(id, f, skin), 'is')), h('h2', {}, `${SP[id].name} evolved`), h('p', {}, `20% more health and damage, and ${SP[id].passive.name} grew stronger.`), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Beautiful')));
   }
   private welcomeBack(): void {
+    if (this.real) { this.s.t = Date.now(); this.last = performance.now(); return; }
     const a = A.comeBack(this.s, this.st, Date.now());
     this.refresh();
     this.last = performance.now();
@@ -516,6 +567,7 @@ export class App {
       wipe, h('a', { class: 'link', href: 'licenses.txt', target: '_blank', rel: 'noopener' }, 'Credits and licences'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
   }
   private replace(n: State): void {
+    this.real = null;
     this.s = n;
     this.save();
     this.saveT = -1e9;
@@ -529,6 +581,7 @@ export class App {
   }
   /** Which song belongs here and now. */
   private song(): string {
+    if (this.real) return 'home';
     const m = this.music, at = (n: number): string => REGIONS[n % REGIONS.length].id, on = (cls: string): boolean => !!this.modal?.classList.contains(cls);
     if (this.battle.active) return m.drill ? 'home' : m.boss ? (m.region >= REGIONS.length ? 'night' : 'boss') : `${at(m.region)}_f`;
     if (on('titlescreen')) return 'home';
@@ -572,6 +625,7 @@ export class App {
   }
   /** The first visit to a screen starts with a walk around it, once everything else has been said. */
   private introduce(): void {
+    if (this.real) return;
     const where = needsWhere(this.s);
     if (this.blocked || this.queue.length || !(where || newTour(this.s, this.tab)) || (!where && this.tab === 'road' && this.s.best < 2)) { this.calm = 0; return; }
     if (++this.calm > 1) { this.calm = 0; const then = (): void => this.pump(); if (where) whereHelp(this, then); else tour(this, this.tab, then, true); }
@@ -582,6 +636,7 @@ export class App {
   private save(): void {
     if (this.saveT < -1) return;
     this.saveT = 0;
+    if (this.real) return;
     this.s.t = Date.now();
     try {
       localStorage.setItem(KEY, JSON.stringify(this.s));
@@ -615,6 +670,8 @@ export class App {
     }
     this.panels[this.tab].update();
     guide(this, this.blocked);
+    toggle(e.help, 'dot', newCourse(s) && !needsWhere(s));
+    if (this.real) return;
     const got = REGALIA.filter((r) => r.earn && canWear(s, r.id)).map((r) => r.id);
     if (this.regalia) for (const id of got) if (!this.regalia.includes(id)) this.later(() => this.note('shirt', REGAL[id].name, 'You earned a set of regalia. Any of your creatures can wear it: open the Wardrobe under Creatures.', 'creatures'));
     this.regalia = got;
