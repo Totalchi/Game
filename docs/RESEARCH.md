@@ -137,6 +137,44 @@ A level is worth 7.5%, so understanding a law is worth about a level and a half.
 
 **What this does not show.** The effect is not certain for three laws: Old Kilnmother, Antlered Quiet and Grandmother Bramble lie within the error. The planner is careful but not clever, and no person has played these fights yet. Whether a law is fun is the question that matters, and only players can answer it.
 
+## Learning, listening and choosing
+
+Question: the story is a wall of text, and there are many buttons that nobody explains. What does research say about teaching a game, telling a story in it, and keeping it interesting?
+
+Most of these papers were read as abstracts and summaries, not in full. Apple's page was read completely.
+
+| What others found | What was done with it |
+| --- | --- |
+| With [over 45,000 players of three games](https://grail.cs.washington.edu/projects/game-abtesting/chi2012/), a tutorial helped only where the game was complicated: up to 29% longer play and 75% more progress. Help given at the moment it was needed did better than help up front. In simple games it did nothing. | Wardbound is complicated, so it is worth teaching. Ten short exercises, each offered around the stage where you first need it. |
+| Apple's advice for [starting a game](https://developer.apple.com/app-store/onboarding-for-games/): one thing at a time, let people skip, and let them come back to it later. | Everything can be skipped, everything can be repeated, and one button explains it all: the question mark. |
+| [28 people watched in their first minutes](https://vbn.aau.dk/ws/files/281451421/p377_petersen.pdf): many decide to stop very early. | The first visit to a screen shows one to three cards. The first version showed 17 in the first minute, and that was cut. |
+| In [three experiments with over 20,000 sessions](https://repository.tudelft.nl/record/uuid:c8957097-737e-4587-9ec8-c42984c48957), a medium difficulty was the most motivating when people chose it themselves. When it was given to them, the easiest was. Close games were fun. | **Vows**: you decide how hard a fight is, and you are paid for it. Nothing in the game ever asks for one. |
+| In [data of 1.2 million players](https://eprints.whiterose.ac.uk/id/eprint/97780), and [a second set of 854,064](https://core.ac.uk/download/478191135.pdf), people who spread their practice, or tried many things at first, got better with the same amount of play. | Exercises of about a minute, next to the road instead of before it, and never locked. |
+| People learn better when they [see and hear the same words](https://rex.libraries.wsu.edu/esploro/outputs/journalArticle/Verbal-Redundancy-in-Multimedia-Learning-Environments/99900601157101842), if there is little else to look at and they set the pace. | Every line can be heard and read. It goes on by itself only after somebody has finished speaking, and you can go back. |
+| Players [read faster than an actor speaks](https://www.escapistmagazine.com/?p=41497) (an opinion, not a study). | A tap always goes on at once and cuts the voice off. |
+| Accessibility rules ask for [text you can enlarge, names with every line and a volume for each kind of sound](https://learn.microsoft.com/en-us/gaming/accessibility/guidelines), and for music at least [20 dB below a voice](https://www.w3.org/WAI/WCAG21/Understanding/low-or-no-background-audio.html). | Three sizes, three volumes, and the music steps back when somebody speaks. |
+| Stories carry people along when they [can picture it and care about somebody](https://openaccess.city.ac.uk/id/eprint/6755/). *Hades* gives [a piece of story for every attempt](https://gamedeveloper.com/design/how-supergiant-weaves-narrative-rewards-into-i-hades-i-cycle-of-perpetual-death). | You can live through the past yourself: twelve memories you play, each with its own idea. |
+| On extra effects and sparkle the evidence is mixed. [Effects you can feel helped](https://uwaterloo.ca/haptic-experience-lab/projects/juicy-haptic-design-vibrotactile-embellishments-can-improve) in one study with 38 people. An older one with 46 found no difference between a plain and a rich version (known second-hand only). | No more of it was added. |
+
+### What the measurements said
+
+About a hundred random teams fought the same fight with and without each keepsake, with the same dice. A keepsake should suit some teams and not others.
+
+| | First version | Now |
+| --- | --- | --- |
+| Change in the chance to win, over all keepsakes | -7% to +23% | about -5% to +8% |
+| The dry oar | +23%, far too strong: it saved all three creatures | saves one, and costs 15% damage |
+| Three vows on an easy fight (91% chance to win) | 76% chance to win, pays 45% more | the same |
+| Two vows that hardly mattered | paid 15% and 25% | pay 10% and 15% |
+
+Every exercise was done 30 times by a careless simulated player. None got stuck. Every memory can be won with good timing and lost with bad timing.
+
+### What this does not prove
+
+- No person has tried any of it. Whether the voices are pleasant can only be judged by listening, and that has not been done: a second program wrote down what it heard, and that was compared with the script.
+- The big studies are about learning games and short puzzle games, not about a game that should last for months.
+- No solid study was found that compares spoken and written conversations in games. That voices make the story better here is an expectation.
+
 ## Why it was too easy
 
 A player finished the first region without a single creature fainting, and could leave everything to Auto. The simulation said the game was fine. It was wrong, for three reasons.
@@ -191,5 +229,5 @@ What to expect: in [GameAnalytics' figures](https://investgame.net/wp-content/up
 ## What is worth doing next, in order
 
 1. **Let ten people play** and count: where do they stop, how many rings do they miss, do they ever hold a creature back?
-2. **Team ideas.** Passives mostly add percentages. A few that change how a team is played (burn teams, guard teams, one big blow) would give sixty creatures more meaning.
+2. **Listen.** Somebody should hear all voices once, and mark the lines that sound wrong. One line can be recorded again without touching the rest.
 3. **Show skill.** Resonance now pays for a clean fight. A page with your best fights would honour it too, without giving power.

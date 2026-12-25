@@ -1,3 +1,4 @@
+import { KEEP } from './olddays';
 import type { RegaliaId } from './regalia';
 import {
   BUILD, CHARM, COLS, EVOLVE, EVOLVE_MULT, FIXED, MAX_BUILD, MAX_LEVEL, NODE, PATHS, RARITIES, RARITY, ROLE, ROWS, SP, STAR_BONUS, TREE, TUNE, landAt,
@@ -92,6 +93,7 @@ export function calc(s: State): Stats {
   for (const x of TRACKS) if (s.book[x.id]) add(mods, x.mods, s.book[x.id]);
   TROPHIES.forEach((x, i) => { const n = trophyLv(s, i); if (n) add(mods, x.mods, n); });
   if (s.echo) add(mods, STICK);
+  for (const id of s.keep) add(mods, KEEP[id].mods);
   folkMods(s, (m, k) => add(mods, m, k));
   const extra = mods.worker ?? 0;
   const rate = { essence: 0, timber: 0, stone: 0 };

@@ -12,6 +12,9 @@ import { h, icon, setText, sprite, toast, toggle } from './dom';
 import { glyph, type Panel } from './panels';
 import { TILE, land } from './world';
 import { forkCard, helpers } from './wayside';
+import { VOW_AT } from '../core/vows';
+import { vowRow } from './vows';
+import { nextLesson } from '../core/lessons';
 import { chapterLine, storybook } from './story';
 import type { App } from './app';
 
@@ -28,11 +31,12 @@ export function roadPanel(app: App): Panel {
   const watchText = h('small', {}), watch = h('button', { class: 'chest watch', onclick: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }, icon('moon'), h('span', {}, h('b', {}, 'The Long Watch'), watchText));
   const diceText = h('small', {}), dice = h('button', { class: 'chest dicebtn', onclick: () => diceSheet(app) }, icon('dices'), h('span', {}, h('b', {}, 'Jory’s dice'), diceText));
   const taleName = h('b', {}), taleSub = h('small', {}), tale = h('button', { class: 'chest talebtn adv', onclick: () => storybook(app) }, icon('book-open'), h('span', {}, taleName, taleSub));
+  const yardText = h('small', {}), yard = h('button', { class: 'chest yardbtn', onclick: () => { const x = nextLesson(app.s); if (x) app.practise(x.id); } }, icon('graduation-cap'), h('span', {}, h('b', {}, 'Practise with Wren'), yardText));
   const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' });
-  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, tale, h('div', { class: 'two extras' }, chest, siege), dice, watch);
+  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), fork, strays, aid, card, yard, tale, h('div', { class: 'two extras' }, chest, siege), dice, watch);
   let page = 0, sel = 1, sig = '';
   const lead = (): number => app.s.best + 1;
-  const signature = (): string => JSON.stringify([app.s.best, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
+  const signature = (): string => JSON.stringify([app.s.vow, app.s.best, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
 
   function turn(d: number): void {
     const to = clamp(page + d, 0, Math.floor((lead() - 1) / PER_REGION));
@@ -101,6 +105,7 @@ export function roadPanel(app: App): Panel {
       kind === 'boss' ? lawBox(bossOf(sel).law) : null,
       kinds.length ? h('div', { class: 'traits' }, ...kinds.map((q) => h('div', {}, icon(TRAIT[q].icon), h('b', { style: `color:${TRAIT[q].color}` }, TRAIT[q].name), h('span', {}, TRAIT[q].text)))) : null,
       h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(sel)} rounds`)),
+      s.best >= VOW_AT ? vowRow(app, sel, draw) : null,
       h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), isNew ? 'Fight' : 'Fight again')].flatMap((x) => (x ? [x] : [])));
   }
   function paint(id: string): void {
@@ -119,6 +124,9 @@ export function roadPanel(app: App): Panel {
     setText(chestText, s.best ? `Patrol chest` : 'Patrol chest');
     setText(chestSub, !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence`);
     toggle(chest, 'can', s.patrol >= 600);
+    const les = nextLesson(s);
+    toggle(yard, 'none', !les || !s.best || s.best > 14);
+    if (les) setText(yardText, `${les.name}: about a minute, and nobody can fall`);
     toggle(dice, 'none', s.best < DICE_AT);
     toggle(dice, 'can', s.dice.left > 0 || s.dice.on);
     setText(diceText, diceLine(app));

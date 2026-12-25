@@ -18,6 +18,8 @@ import { KIN, HOME_OF } from '../core/bestiary';
 import { ledger } from './ledger';
 import { memorySheet } from './fireside';
 import { dressing, wardrobe } from './wardrobe';
+import { keepSheet, owned } from './olddays';
+import { KEEP } from '../core/olddays';
 import type { App } from './app';
 
 export interface Panel {
@@ -131,17 +133,20 @@ export function creaturesPanel(app: App): Panel {
   const pages = h('div', { class: 'album adv', role: 'tablist' }), prize = h('div', { class: 'setprize adv' }), chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Show one element' }), more = h('button', { class: 'btn ghost', onclick: () => { all = !all; app.snd.tap(); show(); } });
   let only: El | '' = '', all = false, page = -1;
   const wait = h('small', {}), pity = h('small', {}), wish = h('small', { class: 'wish' }), cap = h('p', { class: 'note' });
+  const keepText = h('small', {}), keepBtn = h('button', { class: 'wishrow', onclick: () => keepSheet(app) }, icon('gift'), h('span', {}, h('b', {}, 'Keepsakes'), keepText));
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
     h('div', { class: 'gate-t' }, h('h2', {}, 'The Rift'), wait, pity, wish, h('div', { class: 'two' }, one, ten), h('button', { class: 'link', onclick: () => oddsSheet(app) }, 'See the odds')));
   el.append(h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
-    h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, 'Eight sets of regalia for any creature'))), h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize);
+    keepBtn, h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, 'Eight sets of regalia for any creature'))), h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), qtyBar(() => update())), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize);
 
   let rows: (() => void)[] = [], sig = '';
-  const signature = (): string => { const s = app.s; return JSON.stringify([s.team, s.wish, s.sets, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };
+  const signature = (): string => { const s = app.s; return JSON.stringify([s.keep, s.old, s.team, s.wish, s.sets, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };
   function show(): void {
     const s = app.s;
     sig = signature();
     rows = [];
+    toggle(keepBtn, 'none', !owned(app).length);
+    setText(keepText, s.keep.length ? `With you: ${s.keep.map((k) => KEEP[k].name).join(' and ')}` : 'You are not carrying any');
     // Whoever had copies before this was ever explained hears about it here.
     if (!s.seen.includes('copies') && !app.battle.active) { const id = Object.keys(s.owned).find((k) => starReady(app, k)); if (id && app.tab === 'creatures') setTimeout(() => app.later(() => { if (!s.seen.includes('copies')) copySheet(app, id); })); }
     team.replaceChildren(...[0, 1, 2].map((i) => {

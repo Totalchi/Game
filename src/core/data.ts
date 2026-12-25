@@ -14,6 +14,7 @@ export type Mod =
   | 'atk' | 'hp' | 'armor' | 'perfect' | 'counter' | 'react' | 'burn' | 'broken' | 'fresh' | 'low' | 'heal' | 'spirit' | 'regen' | 'leech' | 'thorns' | 'boss'
   | 'crack' | 'focus' | 'focusMax' | 'startSpirit' | 'flask' | 'ultimate' | 'survive' | Ward
   | 'essence' | 'timber' | 'stone' | 'build' | 'haste' | 'patrol' | 'xp' | 'key' | 'luck' | 'shiny' | 'trip' | 'bond' | 'builder' | 'worker'
+  | 'bulwark' | 'strict' | 'opener' | 'chorus' | 'breath' | 'raft'
   | 'domino' | 'everburn' | 'echo' | 'aegis' | 'homefire' | 'caravan' | 'stray' | 'quick';
 export type Mods = Partial<Record<Mod, number>>;
 /** [text, unit]. "#" is replaced by the value. */
@@ -25,6 +26,8 @@ export const MOD_TEXT: Record<Mod, [string, 'pct' | 'flat' | 'hour']> = {
   ember: ['# Ember damage', 'pct'], tide: ['# Tide damage', 'pct'], bloom: ['# Bloom damage', 'pct'], storm: ['# Storm damage', 'pct'],
   essence: ['# essence', 'pct'], timber: ['# timber', 'pct'], stone: ['# stone', 'pct'], build: ['# less build cost', 'pct'], haste: ['# less build time', 'pct'], patrol: ['# patrol and storage time', 'hour'], xp: ['# warden experience', 'pct'], key: ['# faster rift keys', 'pct'],
   luck: ['# better rift luck', 'pct'], shiny: ['# Gilded chance', 'pct'], trip: ['# expedition rewards', 'pct'], bond: ['# damage and health per kind found', 'pct'], builder: ['# builder', 'flat'], worker: ['# worker bonus', 'pct'],
+  // Keepsakes from the old days: something for something.
+  bulwark: ['Whoever steps in front hits back', 'flat'], strict: ['A Good strike adds nothing', 'flat'], opener: ['The first to act each round does 40% more damage, the others 15% less', 'flat'], raft: ['The first of your team to fall in a fight gets up again', 'flat'], chorus: ['Strikes without a reaction do 12% less damage', 'flat'], breath: ['Everything except ultimates does 12% less damage', 'flat'],
   // Keystones change a rule instead of a number.
   domino: ['When a Wraith breaks, every other Wraith loses 1 guard', 'flat'], everburn: ['Burns never go out', 'flat'], echo: ['Every third Perfect strike gives 1 focus', 'flat'], aegis: ['A Perfect block shields your whole team', 'flat'],
   homefire: ['Every creature at work gives your team 2% damage and health', 'flat'], caravan: ['Room for 2 more expeditions', 'flat'], stray: ['Strays show up twice as often and are easier to bind', 'flat'], quick: ['Tricks are ready one round sooner', 'flat'],
@@ -445,7 +448,7 @@ export const TREE: readonly Node[] = [
 export const NODE: Record<string, Node> = Object.fromEntries(TREE.map((x) => [x.id, x]));
 
 // ---------------------------------------------------------------- story
-export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern' | 'jory' | 'tam' | 'wraith';
+export type Who = 'wren' | 'hale' | 'mourne' | 'you' | 'rook' | 'pim' | 'ilse' | 'bram' | 'quill' | 'journal' | 'lantern' | 'jory' | 'tam' | 'edda' | 'four' | 'teller' | 'wraith';
 export interface Line {
   who: Who;
   text: string;
@@ -456,10 +459,12 @@ export interface Line {
   if?: string;
   /** A question to the player. */
   ask?: Reply[];
+  /** Has your own name in it, so nobody could record it. */
+  live?: boolean;
 }
 export interface Reply {
   id: string;
   say: string;
   then: Line[];
 }
-export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You', rook: 'Rook', pim: 'Pim', ilse: 'Ilse', bram: 'Bram', quill: 'Quill', jory: 'Jory', tam: 'Tam', journal: 'Wren’s journal', lantern: 'Mourne’s lantern', wraith: 'A Wraith' };
+export const WHO: Record<Who, string> = { wren: 'Wren', hale: 'Sister Hale', mourne: 'Mourne', you: 'You', rook: 'Rook', pim: 'Pim', ilse: 'Ilse', bram: 'Bram', quill: 'Quill', jory: 'Jory', tam: 'Tam', edda: 'Edda', four: 'Somebody', teller: 'Long ago', journal: 'Wren’s journal', lantern: 'Mourne’s lantern', wraith: 'A Wraith' };

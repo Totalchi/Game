@@ -47,7 +47,7 @@ describe('saves', () => {
     expect(s.owned.ashling).toMatchObject({ lv: 1, star: 3, copies: 4, shiny: true });
     expect(s.owned.drippet).toBeDefined();
     expect(s.keys).toBe(12);
-    expect(s.opts.music).toBe(false);
+    expect(s.set.music).toBe(0);
   });
 });
 

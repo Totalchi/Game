@@ -1,3 +1,4 @@
+import { SEAL, SEALS_PER_KEY, VOW_AT, VOW_MAX, seals, type VowId } from './vows';
 import { HOME_OF, KIN } from './bestiary';
 import { earnThrow } from './dice';
 import {
@@ -9,7 +10,8 @@ import { Fight, echoWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel,
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREWS } from './tale';
 import { brewFights, closer } from './folk';
-import { LAG, own, type Plot, type State, type Stray } from './state';
+import { OLD, OLD_DAYS } from './olddays';
+import { LAG, fresh, keepRoom, own, type Plot, type State, type Stray } from './state';
 
 export interface Loot {
   essence: number;
@@ -68,10 +70,17 @@ export const parRounds = (stage: number): number => (kindOf(stage) === 'boss' ? 
 export function startStage(s: State, st: Stats, stage: number, rnd?: () => number): Fight {
   const waves = stageWaves(stage), x = strayAt(s, stage);
   if (x) { const last = waves[waves.length - 1]; last[0] = { sp: x.sp, lv: last[0].lv, rank: 0, stray: { shiny: x.shiny } }; }
-  return new Fight({ heroes: heroUnits(s, st.mods), waves, flasks: st.flasks, rnd });
+  return new Fight({ heroes: heroUnits(s, st.mods), waves, flasks: st.flasks, vows: s.vow, rnd });
+}
+/** Swear something, or take it back. */
+export function swear(s: State, id: VowId): boolean {
+  if (s.vow.includes(id)) { s.vow = s.vow.filter((x) => x !== id); return true; }
+  if (s.vow.length >= VOW_MAX || s.best < VOW_AT) return false;
+  s.vow = [...s.vow, id];
+  return true;
 }
 /** Auto walks only where you have won yourself, and a stray wants to be bound by hand. */
-export const mayAuto = (s: State, stage: number): boolean => stage > 0 && stage <= s.best && !strayAt(s, stage);
+export const mayAuto = (s: State, stage: number): boolean => stage > 0 && stage <= s.best && !s.vow.length && !strayAt(s, stage);
 /** Remember how a ring was hit, slowly. */
 export function feel(s: State, g: 'perfect' | 'good' | 'miss'): void {
   const h = s.hand;
@@ -83,7 +92,7 @@ export function late(s: State, off: number): void {
   s.hand[2] = Math.max(-LAG, Math.min(LAG * 2, s.hand[2] + off * 0.06));
 }
 export function starsFor(f: Fight, stage: number): number {
-  return 1 | (f.fainted === 0 ? 2 : 0) | (f.round <= parRounds(stage) ? 4 : 0);
+  return 1 | (f.fainted === 0 ? 2 : 0) | (f.round <= parRounds(stage) ? 4 : 0) | (f.vows.length >= VOW_MAX ? SEAL : 0);
 }
 export const countStars = (v: number | undefined): number => (v ? [1, 2, 4].filter((b) => v & b).length : 0);
 export const totalStars = (s: State): number => s.stars.reduce((a, x) => a + countStars(x), 0);
@@ -103,6 +112,7 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
     if (kind !== 'fight') l.charms.push(rollCharm(s, rnd));
     s.best = stage;
   } else if (kind !== 'fight' && rnd() < 0.12) l.charms.push(rollCharm(s, rnd));
+  if ((got & SEAL) && !(had & SEAL) && (seals(s.stars) + 1) % SEALS_PER_KEY === 0) l.keys++;
   s.stars[stage - 1] = got | had;
   tally(s, f, true);
   smell(s, st, rnd);
@@ -158,6 +168,26 @@ function smell(s: State, st: Stats, rnd: () => number): void {
 }
 /** One last lesson, always as hard as you are far. */
 export const startEcho = (s: State, st: Stats, rnd?: () => number): Fight => new Fight({ heroes: heroUnits(s, st.mods), waves: echoWaves(stageLevel(Math.max(62, s.best + 2))), flasks: st.flasks, rnd });
+/** A memory of the old days: borrowed creatures, the same for everybody. */
+export function startOld(id: string, rnd?: () => number): Fight {
+  const x = OLD[id], s = fresh(0);
+  s.owned = Object.fromEntries(x.team.map((k) => [k, { ...own(x.lv, false), star: 1 }]));
+  s.team = x.team.slice();
+  return new Fight({ heroes: heroUnits(s, x.keep.mods), waves: x.waves, flasks: 1, hold: x.hold, rnd });
+}
+/** True the first time: then its keepsake is yours, and goes along at once if there is room. */
+export function winOld(s: State, id: string): boolean {
+  if (s.old.includes(id) || s.best < OLD[id].at) return false;
+  s.old.push(id);
+  if (s.keep.length < keepRoom(s)) s.keep.push(OLD[id].keep.id);
+  return true;
+}
+/** Take a keepsake along, or leave it at home. The oldest one makes room. */
+export function carry(s: State, k: string): boolean {
+  if (!OLD_DAYS.some((x) => x.keep.id === k && s.old.includes(x.id)) || s.run) return false;
+  if (s.keep.includes(k)) s.keep = s.keep.filter((x) => x !== k); else s.keep = [...s.keep, k].slice(-keepRoom(s));
+  return true;
+}
 export function winEcho(s: State, f: Fight): boolean {
   tally(s, f, true);
   if (s.echo) return false;

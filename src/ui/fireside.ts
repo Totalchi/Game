@@ -100,7 +100,7 @@ function personSheet(app: App, who: Who): void {
   const p = PEOPLE.find((x) => x.id === who)!, line = pick(p.idle);
   const close = h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close');
   const book = (): HTMLElement => h('button', { class: 'btn ghost', onclick: () => storybook(app) }, 'The story so far');
-  const kids: (HTMLElement | null)[] = who === 'jory' ? [h('button', { class: 'btn', 'data-go': true, onclick: () => diceSheet(app) }, app.s.dice.left || app.s.dice.on ? 'Play' : 'See the dice')] : who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'Open Pim’s book'), ...friend(app)] : who === 'bram' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'See the list')] : who === 'wren' || who === 'hale' ? [...counsel(app), book()] : who === 'journal' ? [...(who === 'journal' && app.s.seen.includes('cj6') ? [h('button', { class: 'btn', onclick: () => { app.closeModal(); app.fightEcho(); } }, app.s.echo ? 'Visit the torn page again' : 'Unfold the torn page')] : []), book()] : [];
+  const kids: (HTMLElement | null)[] = who === 'jory' ? [h('button', { class: 'btn', 'data-go': true, onclick: () => diceSheet(app) }, app.s.dice.left || app.s.dice.on ? 'Play' : 'See the dice')] : who === 'edda' ? [h('button', { class: 'btn', 'data-go': true, onclick: () => storybook(app, undefined, 'lamps') }, 'Whose lamps have I lit?')] : who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'Open Pim’s book'), ...friend(app)] : who === 'bram' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'See the list')] : who === 'wren' || who === 'hale' ? [...counsel(app), book()] : who === 'journal' ? [...(who === 'journal' && app.s.seen.includes('cj6') ? [h('button', { class: 'btn', onclick: () => { app.closeModal(); app.fightEcho(); } }, app.s.echo ? 'Visit the torn page again' : 'Unfold the torn page')] : []), book()] : [];
   app.snd.tap();
   app.openModal(app.sheet('person', h('div', { class: 'who' }, sprite(portrait(who)), h('div', {}, h('b', {}, WHO[who]), h('small', {}, p.job), h('p', {}, line))), h('p', { class: 'use' }, `${useOf(who)}.`), favour(app, who), ...kids, close));
 }
@@ -137,8 +137,9 @@ function friend(app: App): HTMLElement[] {
 export function memorySheet(app: App, id: string, k: number, fresh = false): void {
   const o = app.s.owned[id];
   if (fresh) app.snd.fanfare(true); else app.snd.tap();
-  app.openModal(app.sheet('memory', h('div', { class: 'glow' }, sprite(still(id, formOf(o.lv), skinOf(o)))), h('h2', {}, `${SP[id].name} remembers`), h('p', { class: 'tale' }, MEMORY[id][k]),
+  app.openModal(app.sheet('memory', h('div', { class: 'glow' }, sprite(still(id, formOf(o.lv), skinOf(o)))), h('h2', {}, `${SP[id].name} remembers`), h('p', { class: 'tale' }, MEMORY[id][k]), h('button', { class: 'tool', 'aria-label': 'Read it to me', onclick: () => { app.snd.unlock(); app.snd.say('teller', MEMORY[id][k]); } }, icon('volume-2')),
     h('small', {}, `Memory ${k + 1} of 3${fresh ? '. You got 1 insight, and it fights a little harder for you.' : ''}`), h('button', { class: 'btn', 'data-go': true, onclick: () => creatureSheet(app, id) }, k === 2 && fresh ? 'Thank you' : 'Continue')));
+  app.snd.say('teller', MEMORY[id][k]);
 }
 
 /** The question at the end of the first night. */

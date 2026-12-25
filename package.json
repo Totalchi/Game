@@ -3,13 +3,14 @@
   "private": true,
   "version": "0.5.0",
   "type": "module",
-  "description": "WARDBOUND, an idle creature RPG with rhythm blocking",
+  "description": "WARDBOUND, a turn-based creature RPG where timing matters",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "voices": "vite-node tools/voice/check.ts"
   },
   "devDependencies": {
     "@fontsource/baloo-2": "^5.3.1",

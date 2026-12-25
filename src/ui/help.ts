@@ -1,0 +1,119 @@
+import { LESSONS, LESSON_OF, TOURS, YARD_PRIZE, learned, nextLesson, pass, type Lesson, type Stop, type TourId } from '../core/lessons';
+import { BUILD, FLOW, INTENT, RARITIES, RARITY, REACTION, STAR_COST, TRAIT, type BuildId, type Reaction, type Trait } from '../core/data';
+import { LAW, type Law } from '../core/laws';
+import { FOLK } from '../core/folk';
+import { WHO, type Who } from '../core/data';
+import { h, icon, sprite, toggle } from './dom';
+import { lawBox } from './battle';
+import { portrait } from './portraits';
+import { wheel } from './panels';
+import type { App } from './app';
+
+/** Everything that explains: a tour of the screen you are on, the exercises in Wren's yard, and a place to look things up. All of it again whenever you like. */
+const find = (at: string): HTMLElement | null => { for (const q of at.split(', ')) { const el = [...document.querySelectorAll<HTMLElement>(q)].find((x) => x.offsetWidth > 0 && x.offsetHeight > 0); if (el) return el; } return null; };
+
+let stop: (() => void) | null = null;
+export const touring = (): boolean => stop !== null;
+export const endTour = (): void => stop?.();
+/** Lights up one thing after the other and says what it is for. The game waits underneath. */
+export function tour(app: App, id: TourId, done?: () => void, first = false): void {
+  stop?.();
+  const s = app.s, stops: Stop[] = TOURS[id].filter((x) => (!first || x.now) && find(x.at));
+  if (!s.seen.includes('tour' + id)) s.seen.push('tour' + id);
+  if (!stops.length) return done?.();
+  const hole = h('div', { class: 'hole', 'aria-hidden': 'true' }), title = h('b', {}), text = h('p', { 'aria-live': 'polite' }), n = h('small', {});
+  const back = h('button', { class: 'btn ghost', onclick: () => go(-1) }, 'Back'), next = h('button', { class: 'btn', 'data-go': true, onclick: () => go(1) }, 'Next');
+  const card = h('div', { class: 'tourcard' }, h('span', { class: 'pface' }, sprite(portrait('wren'))), h('div', {}, title, text), h('div', { class: 'tourbar' }, h('button', { class: 'link', onclick: () => end() }, 'Skip'), n, back, next));
+  const el = h('div', { class: 'tour', role: 'dialog', 'aria-modal': 'true' }, hole, card);
+  let i = -1, raf = 0;
+  const place = (): void => {
+    const at = find(stops[i].at);
+    if (at) {
+      const r = at.getBoundingClientRect(), pad = 5, top = Math.max(4, r.top - pad), bottom = Math.min(innerHeight - 4, r.bottom + pad), left = Math.max(4, r.left - pad), right = Math.min(innerWidth - 4, r.right + pad);
+      hole.style.cssText = `left:${left}px;top:${top}px;width:${Math.max(0, right - left)}px;height:${Math.max(0, bottom - top)}px`;
+      // The words stand where there is most room.
+      const c = card.offsetHeight, below = innerHeight - bottom, wide = innerWidth > innerHeight && innerHeight < 520;
+      card.style.top = wide ? `${Math.max(8, (innerHeight - c) / 2)}px` : `${below >= c + 20 ? bottom + 12 : top >= c + 20 ? top - c - 12 : innerHeight - c - 14}px`;
+      card.style.left = wide ? (left > innerWidth - right ? '12px' : 'auto') : '';
+      card.style.right = wide ? (left > innerWidth - right ? 'auto' : '12px') : '';
+    }
+    raf = requestAnimationFrame(place);
+  };
+  const end = (): void => { cancelAnimationFrame(raf); app.snd.hush(); el.remove(); stop = null; app.persist(); done?.(); };
+  const go = (d: number): void => {
+    if (i + d < 0) return;
+    if (i + d >= stops.length) return end();
+    i += d;
+    const x = stops[i];
+    app.snd.tap();
+    title.textContent = x.title; text.textContent = x.text; n.textContent = `${i + 1} of ${stops.length}`;
+    toggle(back, 'none', i === 0);
+    next.textContent = i === stops.length - 1 ? 'Got it' : 'Next';
+    find(x.at)?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+    app.snd.say('wren', x.text);
+  };
+  stop = end;
+  document.body.append(el);
+  go(1);
+  place();
+}
+
+/** One exercise as a button. */
+const row = (app: App, x: Lesson): HTMLElement => {
+  const done = app.s.seen.includes('y' + x.id);
+  return h('button', { class: `lesson1 ${done ? 'done' : ''}`, onclick: () => { app.closeModal(); app.practise(x.id); } }, icon(x.icon), h('span', {}, h('b', {}, x.name), h('small', {}, x.text)), icon(done ? 'check' : 'play'));
+};
+export function practiceSheet(app: App): void {
+  const s = app.s, n = learned(s);
+  app.snd.tap();
+  app.openModal(app.sheet('practice', h('h2', {}, 'Wren’s yard'), h('p', { class: 'note' }, 'Ten exercises of about a minute. Nobody can fall here, and you can do them as often as you like.'),
+    h('div', { class: 'gbar big' }, h('i', { style: `transform:scaleX(${n / LESSONS.length})` })), h('p', { class: 'note' }, n < LESSONS.length ? `${n} of ${LESSONS.length} done. All ten: ${YARD_PRIZE.keys} rift key and ${YARD_PRIZE.insight} insight.` : 'All ten done. Come back whenever you want to practise.'),
+    ...LESSONS.map((x) => row(app, x)), h('button', { class: 'btn ghost', onclick: () => howto(app) }, 'Back'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
+}
+/** After an exercise: what it was about, and what comes next. */
+export function lessonDone(app: App, id: string): void {
+  const x = LESSON_OF[id], all = pass(app.s, id), next = LESSONS[LESSONS.indexOf(x) + 1];
+  app.refresh();
+  app.persist();
+  app.snd.fanfare(all);
+  app.openModal(app.sheet('lessondone', h('div', { class: 'bigcharm' }, icon(x.icon)), h('h2', {}, all ? 'That was all ten' : 'You’ve got it'), h('p', {}, x.learned), all ? h('p', { class: 'keyline' }, icon('key'), `${YARD_PRIZE.keys} rift key and ${YARD_PRIZE.insight} insight`) : null,
+    h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !next, onclick: () => app.closeModal() }, 'Back to the road'), next ? h('button', { class: 'btn', 'data-go': true, onclick: () => { app.closeModal(); app.practise(next.id); } }, 'Next exercise') : null), h('button', { class: 'link', onclick: () => { app.closeModal(); app.practise(id); } }, 'Once more')));
+  app.snd.say('wren', x.learned);
+}
+/** The question mark: what would you like to know? */
+export function howto(app: App): void {
+  const t: TourId = app.tab, next = nextLesson(app.s), NAMES: Record<TourId, string> = { road: 'the Road', creatures: 'Creatures', home: 'your Sanctuary', skills: 'Skills', deep: 'the Descent', battle: 'a fight' };
+  const big = (ic: string, name: string, text: string, act: () => void): HTMLElement => h('button', { class: 'bigrow', onclick: act }, icon(ic), h('span', {}, h('b', {}, name), h('small', {}, text)), icon('chevron-right'));
+  app.snd.tap();
+  app.openModal(app.sheet('howto', h('h2', {}, 'How to play'), h('p', { class: 'note' }, 'You can come back here at any time.'),
+    big('map', 'Show me this screen', `Wren walks you through ${NAMES[t]}`, () => { app.closeModal(); tour(app, t); }),
+    big('swords', 'Explain a fight', 'What everything in a battle means', () => { app.closeModal(); app.showFight(); }),
+    big('graduation-cap', 'Practise in Wren’s yard', next ? `${learned(app.s)} of ${LESSONS.length} done. Next: ${next.name}` : `${learned(app.s)} of ${LESSONS.length} done`, () => practiceSheet(app)),
+    big('search', 'Look something up', 'Every word, sign and building in the game', () => handbook(app)),
+    h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
+}
+const entry = (name: string, text: string, ic?: string, color = ''): HTMLElement => h('div', { class: 'entry' }, ic ? icon(ic) : h('i', { style: `background:${color || 'var(--line)'}` }), h('b', {}, name), h('span', {}, text));
+/** Built from the same tables as the game itself, so it is always right. */
+export function handbook(app: App): void {
+  const s = app.s, folk = (Object.keys(FOLK) as Who[]).filter((k) => k !== 'mourne' || s.best >= 60);
+  const sections: [string, HTMLElement[]][] = [
+    ['What you collect', [entry('Essence', 'Raises the level of your creatures. Every fight gives some, and so do the patrol and the Moonwell.'), entry('Timber and stone', 'For buildings in your sanctuary. From fights, the Sawmill and the Quarry.', 'tree-pine'), entry('Rift key', 'Opens the Rift for one creature. From goals, bosses, sieges, dice and time. Never for sale.', 'key'), entry('Insight', 'Buys skills. Every Warden level gives some, and so do favours and memories.', 'sparkles'), entry('Copies', `A creature you already have becomes a copy. Copies buy stars: ${STAR_COST.join(', ')} for the first to the last.`, 'layers'), entry('Charms', 'Things a creature can wear, two each. From elites and bosses.', 'tag'), entry('Keepsakes', 'From memories of the old days. They change how you fight, for a price.', 'gift')]],
+    ['In a fight', [entry('Focus', 'The blue dots. One for every creature, every round. A light move costs one, a heavy move two.'), entry('Spirit', 'The yellow bar. When it is full, the ultimate costs nothing.', 'zap'), entry('Guard', 'The diamonds under a Wraith. Hits it fears and reactions take one away.', 'shield'), entry('Broken', 'No guard left: it loses its turn and takes double damage.', 'crosshair'), entry('Standing in front', 'Whoever did not act this round catches the blow for the others, and takes less than half.', 'users'), entry('Resonance', 'Perfects, reactions and breaks fill the bar. A high bar pays up to double when you win.', 'audio-waveform')]],
+    ['What a Wraith is planning', Object.values(INTENT).map((x) => entry(x.name, `${x.text}.`, x.hits ? 'swords' : 'hourglass'))],
+    ['Reactions', (Object.keys(REACTION) as Reaction[]).map((k) => entry(REACTION[k].name, `${REACTION[k].pair[0] === 'hollow' ? 'Hollow on any mark' : REACTION[k].pair.map((e) => e[0].toUpperCase() + e.slice(1)).join(' and ')}. ${REACTION[k].text}.`, undefined, REACTION[k].color))],
+    ['Traits of Wraiths', (Object.keys(TRAIT) as Trait[]).map((k) => entry(TRAIT[k].name, TRAIT[k].text, TRAIT[k].icon))],
+    ['What roles build up', (Object.keys(FLOW) as (keyof typeof FLOW)[]).map((k) => entry(`${k}: ${FLOW[k].name}`, FLOW[k].text, 'zap'))],
+    ['Laws of bosses you have met', (Object.keys(LAW) as Law[]).filter((k) => s.seen.includes('l' + k)).map(lawBox)],
+    ['Buildings', (Object.keys(BUILD) as BuildId[]).map((k) => entry(BUILD[k].name, BUILD[k].text, 'house'))],
+    ['People by the fire', folk.map((k) => entry(WHO[k], `${FOLK[k]!.use}.`, 'heart'))],
+    ['Rarity', RARITIES.map((r) => entry(RARITY[r].name, r === 'common' || r === 'rare' ? 'From places you have reached.' : 'From anywhere, if you are lucky.', undefined, RARITY[r].color))],
+  ];
+  const box = h('input', { type: 'search', placeholder: 'Search, for example: guard', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false' });
+  const list = sections.filter(([, x]) => x.length).map(([name, x]) => ({ el: h('details', { class: 'hsec' }, h('summary', {}, name), ...x), x }));
+  box.addEventListener('input', () => {
+    const q = box.value.trim().toLowerCase();
+    for (const { el, x } of list) { let any = false; for (const e of x) { const on = !q || (e.textContent ?? '').toLowerCase().includes(q); toggle(e, 'none', !on); any ||= on; } toggle(el, 'none', !any); el.open = !!q && any; }
+  });
+  app.snd.tap();
+  app.openModal(app.sheet('handbook', h('h2', {}, 'Look something up'), box, ...list.map((x) => x.el), h('button', { class: 'link', onclick: () => wheel(app) }, 'The elements in one picture'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => howto(app) }, 'Back'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close'))));
+}

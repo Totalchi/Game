@@ -49,6 +49,7 @@ export const GOALS: readonly Goal[] = [
   g('Raise a creature to level 15', 15, top, 'creatures', { keys: 2 }),
   g('Land 25 perfect blocks', 25, (s) => s.stats.parries, 'road', { insight: 2 }),
   g('Defeat Old Kilnmother', 10, best, 'road', { keys: 3, insight: 2 }),
+  g('Live through a memory of the old days', 1, (s) => s.old.length, 'road', { insight: 1 }),
   g('Build the Rift Loom', 1, b('loom'), 'home', { keys: 1 }),
   g('Reach floor 5 of the Descent', 5, (s) => s.deep, 'deep', { keys: 1, insight: 2 }),
   g('Raise the Hearth to level 3', 3, hearthOf, 'home', { keys: 1 }),

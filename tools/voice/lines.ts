@@ -1,0 +1,28 @@
+/** Everything that is spoken in the game. `npx vite-node tools/voice/print.ts` writes it out as [{id, who, text}]. */
+import type { Line } from '../../src/core/data';
+import { CHAPTERS, STORY, VISION } from '../../src/core/saga';
+import { ENDING, LESSON, MEMORY, TALKS } from '../../src/core/tale';
+import { FOLK } from '../../src/core/folk';
+import { LAMP_NAMES, OLD_DAYS } from '../../src/core/olddays';
+import { LESSONS, LOOK, TOURS } from '../../src/core/lessons';
+import { mute, speakerOf, voiceId } from '../../src/core/voice';
+
+export interface Spoken { id: string; who: string; text: string }
+export function spoken(): Spoken[] {
+  const out = new Map<string, Spoken>();
+  const say = (who: string, text: string): void => { if (mute(text)) return; const id = voiceId(who, text), had = out.get(id); if (had && had.text !== text) throw new Error(`Two lines share ${id}`); out.set(id, { id, who, text }); };
+  const talk = (lines: readonly Line[]): void => { for (const l of lines) { say(speakerOf(l), l.text); for (const r of l.ask ?? []) { say('you', r.say); talk(r.then); } } };
+  Object.values(STORY).forEach(talk);
+  for (const v of Object.values(VISION)) for (const f of v.frames) say('teller', f.text);
+  for (const c of CHAPTERS) { say('teller', c.open); say('teller', c.recap); }
+  for (const x of OLD_DAYS) { talk(x.before); talk(x.after); }
+  for (const t of LAMP_NAMES) say('edda', t);
+  for (const t of TALKS) talk(t.lines);
+  talk(LESSON.before); talk(LESSON.after);
+  for (const e of ENDING) talk(e.lines);
+  for (const f of Object.values(FOLK)) for (const e of f!.errands) { talk(e.ask); talk(e.done); }
+  for (const m of Object.values(MEMORY)) for (const t of m) say('teller', t);
+  for (const x of [...LESSONS, LOOK]) { for (const s of x.steps) say('wren', s.say); if (x.learned) say('wren', x.learned); }
+  for (const t of Object.values(TOURS)) for (const s of t) say('wren', s.text);
+  return [...out.values()];
+}

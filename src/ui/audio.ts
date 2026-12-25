@@ -1,22 +1,36 @@
-/** All sound is synthesised here: an original score that follows the battle's own beat, plus effects. */
+import { mute, voiceId } from '../core/voice';
+
+/** Effects are made on the spot. Music and voices are recordings, fetched when they are first needed: see tools/music and tools/voice. */
 const N = (semi: number): number => 220 * Math.pow(2, semi / 12);
-/** One bass root per bar and a five-note scale per region; melodies are drawn from these with a fixed seed. */
-const SONGS: { roots: number[]; scale: number[]; wave: OscillatorType; seed: number }[] = [
-  { roots: [-12, -12, -16, -14], scale: [0, 3, 5, 7, 10], wave: 'triangle', seed: 11 },
-  { roots: [-10, -14, -17, -12], scale: [2, 5, 7, 9, 12], wave: 'sine', seed: 23 },
-  { roots: [-7, -12, -9, -14], scale: [0, 2, 5, 7, 9], wave: 'triangle', seed: 37 },
-  { roots: [-15, -10, -12, -8], scale: [2, 4, 7, 9, 11], wave: 'sine', seed: 41 },
-  { roots: [-12, -9, -14, -14], scale: [0, 2, 3, 7, 10], wave: 'triangle', seed: 53 },
-  { roots: [-13, -13, -12, -18], scale: [-1, 0, 3, 6, 7], wave: 'sawtooth', seed: 67 },
-];
+/** Every song file carries 0.4 seconds of its neighbours on both sides, so it can be looped anywhere inside that margin. */
+const EDGE = 0.52;
+/** Beats and tempo of every song, from tools/music/score.py. The loop has to be exact: half a millisecond too long is a click every time it comes round. */
+export const SCORE: Record<string, [beats: number, bpm: number]> = {
+  home: [128, 88], home2: [128, 88], memory: [64, 88], story: [64, 66], boss: [128, 138], night: [128, 128],
+  cinder: [128, 104], reach: [96, 118], rot: [128, 96], span: [128, 112], pyre: [128, 92], hollow: [128, 84],
+};
+export const songLength = (name: string): number => { const [beats, bpm] = SCORE[name.replace('_f', '')]; return beats * 60 / bpm; };
+/** Decoded music is large. Three songs is a place, its fight, and home. */
+const KEEP_SONGS = 3, KEEP_LINES = 6;
+/** Someone is talking: the music steps back about 20 decibels below the voice, the distance WCAG asks for. */
+const DUCK = 0.34;
+interface Playing { name: string; src: AudioBufferSourceNode; gain: GainNode; at: number; from: number; len: number }
+export interface Levels { music: number; sfx: number; voice: number }
 
 export class Sound {
   private ac: AudioContext | null = null;
   private music!: GainNode;
+  private duck!: GainNode;
   private sfx!: GainNode;
+  private voice!: GainNode;
   private noise!: AudioBuffer;
-  musicOn = true;
-  sfxOn = true;
+  private level: Levels = { music: 0.7, sfx: 0.8, voice: 1 };
+  private songs = new Map<string, Promise<AudioBuffer | null>>();
+  private lines = new Map<string, Promise<AudioBuffer | null>>();
+  private now: Playing | null = null;
+  private wanted = '';
+  private talk: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private turn = 0;
   private lastBuy = 0;
   private run = 0;
 
@@ -32,23 +46,135 @@ export class Sound {
       const comp = ac.createDynamicsCompressor();
       comp.connect(ac.destination);
       this.music = ac.createGain();
+      this.duck = ac.createGain();
       this.sfx = ac.createGain();
-      this.music.connect(comp);
+      this.voice = ac.createGain();
+      this.music.connect(this.duck).connect(comp);
       this.sfx.connect(comp);
+      // Voices skip the compressor, so an effect never pushes them down.
+      this.voice.connect(ac.destination);
       this.noise = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      this.apply();
+      this.levels(this.level);
     }
-    if (this.ac.state !== 'running') void this.ac.resume();
+    if (this.ac.state !== 'running') void this.ac.resume().catch(() => undefined);
+    if (this.wanted && this.now?.name !== this.wanted) this.song(this.wanted);
   }
-  apply(): void {
+  levels(l: Levels): void {
+    this.level = l;
     if (!this.ac) return;
-    this.music.gain.value = this.musicOn ? 0.34 : 0;
-    this.sfx.gain.value = this.sfxOn ? 0.6 : 0;
+    this.music.gain.value = 0.85 * l.music * l.music;
+    this.sfx.gain.value = 0.94 * l.sfx * l.sfx;
+    this.voice.gain.value = 1.15 * l.voice * l.voice;
+    if (l.music && this.wanted && !this.now) this.song(this.wanted);
   }
   pause(): void {
     if (this.ac?.state === 'running') void this.ac.suspend();
+  }
+
+  // ------------------------------------------------------------ recordings
+  private async load(url: string, rate: number, channels: number): Promise<AudioBuffer | null> {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) return null;
+      const data = await r.arrayBuffer();
+      // Decoding at the rate of the file keeps it small in memory.
+      let small: BaseAudioContext;
+      try { small = new OfflineAudioContext(channels, 1, rate); } catch { small = this.ac!; }
+      return await small.decodeAudioData(data);
+    } catch {
+      return null;
+    }
+  }
+  private keep<T>(store: Map<string, T>, key: string, max: number, make: () => T): T {
+    const had = store.get(key) ?? make();
+    store.delete(key);
+    store.set(key, had);
+    for (const k of store.keys()) if (store.size > max && k !== this.now?.name) store.delete(k);
+    return had;
+  }
+  /** Fade over to a song. The calm and the wild version of a place are the same tune at the same speed, so it carries on where it was. */
+  song(name: string): void {
+    this.wanted = name;
+    if (!this.ac || !this.level.music || this.now?.name === name) return;
+    if (!name) return this.leave(1.2);
+    void this.keep(this.songs, name, KEEP_SONGS, () => this.load(`music/${name}.mp3`, 32000, 2)).then((b) => {
+      if (!b) { this.songs.delete(name); return; }
+      if (this.wanted !== name || this.now?.name === name || !this.ac) return;
+      const ac = this.ac, t = ac.currentTime + 0.03, len = songLength(name), was = this.now;
+      const twin = !!was && was.name.replace('_f', '') === name.replace('_f', ''), from = twin && was ? (was.from + t - was.at) % was.len : 0;
+      const src = ac.createBufferSource(), gain = ac.createGain();
+      src.buffer = b;
+      src.loop = true;
+      src.loopStart = EDGE;
+      src.loopEnd = EDGE + len;
+      this.leave(twin ? 0.5 : 1.4);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(1, t + (twin ? 0.4 : 1.2));
+      src.connect(gain).connect(this.music);
+      src.start(t, EDGE + (from % len));
+      this.now = { name, src, gain, at: t, from, len };
+    });
+  }
+  private leave(secs: number): void {
+    const n = this.now;
+    if (!n || !this.ac) return;
+    const t = this.ac.currentTime;
+    n.gain.gain.cancelScheduledValues(t);
+    n.gain.gain.setValueAtTime(Math.max(0.0001, n.gain.gain.value), t);
+    n.gain.gain.linearRampToValueAtTime(0.0001, t + secs);
+    n.src.stop(t + secs + 0.05);
+    this.now = null;
+  }
+  private line(who: string, text: string): Promise<AudioBuffer | null> {
+    const id = voiceId(who, text);
+    return this.keep(this.lines, id, KEEP_LINES, () => this.load(`voice/${id}.mp3`, 24000, 1));
+  }
+  /** Fetch a line before it is needed, so nobody pauses to think in the wrong place. */
+  ready(who: string, text: string): void {
+    if (this.speaks && !mute(text)) void this.line(who, text);
+  }
+  get speaks(): boolean {
+    return !!this.ac && this.level.voice > 0;
+  }
+  /** Say a line. `done` hears whether it was really spoken to the end; a new line or `hush` cuts it off without a word. */
+  say(who: string, text: string, done: (spoken: boolean) => void = () => undefined, dim = false): void {
+    this.hush();
+    const mine = ++this.turn;
+    if (!this.speaks || mute(text)) return done(false);
+    void this.line(who, text).then((b) => {
+      if (mine !== this.turn || !this.ac) return;
+      if (!b || this.ac.state !== 'running') return done(false);
+      const ac = this.ac, src = ac.createBufferSource(), gain = ac.createGain();
+      src.buffer = b;
+      if (dim) {
+        // Burned words: you hear that somebody speaks, and nothing else.
+        const f = ac.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = 300; f.Q.value = 0.5;
+        gain.gain.value = 1.7;
+        src.connect(f).connect(gain).connect(this.voice);
+      } else src.connect(gain).connect(this.voice);
+      src.onended = () => { if (mine !== this.turn) return; this.talk = null; this.dip(1, 0.9); done(true); };
+      this.dip(DUCK, 0.25);
+      src.start();
+      this.talk = { src, gain };
+    });
+  }
+  hush(): void {
+    this.turn++;
+    if (!this.talk || !this.ac) return;
+    const t = this.ac.currentTime, { src, gain } = this.talk;
+    this.talk = null;
+    gain.gain.setValueAtTime(gain.gain.value, t);
+    gain.gain.linearRampToValueAtTime(0.0001, t + 0.05);
+    src.stop(t + 0.06);
+    this.dip(1, 0.9);
+  }
+  private dip(to: number, secs: number): void {
+    const g = this.duck.gain, t = this.ac!.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(to, t, secs / 3);
   }
 
   private tone(f: number, at: number, len: number, vol: number, type: OscillatorType, to: GainNode, slide = 0): void {
@@ -77,28 +203,8 @@ export class Sound {
     s.stop(at + len);
   }
 
-  /** Called on each battle beat. `heat` 0-1 adds layers as the combo climbs. */
-  beat(n: number, region: number, heat: number, surge: boolean, boss: boolean, len: number): void {
-    if (!this.ac || !this.musicOn || this.ac.state !== 'running') return;
-    const song = SONGS[region], t = this.ac.currentTime + 0.01, m = this.music;
-    const bar = Math.floor(n / 4), root = song.roots[bar % 4], q = n % 4;
-    this.tone(120, t, 0.2, 0.75, 'sine', m, 0.36);
-    if (q % 2 === 1 || boss) this.hiss(t, 0.12, 0.2, 1900, m);
-    if (heat > 0.2 || surge) for (const k of [0, 0.5]) this.hiss(t + k * len, 0.04, 0.12, 8000, m);
-    if (q === 0) for (const k of [0, 7, 12]) this.tone(N(root + 12 + k), t, len * 3.9, 0.07, 'sine', m);
-    this.tone(N(root), t, len * 0.8, 0.26, 'triangle', m);
-    if (boss) this.tone(N(root), t + len * 0.5, len * 0.4, 0.18, 'sawtooth', m);
-    const steps = surge ? [0, 0.25, 0.5, 0.75] : heat > 0.45 ? [0, 0.5, 0.75] : [0, 0.5];
-    for (const k of steps) {
-      const h = Math.imul((n % 32) * 4 + k * 4 + 1, 2654435761 ^ (song.seed * 7919)) >>> 0;
-      if (h % 100 > 62 + heat * 25) continue;
-      const deg = song.scale[(h >>> 8) % 5] + ((h >>> 16) % 3 === 0 ? 12 : 0);
-      this.tone(N(deg + 12), t + k * len, len * 0.7, song.wave === 'sawtooth' ? 0.05 : 0.11, song.wave, m);
-      if (heat > 0.7) this.tone(N(deg + 24), t + k * len + 0.09, len * 0.4, 0.035, 'sine', m);
-    }
-  }
   private get on(): boolean {
-    return !!this.ac && this.sfxOn && this.ac.state === 'running';
+    return !!this.ac && this.level.sfx > 0 && this.ac.state === 'running';
   }
   perfect(combo: number): void {
     if (!this.on) return;

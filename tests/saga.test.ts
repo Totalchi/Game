@@ -34,7 +34,7 @@ describe('the story', () => {
   });
   it('remembers what you answered, once, and calls back to it', () => {
     expect(new Set(replies.map((x) => x.id)).size).toBe(replies.length);
-    const known = new Set([...replies.map((x) => x.id), 'named', 'secret', 'held']);
+    const known = new Set([...replies.map((x) => x.id), 'named', 'secret', 'held', 'home', 'away']);
     for (const x of lines) if (x.if) expect(known.has(x.if), x.if).toBe(true);
     const s = at(47), q = STORY.s47.find((x) => x.ask)!.ask!, n = tellable(s, STORY.b5).length;
     reply(s, q, 'q4b');
@@ -163,10 +163,12 @@ describe('copies and stars', () => {
     }
   });
   it('have a goal, and older saves keep their place in the list', () => {
-    const i = GOALS.findIndex((g) => /first star/.test(g.text)), k = GOALS.findIndex((g) => /favour/.test(g.text));
-    expect([i, k]).toEqual([15, 17]);
-    const old = GOALS.filter((_, q) => q !== i && q !== k);
+    const i = GOALS.findIndex((g) => /first star/.test(g.text)), k = GOALS.findIndex((g) => /favour/.test(g.text)), m = GOALS.findIndex((g) => /memory of the old days/.test(g.text));
+    expect([i, k, m]).toEqual([15, 17, 21]);
+    const old = GOALS.filter((_, q) => q !== i && q !== k && q !== m);
     for (const q of [0, 5, 14, 15, 16, 30, old.length - 1]) { const o = raw(at(20)); delete o.gv; o.goal = q; expect(goalAt(sanitize(o, NOW)!.goal).text).toBe(old[q].text); }
+    // A save from just before the memories came.
+    for (const q of [20, 21, 25]) { const o = raw(at(20)); o.gv = 1; o.goal = q; expect(goalAt(sanitize(o, NOW)!.goal).text).toBe(GOALS.filter((_, j) => j !== m)[q].text); }
     const o = raw(at(20)); o.goal = 20;
     expect(sanitize(o, NOW)!.goal).toBe(20);
     const s = at(20); s.goal = i;

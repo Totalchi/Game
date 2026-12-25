@@ -1,17 +1,14 @@
-import { REGIONS, WHO, type Line, type Who } from '../core/data';
+import { REGIONS, type Who } from '../core/data';
 import { CHAPTERS, NAME_MAX, QUESTIONS, VISION, answered, chapterAt, cleanName, cluesOf, partsOf, type Frame, type Prop } from '../core/saga';
-import { ENDING } from '../core/tale';
+import { LAMP_AT, OLD_DAYS } from '../core/olddays';
 import type { State } from '../core/state';
-import { still } from './creatures';
-import { h, icon, setText, toast } from './dom';
+import { breath, chapterBlocks, page, readyLine, speakLine, tools } from './reader';
+import { lampPage, oldPage } from './olddays';
+import { h, icon, setText, toast, toggle } from './dom';
 import { Pix, ramp, silhouette } from './pixel';
-import { figure, portrait } from './portraits';
+import { figure } from './portraits';
 import { TILE, land } from './world';
 import type { App } from './app';
-
-/** Who is speaking, as a picture and a name. */
-export const speaker = (s: State, l: Line): { img: HTMLCanvasElement; name: string } =>
-  l.who === 'wraith' ? { img: still(l.sp!, 2, 'wild'), name: l.as! } : { img: portrait(l.who), name: l.who === 'you' && s.name ? s.name : WHO[l.who] };
 
 // ---------------------------------------------------------------- pictures of what was
 const W = 176, H = 112, GY = 80;
@@ -139,24 +136,34 @@ export const reelFor = (f: Frame): HTMLCanvasElement => reel(f).cv;
 /** What somebody remembers: a few pictures, one line each. */
 export function vision(app: App, key: string, done?: () => void): void {
   const v = VISION[key], text = h('p', { 'aria-live': 'polite' }), dots = h('div', { class: 'dots' }, ...v.frames.map(() => h('i', {}))), r = reel(v.frames[0]);
-  let k = -1;
-  const end = (): void => app.close(done);
-  const next = (): void => {
-    if (++k >= v.frames.length) return end();
-    app.snd.tap();
-    if (k) r.show(v.frames[k]);
-    setText(text, v.frames[k].text);
+  let k = -1, turn = 0;
+  const end = (): void => { turn++; app.snd.hush(); app.close(done); };
+  const show = (): void => {
+    const mine = ++turn, l = { who: 'teller' as const, text: v.frames[k].text };
+    r.show(v.frames[k]);
+    setText(text, l.text);
     [...dots.children].forEach((d, i) => d.classList.toggle('on', i === k));
+    speakLine(app, l, (spoken) => { if (mine === turn) breath(app, el, spoken, () => { if (mine === turn) next(1); }, 900); });
+    if (v.frames[k + 1]) readyLine(app, { who: 'teller', text: v.frames[k + 1].text });
   };
-  app.openModal(h('div', { class: 'modal vision', role: 'dialog', 'aria-modal': 'true', onclick: next }, h('div', { class: 'film' }, h('b', {}, v.name), r.cv, h('div', { class: 'cap' }, text)), dots,
-    h('button', { class: 'skip', onclick: (e: Event) => { e.stopPropagation(); end(); } }, 'Skip'), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'))));
-  next();
+  const next = (d: number): void => {
+    if (k + d < 0) return;
+    if (k + d >= v.frames.length) return end();
+    app.snd.tap();
+    k += d;
+    show();
+  };
+  const el = h('div', { class: 'modal vision', role: 'dialog', 'aria-modal': 'true', onclick: () => next(1) }, h('div', { class: 'film' }, h('b', {}, v.name), r.cv, h('div', { class: 'cap' }, text)), dots,
+    h('div', { class: 'under' }, tools(app, () => next(-1), show), h('button', { class: 'skip', onclick: (e: Event) => { e.stopPropagation(); end(); } }, 'Skip'), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'))));
+  app.openModal(el);
+  next(1);
 }
-const landOf = (c: number): string => REGIONS[c % REGIONS.length].id + (c >= REGIONS.length ? '2' : '');
+export const landOf = (c: number): string => REGIONS[c % REGIONS.length].id + (c >= REGIONS.length ? '2' : '');
 export function chapterCard(app: App, c: number): void {
   const x = CHAPTERS[c], r = reel({ land: landOf(c), text: '' });
   app.snd.surge();
   app.openModal(h('div', { class: 'modal vision chapter', role: 'dialog', 'aria-modal': 'true', onclick: () => app.closeModal() }, r.cv, h('div', { class: 'title' }, h('small', {}, `Chapter ${c + 1}`), h('h2', {}, x.name), h('p', {}, x.open)), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'))));
+  speakLine(app, { who: 'teller', text: x.open });
 }
 
 // ---------------------------------------------------------------- the book
@@ -167,26 +174,32 @@ const said = (k: string): string => {
   return k[0] === 'r' ? `Into ${REGIONS[n % REGIONS.length].name.replace(/^The /, 'the ')}` : k[0] === 's' ? `Stage ${n}` : k[0] === 'x' ? 'Afterwards' : `After stage ${n * 10 + 10}`;
 };
 let open = -1;
-/** Everything so far: chapters to read again, and what you have worked out. */
-export function storybook(app: App, at = open): void {
+type Leaf = 'story' | 'old' | 'lamps' | 'asks';
+/** The book: chapters to read or to hear, the old days to live through again, whose lamps you lit, and what you still want to know. */
+export function storybook(app: App, at = open, leaf: Leaf = 'story'): void {
   const s = app.s, here = chapterAt(s.best);
   open = at < 0 || at > here ? here : at;
   const again = (k: string): void => { app.closeModal(); app.play(k, () => storybook(app)); };
+  const read = (c: number): void => page(app, CHAPTERS[c].name, `Chapter ${c + 1}`, chapterBlocks(s, c, said, (k, i) => reelFor(VISION[k].frames[i])), () => storybook(app, c), c < here ? { text: 'Next chapter', go: () => read(c + 1) } : undefined);
   const card = (c: number): HTMLElement => {
     const parts = partsOf(s, c), over = s.best >= c * 10 + 10, on = c === open;
     return h('section', { class: `chap ${on ? 'on' : ''}` }, h('button', { class: 'chaphead', 'aria-expanded': String(on), onclick: () => { app.snd.tap(); storybook(app, on ? here : c); } }, h('small', {}, `Chapter ${c + 1}`), h('b', {}, CHAPTERS[c].name), icon(over ? 'check' : 'footprints')),
-      on ? h('p', {}, over ? CHAPTERS[c].recap : CHAPTERS[c].open) : null,
-      on && parts.length ? h('div', { class: 'parts' }, ...parts.map((k) => h('button', { class: VISION[k] ? 'pic' : '', onclick: () => again(k) }, VISION[k] ? icon('sparkles') : null, said(k)))) : null,
-      on && c === 5 && s.ending ? h('div', { class: 'parts' }, h('button', { onclick: () => { app.closeModal(); app.speak(ENDING[s.ending - 1].lines, () => storybook(app)); } }, ENDING[s.ending - 1].name)) : null);
+      on ? h('p', { class: 'sayable', role: 'button', tabindex: 0, onclick: () => speakLine(app, { who: 'teller', text: over ? CHAPTERS[c].recap : CHAPTERS[c].open }) }, icon('volume-2'), over ? CHAPTERS[c].recap : CHAPTERS[c].open) : null,
+      on ? h('button', { class: 'btn readit', onclick: () => read(c) }, icon('headphones'), 'Read or listen') : null,
+      on && parts.length ? h('details', { class: 'scenes' }, h('summary', {}, `${parts.length} scene${parts.length > 1 ? 's' : ''}, one by one`), h('div', { class: 'parts' }, ...parts.map((k) => h('button', { class: VISION[k] ? 'pic' : '', onclick: () => again(k) }, VISION[k] ? icon('sparkles') : null, said(k))))) : null);
   };
   const asks = QUESTIONS.map((q) => ({ q, clues: cluesOf(s, q), done: answered(s, q) })).filter((x) => x.clues.length);
+  const tabs: [Leaf, string, boolean, boolean][] = [['story', 'Story', true, false], ['old', 'Old days', s.best >= OLD_DAYS[0].at, OLD_DAYS.some((x) => s.best >= x.at && !s.old.includes(x.id))], ['lamps', 'Lamps', s.best >= LAMP_AT, false], ['asks', 'Questions', asks.length > 0, false]];
+  const body: (Node | null)[] = leaf === 'old' ? oldPage(app, () => storybook(app, open, 'old')) : leaf === 'lamps' ? lampPage(app)
+    : leaf === 'asks' ? asks.map((x) => h('details', { class: `quest ${x.done ? 'done' : ''}` }, h('summary', {}, icon(x.done ? 'check' : 'eye-off'), h('b', {}, x.q.q), h('small', {}, x.done ? 'Answered' : `${x.clues.length} clue${x.clues.length > 1 ? 's' : ''}`)), h('ul', {}, ...x.clues.map((c) => h('li', {}, c))), x.done ? h('p', {}, x.q.a) : null))
+      : [...Array.from({ length: here + 1 }, (_, i) => card(here - i)), here < CHAPTERS.length - 1 ? h('p', { class: 'note' }, `Chapter ${here + 2} begins after stage ${here * 10 + 10}.`) : null,
+        s.best >= 120 ? h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); nameSheet(app, () => storybook(app)); } }, s.name ? `Your name: ${s.name}` : 'Tell them your name') : null];
+  const shown = tabs.filter((x) => x[2]);
   app.snd.tap();
-  app.openModal(app.sheet('storybook', h('h2', {}, 'The story so far'),
-    asks.length ? h('h3', {}, 'What you want to know') : null, ...asks.map((x) => h('details', { class: `quest ${x.done ? 'done' : ''}` }, h('summary', {}, icon(x.done ? 'check' : 'eye-off'), h('b', {}, x.q.q), h('small', {}, x.done ? 'Answered' : `${x.clues.length} clue${x.clues.length > 1 ? 's' : ''}`)), h('ul', {}, ...x.clues.map((c) => h('li', {}, c))), x.done ? h('p', {}, x.q.a) : null)),
-    h('h3', {}, 'Chapters'), ...Array.from({ length: here + 1 }, (_, i) => card(here - i)),
-    here < CHAPTERS.length - 1 ? h('p', { class: 'note' }, `Chapter ${here + 2} begins after stage ${here * 10 + 10}.`) : null,
-    s.best >= 120 ? h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); nameSheet(app, () => storybook(app)); } }, s.name ? `Your name: ${s.name}` : 'Tell them your name') : null,
-    h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
+  const el = app.sheet('storybook', h('h2', {}, 'The story so far'),
+    shown.length > 1 ? h('div', { class: 'leaves', role: 'tablist' }, ...shown.map(([id, name, , dot]) => { const b = h('button', { role: 'tab', 'aria-selected': String(id === leaf), onclick: () => storybook(app, open, id) }, name); toggle(b, 'sel', id === leaf); toggle(b, 'dot', dot && id !== leaf); return b; })) : null, ...body,
+    h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close'));
+  app.openModal(el);
 }
 /** The bell has said it. Only the player knows what it said. */
 export function nameSheet(app: App, done?: () => void): void {

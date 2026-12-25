@@ -90,6 +90,7 @@ export const FOLK: Partial<Record<Who, Folk>> = {
     reach(84, 12, 'Hear 12 memories from your creatures', mems, [l('mourne', 'The child writes down what the creatures remember. I would like to hear twelve. I want to know what I nearly switched off.')], [l('mourne', 'A coal that waited up all night in case somebody came down cold. I nearly switched THAT off.')]),
     reach(100, 110, 'Clear stage 110', (s) => s.best, [l('mourne', 'I would like to thank somebody, and it is difficult, because it is you. Go and do your next great thing. I will practise.')], [l('mourne', 'Thank you for my wrist.'), l('you', 'You’re welcome.'), l('mourne', 'I practised for days. It was supposed to be longer.')]),
   ] },
+  edda: { use: 'Tells you whose lamp you have lit', perk: () => 'Every star you earn lights a lamp in Candlewick', errands: [] },
   tam: { use: 'Holds the lamp, so your builders work faster', perk: () => 'Building takes 10% less time', errands: [] },
 };
 /** What Mourne writes when she has gone travelling instead. */

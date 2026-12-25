@@ -1,7 +1,14 @@
 import { endWatch, startWatch, weekOf } from '../core/weekly';
-import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, kindOf, nightOf, regionOf, type Line, type Reply } from '../core/data';
-import { CHAPTERS, STORY, VISION, reply, tellable } from '../core/saga';
-import { chapterCard, nameSheet, speaker, storybook, vision } from './story';
+import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, kindOf, nightOf, regionOf, type Line } from '../core/data';
+import { CHAPTERS, STORY, VISION, chapterAt, tellable } from '../core/saga';
+import { OLD, OLD_DAYS } from '../core/olddays';
+import { LESSONS, LESSON_OF, LOOK, newTour, type Lesson, type TourId } from '../core/lessons';
+import { chapterCard, landOf, nameSheet, reelFor, storybook, vision } from './story';
+import { SIZES, sizeText, talk } from './reader';
+import { keepsake } from './olddays';
+import { VOW_AT } from '../core/vows';
+import { vowSheet } from './vows';
+import { howto, lessonDone, tour, touring } from './help';
 import { canWear, REGAL, REGALIA } from '../core/regalia';
 import { calc, formOf, skinOf, levelOf, xpNeed, type Stats } from '../core/calc';
 import * as A from '../core/actions';
@@ -21,12 +28,11 @@ import { claimable, fillBounties } from '../core/book';
 import { ledger } from './ledger';
 import { askEnding, quote } from './fireside';
 import { LESSON, comfort } from '../core/tale';
-import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, wheel, type Panel } from './panels';
+import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, type Panel } from './panels';
 
 const KEY = 'wardbound.v6';
 const OLD_KEYS = ['wardbound.v5', 'wardbound.save.v4'];
 export type Tab = Where;
-const BEAT = 0.6;
 
 export class App {
   s: State;
@@ -43,19 +49,19 @@ export class App {
   private last = performance.now();
   private slow = 0;
   private saveT = 0;
-  private beatT = 0;
-  private beatN = 0;
+  /** How long this screen has been quiet, before it introduces itself. */
+  private calm = 0;
   private modal: HTMLElement | null = null;
   private queue: (() => void)[] = [];
   private shown: Record<string, number> = {};
-  private music = { region: 0, fight: false, boss: false };
+  private music = { region: 0, fight: false, boss: false, drill: false };
 
   constructor(private root: HTMLElement) {
     const now = Date.now();
     let loaded: State | null = null, moved = false, veteran = false, grown = false;
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) { const old = JSON.parse(raw); loaded = sanitize(old, now); grown = !!loaded && loaded.best > 3 && !old.gv; }
+      if (raw) { const old = JSON.parse(raw); loaded = sanitize(old, now); grown = !!loaded && loaded.best > 3 && !(old.gv >= 2); }
       if (!loaded) {
         const old = localStorage.getItem(OLD_KEYS[0]);
         loaded = old ? sanitize(JSON.parse(old), now) : null;
@@ -70,13 +76,16 @@ export class App {
     this.st = calc(this.s);
     this.build();
     this.applyOpts();
+    this.title();
     if (moved) this.later(() => this.openModal(this.sheet('', h('h2', {}, 'Wardbound has changed'), h('p', {}, 'Fights are now turn by turn, and your sanctuary is a place you lay out yourself.'), h('p', {}, 'Your creatures, their stars and your keys came with you, plus 5 keys as thanks. Levels and buildings start fresh.'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Let’s go'))));
     else if (loaded) this.welcomeBack();
     else if (veteran) this.later(() => toast('Thank you for playing the first version. 5 rift keys are yours.', 'gold'));
-    if (grown) this.later(() => this.openModal(this.sheet('', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'The story has grown'), h('p', {}, 'There is much more to it now, also in the places you have already been. All of it is in your story book.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this, 0); } }, 'Read it')))));
+    // Whoever has played for a while knows where everything is.
+    if (loaded && loaded.best > 3) for (const t of Object.keys(this.nav) as TourId[]) if (this.open(t as Tab) && newTour(this.s, t) && grown) this.s.seen.push('tour' + t);
+    if (grown) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'The story has found its voice'), h('p', {}, 'Everybody speaks now, and the book can read itself to you. There is much more in it, also about places you have already been.'), h('p', {}, this.s.best >= 10 ? 'You can live through the old days yourself, and bring something back.' : 'There are exercises in Wren’s yard, for whenever you want to practise.'), h('p', { class: 'note' }, 'The question mark at the top explains everything, whenever you like.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this, 0); } }, 'Read it')))));
     this.tell('r0');
     if (this.s.best >= 60 && !this.s.ending) { this.play('x5'); askEnding(this); }
-    if (this.s.best >= 120 && !this.s.seen.includes('x11')) this.named();
+    if (this.s.best >= 120) { if (!this.s.seen.includes('x11')) this.named(); else this.tell('x12'); }
     for (const k of ['essence', 'timber', 'stone'] as const) this.shown[k] = this.s[k];
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -91,7 +100,7 @@ export class App {
   }
   /** True while a dialog covers the game, so battles wait. */
   get blocked(): boolean {
-    return this.modal !== null;
+    return this.modal !== null || touring();
   }
 
   // ------------------------------------------------------------ layout
@@ -100,6 +109,7 @@ export class App {
     const good = (k: string, ic: HTMLElement): HTMLElement => h('button', { class: `good-${k}`, 'aria-label': k[0].toUpperCase() + k.slice(1), onclick: () => { this.snd.tap(); toast(GOOD_TEXT[k]); } }, ic, (e[k] = h('b', {})));
     const top = h('header', { class: 'top' }, h('div', { class: 'goods' }, good('essence', h('span', { class: 'gem sm' })), good('timber', icon('tree-pine', 'timber')), good('stone', icon('mountain', 'stone'))),
       h('button', { class: 'chip', 'aria-label': 'Rift keys', onclick: () => this.go('creatures') }, icon('key'), (e.keys = h('b', {}))),
+      h('button', { class: 'chip sq helpbtn', 'aria-label': 'How to play', onclick: () => howto(this) }, icon('circle-help')),
       h('button', { class: 'chip sq', 'aria-label': 'Settings', onclick: () => this.settings() }, icon('settings')));
     e.goalText = h('span', {});
     e.goalWhy = h('small', {});
@@ -153,6 +163,7 @@ export class App {
     }
     if (!quiet) this.snd.tap();
     this.tab = t;
+    this.calm = 0;
     document.body.dataset.tab = t;
     for (const k of Object.keys(this.nav) as Tab[]) {
       toggle(this.nav[k]!, 'sel', k === t);
@@ -201,13 +212,13 @@ export class App {
   }
 
   // ------------------------------------------------------------ fights
-  private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, more: { lesson?: number; stage?: number; auto?: boolean; pays?: boolean } = {}): void {
+  private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, more: { lesson?: number; stage?: number; auto?: boolean; pays?: boolean; drill?: Lesson } = {}): void {
     clearToasts();
     this.snd.surge();
-    this.music = { region, fight: true, boss };
+    this.music = { region, fight: true, boss, drill: !!more.drill };
     document.body.classList.add('fighting');
     this.battle.start({ fight, title, land, region, boss, lesson: 0, stage: 0, auto: false, pays: false, ...more, done: (won, f) => {
-      this.music = { region: regionOf(this.s.best + 1), fight: false, boss: false };
+      this.music.fight = false;
       document.body.classList.remove('fighting');
       done(won, f);
       this.refresh();
@@ -228,7 +239,7 @@ export class App {
     // The very first Wraith stands a little longer, so there is time to learn both halves of a fight.
     if (first) for (const f of fight.foes) { f.guard = f.guardMax = 6; f.hp = f.max *= 1.25; }
     this.enter(fight, kindOf(stage) === 'boss' ? bossOf(stage).name : `Stage ${stage}`, REGIONS[k].id + (nightOf(stage) % 2 ? '2' : ''), k + nightOf(stage), kindOf(stage) === 'boss', (won, f) => {
-      if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightStage(stage)); }
+      if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightStage(stage), f.vows.length ? `You had sworn ${f.vows.length === 1 ? 'a vow' : `${f.vows.length} vows`}. Try it again, or set one down.` : ''); }
       const w = A.winStage(this.s, this.st, f, stage);
       this.refresh();
       this.snd.fanfare(true);
@@ -242,10 +253,12 @@ export class App {
         if (stage === 60) askEnding(this);
         if (w.guest) { const g = w.guest; this.later(() => boundSheet(this, g)); }
         this.tell(`r${n}`);
+        this.remind(stage);
       }
       if (w.first) this.tell(`s${stage}`);
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
       if (w.first && stage === 10) this.tell('siege');
+      if (this.s.best >= VOW_AT && !this.s.seen.includes('vows')) { this.s.seen.push('vows'); this.later(() => vowSheet(this)); }
     }, { lesson: first ? 1 : 0, stage, auto: A.mayAuto(this.s, stage), pays: true });
   }
   /** The dangerous shortcut from a split in the road. */
@@ -269,6 +282,38 @@ export class App {
       this.later(() => this.openModal(this.sheet('results', h('h2', {}, `${w.waves} wave${w.waves === 1 ? '' : 's'} held`), h('p', {}, w.record && w.waves ? 'Your best watch ever.' : `Best this week: ${this.s.week.best}.`), ...w.prizes.map((p) => h('p', { class: 'keyline' }, icon('gift'), `You got ${p}`)), w.charm ? h('div', { class: 'charm won' }, icon(CHARM[w.charm].icon), h('b', {}, CHARM[w.charm].name), h('small', {}, 'Charm')) : null,
         h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Done'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); this.later(() => this.fightWatch(team)); } }, 'Again')))));
     });
+  }
+  /** A memory of the old days, with borrowed creatures and an idea of its own. */
+  fightOld(id: string, again = false): void {
+    const x = OLD[id], s = this.s;
+    if (this.battle.active || s.best < x.at) return;
+    if (s.run) { this.snd.deny(); toast('Return from the Descent first'); return; }
+    const go = (): void => this.enter(A.startOld(id), x.name, x.land, Math.max(0, REGIONS.findIndex((q) => x.land.startsWith(q.id))), false, (won, f) => {
+      if (!won) return this.lost(f, () => this.fightOld(id, true), 'Everyone gets the same creatures here, so it is all about how you use them.', x.rule);
+      this.snd.fanfare(true);
+      this.speak(x.after, () => {
+        if (A.winOld(s, id)) { this.refresh(); this.persist(); this.later(() => keepsake(this, x.id)); } else this.later(() => storybook(this, undefined, 'old'));
+      });
+    });
+    if (again) go(); else this.speak(x.before, () => this.later(() => this.openModal(this.sheet('idea', h('h2', {}, x.name), h('p', {}, x.rule), x.hold ? h('p', { class: 'keyline' }, icon('hourglass'), `Hold for ${x.hold} rounds`) : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); go(); } }, 'Begin')))));
+  }
+  /** After every boss something of the old days comes back. */
+  private remind(stage: number): void {
+    const x = OLD_DAYS.find((q) => q.at === stage);
+    if (!x || this.s.old.includes(x.id)) return;
+    this.later(() => this.openModal(this.sheet('remind', reelFor(x.frame), h('h2', {}, 'A memory has come back'), h('p', {}, `“${x.name}”. You can live through it, and bring something home.`), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); this.fightOld(x.id); } }, 'Live through it')), h('p', { class: 'note' }, 'It stays in your story book, under Old days.'))));
+  }
+  /** The battle screen, part by part, and then a fight to try things in. */
+  showFight(): void {
+    if (this.battle.active) return;
+    this.enter(LOOK.build(), LOOK.name, 'home', 0, false, () => undefined, { drill: LOOK });
+    window.setTimeout(() => { if (this.battle.active) tour(this, 'battle'); }, 900);
+  }
+  /** One exercise in Wren's yard. Leaving early is fine. */
+  practise(id: string): void {
+    if (this.battle.active) return;
+    const x = LESSON_OF[id];
+    this.enter(x.build(), x.name, 'home', 0, false, (won) => { if (won) this.later(() => lessonDone(this, id)); }, { drill: x });
   }
   /** Behind the torn page. */
   fightEcho(): void {
@@ -322,9 +367,11 @@ export class App {
     if (guided(s) && (done || (g.do !== 'fight' && !lacking(this)))) return h('div', { class: 'two' }, again ? next('ghost') : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); if (done) this.claim(); else this.go(g.where); } }, done ? 'Claim goal' : 'Next goal'));
     return h('div', { class: 'two' }, h('button', { class: `btn ${again ? 'ghost' : ''}`, 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Map' : 'Continue'), again ? next('') : null);
   }
-  private lost(f: Fight, again: (() => void) | null, text = ''): void {
+  private lost(f: Fight, again: (() => void) | null, text = '', idea = ''): void {
     this.snd.miss();
     const kind = comfort(this.s), d = debrief(f, this.s.opts.relax);
+    // With borrowed creatures nobody can say: come back stronger.
+    if (idea && d.tip.startsWith('You played this well')) d.tip = idea;
     this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), text ? h('p', {}, text) : null, h('p', { class: 'near' }, d.near), h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), h('p', { class: 'note' }, 'You lost nothing. Earlier stages still pay well.'),
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Back' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); again(); } }, 'Try again') : null))));
   }
@@ -363,12 +410,14 @@ export class App {
   }
   private pump(): void {
     // One at a time, but something that shows nothing must not hold up the rest.
-    while (!this.modal && this.queue.length && !this.battle?.active) this.queue.shift()!();
+    while (!this.modal && this.queue.length && !this.battle?.active && !touring()) this.queue.shift()!();
   }
   openModal(el: HTMLElement): void {
     const old = this.modal?.querySelector('.card')?.scrollTop ?? 0, same = !!this.modal;
+    this.snd.hush();
     this.modal?.remove();
     this.modal = el;
+    this.calm = 0;
     if (same) el.classList.add('still');
     document.body.append(el);
     const card = el.querySelector('.card');
@@ -381,6 +430,7 @@ export class App {
     this.closeModal();
   }
   closeModal(): void {
+    this.snd.hush();
     this.modal?.remove();
     this.modal = null;
     this.pump();
@@ -405,39 +455,12 @@ export class App {
     this.tell('v11');
     this.later(() => nameSheet(this));
     this.tell('x11');
+    this.tell('x12');
   }
-  /** A conversation, one line per tap. Skipping counts as having heard it, but a question to you is never skipped over. */
+  /** A conversation. From inside a dialog the talk takes its place; otherwise it waits its turn. */
   speak(said: readonly Line[] | (() => Line[]), done?: () => void, first = false): void {
-    const talk = (): void => {
-      const lines = (typeof said === 'function' ? said() : said).slice(), end = (): void => this.close(done);
-      const pic = h('div', { class: 'face' }), who = h('b', {}), text = h('p', {}), say = h('div', { class: 'say' }), more = h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'));
-      let asking = false;
-      const answer = (all: Reply[], x: Reply): void => { asking = false; reply(this.s, all, x.id); this.persist(); say.querySelector('.replies')?.remove(); say.classList.remove('ask'); lines.unshift({ who: 'you', text: x.say }, ...x.then); next(); };
-      const next = (): void => {
-        if (asking) return;
-        const l = lines.shift();
-        if (!l) return end();
-        this.snd.tap();
-        const it = speaker(this.s, l), img = sprite(it.img);
-        img.animate([{ transform: 'translateY(8px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 180 });
-        pic.replaceChildren(img);
-        setText(who, it.name);
-        setText(text, l.text);
-        if (!l.ask) return;
-        // What you said the first time is what you said.
-        const all = l.ask, had = all.find((x) => this.s.seen.includes(x.id));
-        if (had) { lines.unshift({ who: 'you', text: had.say }, ...had.then); return; }
-        asking = true;
-        say.classList.add('ask');
-        say.append(h('div', { class: 'replies' }, ...all.map((x) => h('button', { onclick: (ev: Event) => { ev.stopPropagation(); answer(all, x); } }, x.say))));
-      };
-      const skip = (): void => { if (asking) return; while (lines.length && !lines[0].ask) lines.shift(); next(); };
-      say.append(pic, h('div', { class: 'words' }, who, text), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); skip(); } }, 'Skip'), more);
-      this.openModal(h('div', { class: 'modal talk', role: 'dialog', 'aria-modal': 'true', onclick: () => next() }, say));
-      next();
-    };
-    // From inside a dialog the talk takes its place; otherwise it waits its turn.
-    if (first) this.close(talk); else if (this.modal && this.tab === 'home' && !this.queue.length) talk(); else this.later(talk);
+    const start = (): void => { const lines = typeof said === 'function' ? said() : said; if (lines.length) talk(this, lines, () => this.close(done)); else this.close(done); };
+    if (first) this.close(start); else if (this.modal && this.tab === 'home' && !this.queue.length) start(); else this.later(start);
   }
   private evolved(id: string): void {
     const o = this.s.owned[id], f = formOf(o.lv), skin = skinOf(o);
@@ -466,6 +489,14 @@ export class App {
       b.addEventListener('click', () => { s.opts[k] = !s.opts[k]; toggle(b, 'on', s.opts[k]); b.setAttribute('aria-checked', String(s.opts[k])); this.applyOpts(); this.snd.tap(); });
       return h('div', { class: 'row' }, h('span', {}, name), b);
     };
+    const slide = (name: string, k: 'music' | 'sfx' | 'voice', test: () => void): HTMLElement => {
+      const r = h('input', { type: 'range', min: 0, max: 100, step: 5, 'aria-label': name });
+      r.value = String(Math.round(s.set[k] * 100));
+      r.addEventListener('input', () => { s.set[k] = Number(r.value) / 100; this.applyOpts(); });
+      r.addEventListener('change', test);
+      return h('label', { class: 'row slide' }, h('span', {}, name), r);
+    };
+    const sizes = h('div', { class: 'row' }, h('span', {}, 'Letters in stories'), h('div', { class: 'sizes' }, ...SIZES.map((x, i) => { const b = h('button', { class: s.set.text === i ? 'on' : '', 'aria-label': `Size ${i + 1} of 3`, onclick: () => { s.set.text = i; sizeText(this); [...b.parentElement!.children].forEach((c, q) => toggle(c, 'on', q === i)); this.snd.tap(); } }, x); return b; })));
     const code = h('textarea', { rows: 3, spellcheck: 'false', 'aria-label': 'Save code', placeholder: 'Paste a save code here' });
     const wipe = h('button', { class: 'link danger' }, 'Erase everything');
     let sure = false;
@@ -474,13 +505,15 @@ export class App {
       this.replace(fresh(Date.now()));
     });
     const st = s.stats;
-    this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), row('Music', 'music'), row('Sound effects', 'sfx'), row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'),
+    this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), h('button', { class: 'btn ghost', onclick: () => howto(this) }, icon('circle-help'), 'How to play'),
+      h('h3', {}, 'Sound'), slide('Music', 'music', () => undefined), slide('Effects', 'sfx', () => this.snd.good()), slide('Voices', 'voice', () => this.snd.say('wren', LESSONS[2].learned)), row('Read stories aloud', 'voice'), row('Go on by itself', 'read'), h('p', { class: 'facts' }, 'No sound on an iPhone? Look at the silent switch on the side.'),
+      h('h3', {}, 'Playing'), sizes, row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'),
       h('p', { class: 'facts' }, `${fmt(st.wins)} fights won. ${fmt(st.perfects)} Perfects. ${fmt(st.reactions)} reactions. ${fmt(st.breaks)} breaks. Furthest stage ${s.best}. ${dur(st.play)} played.`),
       h('h3', {}, 'Move your game to another device'), code,
       h('div', { class: 'two' },
         h('button', { class: 'btn ghost', onclick: () => { code.value = encode(s); code.select(); navigator.clipboard?.writeText(code.value).then(() => toast('Save code copied'), () => toast('Select the code and copy it')); } }, 'Copy my code'),
         h('button', { class: 'btn ghost', onclick: () => { const n = decode(code.value, Date.now()); if (n) this.replace(n); else toast('That code does not work', 'bad'); } }, 'Load code')),
-      h('button', { class: 'btn ghost', onclick: () => wheel(this) }, 'How fights work'), wipe, h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
+      wipe, h('a', { class: 'link', href: 'licenses.txt', target: '_blank', rel: 'noopener' }, 'Credits and licences'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
   }
   private replace(n: State): void {
     this.s = n;
@@ -488,10 +521,25 @@ export class App {
     this.saveT = -1e9;
     location.reload();
   }
-  private applyOpts(): void {
-    this.snd.musicOn = this.s.opts.music;
-    this.snd.sfxOn = this.s.opts.sfx;
-    this.snd.apply();
+  /** The first thing you see. It also gives the browser the tap it wants before there may be sound. */
+  private title(): void {
+    const s = this.s, c = chapterAt(s.best), last = s.best ? `Chapter ${c + 1}: ${CHAPTERS[c].name}` : 'A light in the dark, and somebody to hold it';
+    this.openModal(h('div', { class: 'modal titlescreen', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Wardbound', onclick: () => { this.snd.unlock(); this.snd.good(); this.closeModal(); } }, reelFor({ land: landOf(c), text: '' }),
+      h('div', { class: 'parade' }, ...s.team.map((id) => face(this, id))), h('div', { class: 'logo' }, h('h1', {}, 'Wardbound'), h('p', {}, last)), h('button', { class: 'btn start', 'data-go': true }, s.best ? 'Continue' : 'Begin'), h('small', {}, 'Best with sound')));
+  }
+  /** Which song belongs here and now. */
+  private song(): string {
+    const m = this.music, at = (n: number): string => REGIONS[n % REGIONS.length].id, on = (cls: string): boolean => !!this.modal?.classList.contains(cls);
+    if (this.battle.active) return m.drill ? 'home' : m.boss ? (m.region >= REGIONS.length ? 'night' : 'boss') : `${at(m.region)}_f`;
+    if (on('titlescreen')) return 'home';
+    if (on('vision') || on('pages') || on('storybook') || on('memory')) return 'memory';
+    if (on('talk')) return 'story';
+    return this.tab === 'home' ? (this.s.ending ? 'home2' : 'home') : at(regionOf(this.s.best + 1));
+  }
+  applyOpts(): void {
+    const { set, opts } = this.s;
+    this.snd.levels({ music: set.music, sfx: set.sfx, voice: opts.voice ? set.voice : 0 });
+    sizeText(this);
     this.shakeOn = this.s.opts.shake && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
@@ -507,12 +555,6 @@ export class App {
       this.refresh();
       if (!this.battle.active) { this.snd.fanfare(); toast(`${BUILD[b].name} is ready`, 'gold'); }
     }
-    this.beatT += dt;
-    if (this.beatT >= BEAT) {
-      this.beatT %= BEAT;
-      const m = this.music;
-      this.snd.beat(this.beatN++, m.region % REGIONS.length, m.fight ? 0.55 : 0.1, false, m.boss, BEAT);
-    }
     if (this.battle.active) this.battle.frame(dt, gap);
     else {
       if (this.tab === 'home') this.yardFrame(dt);
@@ -524,9 +566,14 @@ export class App {
       }
     }
     this.slow += dt;
-    if (this.slow > 0.25 && !this.battle.active) { this.slow = 0; this.pump(); this.tick(); }
+    if (this.slow > 0.25) { this.slow = 0; this.snd.song(this.song()); if (!this.battle.active) { this.pump(); this.tick(); this.introduce(); } }
     this.saveT += dt;
     if (this.saveT > 5) this.save();
+  }
+  /** The first visit to a screen starts with a walk around it, once everything else has been said. */
+  private introduce(): void {
+    if (this.blocked || this.queue.length || !newTour(this.s, this.tab) || (this.tab === 'road' && this.s.best < 2)) { this.calm = 0; return; }
+    if (++this.calm > 1) { this.calm = 0; tour(this, this.tab, () => this.pump(), true); }
   }
   persist(): void {
     this.save();
@@ -566,7 +613,7 @@ export class App {
       toggle(n, 'dot', dot > 0);
     }
     this.panels[this.tab].update();
-    guide(this, this.modal !== null);
+    guide(this, this.blocked);
     const got = REGALIA.filter((r) => r.earn && canWear(s, r.id)).map((r) => r.id);
     if (this.regalia) for (const id of got) if (!this.regalia.includes(id)) this.later(() => this.note('shirt', REGAL[id].name, 'You earned a set of regalia. Any of your creatures can wear it: open the Wardrobe under Creatures.', 'creatures'));
     this.regalia = got;

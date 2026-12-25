@@ -14,6 +14,8 @@ A turn-based creature RPG for phone and desktop. You choose who does what, and y
 - **Build:** tap a plot in the sanctuary. Neighbours and workers change what a building gives.
 - **Catch:** a paw print on the road marks a stray. Bring it low, then time three rings to bind it.
 - **Meet people:** the campfire in the sanctuary is where they talk, trade and hand out work. Creatures you fight beside remember who they were.
+- **Learn:** the question mark explains every screen, has ten exercises, and lets you look things up.
+- **Listen:** the whole story is spoken. The story book can read a chapter to you.
 - **Come back for:** splits in the road, bounties, a second night after stage 60, and a new Long Watch every week.
 - **Keyboard:** `1` to `4` for moves, `Tab` for the target, `E` to end the turn, `1` to `4` or `A S D F` for wards.
 
@@ -30,4 +32,4 @@ npm run build    # type check and production build in dist/
 
 Every push deploys to GitHub Pages. See [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) for rules and structure. `docs/archive` describes earlier versions.
 
-Font: Baloo 2 (OFL). Icons: Lucide (ISC). Licences are in `public/licenses.txt`. All other art, sound and writing is original.
+Font: Baloo 2 (OFL). Icons: Lucide (ISC). Licences are in `public/licenses.txt`. The voices were made with Kokoro (Apache 2.0) and the instruments come from FluidR3 GM (MIT). All other art, music and writing is original.

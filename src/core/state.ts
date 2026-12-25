@@ -1,5 +1,7 @@
+import { VOW, VOW_AT, VOW_MAX, type VowId } from './vows';
 import { DICE_EVERY, DICE_MAX, FACES, LANTERNS, TOP, freshDice, type Dice } from './dice';
 import { FOLK, HEARTS } from './folk';
+import { KEEP, OLD_DAYS } from './olddays';
 import { catchUp, cleanName } from './saga';
 import { TASKS, TASK_IDS, TRACKS, type Bounty, type Task } from './book';
 import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
@@ -113,6 +115,11 @@ export interface State {
   week: { n: number; best: number; got: number; top: number };
   /** Whether the last lesson behind the torn page was learned. */
   echo: boolean;
+  /** Memories of the old days you have lived through, and the keepsakes your team carries. */
+  old: string[];
+  keep: string[];
+  /** What you have sworn for your next fight on the road, see vows.ts. */
+  vow: VowId[];
   /** Who you hope to meet in the rift. */
   wish: string | null;
   /** Regions whose ten creatures were all found, and paid for. */
@@ -124,11 +131,15 @@ export interface State {
   /** How this player taps: share of Perfects, share of Goods, and how many ms late on average. Only used to be honest about odds and fair to slow screens. */
   hand: [number, number, number];
   stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number; bounties: number; games: number; brews: number; buys: number; met: number };
-  opts: { music: boolean; sfx: boolean; shake: boolean; fast: boolean; auto: boolean; relax: boolean };
+  opts: { shake: boolean; fast: boolean; auto: boolean; relax: boolean; voice: boolean; read: boolean };
+  /** Loudness from 0 to 1, and the size of story text (0, 1 or 2). */
+  set: { music: number; sfx: number; voice: number; text: number };
 }
 const TILES = COLS * ROWS;
 /** Goals that were added in between later on: where, so that an older save keeps its place. */
-const GV = 1, NEW_GOALS: readonly number[] = [15, 17];
+const GV = 2, NEW_GOALS: readonly number[][] = [[15, 17], [21]];
+/** Keepsakes you can carry at the same time. */
+export const keepRoom = (s: { best: number }): number => (s.best >= 90 ? 2 : 1);
 const NODES_EX = TREE.filter((n) => n.ex).map((n) => [n.id, n.ex!] as const);
 /** The most ms a screen may be early or (twice that) late. */
 export const LAG = 35;
@@ -143,7 +154,8 @@ export function fresh(now: number): State {
     patrol: 0, trips: [], siege: 0, run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     hand: [0.5, 0.35, 0],
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0, games: 0, brews: 0, buys: 0, met: 0 },
-    opts: { music: true, sfx: true, shake: true, fast: false, auto: false, relax: false },
+    opts: { shake: true, fast: false, auto: false, relax: false, voice: true, read: true },
+    old: [], keep: [], vow: [], set: { music: 0.7, sfx: 0.8, voice: 1, text: 0 },
   };
 }
 
@@ -165,7 +177,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   for (const k of ['keys', 'insight', 'goal', 'pity', 'tut', 'deep', 'scent'] as const) s[k] = int(r[k], 0);
   s.lvl = int(r.lvl, 1, 1, 1e4);
   s.best = int(r.best, 0, 0, 1e4);
-  s.stars = Array.from({ length: s.best }, (_, i) => int(list(r.stars)[i], 1, 1, 7) | 1);
+  s.stars = Array.from({ length: s.best }, (_, i) => int(list(r.stars)[i], 1, 1, 15) | 1);
   const ch = rec(r.charms);
   for (const id of Object.keys(ch)) if (has(CHARM, id)) s.charms[id] = { lv: int(rec(ch[id]).lv, 1, 1, MAX_BUILD), n: int(rec(ch[id]).n, 0) };
   readOwned(s, r);
@@ -239,8 +251,11 @@ export function sanitize(raw: unknown, now: number): State | null {
     const f = rec(folk[k]), n = int(f.n, 0, 0, FOLK[k as keyof typeof FOLK]!.errands.length);
     if (n || f.on === true) s.folk[k] = { n, from: int(f.from, 0), on: f.on === true && n < FOLK[k as keyof typeof FOLK]!.errands.length };
   }
+  s.old = OLD_DAYS.filter((x) => s.best >= x.at && list(r.old).includes(x.id)).map((x) => x.id);
+  s.keep = [...new Set(list(r.keep))].filter((k): k is string => has(KEEP, k) && OLD_DAYS.some((x) => x.keep.id === k && s.old.includes(x.id))).slice(0, keepRoom(s));
+  s.vow = s.best < VOW_AT ? [] : [...new Set(list(r.vow))].filter((k): k is VowId => has(VOW, k)).slice(0, VOW_MAX);
   if (int(r.gv, 0) < GV) {
-    for (const at of NEW_GOALS) if (s.goal >= at) s.goal++;
+    for (const list of NEW_GOALS.slice(int(r.gv, 0))) for (const at of list) if (s.goal >= at) s.goal++;
     if (s.best) catchUp(s);
   }
   return s;
@@ -261,6 +276,9 @@ function readCommon(s: State, r: Rec): void {
   const st = rec(r.stats), o = rec(r.opts), q = list(r.hand);
   s.hand = [num(q[0], 0.5, 0, 1), num(q[1], 0.35, 0, 1), num(q[2], 0, -LAG, LAG * 2)];
   s.hand[1] = Math.min(s.hand[1], 1 - s.hand[0]);
+  const v = rec(r.set);
+  for (const k of ['music', 'sfx', 'voice'] as const) s.set[k] = num(v[k], rec(r.opts)[k] === false ? 0 : s.set[k], 0, 1);
+  s.set.text = int(v.text, 0, 0, 2);
   for (const k of Object.keys(s.stats) as (keyof State['stats'])[]) s.stats[k] = num(st[k], 0);
   for (const k of Object.keys(s.opts) as (keyof State['opts'])[]) s.opts[k] = typeof o[k] === 'boolean' ? (o[k] as boolean) : s.opts[k];
 }

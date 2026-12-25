@@ -3,6 +3,7 @@ import type { Line, Mods, Who } from './data';
 import { hearthOf, levelOf } from './calc';
 import type { State } from './state';
 import { BRAM_AT } from './book';
+import { LAMP_AT } from './olddays';
 /** From here on the man in the blue coat holds a lamp by the fire. */
 export const TAM_AT = 87;
 
@@ -28,6 +29,7 @@ export const PEOPLE: readonly Person[] = [
   { id: 'ilse', job: 'Herbalist', here: (s) => s.best >= 14, idle: ['Speak up, or stand on my good side.', 'Drink it hot. If you can taste it, it isn’t working.', 'The mint is winning again. I admire it.'] },
   { id: 'quill', job: 'Trader', here: (s) => s.seen.includes('quill') || s.best >= 16, idle: ['Everything on this cart has a story. Some of them are true.', 'I don’t haggle. I sigh. It works better.', 'If it’s broken, it’s antique. If it’s whole, it’s suspicious.'] },
   { id: 'tam', job: 'Pim’s father', here: (s) => s.best >= TAM_AT, idle: ['Evening. Don’t mind me. I’m only holding the lamp.', 'They ask me what they were like when they were small. I say: this size. Exactly this size.', 'The patch? Pim sewed it. It’s the best bit of the coat.'] },
+  { id: 'edda', job: 'Lamplighter', here: (s) => s.best > LAMP_AT, idle: ['Mind the ladder.', 'You’ve oil on your chin. Good.', 'Sit down, if you’re going to hover.', 'People think that lamps are for seeing by. They’re for being seen by.'] },
   { id: 'mourne', job: 'Learning to sleep', here: (s) => s.ending === 1, idle: ['Quiet is different when somebody else is in it.', 'Your fire is crooked. Leave it.', 'I slept for an hour. It was enormous.'] },
   { id: 'lantern', job: 'Mourne left it here', here: (s) => s.ending === 2, idle: ['It burns low and steady.', 'Someone has wiped the glass. Nobody admits to it.', 'If you stand close, it almost hums.'] },
   { id: 'jory', job: 'Used to be lucky', here: (s) => s.best >= 7, idle: ['Three dice, three lanterns. The rest is nerves.', 'I don’t take stakes. I know what’s at the end of that road, I’ve got a house there.', 'The dice don’t remember the last throw. I do, but I’m working on it.', 'Stopping is also a move. Took me thirty years to learn that one.'] },
@@ -51,6 +53,7 @@ export interface Talk {
   gift?: { keys?: number; insight?: number };
 }
 const t = (id: string, who: Who, when: (s: State) => boolean, lines: Line[], gift?: Talk['gift']): Talk => ({ id: `c${id}`, who, when, lines, gift });
+const stars = (s: State): number => s.stars.reduce((a, x) => a + (x & 1) + ((x >> 1) & 1) + ((x >> 2) & 1), 0);
 const owns = (...ids: string[]) => (s: State): boolean => ids.some((id) => !!s.owned[id]);
 /** In order: each person tells the first one that fits and was not told yet. */
 export const TALKS: readonly Talk[] = [
@@ -130,6 +133,13 @@ export const TALKS: readonly Talk[] = [
   t('i4', 'ilse', (s) => s.best >= 31, [l('ilse', 'I sat with Wren at the end, while you were out. We didn’t say much.'), l('ilse', 'Asked me if I was sorry I never heard it. I said no. Asked if I’d listen now anyway. So I put my hand on that old chest and I did.')]),
   t('i5', 'ilse', (s) => s.best >= 38, [l('ilse', 'The boy asked me for a plaster for a sword.'), l('ilse', 'Third one this week. I’ve started cutting them in the right shape.')]),
   t('i6', 'ilse', (s) => s.ending > 0, [l('ilse', 'My cat sat up last night, all at once, and purred at nothing. So I knew you’d done it.')], { keys: 1 }),
+  // Edda
+  t('e1', 'edda', (s) => s.best > LAMP_AT, [l('edda', 'I’m only here for the oil.'), l('you', 'There’s a chair.'), l('edda', 'I’ve seen the chair.'), l('pim', 'It’s Hale’s. She won’t mind. She will mind, but quietly.'), l('edda', '…Ten minutes.')]),
+  t('e5', 'edda', (s) => s.old.includes('ferry'), [l('you', 'I looked for him. That night. I went to the swings.'), l('edda', '…Somebody told me that they would look. I thought it was only one of those things that people say.'), l('you', 'I found the ladder. I looked until it was light.'), l('edda', 'Stop.'), l('edda', '…No. Go on. Was it dark there, by the swings?'), l('you', 'No. The whole sky was lit up.'), l('edda', 'Good. He would have hated it to be dark.')], { insight: 2 }),
+  t('e2', 'edda', (s) => stars(s) >= 160, [l('edda', 'You can see them from the hill, did you know? I had never been up there to look. In thirty years. I was always underneath.'), l('you', 'What does it look like?'), l('edda', 'Like a town where somebody’s in.')], { insight: 1 }),
+  t('e3', 'edda', (s) => s.best >= 79, [l('edda', 'Hale tells me that she told the council there was nothing to worry about.'), l('edda', 'I told her that I had said the very same thing to Osk. We did the washing-up after that. It took a long time. We only had the four plates.')]),
+  t('e4', 'edda', (s) => s.best >= 91, [l('edda', 'I went and sat on that swing. Don’t you tell anybody.'), l('you', 'And?'), l('edda', 'It squeaks.')]),
+  t('e6', 'edda', (s) => told(s, 'x12') && stars(s) >= 300, [l('edda', 'The south side looks decent.'), l('you', 'Decent?'), l('edda', 'Don’t let it go to your head. Number forty is still crooked.'), l('edda', '…Leave it. I’ve got used to it.')], { keys: 2 }),
   // After the first night
   t('m1', 'mourne', (s) => s.ending === 1, [l('mourne', 'It is very loud here. People. Pots. That child.'), l('you', 'Too loud?'), l('mourne', 'I keep waiting for it to be.')]),
   t('m2', 'mourne', (s) => s.ending === 1 && s.best >= 63, [l('mourne', 'We take turns now. An hour each. Hale, you, me.'), l('mourne', 'Wren carried it for thirty years because nobody thought of a list.')], { insight: 2 }),
@@ -157,6 +167,7 @@ const LOSS: Partial<Record<Who, string[]>> = {
   pim: ['Your creatures are okay. I checked them all. Twice.', 'I saved you the big spoon.'],
   hale: ['You read it wrong once. You won’t read it wrong twice.', 'Which element does it fear? Then why did you not bring it?', 'Get up. Slowly is fine.'],
   ilse: ['Nothing a night’s sleep and something bitter won’t fix.', 'Sit on my good side and tell me what hit you.'],
+  edda: ['Up you get. The wick isn’t broken. It only went out.', 'I’ve fallen off higher ladders than that one.'],
   mourne: ['I would offer advice, but I spent years on the other side of this.', 'You fall very well. I mean that.'],
 };
 export function comfort(s: State): Line | null {

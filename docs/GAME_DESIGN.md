@@ -119,7 +119,23 @@ The same creature again is a copy, and copies give it stars: 1, 2, 4, 7, 12 and 
 - Stages 1 and 2 show two moves. The trick, the ultimate, Auto and Fast appear from stage 3. One new rule is explained at a time, when it first matters.
 - A first tap that is too early does not end the lesson: the ring waits again next time.
 - Things a beginner cannot use yet (opening 10 rifts, bulk levels, the patrol chest, the collection) stay hidden until the guided goals are done.
-- "How fights work" is always in Settings.
+- The question mark at the top is always there: a walk around this screen, the exercises, and a place to look things up.
+
+## Learning to play
+
+`src/core/lessons.ts` holds what is said, `src/ui/help.ts` shows it. Three ways, and all of them can be repeated:
+
+- **Wren's yard.** Ten exercises of about a minute, one idea each: striking, blocking, focus and waiting, weak spots, reactions, reading the bubble, tricks and ultimates, strays, building up, and the law of a boss. A step goes on when you have really done it. Nobody can fall. The Road offers the one that fits where you are. All ten once: 1 key and 3 insight.
+- **A walk around.** Each screen introduces itself at the first visit with one to three cards. The question mark gives the whole walk.
+- **Look something up.** Every word, sign, building and person, with a search box. It is built from the same tables as the rules, so it cannot be out of date.
+
+## Vows
+
+From stage 5 you may swear up to three things before a fight on the road (`src/core/vows.ts`): Wraiths hit harder, live longer or have more guard, healing does half, or you get less focus. Each pays 10% to 15% more. Winning with three leaves a seal on the stage, and every fifth seal is worth a key. No Auto while a vow holds. The estimate on the stage counts them in, and nothing ever asks for one.
+
+## Keepsakes
+
+Every boss gives back a memory of the old days (`src/core/olddays.ts`). You live through it with borrowed creatures, so everyone has the same fight, and each has one idea of its own: only Perfects count, hold for six rounds, whoever waits hits back. It leaves a keepsake with the same idea for your own team, always with a price. You carry one, or two after stage 90, and can change them at any time.
 
 ## Story and people
 
@@ -137,6 +153,7 @@ People gather around the campfire at the bottom of the sanctuary. They have a na
 | Jory | Stage 7 | Dice |
 | Mourne, or a lantern | After the ending | Takes a turn holding the beat, or writes letters |
 | Tam | Stage 87 | Holds the lamp: building takes 10% less time |
+| Edda | Stage 66 | Lights a lamp for every star you earn, and tells whose it was. There is no reward for it |
 
 Everyone with a trade asks four favours, one after the other. Each gives a heart, a small present and a lasting bonus:
 
@@ -162,6 +179,10 @@ The road climbs a little steeper (`ROAD.slope` 1.6, was 1.55) to make up for the
 - Seven questions run through the chapters. Each has at least three clues, spread over scenes, memories and talks. The story book keeps the clues and says when a question is answered.
 - Five times somebody asks you something. There is no wrong answer and nothing to gain; people remember what you said.
 - At stage 120 you may type your name. It stays on the device and is cleaned like everything else in a save.
+- Edda, a lamplighter from Candlewick, lost her son on the night the story turns around. Her part runs from chapter 2 to the end.
+- What the fourth Warden says in a memory is burned away until you know who that was. Then the same words can be read, and heard.
+- Everything is spoken. Tap to go on, or let it go on by itself. You can go back a line, and choose the size of the letters.
+- The story book shows a whole chapter on one page and can read it to you. Tap a line to hear the story from there.
 - Everything can be read again in the story book, by the fire or from the road. Players from before this story get the parts of the places they have already passed.
 
 - After a defeat someone at the fire says something. The first defeats also open new talks.
@@ -237,6 +258,13 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 - Keys are never sold. Anything sold later is cosmetic. You always see exactly what you buy, on your own creature, before you buy it.
 - No energy, no lost progress after a defeat, no punishment for staying away.
 
+## Sound
+
+- Ten melodies, written out in `tools/music/score.py`. All of them grow from the same three notes and a rest: the heartbeat that is one beat short. After the ending the home song gets its fourth beat.
+- Every place has a calm version and a version for fights that are equally long, so one flows into the other.
+- 22 voices, made with an open speech model. `tools/voice/print.ts` lists every spoken line, `tools/voice/master.py` finishes the recordings. A test fails when a line has no recording, or a recording has no line.
+- Songs and lines are loaded when they are needed, not at the start.
+
 ## Structure
 
 | Path | Contents |
@@ -249,6 +277,9 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/state.ts` | Save format, checks, migration |
 | `src/core/goals.ts`, `src/ui/guide.ts` | The goal bar, and the glow that leads new players |
 | `src/core/saga.ts`, `src/ui/story.ts` | The storyline: chapters, scenes, memories, questions; how they are shown |
+| `src/ui/reader.ts`, `src/core/voice.ts`, `tools/voice` | Talking, reading and listening; which recording belongs to a line; how the voices are made |
+| `src/core/olddays.ts`, `vows.ts`, `lessons.ts` | Memories, keepsakes and lamps; vows; exercises and tours |
+| `src/ui/audio.ts`, `tools/music` | Music, effects and voices; the score of every song |
 | `src/core/folk.ts`, `advice.ts` | What people do, their favours and hearts; which team Hale would send |
 | `src/core/tale.ts`, `book.ts` | People, talks, memories, the hidden lesson; tracks, bounties, trophies |
 | `src/core/ways.ts`, `roadside.ts` | Splits in the road |

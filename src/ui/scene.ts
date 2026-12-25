@@ -576,6 +576,7 @@ export class Scene {
     g.textAlign = 'left';
     const it = u.intent;
     const danger = it === 'nova' || it === 'charge';
+    if (!it && u.broken !== 2 && this.f?.yard === 'calm') return;
     const text = u.broken === 2 ? 'Broken' : !it ? 'Staggered' : INTENT[it].hits ? `${INTENT[it].name} ${fmt(Math.max(1, this.f!.might(u) * INTENT[it].pow * (u.st.weak ? 0.7 : 1)))}${INTENT[it].hits > 1 ? `×${INTENT[it].hits}` : ''}` : it === 'charge' ? 'Charging!' : INTENT[it].name;
     const same = u.wards.every((q) => q === u.wards[0]), wards = !it || !INTENT[it].hits ? [] : same ? u.wards.slice(0, 1) : u.wards;
     const tw = g.measureText(text).width, w = tw + 8 + wards.length * 8.4;
