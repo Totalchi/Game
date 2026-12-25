@@ -32,6 +32,6 @@ npm test         # rules, saves and simulated players
 npm run build    # type check and production build in dist/
 ```
 
-Every push deploys to GitHub Pages. See [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) for rules and structure. `docs/archive` describes earlier versions.
+Every push deploys to GitHub Pages. A small server for counting and notifications is optional, see [server/README.md](server/README.md). See [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) for rules and structure. `docs/archive` describes earlier versions.
 
 Font: Baloo 2 (OFL). Icons: Lucide (ISC). Licences are in `public/licenses.txt`. The voices were made with Kokoro (Apache 2.0) and the instruments come from FluidR3 GM (MIT). All other art, music and writing is original.

@@ -1,0 +1,16 @@
+{
+  "name": "wardbound-server",
+  "private": true,
+  "type": "module",
+  "description": "Counts how far players get, if they said yes, and rings a bell when the bowl at the gate is empty",
+  "scripts": {
+    "check": "tsc --noEmit -p .",
+    "dev": "wrangler dev --local --port 8799 --var LOCAL:1",
+    "try": "node try.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "typescript": "^5.6.3",
+    "wrangler": "4.177.0"
+  }
+}

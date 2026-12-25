@@ -2,7 +2,7 @@ import type { State } from './state';
 
 /**
  * Where do people stop? The game keeps its own diary: when you played, how far you got and where you were when you left.
- * It stays in the save, on the device. Nothing is ever sent by itself: a player can copy it and give it to somebody.
+ * It stays in the save, on the device. A player can copy it and give it to somebody, and only with a yes (see link.ts) does it go to the makers by itself.
  */
 /** One visit: minutes since the very first start, seconds played, best stage afterwards, fights lost. */
 export type Visit = [number, number, number, number];
@@ -96,13 +96,16 @@ export function readLog(v: unknown, best: number): Log {
   const r = rec(v);
   return { from: num(r.from, 1e14), visits: readVisits(r.visits), since: Math.floor(num(r.since, best)), at: list(r.at, Math.min(STAGES, best)).map((x) => num(x)), marks: readMarks(r.marks), stuck: Math.floor(num(r.stuck, 1e6)), place: str(r.place, PLACE), test: r.test === true };
 }
+export function readReport(v: unknown): Report {
+  const r = rec(v), best = Math.floor(num(r.best, 1e4));
+  return { visits: readVisits(r.visits), since: Math.floor(num(r.since, 1e4)), at: list(r.at, STAGES).map((x) => num(x)), marks: readMarks(r.marks), stuck: Math.floor(num(r.stuck, 1e6)), place: str(r.place, PLACE), best, play: num(r.play), kinds: Math.floor(num(r.kinds, 1e3)), screen: str(r.screen, 40), mood: Math.floor(num(r.mood, 5)), why: Math.floor(num(r.why, WHYS.length - 1, -1)), text: str(r.text, 600) };
+}
 /** Reads every code in a text, however it was pasted. A code comes from a stranger, so nothing in it is trusted. */
 export function unpack(text: string): Report[] {
   const out: Report[] = [];
   for (const [, code] of text.matchAll(/WBJ1\.([\w-]+)/g)) {
     try {
-      const r = rec(JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g, '+').replace(/_/g, '/')))))), best = Math.floor(num(r.best, 1e4));
-      out.push({ visits: readVisits(r.visits), since: Math.floor(num(r.since, 1e4)), at: list(r.at, STAGES).map((x) => num(x)), marks: readMarks(r.marks), stuck: Math.floor(num(r.stuck, 1e6)), place: str(r.place, PLACE), best, play: num(r.play), kinds: Math.floor(num(r.kinds, 1e3)), screen: str(r.screen, 40), mood: Math.floor(num(r.mood, 5)), why: Math.floor(num(r.why, WHYS.length - 1, -1)), text: str(r.text, 600) });
+      out.push(readReport(JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g, '+').replace(/_/g, '/')))))));
     } catch { /* half a code: skip it */ }
   }
   return out;

@@ -271,13 +271,16 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 - It never goes back a step and never leaves. A bowl left alone for a month is worth exactly as much as one left for six hours.
 - **Leaving:** the bowl sheet lists what goes on without you (`src/core/ahead.ts`). **Returning:** what has happened, one of the people says something kind (never where you were), and after 20 hours a reminder of the chapter, its open question and the next goal.
 - There are no login streaks and no daily rewards that run out.
+- **The bell.** Under a bowl you have just put out, you can ask to be told when it is empty. One message, and one more two days later if you did not come. Never at night, at most twice in 24 hours, never about anything else. On an iPhone this works from the home screen.
 
 ## Where people stop
 
-- The game keeps a diary in the save (`src/core/journey.ts`): visits, minutes, when each stage was cleared, fights lost since the last new stage, and the screen at the last save. **Nothing is sent.** What a player can pass on holds no name and no date, only minutes since the start. It is copied or shared by hand under Settings, *Tell how it goes*, with a few questions.
+- The game keeps a diary in the save (`src/core/journey.ts`): visits, minutes, when each stage was cleared, fights lost since the last new stage, and the screen at the last save. **Nothing is sent before a player says yes.** What a player can pass on holds no name and no date, only minutes since the start. It is copied or shared by hand under Settings, *Tell how it goes*, with a few questions.
 - Open the game with `?test` behind the address for testers: they get a button on the road and are asked once after a quarter of an hour.
 - `npx vite-node tools/journey.ts codes.txt` turns many of those messages into one overview: how far people came, where they are now, the slowest stages, what nearly made them stop.
-- This only shows people who cooperate. Whoever closes the game after one minute sends nothing. Counting everybody needs a server and a choice for the player, and is not built.
+- **Counting, with a yes.** After stage 2, at a quiet moment, the game asks once whether it may count your steps (`src/core/link.ts`, `src/ui/link.ts`). Yes and No are equally large, the question shows what would be sent, and no is remembered too. With a yes the diary goes to our own server (`server/`), under a random number that never enters the save code. Switching it off in Settings wipes it there.
+- **The page for the makers** (`owner.html`) shows the same sums as the tool: the step where most people are lost, how far they came, where they are now, the slowest stages, and letters. It opens on the people who have not been seen for a week, because those are the ones who stopped. Everybody who says no or leaves before stage 2 is missing, so the real loss at the start is bigger than it looks.
+- All of this is only there when the build was given a server. Without it the game asks nothing and talks to nobody.
 
 ## Keeping a game safe
 
@@ -320,6 +323,8 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/ways.ts`, `roadside.ts` | Splits in the road |
 | `src/core/weekly.ts` | The Long Watch |
 | `src/core/gate.ts`, `ahead.ts`, `src/ui/gate.ts` | The guest at the gate; what goes on while you are away |
+| `src/core/link.ts`, `src/ui/link.ts`, `public/bell.js` | What a player said yes to, counting, the bell |
+| `server/`, `src/owner/`, `src/core/stats.ts` | The server, the page for the makers, the sums |
 | `src/core/journey.ts`, `src/ui/report.ts`, `tools/journey.ts` | The diary: where people stop, how they tell it, the overview |
 | `src/ui/keep.ts` | Home screen, moving a game, warning when nothing is saved |
 | `src/ui/battle.ts`, `scene.ts`, `timing.ts` | Battle flow, drawing, rings |

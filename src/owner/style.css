@@ -1,0 +1,11 @@
+:root { --ink: #1b0e20; --card: #33203d; --line: #55405f; --text: #fff3df; --soft: #cdb9cf; --bar: #f2b632; }
+* { box-sizing: border-box; } body { margin: 0; background: #24132b; color: var(--text); font: 500 16px/1.4 'Baloo 2', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+main { display: grid; gap: 14px; max-width: 760px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom)); }
+h1 { margin: 0; font-size: 27px; line-height: 1.15; } h2 { margin: 0 0 4px; font-size: 19px; } p { margin: 0; } .soft { color: var(--soft); font-size: 14.5px; }
+section, form { padding: 16px; border-radius: 18px; background: var(--card); } form { display: grid; gap: 12px; }
+input { width: 100%; min-height: 48px; padding: 8px 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--ink); color: var(--text); font: inherit; }
+button { min-height: 46px; padding: 8px 16px; border: 0; border-radius: 12px; background: var(--ink); color: var(--soft); font: inherit; font-weight: 700; cursor: pointer; } button.go, button[aria-pressed='true'] { background: var(--bar); color: #3b1d08; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; } .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; } .tiles div { padding: 12px 14px; border-radius: 14px; background: var(--card); } .tiles b { display: block; font-size: 25px; line-height: 1.15; } .tiles span { color: var(--soft); font-size: 14px; }
+.say { border-left: 5px solid var(--bar); } .bars { display: grid; gap: 9px; margin-top: 10px; } .bars > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; font-size: 15px; } .bars b { font-weight: 700; } .bars i { grid-column: 1 / -1; height: 9px; border-radius: 4px; background: var(--ink); overflow: hidden; } .bars i::before { content: ''; display: block; width: var(--w); height: 100%; border-radius: 0 4px 4px 0; background: var(--bar); } .bars small { grid-column: 1 / -1; color: var(--soft); font-size: 13.5px; }
+blockquote { margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--ink); overflow-wrap: anywhere; } blockquote small { display: block; color: var(--soft); }

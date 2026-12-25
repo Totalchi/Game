@@ -1,0 +1,12 @@
+{
+  // One small worker and one book. Everything the players allow us to count is in that book, in the EU.
+  "name": "wardbound",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": { "SITE": "https://totalchi.github.io/Game/", "ORIGINS": "https://totalchi.github.io" },
+  "durable_objects": { "bindings": [{ "name": "BOOK", "class_name": "Book" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Book"] }]
+}

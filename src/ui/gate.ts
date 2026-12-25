@@ -7,6 +7,7 @@ import { h, icon } from './dom';
 import { still } from './creatures';
 import { boundSheet, glyph } from './panels';
 import { offerHome } from './keep';
+import { bellOffer } from './link';
 import type { App } from './app';
 
 const W = 176, H = 92, INK = '#170b22';
@@ -103,6 +104,7 @@ export function gateSheet(app: App): void {
     return app.openModal(app.sheet('guest', h('h2', {}, 'The bowl is out'), scene(x, 0, x.out), h('p', {}, 'It only comes when nobody is watching. Go and do something else.'),
       h('div', { class: 'aheads' }, h('div', { class: 'can' }, icon('paw-print'), h('span', {}, 'Somebody comes to the bowl'), left), ...rows.map((q) => h('div', {}, icon(q.icon), h('span', {}, q.text), h('b', {}, dur(q.left))))),
       h('p', { class: 'note' }, 'All of this goes on when the game is closed. The bowl waits for you, however long you stay away.'),
+      bellOffer(app),
       h('button', { class: 'btn', 'data-go': true, onclick: () => { app.closeModal(); offerHome(app); } }, 'All right')));
   }
   const m = G.mood(s.gate);

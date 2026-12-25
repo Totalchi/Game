@@ -40,6 +40,7 @@ import { PRIZE, prizes, siegeSheet, staySheet } from './hold';
 import { robeSheet } from './wardrobe';
 import { apple, bringSheet, canHome, hold, homeSheet, installed, offerHome, unsafeSheet } from './keep';
 import { reportSheet } from './report';
+import { askCount, forgetAll, linkRows, syncBell, tellDiary, wantsCount } from './link';
 import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, type Panel } from './panels';
 
 const KEY = 'wardbound.v6', SPARE = 'wardbound.spare';
@@ -181,7 +182,7 @@ export class App {
     // iPhones only start sound when a finger lifts, other browsers already when it lands.
     for (const k of ['pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(k, () => this.snd.unlock(), true);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { this.save(); this.snd.pause(); } else { this.welcomeBack(); if (!this.modal?.classList.contains('thegate')) this.snd.unlock(); }
+      if (document.hidden) { this.save(); this.snd.pause(); tellDiary(this, true); void syncBell(this); } else { this.welcomeBack(); if (!this.modal?.classList.contains('thegate')) this.snd.unlock(); }
     });
     window.addEventListener('pagehide', () => this.save());
   }
@@ -635,7 +636,8 @@ export class App {
     let sure = false;
     wipe.addEventListener('click', () => {
       if (!sure) { sure = true; setText(wipe, 'Tap again to erase your whole game'); return; }
-      this.replace(fresh(Date.now()));
+      wipe.setAttribute('disabled', '');
+      void Promise.race([forgetAll(), new Promise((r) => setTimeout(r, 4000))]).then(() => this.replace(fresh(Date.now())));
     });
     const st = s.stats;
     this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), h('button', { class: 'btn ghost', onclick: () => howto(this) }, icon('circle-help'), 'How to play'),
@@ -647,7 +649,7 @@ export class App {
         h('button', { class: 'btn ghost', onclick: () => { code.value = encode(s); code.select(); navigator.clipboard?.writeText(code.value).then(() => toast('Save code copied'), () => toast('Select the code and copy it')); } }, 'Copy my code'),
         h('button', { class: 'btn ghost', onclick: () => { const n = decode(code.value, Date.now()); if (n) this.replace(n); else toast('That code does not work', 'bad'); } }, 'Load code')),
       h('button', { class: 'btn ghost', onclick: () => reportSheet(this) }, icon('message-square'), 'Tell how it goes'),
-      wipe, h('a', { class: 'link', href: 'licenses.txt', target: '_blank', rel: 'noopener' }, 'Credits and licences'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
+      ...linkRows(this), wipe, h('a', { class: 'link', href: 'licenses.txt', target: '_blank', rel: 'noopener' }, 'Credits and licences'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
   }
   replace(n: State): void {
     this.real = null;
@@ -711,7 +713,7 @@ export class App {
     this.slow += dt;
     if (this.slow > 0.25) { this.slow = 0; this.snd.song(this.song()); if (!this.battle.active) { this.pump(); this.tick(); this.introduce(); } }
     this.saveT += dt;
-    if (this.saveT > 5) this.save();
+    if (this.saveT > 5) { this.save(); tellDiary(this); void syncBell(this); }
   }
   /** The first visit to a screen starts with a walk around it, once everything else has been said. */
   private introduce(): void {
@@ -719,8 +721,10 @@ export class App {
     const where = needsWhere(this.s), s = this.s;
     // Whoever tests the game is asked once, at a quiet moment.
     if (s.log.test && s.stats.play > 900 && !this.blocked && !this.queue.length && !s.seen.includes('asked')) { s.seen.push('asked'); return reportSheet(this); }
+    const still = !where && !newTour(s, this.tab) && (this.tab === 'road' || this.tab === 'home') && !this.blocked && !this.queue.length;
+    if (still && wantsCount(this)) { if (++this.calm > 3) { this.calm = 0; askCount(this); } return; }
     // Stages have their own scenes, so the guest waits for a moment when nothing else is going on.
-    if (this.stranger && !where && !newTour(s, this.tab) && (this.tab === 'road' || this.tab === 'home') && !this.blocked && !this.queue.length) { if (++this.calm > 5) { this.calm = 0; this.atGate(); } return; }
+    if (this.stranger && still) { if (++this.calm > 5) { this.calm = 0; this.atGate(); } return; }
     if (this.blocked || this.queue.length || !(where || newTour(this.s, this.tab)) || (!where && this.tab === 'road' && this.s.best < 2)) { this.calm = 0; return; }
     if (++this.calm > 1) { this.calm = 0; const then = (): void => this.pump(); if (where) whereHelp(this, then); else tour(this, this.tab, then, true); }
   }
