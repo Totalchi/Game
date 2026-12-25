@@ -2,13 +2,13 @@ import { endWatch, startWatch, weekOf } from '../core/weekly';
 import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, kindOf, nightOf, regionOf, type Line } from '../core/data';
 import { CHAPTERS, STORY, VISION, chapterAt, tellable } from '../core/saga';
 import { OLD, OLD_DAYS } from '../core/olddays';
-import { LESSONS, LESSON_OF, LOOK, newTour, type Lesson, type TourId } from '../core/lessons';
+import { LESSONS, LESSON_OF, LOOK, needsWhere, newTour, type Lesson, type TourId } from '../core/lessons';
 import { chapterCard, landOf, nameSheet, reelFor, storybook, vision } from './story';
 import { SIZES, sizeText, talk } from './reader';
 import { keepsake } from './olddays';
 import { VOW_AT } from '../core/vows';
 import { vowSheet } from './vows';
-import { howto, lessonDone, tour, touring } from './help';
+import { howto, lessonDone, tour, touring, whereHelp } from './help';
 import { canWear, REGAL, REGALIA } from '../core/regalia';
 import { calc, formOf, skinOf, levelOf, xpNeed, type Stats } from '../core/calc';
 import * as A from '../core/actions';
@@ -82,7 +82,7 @@ export class App {
     else if (veteran) this.later(() => toast('Thank you for playing the first version. 5 rift keys are yours.', 'gold'));
     // Whoever has played for a while knows where everything is.
     if (loaded && loaded.best > 3) for (const t of Object.keys(this.nav) as TourId[]) if (this.open(t as Tab) && newTour(this.s, t) && grown) this.s.seen.push('tour' + t);
-    if (grown) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'The story has found its voice'), h('p', {}, 'Everybody speaks now, and the book can read itself to you. There is much more in it, also about places you have already been.'), h('p', {}, this.s.best >= 10 ? 'You can live through the old days yourself, and bring something back.' : 'There are exercises in Wren’s yard, for whenever you want to practise.'), h('p', { class: 'note' }, 'The question mark at the top explains everything, whenever you like.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this, 0); } }, 'Read it')))));
+    if (grown) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'The story has found its voice'), h('p', {}, 'Everybody speaks now, and the book can read itself to you. There is much more in it, also about places you have already been.'), h('p', {}, this.s.best >= 10 ? 'You can live through the old days yourself, and bring something back.' : 'There are exercises in Wren’s yard, for whenever you want to practise.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this, 0); } }, 'Read it')))));
     this.tell('r0');
     if (this.s.best >= 60 && !this.s.ending) { this.play('x5'); askEnding(this); }
     if (this.s.best >= 120) { if (!this.s.seen.includes('x11')) this.named(); else this.tell('x12'); }
@@ -572,8 +572,9 @@ export class App {
   }
   /** The first visit to a screen starts with a walk around it, once everything else has been said. */
   private introduce(): void {
-    if (this.blocked || this.queue.length || !newTour(this.s, this.tab) || (this.tab === 'road' && this.s.best < 2)) { this.calm = 0; return; }
-    if (++this.calm > 1) { this.calm = 0; tour(this, this.tab, () => this.pump(), true); }
+    const where = needsWhere(this.s);
+    if (this.blocked || this.queue.length || !(where || newTour(this.s, this.tab)) || (!where && this.tab === 'road' && this.s.best < 2)) { this.calm = 0; return; }
+    if (++this.calm > 1) { this.calm = 0; const then = (): void => this.pump(); if (where) whereHelp(this, then); else tour(this, this.tab, then, true); }
   }
   persist(): void {
     this.save();

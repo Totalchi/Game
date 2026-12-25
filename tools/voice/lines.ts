@@ -4,7 +4,7 @@ import { CHAPTERS, STORY, VISION } from '../../src/core/saga';
 import { ENDING, LESSON, MEMORY, TALKS } from '../../src/core/tale';
 import { FOLK } from '../../src/core/folk';
 import { LAMP_NAMES, OLD_DAYS } from '../../src/core/olddays';
-import { LESSONS, LOOK, TOURS } from '../../src/core/lessons';
+import { LESSONS, LOOK, TOURS, WHERE } from '../../src/core/lessons';
 import { mute, speakerOf, voiceId } from '../../src/core/voice';
 
 export interface Spoken { id: string; who: string; text: string }
@@ -23,6 +23,6 @@ export function spoken(): Spoken[] {
   for (const f of Object.values(FOLK)) for (const e of f!.errands) { talk(e.ask); talk(e.done); }
   for (const m of Object.values(MEMORY)) for (const t of m) say('teller', t);
   for (const x of [...LESSONS, LOOK]) { for (const s of x.steps) say('wren', s.say); if (x.learned) say('wren', x.learned); }
-  for (const t of Object.values(TOURS)) for (const s of t) say('wren', s.text);
+  for (const t of [...Object.values(TOURS), [WHERE]]) for (const s of t) say('wren', s.text);
   return [...out.values()];
 }

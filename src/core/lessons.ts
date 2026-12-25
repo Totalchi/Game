@@ -136,7 +136,7 @@ export const TOURS: Record<TourId, Stop[]> = {
     { at: '.goal', now: true, title: 'Your goal', text: 'If you don’t know what to do next, look here. Tap it to go there, and tap it again to collect your reward.' },
     { at: '.goods', now: true, title: 'What you own', text: 'Essence raises your creatures. Timber and stone are for building. The key opens a rift, and that is where new creatures come from.' },
     { at: '.chest:not(.talebtn)', title: 'The patrol chest', text: 'Your creatures keep walking the road while you are away. Empty this chest now and then. That’s free.' },
-    { at: '.helpbtn', now: true, title: 'Not sure?', text: 'Tap the question mark, whenever you like. It explains this screen again, and you can practise in my yard.' },
+    { at: '.helpbtn', title: 'Not sure?', text: 'Tap the question mark, whenever you like. It explains this screen again, and you can practise in my yard.' },
     { at: '.talebtn', title: 'The story', text: 'Everything you have heard so far is in this book, and I can read it to you. The old days are in here too.' },
   ],
   creatures: [
@@ -170,4 +170,7 @@ export const TOURS: Record<TourId, Stop[]> = {
   ],
 };
 /** Whether a screen still has to introduce itself. */
+/** Told once, after the first win: the tutorial is there for whoever wants it, and nobody has to. */
+export const WHERE: Stop = { at: '.helpbtn', title: 'The tutorial is in here', text: 'If you want it, that is. Short exercises, every screen explained, and a place to look things up. You can come back as often as you like.' };
+export const needsWhere = (s: State): boolean => s.best >= 1 && !s.seen.includes('where');
 export const newTour = (s: State, t: TourId): boolean => !s.seen.includes('tour' + t);

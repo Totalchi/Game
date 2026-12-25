@@ -127,6 +127,7 @@ The same creature again is a copy, and copies give it stars: 1, 2, 4, 7, 12 and 
 
 - **Wren's yard.** Ten exercises of about a minute, one idea each: striking, blocking, focus and waiting, weak spots, reactions, reading the bubble, tricks and ultimates, strays, building up, and the law of a boss. A step goes on when you have really done it. Nobody can fall. The Road offers the one that fits where you are. All ten once: 1 key and 3 insight.
 - **A walk around.** Each screen introduces itself at the first visit with one to three cards. The question mark gives the whole walk.
+- **Knowing where it is.** After the first win one card points at the question mark and says that the tutorial is there for whoever wants it. It comes once, also for players from before. Skipping a walk repeats it in one line.
 - **Look something up.** Every word, sign, building and person, with a search box. It is built from the same tables as the rules, so it cannot be out of date.
 
 ## Vows

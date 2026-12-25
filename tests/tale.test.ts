@@ -3,7 +3,7 @@ import * as A from '../src/core/actions';
 import { calc } from '../src/core/calc';
 import { SP } from '../src/core/data';
 import { Fight, rehearse, seeded, spoils, type Grade } from '../src/core/fight';
-import { LESSONS, TOURS, YARD_PRIZE, learned, nextLesson, pass, type Happening, type Lesson } from '../src/core/lessons';
+import { LESSONS, TOURS, WHERE, YARD_PRIZE, learned, needsWhere, nextLesson, pass, type Happening, type Lesson } from '../src/core/lessons';
 import { KEEP, LAMPS, LAMP_NAMES, OLD, OLD_DAYS, lampsLit, namesTold, scorched } from '../src/core/olddays';
 import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
 import { mute, voiceId } from '../src/core/voice';
@@ -108,6 +108,11 @@ describe('Wren’s yard', () => {
   it('says things short enough to read during a fight', () => {
     for (const x of LESSONS) for (const p of x.steps) expect(p.say.length, p.say).toBeLessThan(112);
     for (const t of Object.values(TOURS)) for (const p of t) expect(p.text.length, p.title).toBeLessThan(170);
+  });
+  it('says once where the tutorial is, also to players from before', () => {
+    expect(needsWhere(at(0))).toBe(false);
+    for (const best of [1, 60]) { const s = at(best); expect(needsWhere(s)).toBe(true); s.seen.push('where'); expect(needsWhere(sanitize(JSON.parse(JSON.stringify(s)), 0)!)).toBe(false); }
+    expect(WHERE.text.length).toBeLessThan(170);
   });
 });
 

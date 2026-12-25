@@ -1,9 +1,9 @@
-import { LESSONS, LESSON_OF, TOURS, YARD_PRIZE, learned, nextLesson, pass, type Lesson, type Stop, type TourId } from '../core/lessons';
+import { LESSONS, LESSON_OF, TOURS, WHERE, YARD_PRIZE, learned, nextLesson, pass, type Lesson, type Stop, type TourId } from '../core/lessons';
 import { BUILD, FLOW, INTENT, RARITIES, RARITY, REACTION, STAR_COST, TRAIT, type BuildId, type Reaction, type Trait } from '../core/data';
 import { LAW, type Law } from '../core/laws';
 import { FOLK } from '../core/folk';
 import { WHO, type Who } from '../core/data';
-import { h, icon, sprite, toggle } from './dom';
+import { h, icon, sprite, toast, toggle } from './dom';
 import { lawBox } from './battle';
 import { portrait } from './portraits';
 import { wheel } from './panels';
@@ -20,10 +20,18 @@ export function tour(app: App, id: TourId, done?: () => void, first = false): vo
   stop?.();
   const s = app.s, stops: Stop[] = TOURS[id].filter((x) => (!first || x.now) && find(x.at));
   if (!s.seen.includes('tour' + id)) s.seen.push('tour' + id);
+  walk(app, stops, done, first);
+}
+/** Points at the question mark, once, so that everybody knows where to find the tutorial again. */
+export function whereHelp(app: App, done?: () => void): void {
+  app.s.seen.push('where');
+  walk(app, find(WHERE.at) ? [WHERE] : [], done, false, () => howto(app));
+}
+function walk(app: App, stops: Stop[], done?: () => void, first = false, open?: () => void): void {
   if (!stops.length) return done?.();
   const hole = h('div', { class: 'hole', 'aria-hidden': 'true' }), title = h('b', {}), text = h('p', { 'aria-live': 'polite' }), n = h('small', {});
   const back = h('button', { class: 'btn ghost', onclick: () => go(-1) }, 'Back'), next = h('button', { class: 'btn', 'data-go': true, onclick: () => go(1) }, 'Next');
-  const card = h('div', { class: 'tourcard' }, h('span', { class: 'pface' }, sprite(portrait('wren'))), h('div', {}, title, text), h('div', { class: 'tourbar' }, h('button', { class: 'link', onclick: () => end() }, 'Skip'), n, back, next));
+  const card = h('div', { class: 'tourcard' }, h('span', { class: 'pface' }, sprite(portrait('wren'))), h('div', {}, title, text), h('div', { class: 'tourbar' }, ...(open ? [h('span', { class: 'grow' }), h('button', { class: 'btn ghost', onclick: () => { end(); open(); } }, 'Open it'), next] : [h('button', { class: 'link', onclick: () => { end(); if (first) toast('You can find this again under the question mark'); } }, 'Skip'), n, back, next])));
   const el = h('div', { class: 'tour', role: 'dialog', 'aria-modal': 'true' }, hole, card);
   let i = -1, raf = 0;
   const place = (): void => {

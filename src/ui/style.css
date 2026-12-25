@@ -287,3 +287,4 @@ b { font-weight: 800; } small { font-size: 13px; color: var(--soft); } em { font
 @media (max-width: 374px) { .talk .tool, .vision .tool { width: 38px; } .talk .under, .talk .tools { gap: 4px; } }
 .talk .say { max-height: calc(100dvh - var(--sat, 0px) - 28px); overflow-y: auto; }
 .card .row > span:first-child { text-align: left; } @media (max-width: 374px) { .sizes { gap: 4px; } .sizes button { min-width: 38px; } .card .row { padding: 8px 10px; } }
+.tourbar .grow { flex: 1; }
