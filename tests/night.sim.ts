@@ -1,6 +1,9 @@
 import { SP } from '../src/core/data';
 import { seeded, type Grade } from '../src/core/fight';
+import type { State } from '../src/core/state';
+import { calc } from '../src/core/calc';
 import * as N from '../src/night/core';
+import * as G from '../src/night/siege';
 
 /** Hands and head of a simulated player: share of Perfects and Goods, and how much thought goes into a choice. */
 export interface Who { perfect: number; good: number; wise: boolean; road?: string }
@@ -27,29 +30,35 @@ function road(r: N.Run, w: Who, q: () => number): N.Road {
   return r.roads.slice().sort((a, b) => v(b) - v(a))[0];
 }
 const HARD: Record<N.Twist, number> = { plain: 1, pairs: 1.25, feints: 1.3, veils: 1.4, rush: 1.3 };
+/** One wave from the first beat to the last, as this player would play it. Returns how many beats it took. */
+export function wave(r: N.Run, x: N.Road, w: Who, q: () => number, parts = 14): number {
+  let beats = 0;
+  let notes = N.open(r, x), len = N.beatsNow(r);
+  // Harder paths, faster nights and the later waves cost everybody some Perfects.
+  const k = HARD[x.twist] * (1 + N.depth(r) * 0.012) * (N.got(r, 'fast') ? 1.12 : 1) * (N.got(r, 'blindfold') && x.twist !== 'veils' ? 1.3 : 1) * (1 + (r.night - 1) * 0.02);
+  for (let part = 0; part < parts; part++) {
+    let i = 0;
+    for (let b = 0; b < len && !r.over; b++) {
+      beats++;
+      N.beat(r, b);
+      for (; i < notes.length && notes[i].beat < b + 1 && !r.over; i++) {
+        const e = N.ease(r), miss = Math.min(0.8, (1 - w.perfect - w.good) * k), p = Math.min(0.97, 1 - (1 - w.perfect) * k / Math.pow(e, 1.3)), z = q();
+        const g: Grade = z < miss ? 'miss' : z < miss + Math.max(0, 1 - miss - Math.max(0, p)) ? 'good' : 'perfect';
+        N.ward(r, notes[i], g);
+      }
+    }
+    if (r.over || r.hp <= 0 || !N.bossNow(r)) break;
+    if (part + 1 < parts) { for (let b = 0; b < N.LULL; b++) { beats++; N.beat(r, b); } if (r.hp <= 0) break; notes = N.again(r, []); len = 16; }
+  }
+  return beats;
+}
 export interface Tale { run: N.Run; won: boolean; left: number[]; light: number[]; beats: number }
 export function play(seed: number, w: Who, night = 1, last = N.DAWN, spy: (r: N.Run) => void = () => undefined, parts = 14): Tale {
   const r = N.begin(seed, night, ['ashling', 'drippet', 'sporeling', 'zephyrkin'][seed % 4]), q = seeded(seed * 31 + 7), left: number[] = [], light: number[] = [];
   let beats = 0;
   for (;;) {
     const x = road(r, w, q);
-    let notes = N.open(r, x), len = N.beatsOf(r.wave);
-    // Harder paths, faster nights and the later waves cost everybody some Perfects.
-    const k = HARD[x.twist] * (1 + r.wave * 0.012) * (N.got(r, 'fast') ? 1.12 : 1) * (N.got(r, 'blindfold') && x.twist !== 'veils' ? 1.3 : 1) * (1 + (night - 1) * 0.02);
-    for (let part = 0; part < parts; part++) {
-      let i = 0;
-      for (let b = 0; b < len && !r.over; b++) {
-        beats++;
-        N.beat(r, b);
-        for (; i < notes.length && notes[i].beat < b + 1 && !r.over; i++) {
-          const e = N.ease(r), miss = Math.min(0.8, (1 - w.perfect - w.good) * k), p = Math.min(0.97, 1 - (1 - w.perfect) * k / Math.pow(e, 1.3)), z = q();
-          const g: Grade = z < miss ? 'miss' : z < miss + Math.max(0, 1 - miss - Math.max(0, p)) ? 'good' : 'perfect';
-          N.ward(r, notes[i], g);
-        }
-      }
-      if (r.over || r.hp <= 0 || !N.isBoss(r.wave)) break;
-      if (part + 1 < parts) { for (let b = 0; b < N.LULL; b++) { beats++; N.beat(r, b); } if (r.hp <= 0) break; notes = N.again(r, []); len = 16; }
-    }
+    beats += wave(r, x, w, q, parts);
     left.push(r.hp / r.full);
     if (!r.over) N.close(r);
     light.push(r.light);
@@ -63,4 +72,19 @@ export function play(seed: number, w: Who, night = 1, last = N.DAWN, spy: (r: N.
 export function many(n: number, w: Who, night = 1): { won: number; wave: number; beats: number; left: number[]; bound: number; top: number } {
   const all = Array.from({ length: n }, (_, i) => play(i + 1, w, night)), mid = (v: number[]): number => v.sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? 0;
   return { won: all.filter((t) => t.won).length / n, wave: mid(all.map((t) => t.run.wave)), beats: mid(all.map((t) => t.beats)), bound: mid(all.map((t) => t.run.bound)), top: mid(all.map((t) => t.run.top)), left: Array.from({ length: 15 }, (_, i) => { const v = all.filter((t) => t.left.length > i).map((t) => t.left[i]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : -1; }) };
+}
+
+/** One siege of the sanctuary, held at the gate. */
+export function siege(s: State, w: Who, seed: number): { run: N.Run; won: boolean; beats: number; left: number[] } {
+  const r = G.openGate(s, calc(s)), q = seeded(seed * 131 + 5), left: number[] = [];
+  let beats = 0;
+  for (;;) {
+    const boss = N.bossNow(r);
+    beats += wave(r, r.roads[0], w, q, 14);
+    left.push(r.hp / r.full);
+    if (!r.over) N.close(r);
+    if (r.over || boss) return { run: r, won: !r.over, beats, left };
+    N.take(r, charm(r, N.charmsFor(r), w, q));
+    N.next(r);
+  }
 }

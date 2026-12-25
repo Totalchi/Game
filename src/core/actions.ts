@@ -599,10 +599,13 @@ export function startSiege(s: State, st: Stats, rnd?: () => number): Fight {
 }
 export function winSiege(s: State, st: Stats, f: Fight, rnd: () => number = Math.random): { loot: Loot; hurried: number } {
   tally(s, f, true);
+  return siegePays(s, st, spoils(f), rnd() < 0.5 ? rollCharm(s, rnd) : null);
+}
+function siegePays(s: State, st: Stats, pay: number, charm: string | null): { loot: Loot; hurried: number } {
   s.siege = 0;
   s.stats.sieges++;
-  const l = loot({ essence: stageEssence(Math.max(1, s.best)) * IDLE.siege * (1 + (st.mods.essence ?? 0)) * spoils(f), timber: st.cap * 0.25, stone: st.cap * 0.2, keys: 2, xp: (8 + s.best * 2) * 4 });
-  if (rnd() < 0.5) l.charms.push(rollCharm(s, rnd));
+  const l = loot({ essence: stageEssence(Math.max(1, s.best)) * IDLE.siege * (1 + (st.mods.essence ?? 0)) * pay, timber: st.cap * 0.25, stone: st.cap * 0.2, keys: 2, xp: (8 + s.best * 2) * 4 });
+  if (charm) l.charms.push(charm);
   give(s, st, l);
   return { loot: l, hurried: hurry(s) };
 }
@@ -611,6 +614,35 @@ export function winSiege(s: State, st: Stats, f: Fight, rnd: () => number = Math
 export function loseSiege(s: State, f: Fight): void {
   tally(s, f, false);
   s.siege = SIEGE_EVERY * 0.75;
+}
+/**
+ * The other way to meet a siege: hold the gate in time with the music, see src/night/siege.ts. It pays the same, but where
+ * a fight may turn up a charm, one of those you won over may stay. `stay` is kept until you have chosen.
+ */
+export function winGate(s: State, st: Stats, x: { perfects: number; pay: number; stay: string[] }): { loot: Loot; hurried: number } {
+  s.stats.wins++;
+  earnThrow(s);
+  for (const id of s.team) if (s.owned[id] && id !== s.friend) s.owned[id].bond++;
+  if (s.friend && s.owned[s.friend]) s.owned[s.friend].bond += closer(s);
+  s.stats.perfects += x.perfects;
+  if (!s.seen.includes('held')) s.seen.push('held');
+  s.stay = x.stay.slice(0, 5);
+  return siegePays(s, st, x.pay, null);
+}
+/** Until you have held the gate once, they wait for you to try again. */
+export function loseGate(s: State, perfects: number): boolean {
+  s.stats.losses++;
+  fell(s);
+  s.stats.perfects += perfects;
+  const wait = !s.seen.includes('held');
+  if (!wait) s.siege = SIEGE_EVERY * 0.75;
+  return wait;
+}
+/** One of those from the last siege stays for good. */
+export function letStay(s: State, id: string): Pull | null {
+  if (!s.stay.includes(id)) return null;
+  s.stay = [];
+  return welcome(s, id, false);
 }
 
 // ---------------------------------------------------------------- the Descent

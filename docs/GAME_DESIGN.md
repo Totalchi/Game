@@ -247,7 +247,10 @@ Twenty plots that open with the Hearth. The Hearth also sets the highest level f
 - **Workers:** creatures that are not on the team can work. A matching element works best.
 - **Effect on fights:** damage, health, elements, flasks, charms, siege support and the Descent all come from buildings.
 - **Fights speed up building:** each win takes 45 seconds per Hearth level off the work.
-- **Sieges:** every six hours, from stage 10. The Watchtower helps.
+- **Sieges:** every six hours, from stage 10. The Watchtower helps. You choose how to meet one:
+  - **Hold the gate:** three waves of [Night at the Gate](NIGHT.md#in-wardbound-the-siege), about two minutes in time with the music, the last one with a boss. Your team stands at the gate, the Hearth gives light, the Watchtower shoots every bar. Whoever you ward off perfectly five times or more may stay afterwards: you choose one, as a new creature or a copy. Until you have held it once, a loss costs no waiting.
+  - **Fight them:** turn by turn, as before, with a chance of a charm.
+  - Both pay the same: two rift keys, essence, timber and stone. More Perfects give up to double essence, as Resonance does in a fight.
 - **Expeditions:** creatures travel for hours and bring back goods, keys and charms.
 
 ## Long-term

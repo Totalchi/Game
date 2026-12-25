@@ -34,7 +34,7 @@ export function roadPanel(app: App): Panel {
   const cv = h('canvas', { class: 'regioncv', 'aria-hidden': 'true' }), nodes = h('div', { class: 'nodes' });
   const name = h('b', {}), sub = h('small', {}), back = h('button', { class: 'step', 'aria-label': 'Previous region', onclick: () => turn(-1) }, icon('chevron-right', 'flip')), next = h('button', { class: 'step', 'aria-label': 'Next region', onclick: () => turn(1) }, icon('chevron-right'));
   const chestText = h('b', {}), chestSub = h('small', {}), chest = h('button', { class: 'chest adv', onclick: () => app.claimPatrol() }, icon('gift'), h('span', {}, chestText, chestSub));
-  const siegeText = h('small', {}), siege = h('button', { class: 'chest siege', onclick: () => app.fightSiege() }, icon('castle'), h('span', {}, h('b', {}, 'Siege'), siegeText));
+  const siegeText = h('small', {}), siege = h('button', { class: 'chest siege', onclick: () => app.siege() }, icon('castle'), h('span', {}, h('b', {}, 'Siege'), siegeText));
   const watchText = h('small', {}), watch = h('button', { class: 'chest watch', onclick: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }, icon('moon'), h('span', {}, h('b', {}, 'The Long Watch'), watchText));
   const diceText = h('small', {}), dice = h('button', { class: 'chest dicebtn', onclick: () => diceSheet(app) }, icon('dices'), h('span', {}, h('b', {}, 'Jory’s dice'), diceText));
   const taleName = h('b', {}), taleSub = h('small', {}), tale = h('button', { class: 'chest talebtn adv', onclick: () => storybook(app) }, icon('book-open'), h('span', {}, taleName, taleSub));
@@ -153,8 +153,8 @@ export function roadPanel(app: App): Panel {
     sync(s, Date.now());
     setText(watchText, s.week.got >= 3 ? `Best this week: ${s.week.best} waves` : s.week.best ? `This week ${s.week.best} waves, next prize at ${PRIZES[s.week.got].at}` : 'A new weekly challenge with borrowed creatures');
     toggle(siege, 'none', !A.siegeOpen(s));
-    toggle(siege, 'can', A.siegeReady(s));
-    setText(siegeText, A.siegeReady(s) ? 'At the gate!' : `In ${dur(A.SIEGE_EVERY - s.siege)}`);
+    toggle(siege, 'can', A.siegeReady(s) || s.stay.length > 0);
+    setText(siegeText, s.stay.length ? 'Who may stay?' : A.siegeReady(s) ? 'At the gate!' : `In ${dur(A.SIEGE_EVERY - s.siege)}`);
   }
-  return { el, show, update, badge: () => (app.s.fork || emptyBowl(app.s) || app.s.patrol >= app.st.hours * 3600 - 1 || A.siegeReady(app.s) ? 1 : 0) };
+  return { el, show, update, badge: () => (app.s.fork || emptyBowl(app.s) || app.s.patrol >= app.st.hours * 3600 - 1 || A.siegeReady(app.s) || app.s.stay.length ? 1 : 0) };
 }

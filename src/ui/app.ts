@@ -35,6 +35,7 @@ import { LESSON, comfort, hello } from '../core/tale';
 import * as J from '../core/journey';
 import { emptyBowl, gateOpen } from '../core/gate';
 import { gateSheet } from './gate';
+import { siegeSheet, staySheet } from './hold';
 import { apple, bringSheet, canHome, hold, homeSheet, installed, offerHome, unsafeSheet } from './keep';
 import { reportSheet } from './report';
 import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, type Panel } from './panels';
@@ -172,13 +173,13 @@ export class App {
     let width = window.innerWidth;
     window.addEventListener('resize', () => { if (window.innerWidth !== width) { width = window.innerWidth; if (this.tab === 'home') this.panels.home.show(); } });
     window.addEventListener('keydown', (ev) => {
-      if (!this.modal || this.real || touring() || ev.repeat || ev.target instanceof HTMLTextAreaElement) return;
+      if (!this.modal || this.real || touring() || ev.repeat || this.modal.classList.contains('thegate') || ev.target instanceof HTMLTextAreaElement) return;
       if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Escape') { ev.preventDefault(); (this.modal.querySelector('[data-go]') as HTMLElement | null)?.click(); }
     });
     // iPhones only start sound when a finger lifts, other browsers already when it lands.
     for (const k of ['pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(k, () => this.snd.unlock(), true);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { this.save(); this.snd.pause(); } else { this.welcomeBack(); this.snd.unlock(); }
+      if (document.hidden) { this.save(); this.snd.pause(); } else { this.welcomeBack(); if (!this.modal?.classList.contains('thegate')) this.snd.unlock(); }
     });
     window.addEventListener('pagehide', () => this.save());
   }
@@ -416,9 +417,18 @@ export class App {
   }
   /** The stair under the bell, from the map or the book. */
   below(): void { goBelow(this); }
-  fightSiege(): void {
+  /** Wraiths at the gate: hold it in time with the music, or fight them turn by turn. */
+  siege(): void {
+    if (this.busy) return;
+    if (this.s.stay.length) return staySheet(this);
     if (!A.siegeReady(this.s)) { this.snd.deny(); toast(`Quiet for now. The next siege comes in ${dur(A.SIEGE_EVERY - this.s.siege)}.`); return; }
     if (this.s.run) return this.fightStage(1);
+    siegeSheet(this);
+  }
+  /** A fight or a siege fills the screen, so nothing else may come in between. */
+  get busy(): boolean { return this.battle.active || !!this.modal?.classList.contains('thegate'); }
+  fightSiege(): void {
+    if (!A.siegeReady(this.s) || this.battle.active || this.s.run) return;
     this.enter(A.startSiege(this.s, this.st), 'Siege', 'home', 0, false, (won, f) => {
       if (!won) { A.loseSiege(this.s, f); return this.lost(f, null, 'They broke through and left again. The next wave comes sooner, so you can try again soon.'); }
       const w = A.winSiege(this.s, this.st, f);
@@ -442,7 +452,7 @@ export class App {
     this.later(() => this.results(fell ? `You fell on floor ${r.floors + 1}` : 'Back in the light', r.loot, 0, 0, null, r.record && r.floors ? `New record: floor ${r.floors}` : `Floors cleared: ${r.floors}`));
     if (this.tab === 'deep') this.panels.deep.show();
   }
-  private results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = '', f: Fight | null = null, same = false): void {
+  results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = '', f: Fight | null = null, same = false): void {
     this.openModal(this.sheet('results', h('h2', {}, title),
       stars ? h('div', { class: 'bigstars' }, ...[1, 2, 4].map((b, i) => h('span', { class: stars & b ? 'on' : '', style: `animation-delay:${0.15 + i * 0.18}s` }, icon('star')))) : null,
       stars && !f?.auto ? h('p', { class: 'note' }, [stars & 2 ? null : 'Next time: let nobody faint', stars & 4 ? null : 'Next time: be faster'].filter(Boolean).join('. ') || 'All three stars!') : null,
@@ -672,11 +682,11 @@ export class App {
     const had = emptyBowl(this.s);
     for (const b of A.passTime(this.s, this.st, clamp(gap, 0, 30))) {
       this.refresh();
-      if (!this.battle.active) { this.snd.fanfare(); toast(`${BUILD[b].name} is ready`, 'gold'); }
+      if (!this.busy) { this.snd.fanfare(); toast(`${BUILD[b].name} is ready`, 'gold'); }
     }
-    if (!had && emptyBowl(this.s) && !this.battle.active) { this.snd.good(); toast('Somebody has been at the bowl', 'gold'); }
+    if (!had && emptyBowl(this.s) && !this.busy) { this.snd.good(); toast('Somebody has been at the bowl', 'gold'); }
     if (this.battle.active) this.battle.frame(dt, gap);
-    else {
+    else if (!this.busy) {
       if (this.tab === 'home') this.yardFrame(dt);
       for (const k of ['essence', 'timber', 'stone'] as const) {
         const to = this.s[k];

@@ -50,7 +50,27 @@ Both, in this order. Balatro made [over $72 million on Steam and about $21 milli
 - Ten nights, each harder. Whoever reaches its last form can stand beside you from the start.
 - A link sends the same night to a friend.
 
-`src/night/core.ts` holds all rules, `stage.ts` draws, `main.ts` is the flow, the clock and the input, `save.ts` the small save (`wardbound.night.v1`, apart from the save of Wardbound).
+`src/night/core.ts` holds all rules, `stage.ts` draws, `play.ts` is one night at the gate (clock, hands, pause, lesson, choice of charms) and is used by both games, `main.ts` is the flow of this game, `save.ts` its small save (`wardbound.night.v1`, apart from the save of Wardbound). Everything both games show has a name that starts with `ng-`, so that the styles do not touch Wardbound's own.
+
+## In Wardbound: the siege
+
+From stage 10 the sanctuary is attacked every six hours. Wardbound asks how you want to meet it: hold the gate, or fight turn by turn. `src/night/siege.ts` has the rules, `src/ui/hold.ts` the screens, `winGate`, `loseGate` and `letStay` in `src/core/actions.ts` what it pays.
+
+- Three waves of 40, 40 and 48 beats, one path each, two choices of a charm. The third has a boss.
+- Your own three stand at the gate and never lose their place. How strong they are depends on their level against the siege's and on their stars, **not on their rarity**.
+- Light: 60 and 2 for every level of the Hearth. The Watchtower shoots once every bar.
+- The same five creatures come until you have held it: Commons and Rares from places you have reached, and an Epic every fourth siege.
+- It pays the same as the fight. Instead of a charm, one of those you warded perfectly five times or more may stay. The choice is saved: whoever closes the game first finds it on the road later.
+
+Measured with 160 simulated sieges on saves of 1, 3, 7, 14 and 28 days (an hour a day):
+
+| Player | Held |
+|---|---|
+| Beginner, 36% Perfect | 3 to 19% |
+| Middling, 62% Perfect | 86 to 97% |
+| Expert, 85% Perfect | 100% |
+
+Beginners have the ordinary fight, relaxed timing, and as many tries as they like until the first time they hold it. The long road does not get shorter: three guests a day who may stay leave a simulated player at 216 stars after 60 days, against 217 without.
 
 ## Measured with simulated players
 

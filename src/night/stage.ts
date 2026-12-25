@@ -42,9 +42,13 @@ export class Stage {
   shakeOn = true;
   /** Behind the title nothing is written, or it would run through the words. */
   mute = false;
+  /** It is over: no paths, no wards, no numbers, only the place and who is left. */
+  peace = false;
   /** Drawn pixels per screen pixel, at most. A slow phone gets fewer. */
   sharp = 3;
   keys = false;
+  /** What somebody on your side looks like. */
+  skin: (u: Unit) => Skin = (u) => (u.lv > 2 ? 'gild' : 'own');
   topY = 170; wardY = 500; R = 34; col = 74; cx = 0; wide = false;
   /** Room that the bars at the top and bottom take. */
   roof = 90; floor = 76;
@@ -135,6 +139,8 @@ export class Stage {
     if (this.orbs.length < 60) this.orbs.push({ x0: s.x, y0: s.y - 24 * this.z, x1: this.cx + (Math.random() - 0.5) * 30 * this.z, y1: this.topY - 26 * this.z, t: 0, len: 0.24 + Math.random() * 0.07, color: EL_COLOR[SP[u.sp].el], dmg, big, bend: (s.x < this.cx ? -1 : 1) * (30 + Math.random() * 50) });
     else this.count(dmg, big);
   }
+  /** The Watchtower stands behind you: its bolt comes over the wall. */
+  tower(dmg: number): void { this.orbs.push({ x0: this.cx - this.col * 2.1, y0: this.wardY + this.R + 6, x1: this.cx, y1: this.topY - 26 * this.z, t: 0, len: 0.34, color: '#ffd76a', dmg, big: true, bend: -70 }); }
   private count(dmg: number, big: boolean): void {
     if (this.sum.t > 0.3) this.sum = { n: 0, t: 0, big: false };
     this.sum.n += dmg; this.sum.t = Math.min(this.sum.t, 0.06); this.sum.big ||= big;
@@ -173,8 +179,9 @@ export class Stage {
   // ------------------------------------------------------------ the picture
   /** The sky, the hills and the path, painted once per wave. `k` runs from 0 at dusk to 1 at dawn. */
   scenery(k: number, place: string): void {
-    if (Math.abs(k - this.sky) < 0.004 && place === this.place) return;
-    this.sky = k; this.place = place;
+    const at = place + (this.peace ? '.' : '');
+    if (Math.abs(k - this.sky) < 0.004 && at === this.place) return;
+    this.sky = k; this.place = at;
     const z = this.z, W = Math.ceil(this.w / z), H = Math.ceil(this.h / z), c = this.back, l = land(place), hor = Math.round(this.topY / z) - 6;
     c.width = W; c.height = H;
     const g = c.getContext('2d', { alpha: false })!;
@@ -204,7 +211,7 @@ export class Stage {
     for (let y = hor; y < H; y++) { const v = (y - hor) / (H - hor); g.fillStyle = css(tone(mix(ground[1], ground[2], Math.floor(v * 9) / 9), (k > 1.05 ? 0.1 : 0.45) + dark * 0.18)); g.fillRect(0, y, W, 1); }
     for (let n = 0; n < (W * H) / 520; n++) { const y = hor + 4 + Math.floor(r() * (H - hor)), x = Math.floor(r() * W); g.fillStyle = css(tone(r() < 0.5 ? ground[0] : ground[2], 0.5 + dark * 0.2)); g.fillRect(x, y, 2 + Math.floor(r() * 4), 1); if (r() < 0.3) { g.fillRect(x, y - 3, 1, 3); g.fillRect(x + 2, y - 2, 1, 2); } }
     // Four paths, each in the colour of its ward.
-    for (let y = Math.round(this.topY / z); y < H; y++) {
+    if (!this.peace) for (let y = Math.round(this.topY / z); y < H; y++) {
       const p = (y * z - this.topY) / (this.wardY - this.topY);
       for (let n = 0; n < 4; n++) {
         const [x] = this.at(n, p), half = (this.at(1, p)[0] - this.at(0, p)[0]) / 2, x0 = Math.round((x - half) / z), x1 = Math.round((x + half) / z);
@@ -238,9 +245,9 @@ export class Stage {
     const pulse = 1 - (((beat % 1) + 1) % 1);
     this.drawLeader(g, r, pulse);
     this.lamp(g, pulse);
-    this.wards(g, dt, notes, land_, now, pulse);
+    if (!this.peace) this.wards(g, dt, notes, land_, now, pulse);
     // Whoever is furthest away is drawn first.
-    for (let i = notes.length - 1; i >= 0; i--) {
+    for (let i = this.peace ? -1 : notes.length - 1; i >= 0; i--) {
       const n = notes[i];
       if (n.done) continue;
       const p = 1 - (land_(n) - now) / travel;
@@ -330,21 +337,23 @@ export class Stage {
     for (const s of this.seats.slice().sort((a, b) => a.y - b.y)) {
       s.pop = Math.max(0, s.pop - dt * 3.4); s.kick = Math.max(0, s.kick - dt * 5);
       if (!s.shown) continue;
-      const u = s.u, form = Math.min(2, s.lv), skin: Skin = s.lv > 2 ? 'gild' : 'own', left = s.x < this.cx ? 1 : -1, hop = Math.abs(Math.sin((beat + (left > 0 ? 0 : 0.5)) * Math.PI)) * 3 * z + s.kick * 9 * z;
+      const u = s.u, form = Math.min(2, s.lv), skin: Skin = u.own ? this.skin(u) : this.skin({ ...u, lv: s.lv }), left = s.x < this.cx ? 1 : -1, hop = Math.abs(Math.sin((beat + (left > 0 ? 0 : 0.5)) * Math.PI)) * 3 * z + s.kick * 9 * z;
       // Copies stand behind it: you should be able to see how many you have.
-      const crowd = Math.min(this.wide ? 6 : 2, Math.floor(s.shown / (this.wide ? 2 : 4)));
+      const crowd = u.own ? 0 : Math.min(this.wide ? 6 : 2, Math.floor(s.shown / (this.wide ? 2 : 4)));
       for (let i = crowd - 1; i >= 0; i--) { const row = i >> 1, dx = (i % 2 ? 1 : -1) * (this.wide ? 26 + row * 15 : 13) * z, dy = -(this.wide ? 8 + row * 11 : 9) * z, im = still(u.sp, Math.max(0, form - 1), skin, 0.7); this.shadow(s.x + dx, s.y + dy, 13 * z); this.put(im, s.x + dx, s.y + dy - Math.abs(Math.sin((beat + i * 0.3) * Math.PI)) * 4 * z); }
       const im = frameAt(u.sp, form, skin, this.wide ? 1.1 : 0.92, Math.floor(this.t * 5 + (left > 0 ? 0 : 2)));
       this.shadow(s.x, s.y, 20 * z);
       if (u.rest > 0) g.globalAlpha = 0.72;
       this.put(im, s.x, s.y - hop, 1 + s.pop * 0.14, 1 + s.pop * 0.1);
       g.globalAlpha = 1;
-      const txt = `×${s.shown}`, fs = clamp(12.5 * Math.max(1, z * 0.85), 13, 19), y = s.y + fs * 0.95;
+      // On a phone the name of somebody you know would only lie across the wards.
+      if (this.peace || (u.own && !this.wide)) continue;
+      const txt = u.own ?? `×${s.shown}`, fs = clamp(12.5 * Math.max(1, z * 0.85), 13, 19), y = s.y + fs * 0.95;
       g.font = `800 ${fs}px ${FONT}`; g.textAlign = 'center';
       const half = g.measureText(txt).width / 2 + fs * 0.75, x = clamp(s.x, half + 3, this.w - half - 3);
       g.fillStyle = 'rgba(20,10,32,.82)'; g.beginPath(); g.roundRect(x - half, y - fs * 0.92, half * 2, fs * 1.28, fs * 0.6); g.fill();
       g.fillStyle = EL_COLOR[SP[u.sp].el]; this.disc(x - half + fs * 0.56, y - fs * 0.28, fs * 0.27);
-      g.fillStyle = s.lv > 2 ? '#ffd76a' : '#fff5e4'; g.fillText(txt, x + fs * 0.32, y);
+      g.fillStyle = s.lv > 2 && !u.own ? '#ffd76a' : '#fff5e4'; g.fillText(txt, x + fs * 0.32, y);
     }
   }
   private drawRest(g: CanvasRenderingContext2D, dt: number): void {
@@ -378,7 +387,7 @@ export class Stage {
     g.globalAlpha = 1;
     this.rings = this.rings.filter((q) => q.t < 1);
     // All damage of one beat is one number: ten small ones say less than one that grows.
-    if (this.sum.n && !this.mute) {
+    if (this.sum.n && !this.mute && !this.peace) {
       this.sum.t += dt;
       if (this.sum.t < 0.75) this.write(fmt(this.sum.n), this.cx + 50 * z, Math.max(this.roof + 26, this.topY - 34 * z) - this.sum.t * 18, clamp(17 + Math.log10(this.sum.n + 1) * 4.2, 17, 40) * (1 + clamp(0.12 - this.sum.t) * 2), this.sum.big ? '#ffe27a' : '#fff', clamp(3 - this.sum.t * 4));
     }

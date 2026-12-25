@@ -71,7 +71,10 @@ export const CHARMS: readonly Charm[] = [
 ];
 export const CHARM = Object.fromEntries(CHARMS.map((c) => [c.id, c])) as Record<CharmId, Charm>;
 
-export interface Unit { sp: string; n: number; lv: number; grow: number; rest: number; dealt: number }
+/** `own` came along from your sanctuary: it has its own name and looks, keeps its seat and does not grow by copies. */
+export interface Unit { sp: string; n: number; lv: number; grow: number; rest: number; dealt: number; own?: string }
+/** A siege of the sanctuary in the big game: fixed waves, the last of which has to be beaten. See siege.ts. */
+export interface Siege { roads: Road[]; hp: number[]; beats: number[]; tower: number; room: number }
 export interface Note { beat: number; sp: string; el: Ward; from: Ward; done?: Grade }
 export interface Run {
   seed: number; night: number; wave: number; light: number; max: number;
@@ -81,17 +84,24 @@ export interface Run {
   hp: number; full: number;
   streak: number; best: number; perfects: number; hits: number; misses: number; bound: number; gift: number; grudge: number; spare: number; top: number; phrase: number; byMiss: number; byNight: number;
   met: string[]; over: boolean;
+  /** How often each of them was won over, whether or not there was a seat left. */
+  caught: Record<string, number>;
+  siege: Siege | null;
 }
 export type Ev =
   | { t: 'shot'; u: Unit; dmg: number; big?: boolean } | { t: 'join'; u: Unit; fresh: boolean; k: number } | { t: 'grow'; u: Unit } | { t: 'print'; sp: string } | { t: 'leave'; sp: string }
-  | { t: 'block'; u: Unit } | { t: 'hurt'; n: number; free: boolean } | { t: 'heal'; n: number; u?: Unit } | { t: 'down' } | { t: 'out' } | { t: 'volley'; why: string };
+  | { t: 'block'; u: Unit } | { t: 'hurt'; n: number; free: boolean } | { t: 'heal'; n: number; u?: Unit } | { t: 'down' } | { t: 'out' } | { t: 'volley'; why: string } | { t: 'tower'; dmg: number };
 
 export const isBoss = (wave: number): boolean => wave % BOSS_EVERY === 0;
 export const bossAt = (wave: number): { species: string; name: string } => REGIONS[(Math.floor(wave / BOSS_EVERY) - 1) % REGIONS.length].boss;
 const wardOf = (sp: string, r: () => number): Ward => { const el = SP[sp].el; return el === 'hollow' ? WARDS[Math.floor(r() * 4)] : el; };
 export const count = (r: Run, id: CharmId): number => r.charms.filter((c) => c === id).length;
 export const got = (r: Run, id: CharmId): boolean => r.charms.includes(id);
-export const seats = (r: Run): number => SEATS + count(r, 'table');
+export const seats = (r: Run): number => (r.siege?.room ?? SEATS) + count(r, 'table');
+/** The last wave before dawn, whether this one has to be beaten, and how deep in the night it feels. */
+export const lastWave = (r: Run): number => r.siege?.roads.length ?? DAWN;
+export const bossNow = (r: Run): boolean => (r.siege ? r.wave >= r.siege.roads.length : isBoss(r.wave));
+export const depth = (r: Run): number => (r.siege ? r.wave * 2 + 1 : r.wave);
 /** Hollow creatures belong to everybody. */
 export function kin(r: Run, el: Ward): number {
   const b = ({ ember: 'bEmber', tide: 'bTide', bloom: 'bBloom', storm: 'bStorm' } as const)[el];
@@ -117,17 +127,18 @@ export function force(r: Run): number {
 export const ease = (r: Run): number => (1 + kinOf(r, 'tide') / 100) * (1 + 0.15 * count(r, 'steady'));
 /** Milliseconds between the first glimpse of a creature and the gate. */
 export function travel(r: Run): number {
-  const t = 1750 - Math.min(r.wave, 20) * 32 - (r.night - 1) * 18;
+  const t = 1750 - Math.min(depth(r), 20) * 32 - (r.night - 1) * 18;
   return Math.max(760, t * (r.road?.twist === 'rush' ? 0.76 : 1) * (got(r, 'fast') ? 0.85 : 1));
 }
 export const hidden = (r: Run): boolean => r.road?.twist === 'veils' || got(r, 'blindfold');
-/** Light lost by a miss (and per wave), regained after a wave, lost when the night is still standing (and per wave). */
-export const RULE = { miss: 3, missUp: 0.62, heal: 14, bite: 23, biteUp: 1.8 };
-export const missCost = (r: Run): number => Math.round((RULE.miss + r.wave * RULE.missUp) * (1 + 0.08 * (r.night - 1)));
+/** Light lost by a miss (and per wave), regained after a wave (and in a siege), lost when the night is still standing (and per wave). */
+export const RULE = { miss: 3, missUp: 0.62, heal: 14, siege: 3, rest: 8, burn: 6, burnUp: 3, siegeBurn: 12, bite: 23, biteUp: 1.8 };
+export const missCost = (r: Run): number => (r.siege ? RULE.siege + r.wave - 1 : Math.round((RULE.miss + depth(r) * RULE.missUp) * (1 + 0.08 * (r.night - 1))));
 /** What the night can take. Measured with simulated players, see docs/NIGHT.md. */
 export const HP: { waves: number[]; on: number; night: number } = { waves: [50, 150, 400, 800, 2600, 4500, 9000, 15500, 25000, 70000, 78000, 125000, 200000, 300000, 750000], on: 1.3, night: 1.2 };
 export const nightHp = (wave: number, night: number): number => Math.round((HP.waves[wave - 1] ?? HP.waves[DAWN - 1] * Math.pow(HP.on, wave - DAWN)) * Math.pow(HP.night, (night - 1) * Math.min(1, wave / 6)));
 export const beatsOf = (wave: number): number => (isBoss(wave) ? 40 : wave < 3 ? 24 : 32);
+export const beatsNow = (r: Run): number => r.siege?.beats[r.wave - 1] ?? beatsOf(r.wave);
 const notesOf = (wave: number, tw: Twist): number => Math.round((isBoss(wave) ? 30 : 11 + Math.min(wave, 16) * 1.25) * (tw === 'rush' || tw === 'pairs' ? 1.25 : 1));
 
 const rnd = (r: Run, salt: number): (() => number) => seeded((Math.imul(r.seed ^ (r.wave * 7919), 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b)) >>> 0);
@@ -144,10 +155,11 @@ export function rarityAt(wave: number, lucky: number, r: () => number): Rarity {
 /** The four everybody knows, one in every colour. */
 export const COMMON = ['ashling', 'drippet', 'sporeling', 'zephyrkin'] as const;
 export const startCopies = (sp: string): number => ({ common: 3, rare: 2, epic: 1, legendary: 1, mythic: 1 })[SP[sp].rarity];
+export const empty = (seed: number, night = 1): Run => ({ seed: seed >>> 0, night, wave: 1, light: LIGHT, max: LIGHT, team: [], charms: [], roads: [], road: null, prints: {}, hp: 0, full: 0, streak: 0, best: 0, perfects: 0, hits: 0, misses: 0, bound: 0, gift: 0, grudge: 0, spare: 0, top: 0, phrase: 0, byMiss: 0, byNight: 0, met: [], over: false, caught: {}, siege: null });
 export function begin(seed: number, night = 1, friend = 'ashling'): Run {
-  const r: Run = { seed: seed >>> 0, night, wave: 1, light: LIGHT, max: LIGHT, team: [], charms: [], roads: [], road: null, prints: {}, hp: 0, full: 0, streak: 0, best: 0, perfects: 0, hits: 0, misses: 0, bound: 0, gift: 0, grudge: 0, spare: 0, top: 0, phrase: 0, byMiss: 0, byNight: 0, met: [], over: false };
+  const r = empty(seed, night);
   bind(r, friend, startCopies(friend), []);
-  r.bound = 0;
+  r.bound = 0; r.caught = {};
   // The first wave is not a choice: your own creature and two in other colours, so that a new player reads the wards.
   const others = COMMON.filter((x) => x !== friend && SP[x].el !== SP[friend].el).slice(0, 2);
   r.roads = [{ sp: [friend, ...others], twist: 'plain', leader: others[0], notes: notesOf(1, 'plain') }];
@@ -156,6 +168,7 @@ export function begin(seed: number, night = 1, friend = 'ashling'): Run {
 
 /** Who could come next. One path always brings somebody you know, so that a plan can work. */
 export function paths(r: Run): Road[] {
+  if (r.siege) return [r.siege.roads[r.wave - 1]];
   if (r.wave === 1) return r.roads;
   const q = rnd(r, 1), n = got(r, 'signpost') ? 3 : 2, out: Road[] = [], boss = isBoss(r.wave), used = new Set<Twist>();
   for (let i = 0; i < n; i++) {
@@ -225,17 +238,18 @@ export function phrase(r: Run, road: Road, beats: number, n: number, salt = 0): 
 
 export function open(r: Run, road: Road): Note[] {
   r.road = road; r.phrase = 0; r.grudge = 0; r.spare = got(r, 'second') ? 2 : 0;
-  r.full = r.hp = nightHp(r.wave, r.night);
+  r.full = r.hp = r.siege?.hp[r.wave - 1] ?? nightHp(r.wave, r.night);
   for (const u of r.team) u.rest = 0;
-  return phrase(r, road, beatsOf(r.wave), road.notes);
+  return phrase(r, road, beatsNow(r), road.notes);
 }
 /** Beats of silence before a boss comes back. Your side does not wait. */
 export const LULL = 4;
 /** A boss does not leave by itself: another round, a little faster, and the lantern burns down meanwhile. */
 export function again(r: Run, ev: Ev[]): Note[] {
   r.phrase++;
-  r.byNight += Math.min(r.light, 6 + r.phrase * 3);
-  hurt(r, 6 + r.phrase * 3, ev, true);
+  const n = (r.siege ? RULE.siegeBurn : RULE.burn) + r.phrase * RULE.burnUp;
+  r.byNight += Math.min(r.light, n);
+  hurt(r, n, ev, true);
   return phrase(r, r.road!, 16, 12 + r.phrase, r.phrase);
 }
 
@@ -269,13 +283,13 @@ function hurt(r: Run, n: number, ev: Ev[], sure = false): void {
 /** `k` copies of somebody come to stand on your side. */
 export function bind(r: Run, sp: string, k: number, ev: Ev[]): void {
   if (!r.met.includes(sp)) r.met.push(sp);
-  r.bound += k;
+  r.bound += k; r.caught[sp] = (r.caught[sp] ?? 0) + k;
   let u = r.team.find((x) => x.sp === sp);
   const fresh = !u;
   if (!u) {
     u = { sp, n: 0, lv: 0, grow: 1, rest: 0, dealt: 0 };
     if (r.team.length >= seats(r)) {
-      const low = r.team.reduce((a, b) => (powOf(b) < powOf(a) ? b : a));
+      const low = r.team.filter((x) => !x.own).reduce((a, b) => (powOf(b) < powOf(a) ? b : a));
       if (powOf(low) >= POW[SP[sp].rarity] * k) { if (got(r, 'gift')) { r.gift++; heal(r, 1, ev); } ev.push({ t: 'leave', sp }); return; }
       r.team.splice(r.team.indexOf(low), 1);
       if (got(r, 'gift')) { r.gift++; heal(r, 1, ev); }
@@ -285,7 +299,7 @@ export function bind(r: Run, sp: string, k: number, ev: Ev[]): void {
   }
   u.n += k;
   ev.push({ t: 'join', u, fresh, k });
-  while (u.lv < 3 && u.n >= growAt(r, u.lv)) { u.lv++; ev.push({ t: 'grow', u }); }
+  while (!u.own && u.lv < 3 && u.n >= growAt(r, u.lv)) { u.lv++; ev.push({ t: 'grow', u }); }
 }
 /** Somebody reached the gate, and this is how well you warded. */
 export function ward(r: Run, x: Note, g: Grade): Ev[] {
@@ -335,22 +349,31 @@ export function beat(r: Run, b: number): Ev[] {
     const role = SP[u.sp].role, p = PACE[role] && got(r, 'choir') ? 2 : PACE[role];
     if (p && (b + i) % p === 0) strike(r, u, role === 'Striker' ? 1 : 1.35, ev);
   });
+  // The Watchtower of the sanctuary shoots along, once a bar.
+  if (r.siege?.tower && r.hp > 0 && b % 4 === 2) {
+    const dmg = Math.max(1, Math.round(r.siege.tower * force(r)));
+    r.hp = Math.max(0, r.hp - dmg);
+    ev.push({ t: 'tower', dmg });
+    if (r.hp <= 0) ev.push({ t: 'down' });
+  }
   return ev;
 }
 /** The wave is over: what was not driven off bites. Then supper, and everybody catches their breath. */
 export function close(r: Run): { bite: number; heal: number; ev: Ev[] } {
-  const ev: Ev[] = [], left = r.hp / r.full, bite = Math.round(left * (RULE.bite + r.wave * RULE.biteUp));
+  const ev: Ev[] = [], left = r.hp / r.full, bite = Math.round(left * (RULE.bite + depth(r) * RULE.biteUp));
   if (bite) { r.byNight += Math.min(r.light, bite); hurt(r, bite, ev, true); }
-  else if (r.road) bind(r, r.road.leader, isBoss(r.wave) ? 2 : 1, ev);
+  else if (r.road) bind(r, r.road.leader, bossNow(r) ? 2 : 1, ev);
   if (r.over) return { bite, heal: 0, ev };
   const was = r.light;
-  heal(r, RULE.heal + 8 * count(r, 'supper') + (isBoss(r.wave) ? 15 : 0), ev);
+  heal(r, (r.siege ? RULE.rest : RULE.heal) + 8 * count(r, 'supper') + (bossNow(r) ? 15 : 0), ev);
   const k = kinOf(r, 'bloom');
   if (k) for (const u of r.team) if (SP[u.sp].el === 'bloom' || SP[u.sp].el === 'hollow') u.grow *= 1 + k / 100;
   return { bite, heal: Math.round(r.light - was), ev };
 }
+/** Charms that need a whole night to be worth anything. A siege is over in three waves. */
+const SLOW: readonly CharmId[] = ['table', 'magnet', 'gift', 'signpost', 'cradle', 'supper', 'few', 'fast'];
 export function charmsFor(r: Run): Charm[] {
-  const q = rnd(r, 2), pool = CHARMS.filter((c) => count(r, c.id) < (c.max ?? 1) && (!c.needs || c.needs(r))), out: Charm[] = [];
+  const q = rnd(r, 2), pool = CHARMS.filter((c) => !(r.siege && SLOW.includes(c.id)) && count(r, c.id) < (c.max ?? 1) && (!c.needs || c.needs(r))), out: Charm[] = [];
   while (out.length < 3 && pool.length) {
     const w = pool.map((c) => [10, 5, 2.5][c.rare] * (c.id === 'oil' && r.light < 45 ? 2 : 1));
     let x = q() * w.reduce((a, b) => a + b, 0), i = 0;
@@ -363,7 +386,7 @@ export function take(r: Run, id: CharmId): void {
   r.charms.push(id);
   if (id === 'oil') { r.max += 20; r.light = Math.min(r.max, r.light + 40); }
   if (id === 'glass') { r.max = Math.max(20, Math.round(r.max / 2)); r.light = Math.min(r.light, r.max); }
-  if (id === 'cradle') for (const u of r.team) while (u.lv < 3 && u.n >= growAt(r, u.lv)) u.lv++;
+  if (id === 'cradle') for (const u of r.team) while (!u.own && u.lv < 3 && u.n >= growAt(r, u.lv)) u.lv++;
 }
 export function next(r: Run): void {
   r.wave++;
