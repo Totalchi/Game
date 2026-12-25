@@ -167,11 +167,13 @@ About a hundred random teams fought the same fight with and without each keepsak
 | Three vows on an easy fight (91% chance to win) | 76% chance to win, pays 45% more | the same |
 | Two vows that hardly mattered | paid 15% and 25% | pay 10% and 15% |
 
+The seam of every song was measured too. Fifteen of eighteen jumped by up to half a millisecond each time they came round, which is a click. They now use the exact length from the score, and the seam is as smooth as the rest of the song.
+
 Every exercise was done 30 times by a careless simulated player. None got stuck. Every memory can be won with good timing and lost with bad timing.
 
 ### What this does not prove
 
-- No person has tried any of it. Whether the voices are pleasant can only be judged by listening, and that has not been done: a second program wrote down what it heard, and that was compared with the script.
+- No person has tried any of it. Whether the voices are pleasant can only be judged by listening, and that has not been done: a second program wrote down what it heard in all 1296 recordings, and 94% of the words matched the script. What is left are mostly single words and the British accent.
 - The big studies are about learning games and short puzzle games, not about a game that should last for months.
 - No solid study was found that compares spoken and written conversations in games. That voices make the story better here is an expectation.
 

@@ -92,7 +92,7 @@ export const TALKS: readonly Talk[] = [
   // Pim
   t('p1', 'pim', (s) => s.stats.bound >= 1 || s.best >= 12, [l('pim', 'Hi! I’m Pim. I followed your creature. It smelled like rain.'), l('you', 'Where are your people?'), l('pim', 'We were walking and then it was only me walking.'), l('pim', 'I can look after one of yours. They tell me things when you’re not there.')]),
   t('p2', 'pim', (s) => Object.keys(s.owned).length >= 6, [l('pim', 'I gave them all numbers so nobody gets lost. Then I gave them names because the numbers were rude.')]),
-  t('p3', 'pim', (s) => s.stats.losses >= 3, [l('pim', 'You fell down a lot today.'), l('you', 'A bit.'), l('pim', 'I put a plaster on your sword.')], { insight: 1 }),
+  t('p3', 'pim', (s) => s.stats.losses >= 3, [l('pim', 'You fell down a lot today.'), l('you', 'Only a little.'), l('pim', 'I put a plaster on your sword.')], { insight: 1 }),
   t('p4', 'pim', (s) => Object.values(s.owned).some((o) => o.shiny), [l('pim', 'That one is GOLD. Is it rich? Can it buy a horse?'), l('you', 'I don’t think it wants a horse.'), l('pim', 'Everyone wants a horse.')]),
   t('p5', 'pim', (s) => s.best >= 31, [l('pim', 'Wren said the Knell sounds like someone knocking. Who’s knocking?'), l('you', 'I think it’s everyone.'), l('pim', 'We should open the door, then.')]),
   t('p0', 'pim', (s) => s.best >= 15, [l('pim', 'I made a BOOK. Everything we do goes in it. There’s a page for you and a page for everyone, and stickers.'), l('you', 'Where did you get stickers?'), l('pim', 'Quill. I paid with a tooth.')]),
