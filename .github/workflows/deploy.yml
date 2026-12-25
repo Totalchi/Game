@@ -25,10 +25,9 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci
+      # The server is put online by Cloudflare itself. When it does not answer, the game is published without it instead of waiting.
+      - run: node server/knock.mjs || echo "SERVER_URL=" >> "$GITHUB_ENV"
       - run: npm run build
-      # The server is put online by Cloudflare itself. This only looks whether it answers, and never holds up the game.
-      - run: node server/knock.mjs
-        continue-on-error: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -14,5 +14,5 @@ for (let i = 0; i < 6; i++) {
   } catch (e) { last = String(e.cause ?? e); }
   await new Promise((r) => setTimeout(r, 5000));
 }
-say('warning', `The server at ${at} does not answer as it should: ${last}`);
+say('warning', `The server at ${at} does not answer as it should, so the game goes without it: ${last}`);
 process.exit(1);
