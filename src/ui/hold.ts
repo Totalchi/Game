@@ -7,21 +7,31 @@ import { Play, type Host } from '../night/play';
 import { still, type Skin } from './creatures';
 import { h, icon, sprite } from './dom';
 import { boundSheet, face } from './panels';
+import { robeSheet } from './wardrobe';
 import { EL_COLOR } from './theme';
 import type { App } from './app';
 
 /** The siege of the sanctuary as three waves of Night at the Gate. The rules are in src/night, the pay is in core/actions.ts. */
 const SONGS = ['cinder_f', 'span_f', 'boss'] as const;
 
+/** What there is to win at the gate besides essence. */
+export const PRIZE: Record<A.Prize, { icon: string; name: string; text: string }> = {
+  robe: { icon: 'shirt', name: 'A set of regalia of your choice', text: 'A new look for your creatures, yours for good.' },
+  key: { icon: 'key', name: 'A rift key', text: 'It brings you one creature.' },
+  stay: { icon: 'paw-print', name: 'One of them stays with you', text: 'You choose which one.' },
+  charm: { icon: 'gem', name: 'A charm', text: 'For one of your creatures to carry.' },
+};
 /** Two ways to meet a siege. Both pay the same, so nobody has to play what they do not like. */
 export function siegeSheet(app: App): void {
-  const g = G.guests(app.s), all = [...new Set(g.waves.flat())], way = (ic: string, name: string, text: string, act: () => void, go = false): HTMLElement => h('button', { class: 'way', 'data-go': go, onclick: act }, icon(ic), h('span', {}, h('b', {}, name), h('small', {}, text)));
+  const few = A.strayTime(app.s), prize = A.prizeOf(app.s), p = prize && PRIZE[prize], g = G.guests(app.s), all = [...new Set(g.waves.flat())], way = (ic: string, name: string, text: string, act: () => void, go = false): HTMLElement => h('button', { class: 'way', 'data-go': go, onclick: act }, icon(ic), h('span', {}, h('b', {}, name), h('small', {}, text)));
   app.snd.tap();
-  app.openModal(app.sheet('siegeways', h('h2', {}, 'Wraiths at the gate'),
+  app.openModal(app.sheet('siegeways', h('h2', {}, few ? 'They followed you home' : 'Wraiths at the gate'),
+    few && !app.s.early ? h('p', {}, 'A few Wraiths are standing at your gate.') : null,
     h('div', { class: 'line3' }, ...all.map((id) => sprite(still(id, 0, 'wild')))),
-    way('castle', 'Hold the gate', 'About two minutes, in time with the music. Whoever you ward off perfectly fights for you, and afterwards one of them may stay.', () => hold(app), true),
-    way('swords', 'Fight them', 'Turn by turn with your team, as on the road. Afterwards you may find a charm.', () => { app.closeModal(); app.fightSiege(); }),
-    h('p', { class: 'note' }, 'Both pay the same keys, essence and goods.'),
+    p ? h('div', { class: 'prizeline' }, icon(p.icon), h('span', {}, h('small', {}, 'To win'), h('b', {}, p.name), h('small', {}, p.text))) : null,
+    way('castle', 'Hold the gate', few ? 'A minute, to the music. Ward them off perfectly and they fight for you.' : 'About two minutes, in time with the music. Whoever you ward off perfectly fights for you, and afterwards one of them may stay.', () => hold(app), true),
+    way('swords', 'Fight them', few ? 'Turn by turn, as on the road.' : 'Turn by turn with your team, as on the road. Afterwards you may find a charm.', () => { app.closeModal(); app.fightSiege(); }),
+    h('p', { class: 'note' }, few ? 'Both pay the same, and they wait until you have time.' : 'Both pay the same keys, essence and goods.'),
     h('button', { class: 'link', onclick: () => app.closeModal() }, 'Not now')));
 }
 
@@ -41,7 +51,7 @@ function hold(app: App): void {
     name: (r) => (N.bossNow(r) ? 'The last wave' : `Wave ${r.wave}`),
     leader: (r) => SP[r.road!.leader].name,
     skin: (u): Skin => (u.own ? skinOf(s.owned[u.sp]) : 'own'),
-    held: (r) => { if (r.wave >= G.WAVES) won(r); else play!.charms(() => { play!.hide(); play!.start(r.roads[0]); }); },
+    held: (r) => { if (N.bossNow(r)) won(r); else play!.charms(() => { play!.hide(); play!.start(r.roads[0]); }); },
     out: (r) => lost(r),
     halt: () => [h('button', { class: 'ng-chip', onclick: () => { snd.unlock(); lost(play!.run, true); } }, icon('chevron-left'), 'Give up the gate')],
   };
@@ -54,14 +64,14 @@ function hold(app: App): void {
     host.music('unbound'); snd.fanfare(true);
     play!.rest(true);
     play!.show('ng-done ng-won', [h('h2', {}, 'The gate held'), h('p', { class: 'ng-sub' }, pay > 1 ? `You warded so well that you get ${pay} times the essence.` : 'More than half Perfect gives you more essence.'), parade(r), numbers(r),
-      h('button', { class: 'ng-big', onclick: () => { leave(); app.later(() => app.results('The sanctuary holds', w.loot, 0, w.hurried, null)); if (s.stay.length) app.later(() => staySheet(app)); } }, 'Go on')]);
+      h('button', { class: 'ng-big', onclick: () => { leave(); app.later(() => app.results('The sanctuary holds', w.loot, 0, w.hurried, null)); prizes(app); } }, s.robe === 1 ? 'Open your prize' : 'Go on')]);
   };
   const lost = (r: N.Run, gaveUp = false): void => {
     const wait = A.loseGate(s, r.perfects);
     app.persist();
     host.music('home');
     play!.rest(false);
-    const why = r.byMiss > r.byNight ? 'Most of your light went to misses. Relaxed timing in the settings gives you more time, and costs nothing.' : 'Most of your light went to leaders who were still standing. Higher levels, stars and your Watchtower all help here.';
+    const why = r.byMiss > r.byNight ? 'Most of your light went to misses. Relaxed timing in the settings gives you more time, and costs nothing.' : `Most of your light went to leaders who were still standing. ${A.strayTime(s) ? 'More Perfects and higher levels' : 'Higher levels, stars and your Watchtower'} all help here.`;
     play!.show('ng-done', [h('h2', {}, gaveUp ? 'You let them through' : 'The light went out'), gaveUp ? null : h('p', { class: 'ng-sub' }, why), parade(r), numbers(r),
       h('p', { class: 'ng-sub' }, wait ? 'You lost nothing. They wait for you, so you can try again right away.' : 'You lost nothing. They come back in an hour and a half.'),
       wait ? h('button', { class: 'ng-big', onclick: () => { play!.destroy(); hold(app); } }, icon('rotate-ccw'), 'Once more') : null,
@@ -75,6 +85,12 @@ function hold(app: App): void {
   if (host.knows('basics')) go(); else play.lesson(go);
 }
 
+/** What still has to be chosen after a win, one thing after the other. It waits until you have. */
+export function prizes(app: App): void {
+  if (app.s.robe === 1) app.later(() => robeSheet(app));
+  if (app.s.stay.length) app.later(() => staySheet(app));
+}
+
 /** One of those you won over stays for good. The choice waits until you have made it. */
 export function staySheet(app: App): void {
   const s = app.s;
@@ -84,6 +100,6 @@ export function staySheet(app: App): void {
     const need = STAR_COST[o.star];
     return need === undefined ? 'You have all six stars. A copy for later.' : o.copies + 1 >= need ? `This copy completes star ${o.star + 1}.` : `Copy ${o.copies + 1} of ${need} for star ${o.star + 1}.`;
   };
-  app.openModal(app.sheet('staying', h('h2', {}, 'Who may stay?'), h('p', {}, 'They stood on your side all night. One of them comes to live with you.'),
+  app.openModal(app.sheet('staying', h('h2', {}, 'Who may stay?'), h('p', {}, 'One of them would like to live with you.'),
     h('div', { class: 'stays' }, ...s.stay.map((id) => h('button', { style: `--c:${EL_COLOR[SP[id].el]};--r:${RARITY[SP[id].rarity].color}`, onclick: () => { const p = A.letStay(s, id); if (!p) return; app.refresh(); app.persist(); app.close(() => boundSheet(app, p, 'stays with you')); } }, s.owned[id] ? face(app, id) : sprite(still(id, 0)), h('span', {}, h('b', {}, SP[id].name), h('em', {}, RARITY[SP[id].rarity].name), h('small', {}, what(id))))))));
 }

@@ -12,8 +12,8 @@ export interface Regalia {
   /** Regalia you can earn; without this it belongs to the shop. */
   earn?: { text: string; need: number; have: (s: State) => number };
 }
-/** Until there is a shop, everybody may wear the shop sets. */
-export const FREE_TRIAL = true;
+/** Whoever holds the gate for the first time may choose one of these to keep. The others wait for the shop. */
+export const FIRST_SETS: readonly RegaliaId[] = ['molten', 'starborn', 'rose'];
 export const REGALIA: readonly Regalia[] = [
   { id: 'eclipse', name: 'Black Sun', text: 'Somewhere it is always noon, and somebody is standing in front of it.', adds: 'A burning eclipse, living shadow and a rim of light', color: '#ff7a4a' },
   { id: 'starborn', name: 'Starborn', text: 'If you look closely, one of the stars looks back.', adds: 'A moving galaxy, orbiting moons and falling stars', color: '#9a86ff' },
@@ -26,7 +26,16 @@ export const REGALIA: readonly Regalia[] = [
 ];
 export const REGAL: Record<string, Regalia> = Object.fromEntries(REGALIA.map((x) => [x.id, x]));
 export const isRegalia = (x: unknown): x is RegaliaId => typeof x === 'string' && Object.prototype.hasOwnProperty.call(REGAL, x);
-export const canWear = (s: State, id: string): boolean => { const r = isRegalia(id) ? REGAL[id] : null; return !!r && (r.earn ? r.earn.have(s) >= r.earn.need : FREE_TRIAL); };
+export const canWear = (s: State, id: string): boolean => { const r = isRegalia(id) ? REGAL[id] : null; return !!r && (r.earn ? r.earn.have(s) >= r.earn.need : s.robes.includes(r.id)); };
+/** Sets nobody can earn: these are bought, or chosen once at the gate. */
+export const forSale = (id: unknown): id is RegaliaId => isRegalia(id) && !REGAL[id].earn;
+/** The set you won at the gate. It goes on `sp` right away. */
+export function takeSet(s: State, id: string, sp: string): boolean {
+  if (s.robe !== 1 || !FIRST_SETS.includes(id as RegaliaId)) return false;
+  s.robe = 2;
+  if (!s.robes.includes(id as RegaliaId)) s.robes.push(id as RegaliaId);
+  return dress(s, sp, id);
+}
 /** Dress one creature, or undress it with null. */
 export function dress(s: State, sp: string, look: string | null): boolean {
   const o = s.owned[sp];

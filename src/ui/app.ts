@@ -35,7 +35,9 @@ import { LESSON, comfort, hello } from '../core/tale';
 import * as J from '../core/journey';
 import { emptyBowl, gateOpen } from '../core/gate';
 import { gateSheet } from './gate';
-import { siegeSheet, staySheet } from './hold';
+import { guests as siegeGuests } from '../night/siege';
+import { PRIZE, prizes, siegeSheet, staySheet } from './hold';
+import { robeSheet } from './wardrobe';
 import { apple, bringSheet, canHome, hold, homeSheet, installed, offerHome, unsafeSheet } from './keep';
 import { reportSheet } from './report';
 import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, type Panel } from './panels';
@@ -321,7 +323,7 @@ export class App {
       this.snd.fanfare(true);
       const last = stage % PER_REGION === 0;
       // Whatever is still to be told comes first, then the next fight.
-      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, w.first ? (last || stage === 3 ? null : () => this.later(() => this.fightStage(stage + 1))) : () => this.later(() => this.fightStage(stage)), '', f, !w.first));
+      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, w.first ? (last || stage === 2 || stage === 3 ? null : () => this.later(() => this.fightStage(stage + 1))) : () => this.later(() => this.fightStage(stage)), '', f, !w.first, w.first && stage > 2 ? this.followed() : null));
       if (w.first && last) {
         const n = stage / PER_REGION;
         this.tell(`b${n - 1}`);
@@ -335,6 +337,8 @@ export class App {
       const paper = !w.first || stage % 10 === 5 ? paperAt(this.s, stage) : null;
       if (paper) this.later(() => found(this, paper));
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
+      // The first ones follow you home after stage 2. From then on they are mentioned after a win, and wait on the road page.
+      if (w.first && stage === 2) this.later(() => siegeSheet(this));
       if (w.first && stage === 10) this.tell('siege');
       if (this.s.best >= VOW_AT && !this.s.seen.includes('vows')) { this.s.seen.push('vows'); this.later(() => vowSheet(this)); }
     }, { lesson: first ? 1 : 0, stage, auto: A.mayAuto(this.s, stage), pays: true });
@@ -420,8 +424,9 @@ export class App {
   /** Wraiths at the gate: hold it in time with the music, or fight them turn by turn. */
   siege(): void {
     if (this.busy) return;
+    if (this.s.robe === 1) return robeSheet(this);
     if (this.s.stay.length) return staySheet(this);
-    if (!A.siegeReady(this.s)) { this.snd.deny(); toast(`Quiet for now. The next siege comes in ${dur(A.SIEGE_EVERY - this.s.siege)}.`); return; }
+    if (!A.siegeReady(this.s)) { this.snd.deny(); toast(A.siegeTimed(this.s) ? `Quiet for now. The next siege comes in ${dur(A.SIEGE_EVERY - this.s.siege)}.` : 'Quiet for now. The next ones follow you home after a new stage.'); return; }
     if (this.s.run) return this.fightStage(1);
     siegeSheet(this);
   }
@@ -429,11 +434,13 @@ export class App {
   get busy(): boolean { return this.battle.active || !!this.modal?.classList.contains('thegate'); }
   fightSiege(): void {
     if (!A.siegeReady(this.s) || this.battle.active || this.s.run) return;
-    this.enter(A.startSiege(this.s, this.st), 'Siege', 'home', 0, false, (won, f) => {
-      if (!won) { A.loseSiege(this.s, f); return this.lost(f, null, 'They broke through and left again. The next wave comes sooner, so you can try again soon.'); }
-      const w = A.winSiege(this.s, this.st, f);
+    const few = A.strayTime(this.s), guests = [...new Set(siegeGuests(this.s).waves.flat())];
+    this.enter(A.startSiege(this.s, this.st), few ? 'At the gate' : 'Siege', 'home', 0, false, (won, f) => {
+      if (!won) { A.loseSiege(this.s, f); return few ? this.lost(f, () => this.fightSiege(), 'They are still at your gate, and they are in no hurry.') : this.lost(f, null, 'They broke through and left again. The next wave comes sooner, so you can try again soon.'); }
+      const w = A.winSiege(this.s, this.st, f, Math.random, guests);
       this.snd.fanfare(true);
       this.later(() => this.results('The sanctuary holds', w.loot, 0, w.hurried, null, '', f));
+      prizes(this);
     }, { pays: true });
   }
   fightDeep(): void {
@@ -452,7 +459,7 @@ export class App {
     this.later(() => this.results(fell ? `You fell on floor ${r.floors + 1}` : 'Back in the light', r.loot, 0, 0, null, r.record && r.floors ? `New record: floor ${r.floors}` : `Floors cleared: ${r.floors}`));
     if (this.tab === 'deep') this.panels.deep.show();
   }
-  results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = '', f: Fight | null = null, same = false): void {
+  results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = '', f: Fight | null = null, same = false, extra: HTMLElement | null = null): void {
     this.openModal(this.sheet('results', h('h2', {}, title),
       stars ? h('div', { class: 'bigstars' }, ...[1, 2, 4].map((b, i) => h('span', { class: stars & b ? 'on' : '', style: `animation-delay:${0.15 + i * 0.18}s` }, icon('star')))) : null,
       stars && !f?.auto ? h('p', { class: 'note' }, [stars & 2 ? null : 'Next time: let nobody faint', stars & 4 ? null : 'Next time: be faster'].filter(Boolean).join('. ') || 'All three stars!') : null,
@@ -460,7 +467,13 @@ export class App {
       ...l.charms.map((c) => h('div', { class: 'charm won' }, icon(CHARM[c].icon), h('b', {}, CHARM[c].name), h('small', {}, 'Charm'))),
       l.levels ? h('p', { class: 'keyline' }, icon('sparkles'), `Warden level ${this.s.lvl}`) : null,
       hurried ? h('p', { class: 'note' }, `Your builders got ${dur(hurried)} ahead.`) : null,
-      this.after(again, same)));
+      extra, this.after(again, same)));
+  }
+  /** Somebody came after you: said once, on the page of the win. */
+  private followed(): HTMLElement | null {
+    const p = A.prizeOf(this.s);
+    if (!A.strayTime(this.s) || !A.siegeReady(this.s) || !p) return null;
+    return h('button', { class: 'wishrow followed', onclick: () => { this.closeModal(); this.later(() => this.siege()); } }, icon('castle'), h('span', {}, h('b', {}, 'They followed you home'), h('small', {}, `A minute at the gate. To win: ${PRIZE[p].name.toLowerCase()}`)));
   }
   /** What to do after a win. New players are sent past their goal first, so levels and buildings are not missed. */
   private after(again: (() => void) | null, same = false): HTMLElement {

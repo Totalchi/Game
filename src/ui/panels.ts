@@ -229,7 +229,8 @@ export function creatureSheet(app: App, id: string): void {
   const s = app.s, sp = SP[id], o = s.owned[id], r = RARITY[sp.rarity];
   app.snd.tap();
   const line = h('div', { class: 'line3' }, ...[0, 1, 2].map((f) => sprite(still(id, f, skinOf(o)), o && f <= formOf(o.lv) ? '' : 'dark')));
-  const head = [line, h('h2', {}, o ? sp.name : 'Not found yet'), h('p', { class: 'rar', style: `--c:${r.color}` }, glyph(sp.el), `${o?.shiny ? 'Gilded ' : ''}${r.name} ${EL_NAME[sp.el]} ${sp.role}`)];
+  const shirt = o ? h('button', { class: 'wishrow dressup', 'aria-label': o.look ? `Wardrobe. Wears ${REGAL[o.look].name}` : 'Wardrobe', onclick: () => { app.snd.tap(); wardrobe(app, id, () => creatureSheet(app, id)); } }, icon('shirt'), h('b', {}, o.look ? REGAL[o.look].name : 'Dress up')) : null;
+  const head = [h('div', { class: 'portrait' }, line, shirt), h('h2', {}, o ? sp.name : 'Not found yet'), h('p', { class: 'rar', style: `--c:${r.color}` }, glyph(sp.el), `${o?.shiny ? 'Gilded ' : ''}${r.name} ${EL_NAME[sp.el]} ${sp.role}`)];
   const close = h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close');
   if (!o) return app.openModal(app.sheet('lore', ...head, h('p', {}, `It comes from ${REGIONS.find((q) => q.id === HOME_OF[id])!.name}. Open rifts to meet it, or look for strays on the road.`), wishRow(app, id), close));
   const v = heroStats(s, id, heroMods(s, id, s.team.includes(id) ? s.team : [id], app.st.mods));
@@ -240,7 +241,6 @@ export function creatureSheet(app: App, id: string): void {
     h('div', { class: 'moveslist' }, h('div', {}, h('b', {}, sp.passive.name), h('span', {}, `${modText(passiveMods(s, id))}${sp.passive.aura ? ', for the whole team' : ''}`)),
       h('div', {}, h('b', {}, FLOW[sp.role].name), h('small', {}, sp.role), h('span', {}, FLOW[sp.role].text)),
       formOf(o.lv) ? h('button', { class: `pathrow ${o.path ? '' : 'hot'}`, onclick: () => pathSheet(app, id) }, h('b', {}, o.path ? PATHS[sp.role][o.path - 1].name : 'Choose a path'), h('small', {}, o.path ? 'Change' : 'New!'), h('span', {}, o.path ? modText(times(PATHS[sp.role][o.path - 1].mods, formOf(o.lv))) : 'It evolved and can grow in one of two directions.')) : h('div', {}, h('b', {}, 'Path'), h('small', {}, 'Level 15'), h('span', {}, 'At its first evolution you choose the direction it grows in.'))),
-    h('button', { class: 'wishrow', onclick: () => { app.snd.tap(); wardrobe(app, id, () => creatureSheet(app, id)); } }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, o.look ? `Wears ${REGAL[o.look].name}` : 'Dress it in regalia'))),
     bondBox(app, id), wishRow(app, id),
     h('h3', {}, 'Moves'), h('div', { class: 'moveslist' }, ...[0, 1, 3, 2].map((i) => {
       const now = movesOf(o.lv, id, o.kit)[i], other = o.kit[i] && o.lv >= LEARN[i] ? sp.moves[i] : ALT[id][i], open = o.lv >= LEARN[i];

@@ -7,7 +7,7 @@ import {
 } from './data';
 import { IDLE, add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
 import { LAST, fifthOpen, stairOpen } from './acts';
-import { Fight, echoWaves, firstWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves } from './fight';
+import { Fight, echoWaves, firstWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves, strayWaves } from './fight';
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREWS } from './tale';
 import { emptyBowl, needOf } from './gate';
@@ -591,17 +591,34 @@ export function claimTrip(s: State, st: Stats, i: number, rnd: () => number = Ma
 
 // ---------------------------------------------------------------- sieges: the Wraiths come to you
 export const SIEGE_EVERY = 6 * 3600;
-export const siegeOpen = (s: State): boolean => s.best >= 10;
-export const siegeReady = (s: State): boolean => siegeOpen(s) && s.siege >= SIEGE_EVERY;
+/** From the first boss on they lay siege, every six hours. Before that a few stragglers follow you home, once after every stage. */
+export const siegeTimed = (s: State): boolean => s.best >= 10;
+export const strayTime = (s: State): boolean => s.best >= 2 && s.best < 10;
+export const siegeOpen = (s: State): boolean => s.best >= 2;
+export const siegeReady = (s: State): boolean => (siegeTimed(s) ? s.siege >= SIEGE_EVERY : strayTime(s) && s.early < s.best);
+/** The one thing that is to be won besides essence: a set of regalia the first time, and something small after each of the first stages. */
+export type Prize = 'robe' | 'key' | 'stay' | 'charm';
+const STRAY_PRIZE: readonly Prize[] = ['stay', 'key', 'stay', 'key', 'stay', 'charm', 'stay', 'key'];
+export const prizeOf = (s: State): Prize | null => (!s.robe ? 'robe' : strayTime(s) ? STRAY_PRIZE[s.best - 2] : null);
 export const siegeLevel = (s: State): number => Math.max(1, stageLevel(s.best) * 0.93 - 2);
 export function startSiege(s: State, st: Stats, rnd?: () => number): Fight {
-  return new Fight({ heroes: heroUnits(s, st.mods), waves: siegeWaves(siegeLevel(s), s.stats.sieges), flasks: st.flasks, tower: st.tower, rnd });
+  return new Fight({ heroes: heroUnits(s, st.mods), waves: strayTime(s) ? strayWaves(siegeLevel(s), s.best) : siegeWaves(siegeLevel(s), s.stats.sieges), flasks: st.flasks, tower: st.tower, rnd });
 }
-export function winSiege(s: State, st: Stats, f: Fight, rnd: () => number = Math.random): { loot: Loot; hurried: number } {
+/** `guests` are those who may stay when that is what there is to win. */
+export function winSiege(s: State, st: Stats, f: Fight, rnd: () => number = Math.random, guests: string[] = []): { loot: Loot; hurried: number } {
+  if (prizeOf(s) === 'stay') s.stay = guests.slice(0, 5);
   tally(s, f, true);
-  return siegePays(s, st, spoils(f), rnd() < 0.5 ? rollCharm(s, rnd) : null);
+  return siegePays(s, st, spoils(f), !strayTime(s) && rnd() < 0.5 ? rollCharm(s, rnd) : null, rnd);
 }
-function siegePays(s: State, st: Stats, pay: number, charm: string | null): { loot: Loot; hurried: number } {
+function siegePays(s: State, st: Stats, pay: number, charm: string | null, rnd: () => number = Math.random): { loot: Loot; hurried: number } {
+  const prize = prizeOf(s);
+  if (prize === 'robe') s.robe = 1;
+  if (strayTime(s)) {
+    s.early = s.best;
+    const l = loot({ essence: stageEssence(s.best) * 1.5 * (1 + (st.mods.essence ?? 0)) * pay, timber: stageGoods(s.best), stone: stageGoods(s.best) * 0.8, keys: prize === 'key' ? 1 : 0, xp: 8 + s.best * 2, charms: prize === 'charm' ? [rollCharm(s, rnd)] : [] });
+    give(s, st, l);
+    return { loot: l, hurried: 0 };
+  }
   s.siege = 0;
   s.stats.sieges++;
   const l = loot({ essence: stageEssence(Math.max(1, s.best)) * IDLE.siege * (1 + (st.mods.essence ?? 0)) * pay, timber: st.cap * 0.25, stone: st.cap * 0.2, keys: 2, xp: (8 + s.best * 2) * 4 });
@@ -613,6 +630,8 @@ function siegePays(s: State, st: Stats, pay: number, charm: string | null): { lo
 /** They break off, regroup and return sooner than a fresh siege would. */
 export function loseSiege(s: State, f: Fight): void {
   tally(s, f, false);
+  // Stragglers are in no hurry: they wait until you try again.
+  if (strayTime(s)) return;
   s.siege = SIEGE_EVERY * 0.75;
 }
 /**
@@ -625,8 +644,7 @@ export function winGate(s: State, st: Stats, x: { perfects: number; pay: number;
   for (const id of s.team) if (s.owned[id] && id !== s.friend) s.owned[id].bond++;
   if (s.friend && s.owned[s.friend]) s.owned[s.friend].bond += closer(s);
   s.stats.perfects += x.perfects;
-  if (!s.seen.includes('held')) s.seen.push('held');
-  s.stay = x.stay.slice(0, 5);
+  if (!strayTime(s)) { if (!s.seen.includes('held')) s.seen.push('held'); s.stay = x.stay.slice(0, 5); } else if (prizeOf(s) === 'stay') s.stay = x.stay.slice(0, 5);
   return siegePays(s, st, x.pay, null);
 }
 /** Until you have held the gate once, they wait for you to try again. */
@@ -634,7 +652,7 @@ export function loseGate(s: State, perfects: number): boolean {
   s.stats.losses++;
   fell(s);
   s.stats.perfects += perfects;
-  const wait = !s.seen.includes('held');
+  const wait = strayTime(s) || !s.seen.includes('held');
   if (!wait) s.siege = SIEGE_EVERY * 0.75;
   return wait;
 }
@@ -722,7 +740,7 @@ export function passTime(s: State, st: Stats, dt: number): BuildId[] {
   });
   if (s.best >= 1) s.patrol = Math.min(st.hours * 3600, s.patrol + dt);
   for (const t of s.trips) t.left = Math.max(0, t.left - dt);
-  if (siegeOpen(s)) s.siege = Math.min(SIEGE_EVERY, s.siege + dt);
+  if (siegeTimed(s)) s.siege = Math.min(SIEGE_EVERY, s.siege + dt);
   if (s.gate.guest?.out) s.gate.guest.left = Math.max(0, s.gate.guest.left - dt);
   s.keyT += dt;
   const n = Math.floor(s.keyT / st.keyEvery);

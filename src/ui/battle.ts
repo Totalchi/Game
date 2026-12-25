@@ -153,7 +153,7 @@ export class BattleView {
   private leave(): void {
     if (!this.job) return;
     if (this.job.drill) { this.app.snd.tap(); this.finish(false); return; }
-    this.app.confirm('Leave this fight?', this.job.title === 'Siege' ? 'The Wraiths come back in an hour and a half.' : this.app.s.run && this.job.title.startsWith('Floor') ? 'Your Descent ends here and you keep what you earned.' : 'You keep nothing from it, but lose nothing either.', 'Leave', () => this.finish(false));
+    this.app.confirm('Leave this fight?', this.job.title === 'Siege' ? 'The Wraiths come back in an hour and a half.' : this.job.title === 'At the gate' ? 'They wait for you, so you can try again right away.' : this.app.s.run && this.job.title.startsWith('Floor') ? 'Your Descent ends here and you keep what you earned.' : 'You keep nothing from it, but lose nothing either.', 'Leave', () => this.finish(false));
   }
   private key(ev: KeyboardEvent): void {
     if (!this.job || ev.repeat || this.app.blocked) return;

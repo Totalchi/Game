@@ -6,7 +6,8 @@ import { decode, encode, fresh, type State } from '../src/core/state';
 import * as N from '../src/night/core';
 import * as G from '../src/night/siege';
 import * as S from './night.sim';
-import { SKILLS, career } from './sim';
+import { SKILLS, career, playFight } from './sim';
+import { seeded } from '../src/core/fight';
 
 /** The siege as a night at the gate: src/night/siege.ts for the rules, winGate and loseGate for what it pays. */
 const snaps: State[] = [];
@@ -84,10 +85,86 @@ describe('Hold the gate', () => {
     const s = at(1);
     const back = (stay: unknown, best = s.best): string[] => decode(encode({ ...s, best, stay } as State), Date.now())!.stay;
     expect(back(['ashling', 'drippet'])).toEqual(['ashling', 'drippet']);
-    expect(back(['ashling'], 3)).toEqual([]);
+    expect(back(['ashling'], 1)).toEqual([]);
     for (const bad of [['__proto__'], ['constructor', 7, null], 'ashling', { 0: 'ashling' }, undefined, Object.keys(SP).filter((id) => !['common', 'rare', 'epic'].includes(SP[id].rarity)).slice(0, 9)]) expect(back(bad)).toEqual([]);
     expect(back(Object.keys(SP)).length).toBeLessThanOrEqual(5);
     expect(fresh(Date.now()).stay).toEqual([]);
     expect(STAR_COST.length).toBe(6);
+  });
+});
+
+/** Before the first boss: a few that follow you home, once after every stage. */
+describe('the first gates', () => {
+  const early: State[] = [];
+  beforeAll(() => { for (const [k, w] of [SKILLS.new, SKILLS.mid].entries()) career(1, 1, 60, w, k + 1, undefined, undefined, (stage, s) => { if (stage > 1 && stage < 10) { const c = structuredClone(s); c.early = 0; c.robe = 0; early.push(c); } }); });
+  const of = (best: number): State => structuredClone(early.find((s) => s.best === best)!);
+  it('come once after every stage from the second on, and make way for the sieges after the first boss', () => {
+    const s = fresh(0);
+    for (let n = 0; n < 10; n++) {
+      s.best = n; s.stars = Array(n).fill(1);
+      expect(A.siegeReady(s)).toBe(n >= 2);
+      if (n < 2) continue;
+      A.winGate(s, calc(s), { perfects: 1, pay: 1, stay: [] });
+      expect(A.siegeReady(s)).toBe(false);
+      expect(s.stats.sieges).toBe(0); expect(s.siege).toBe(0);
+      A.passTime(s, calc(s), 1e5);
+      expect(s.siege).toBe(0); expect(A.siegeReady(s)).toBe(false);
+    }
+    s.best = 10;
+    expect(A.siegeReady(s)).toBe(false);
+    A.passTime(s, calc(s), A.SIEGE_EVERY);
+    expect(A.siegeReady(s)).toBe(true);
+  });
+  it('are short, for hands of every kind, but nobody wins by watching', () => {
+    for (const s of early) {
+      const run = (w: S.Who, n: number): S.Tale[] => Array.from({ length: n }, (_, k) => S.siege(structuredClone(s), w, k + 1)) as unknown as S.Tale[], share = (v: S.Tale[]): number => v.filter((t) => t.won).length / v.length;
+      const mid = run(S.MIDDLE, 20);
+      expect(share(mid)).toBeGreaterThan(0.9);
+      expect(Math.max(...mid.map((t) => t.beats))).toBeLessThan(135);
+      expect(share(run(S.NOVICE, 30))).toBeGreaterThan(s.best < 6 ? 0.8 : 0.3);
+      expect(share(run({ perfect: 0, good: 0, wise: false }, 20))).toBeLessThan(0.1);
+      const q = seeded(4), f = A.startSiege(s, calc(s), q);
+      playFight(f, SKILLS.mid, q);
+      expect(f.phase).toBe('won');
+    }
+  });
+  it('the first one is for a set of regalia, whichever way you win it, and so is the next siege for those who are further', () => {
+    for (const best of [2, 5, 9]) for (const way of [0, 1]) {
+      const s = of(best);
+      expect(A.prizeOf(s)).toBe('robe');
+      if (way) A.winGate(s, calc(s), { perfects: 1, pay: 1, stay: ['ashling'] }); else { const q = seeded(2), f = A.startSiege(s, calc(s), q); playFight(f, SKILLS.pro, q); A.winSiege(s, calc(s), f, q, ['ashling']); }
+      expect(s.robe).toBe(1); expect(s.stay).toEqual([]);
+      s.early = 0;
+      expect(A.prizeOf(s)).not.toBe('robe');
+    }
+    const s = at(1);
+    s.robe = 0;
+    A.winGate(s, calc(s), { perfects: 1, pay: 1, stay: [] });
+    expect(s.robe).toBe(1); expect(A.prizeOf(s)).toBeNull();
+  });
+  it('after that there is a key, a charm or somebody who stays, the same both ways', () => {
+    for (let best = 2; best < 10; best++) {
+      const a = of(best), b = of(best), all = [...new Set(G.guests(a).waves.flat())];
+      a.robe = b.robe = 2;
+      expect(all.length).toBe(3);
+      for (const id of all) expect(A.canCome(a, id)).toBe(true);
+      const q = seeded(best), f = A.startSiege(a, calc(a), q), keys = a.keys, prize = A.prizeOf(a);
+      playFight(f, SKILLS.pro, q);
+      const x = A.winSiege(a, calc(a), f, q, all), run = G.openGate(b, calc(b)), y = A.winGate(b, calc(b), { perfects: 1, pay: 1, stay: G.mayStay(b, run) });
+      expect(x.loot.keys).toBe(y.loot.keys); expect(x.loot.timber).toBe(y.loot.timber); expect(x.loot.charms.length).toBe(y.loot.charms.length); expect([...a.stay].sort()).toEqual([...b.stay].sort());
+      expect(a.keys - keys).toBeGreaterThanOrEqual(prize === 'key' ? 1 : 0); expect(x.loot.charms.length).toBe(prize === 'charm' ? 1 : 0); expect(a.stay.length).toBe(prize === 'stay' ? 3 : 0);
+      expect(x.hurried + y.hurried).toBe(0);
+      if (prize === 'stay') { expect(A.letStay(a, all[0])?.id).toBe(all[0]); expect(a.stay).toEqual([]); }
+    }
+  });
+  it('losing costs nothing and they wait', () => {
+    const s = of(4);
+    expect(A.loseGate(s, 1)).toBe(true); expect(A.siegeReady(s)).toBe(true);
+    A.loseSiege(s, A.startSiege(s, calc(s), seeded(1)));
+    expect(A.siegeReady(s)).toBe(true); expect(s.siege).toBe(0);
+  });
+  it('a changed save cannot ask for more of them', () => {
+    const s = of(5);
+    for (const early of [-3, 'x', null, 99, 4.7]) { const n = decode(encode({ ...s, early } as unknown as State), Date.now())!.early; expect(n).toBeGreaterThanOrEqual(0); expect(n).toBeLessThanOrEqual(5); }
   });
 });

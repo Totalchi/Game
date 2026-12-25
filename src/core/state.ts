@@ -9,7 +9,7 @@ import { freshGate, readGate, type Gate } from './gate';
 import { freshLog, readLog, type Log } from './journey';
 import { PEOPLE_SP, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
 import { KIN } from './bestiary';
-import { canWear, isRegalia, type RegaliaId } from './regalia';
+import { canWear, forSale, isRegalia, type RegaliaId } from './regalia';
 
 export interface Owned {
   /** The regalia it wears, if any. */
@@ -81,6 +81,11 @@ export interface State {
   patrol: number;
   trips: Trip[];
   siege: number;
+  /** The last stage after which stragglers were turned away at the gate. Only counts before the first boss. */
+  early: number;
+  /** Sets of regalia you own, and the one you may choose at the gate: not won yet, won, chosen. */
+  robes: RegaliaId[];
+  robe: 0 | 1 | 2;
   /** Who was won over at the gate in the last siege: one of them may stay. */
   stay: string[];
   run: Run | null;
@@ -161,7 +166,7 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, stay: [], run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, last: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), gate: freshGate(), log: freshLog(now), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
+    patrol: 0, trips: [], siege: 0, early: 0, robes: [], robe: 0, stay: [], run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, last: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), gate: freshGate(), log: freshLog(now), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     hand: [0.5, 0.35, 0],
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0, games: 0, brews: 0, buys: 0, met: 0 },
     opts: { shake: true, fast: false, auto: false, relax: false, voice: true, read: true },
@@ -242,7 +247,11 @@ export function sanitize(raw: unknown, now: number): State | null {
     if (!TASK_IDS.includes(k) || s.bounties.some((x) => x.k === k) || !['essence', 'goods', 'insight', 'key'].includes(String(b.pay))) continue;
     s.bounties.push({ k, need: int(b.need, TASKS[k].need[1], ...TASKS[k].need), from: int(b.from, 0), pay: b.pay as Bounty['pay'] });
   }
-  s.stay = s.best < 10 ? [] : [...new Set(list(r.stay))].filter((id): id is string => has(SP, id) && !PEOPLE_SP.includes(id) && ['common', 'rare', 'epic'].includes(SP[id].rarity)).slice(0, 5);
+  s.early = int(r.early, 0, 0, Math.min(9, s.best));
+  s.robe = int(r.robe, 0, 0, 2) as State['robe'];
+  // Before sets had to be won or bought everybody could try them on. Whatever somebody was wearing then stays theirs.
+  s.robes = Array.isArray(r.robes) ? [...new Set(r.robes)].filter(forSale) : [...new Set(Object.values(s.owned).map((o) => o.look))].filter(forSale);
+  s.stay = s.best < 2 ? [] : [...new Set(list(r.stay))].filter((id): id is string => has(SP, id) && !PEOPLE_SP.includes(id) && ['common', 'rare', 'epic'].includes(SP[id].rarity)).slice(0, 5);
   s.friend = has(s.owned, r.friend) ? r.friend : null;
   for (const id of Object.keys(s.owned)) if (s.owned[id].look && !canWear(s, s.owned[id].look!)) delete s.owned[id].look;
   s.wish = has(SP, r.wish) && !PEOPLE_SP.includes(r.wish) ? r.wish : null;

@@ -197,6 +197,11 @@ export function shortcutWaves(stage: number, seed: number): Foe[][] {
 export const echoWaves = (lv: number): Foe[][] => [[{ sp: ECHO.species, lv, rank: 2, boss: ECHO, night: true }]];
 /** Under the First Bell. Always the same strength: the last step of the road, not a new one. */
 export const firstWaves = (): Foe[][] => [[{ sp: FIRST.species, lv: stageLevel(121) + 1, rank: 2, boss: FIRST, night: true }]];
+/** A few that followed you home from the first stages: small and without tricks. */
+export function strayWaves(level: number, seed: number): Foe[][] {
+  const r = seeded(seed * 6151 + 3), pool = REGIONS[0].pool.slice(0, 4), pack = (k: number): Foe[] => Array.from({ length: k }, () => ({ sp: pool[Math.floor(r() * pool.length)], lv: level, rank: 0 as const }));
+  return [pack(2), pack(seed < 5 ? 2 : 3)];
+}
 export function siegeWaves(level: number, n: number): Foe[][] {
   const r = seeded(n * 104729 + 7), all = REGIONS.flatMap((x) => x.pool), pool = traitPool(1 + n);
   const pack = (k: number, rank: 0 | 1 = 0): Foe[] => Array.from({ length: k }, () => ({ sp: all[Math.floor(r() * all.length)], lv: level, rank, trait: r() < 0.45 ? pool[Math.floor(r() * pool.length)] : null }));
