@@ -40,12 +40,12 @@ function hold(app: App): void {
     scene: (r) => [[0.18, 0.48, 0.84][Math.min(2, r.wave - 1)], 'home'],
     name: (r) => (N.bossNow(r) ? 'The last wave' : `Wave ${r.wave}`),
     leader: (r) => SP[r.road!.leader].name,
-    skin: (u): Skin => (u.own ? skinOf(s.owned[u.sp]) : u.lv > 2 ? 'gild' : 'own'),
+    skin: (u): Skin => (u.own ? skinOf(s.owned[u.sp]) : 'own'),
     held: (r) => { if (r.wave >= G.WAVES) won(r); else play!.charms(() => { play!.hide(); play!.start(r.roads[0]); }); },
     out: (r) => lost(r),
     halt: () => [h('button', { class: 'ng-chip', onclick: () => { snd.unlock(); lost(play!.run, true); } }, icon('chevron-left'), 'Give up the gate')],
   };
-  const parade = (r: N.Run): HTMLElement => { const v = r.team.slice().sort((a, b) => b.dealt - a.dealt); return h('div', { class: 'ng-parade' }, ...v.slice(0, 7).map((u, i) => h('span', { class: i ? '' : 'ng-hero' }, sprite(still(u.sp, Math.min(2, u.lv), host.skin!(u))), h('b', {}, u.own ? 'Yours' : `×${u.n}`)))); };
+  const parade = (r: N.Run): HTMLElement => { const v = r.team.slice().sort((a, b) => b.dealt - a.dealt); return h('div', { class: 'ng-parade' }, ...v.slice(0, 7).map((u, i) => h('span', { class: i ? '' : 'ng-hero' }, play!.face(u), h('b', {}, u.own ? 'Yours' : `×${u.n}`)))); };
   const numbers = (r: N.Run): HTMLElement => h('div', { class: 'ng-stats ng-three' }, ...([['Perfects', r.perfects], ['Of your wards', `${Math.round(G.shareOf(r) * 100)}%`], ['Best row', r.best]] as const).map(([a, b]) => h('span', {}, h('b', {}, String(b)), h('small', {}, a))));
   /** Paid and saved before anything is shown, so that closing the game costs nothing. */
   const won = (r: N.Run): void => {

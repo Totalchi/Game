@@ -6,8 +6,8 @@ import { seeded, type Grade } from '../core/fight';
  * Only rules in here, no pictures and no clock, so that simulated players can play thousands of nights (tests/night.test.ts).
  */
 export const DAWN = 15, BOSS_EVERY = 5, SEATS = 7, LIGHT = 100;
-/** Copies of the same creature at which it grows up. The last step turns it to gold. */
-export const GROW = [3, 9, 27] as const;
+/** Copies of the same creature at which it grows up. The third step turns it to gold, the last one crowns it. */
+export const GROW = [3, 9, 27, 81] as const;
 export const POW: Record<Rarity, number> = { common: 1, rare: 1.8, epic: 3.4, legendary: 7, mythic: 20 };
 /** How often a rarity shows up among the creatures of one wave. */
 const SHARE: Record<Rarity, number> = { common: 10, rare: 7, epic: 4.5, legendary: 2.4, mythic: 1 };
@@ -28,14 +28,32 @@ export type Twist = 'plain' | 'pairs' | 'feints' | 'veils' | 'rush';
 export const TWIST: Record<Twist, { name: string; text: string; icon: string }> = {
   plain: { name: 'A clear night', text: 'They come one by one.', icon: 'moon' },
   pairs: { name: 'Side by side', text: 'Sometimes two at once.', icon: 'users' },
-  feints: { name: 'Zigzag', text: 'They swap paths. Watch the creature, not the path. Rarer guests.', icon: 'shuffle' },
-  veils: { name: 'In the dark', text: 'You only see them at the last moment. Rarer guests.', icon: 'eye-off' },
+  feints: { name: 'Zigzag', text: 'They swap paths. Watch the creature, not the path. Rarer creatures.', icon: 'shuffle' },
+  veils: { name: 'In the dark', text: 'You only see them at the last moment. Rarer creatures.', icon: 'eye-off' },
   rush: { name: 'In a hurry', text: 'They run.', icon: 'wind' },
 };
+/** Some of those who come are different: they bounce back once, carry a lantern and mean no harm, or walk in their sleep. */
+export type Kind = 'twice' | 'guest' | 'sleep';
+export const KINDS: readonly Kind[] = ['twice', 'guest', 'sleep'];
+/** Every night has a rule of its own. `one`: a different kind in every wave instead of all at once. */
+export interface Rule { name: string; text: string; icon: string; kinds: readonly Kind[]; one?: boolean; mend?: number; bare?: boolean; crowd?: number; heal?: number; quick?: number }
+export const NIGHTS: readonly Rule[] = [
+  { name: 'The first watch', text: 'Four wards and nothing else.', icon: 'moon', kinds: [] },
+  { name: 'The stubborn', text: 'Some bounce off and come again on the next beat. Ward them twice and they count as two.', icon: 'rotate-ccw', kinds: ['twice'] },
+  { name: 'The guests', text: 'Whoever carries a lantern means no harm. Leave them alone and they bring you light.', icon: 'heart', kinds: ['guest'] },
+  { name: 'The sleepwalkers', text: 'Keep the ward down until they have passed. They count as two.', icon: 'bed', kinds: ['sleep'] },
+  { name: 'Full moon', text: 'Leaders heal while the music plays. All kinds come.', icon: 'moon', kinds: KINDS, one: true, mend: 0.012 },
+  { name: 'No rings', text: 'Nothing closes on the wards. Trust the music. All kinds come.', icon: 'eye-off', kinds: KINDS, one: true, bare: true },
+  { name: 'The crowd', text: 'A quarter more of them come. All kinds.', icon: 'users', kinds: KINDS, one: true, crowd: 1.25 },
+  { name: 'The short wick', text: 'Only half the light comes back after a wave. All kinds come.', icon: 'lamp', kinds: KINDS, one: true, heal: 0.5 },
+  { name: 'The long run', text: 'Everybody runs. All kinds come.', icon: 'wind', kinds: KINDS, one: true, quick: 0.9 },
+  { name: 'The last night', text: 'All kinds at once, and leaders heal.', icon: 'crown', kinds: KINDS, mend: 0.01 },
+];
 export interface Road { sp: string[]; twist: Twist; leader: string; notes: number }
 
-export type CharmId = 'steady' | 'metronome' | 'second' | 'arms' | 'showoff' | 'nerves' | 'echo' | 'drum' | 'table' | 'magnet' | 'gift' | 'bEmber' | 'bTide' | 'bBloom' | 'bStorm' | 'mixed' | 'few' | 'choir' | 'teacup' | 'teeth' | 'magic' | 'wall' | 'oil' | 'supper' | 'grudge' | 'blindfold' | 'fast' | 'glass' | 'signpost' | 'cradle';
-export interface Charm { id: CharmId; name: string; text: string; icon: string; rare: 0 | 1 | 2; max?: number; needs?: (r: Run) => boolean }
+export type CharmId = 'steady' | 'metronome' | 'second' | 'arms' | 'showoff' | 'nerves' | 'echo' | 'drum' | 'table' | 'magnet' | 'gift' | 'bEmber' | 'bTide' | 'bBloom' | 'bStorm' | 'mixed' | 'few' | 'choir' | 'teacup' | 'teeth' | 'magic' | 'wall' | 'oil' | 'supper' | 'grudge' | 'blindfold' | 'fast' | 'glass' | 'signpost' | 'cradle'
+  | 'lastbar' | 'gilded' | 'headstart' | 'clean' | 'ambush' | 'oddone' | 'family' | 'encore' | 'guestbook' | 'escort' | 'patience' | 'nothing';
+export interface Charm { id: CharmId; name: string; text: string; icon: string; rare: 0 | 1 | 2; max?: number; needs?: (r: Run) => boolean; goal?: GoalId }
 const has = (role: Role) => (r: Run): boolean => r.team.some((u) => SP[u.sp].role === role);
 export const CHARMS: readonly Charm[] = [
   { id: 'steady', name: 'Steady Hands', text: 'A Perfect is 15% easier.', icon: 'hand', rare: 0, max: 3 },
@@ -68,6 +86,36 @@ export const CHARMS: readonly Charm[] = [
   { id: 'glass', name: 'Glass Lantern', text: 'Half the light. Damage ×2.5.', icon: 'hourglass', rare: 2 },
   { id: 'signpost', name: 'Third Path', text: 'You choose from three paths instead of two.', icon: 'signpost', rare: 0 },
   { id: 'cradle', name: 'Cradle', text: 'Creatures grow up with half the copies.', icon: 'moon', rare: 1 },
+  // These are found by reaching a goal, see GOALS.
+  { id: 'lastbar', name: 'Big Finish', text: 'In the last eight beats of every round, damage ×2.5.', icon: 'hourglass', rare: 0, goal: 'row' },
+  { id: 'gilded', name: 'Golden Rule', text: 'Golden creatures hit 60% harder.', icon: 'crown', rare: 1, goal: 'gold', needs: (r) => r.team.some((u) => u.lv > 1) },
+  { id: 'headstart', name: 'Head Start', text: 'In the first eight beats of every round, damage ×2.', icon: 'sunrise', rare: 0, goal: 'dawn' },
+  { id: 'clean', name: 'Clean Hands', text: 'A wave with one miss at most gives 15 more light.', icon: 'sparkles', rare: 0, goal: 'clean' },
+  { id: 'ambush', name: 'Ambush', text: 'Damage +50% while a leader has more than half its strength.', icon: 'crosshair', rare: 1, goal: 'swift' },
+  { id: 'oddone', name: 'Odd One Out', text: 'Whoever is the only one of its colour hits twice as hard.', icon: 'gem', rare: 1, goal: 'rainbow' },
+  { id: 'family', name: 'Big Family', text: 'Damage +1% for every 2 creatures on your side, up to 80%.', icon: 'users', rare: 1, goal: 'army' },
+  { id: 'encore', name: 'Encore', text: 'Once a night, when your light goes out, it burns on with 35.', icon: 'flame', rare: 2, goal: 'close' },
+  { id: 'guestbook', name: 'Guest Book', text: 'Every guest you leave alone also stays.', icon: 'book-open', rare: 0, goal: 'guests', needs: (r) => NIGHTS[r.rule - 1].kinds.includes('guest') },
+  { id: 'escort', name: 'Escort', text: 'Epics and rarer hit 80% harder.', icon: 'gem', rare: 1, goal: 'friends', needs: (r) => r.team.some((u) => RARITIES.indexOf(SP[u.sp].rarity) > 1) },
+  { id: 'patience', name: 'Patience', text: 'A Good also strikes, with your strongest creature.', icon: 'hand', rare: 0, goal: 'sleepers' },
+  { id: 'nothing', name: 'All or Nothing', text: 'A Good is a miss now. Every Perfect brings two.', icon: 'dices', rare: 2, goal: 'last' },
+];
+export type GoalId = 'row' | 'gold' | 'dawn' | 'clean' | 'swift' | 'rainbow' | 'army' | 'close' | 'guests' | 'friends' | 'sleepers' | 'last';
+/** What to aim for in the long run. Each goal puts a new charm in the bag, for good. `count` goals add up over all your nights. */
+export interface Goal { id: GoalId; name: string; text: string; count?: number }
+export const GOALS: readonly Goal[] = [
+  { id: 'row', name: 'Steady as rain', text: 'Ward off 40 in a row.' },
+  { id: 'gold', name: 'All that glitters', text: 'Turn a creature to gold.' },
+  { id: 'dawn', name: 'First light', text: 'See the dawn.' },
+  { id: 'clean', name: 'Not a scratch', text: 'Hold wave 5 or later without a single miss.' },
+  { id: 'swift', name: 'Out before the chorus', text: 'Drive off a boss before half its song has passed.' },
+  { id: 'rainbow', name: 'All colours', text: 'Have two of every colour on your side at once.' },
+  { id: 'army', name: 'Room for one more', text: 'Have 300 creatures on your side.' },
+  { id: 'close', name: 'By candlelight', text: 'Hold a wave with 8 light or less left.' },
+  { id: 'guests', name: 'Good manners', text: 'Leave 25 guests alone.', count: 25 },
+  { id: 'friends', name: 'Known by all', text: 'Make 12 new friends: bring a creature to its last form.', count: 12 },
+  { id: 'sleepers', name: 'Sweet dreams', text: 'See 30 sleepwalkers safely past.', count: 30 },
+  { id: 'last', name: 'Keeper of the gate', text: 'See the dawn of the last night.' },
 ];
 export const CHARM = Object.fromEntries(CHARMS.map((c) => [c.id, c])) as Record<CharmId, Charm>;
 
@@ -75,7 +123,8 @@ export const CHARM = Object.fromEntries(CHARMS.map((c) => [c.id, c])) as Record<
 export interface Unit { sp: string; n: number; lv: number; grow: number; rest: number; dealt: number; own?: string }
 /** A siege of the sanctuary in the big game: fixed waves, the last of which has to be beaten. See siege.ts. */
 export interface Siege { roads: Road[]; hp: number[]; beats: number[]; tower: number; room: number }
-export interface Note { beat: number; sp: string; el: Ward; from: Ward; done?: Grade }
+/** `then` is the second visit of somebody stubborn, and `first` the way back from there. `long`: beats to keep the ward down. */
+export interface Note { beat: number; sp: string; el: Ward; from: Ward; done?: Grade; kind?: Kind; then?: Note; first?: Note; long?: number }
 export interface Run {
   seed: number; night: number; wave: number; light: number; max: number;
   team: Unit[]; charms: CharmId[]; roads: Road[]; road: Road | null;
@@ -87,11 +136,25 @@ export interface Run {
   /** How often each of them was won over, whether or not there was a seat left. */
   caught: Record<string, number>;
   siege: Siege | null;
+  /** Whose rule holds tonight. Usually that of the night itself, see NIGHTS. */
+  rule: number;
+  /** Charms you have found by reaching goals. */
+  extra: CharmId[];
+  feats: GoalId[]; guests: number; sleepers: number; saved: boolean;
+  /** Where we are in the wave, in beats, and how every wave went: 2 without losing light, 1 with, 0 it went out. */
+  now: number; before: number; tale: number[];
 }
 export type Ev =
   | { t: 'shot'; u: Unit; dmg: number; big?: boolean } | { t: 'join'; u: Unit; fresh: boolean; k: number } | { t: 'grow'; u: Unit } | { t: 'print'; sp: string } | { t: 'leave'; sp: string }
-  | { t: 'block'; u: Unit } | { t: 'hurt'; n: number; free: boolean } | { t: 'heal'; n: number; u?: Unit } | { t: 'down' } | { t: 'out' } | { t: 'volley'; why: string } | { t: 'tower'; dmg: number };
+  | { t: 'block'; u: Unit } | { t: 'hurt'; n: number; free: boolean } | { t: 'heal'; n: number; u?: Unit } | { t: 'down' } | { t: 'out' } | { t: 'volley'; why: string } | { t: 'tower'; dmg: number }
+  | { t: 'bounce' } | { t: 'rude' } | { t: 'guest'; sp: string } | { t: 'mend'; n: number } | { t: 'encore' };
 
+export const ruleOf = (r: Run): Rule => NIGHTS[r.siege ? 0 : r.rule - 1];
+/** Who may be among them in this wave. The first wave is always calm. */
+export function kindsNow(r: Run): readonly Kind[] {
+  const x = ruleOf(r);
+  return r.wave < 2 ? [] : x.one ? [KINDS[(r.wave + (r.seed % 3)) % 3]] : x.kinds;
+}
 export const isBoss = (wave: number): boolean => wave % BOSS_EVERY === 0;
 export const bossAt = (wave: number): { species: string; name: string } => REGIONS[(Math.floor(wave / BOSS_EVERY) - 1) % REGIONS.length].boss;
 const wardOf = (sp: string, r: () => number): Ward => { const el = SP[sp].el; return el === 'hollow' ? WARDS[Math.floor(r() * 4)] : el; };
@@ -111,6 +174,7 @@ export const kinStep = (r: Run, el: Ward): number => KIN.filter((k) => kin(r, el
 export const kinOf = (r: Run, el: Ward): number => { const k = kinStep(r, el); return k ? KINSHIP[el].v[k - 1] : 0; };
 export const growAt = (r: Run | null, lv: number): number => { const n = GROW[lv] ?? Infinity; return r && got(r, 'cradle') ? Math.ceil(n / 2) : n; };
 export const powOf = (u: Unit): number => POW[SP[u.sp].rarity] * u.n * Math.pow(LEVEL, u.lv) * u.grow;
+export const size = (r: Run): number => r.team.reduce((a, u) => a + u.n, 0);
 /** Everything that makes the whole side stronger. */
 export function force(r: Run): number {
   let k = (1 + kinOf(r, 'ember') / 100) * (1 + Math.min(60, r.gift) * 0.01);
@@ -121,6 +185,11 @@ export function force(r: Run): number {
   if (got(r, 'few') && r.team.length <= 4) k *= 2.5;
   if (got(r, 'blindfold')) k *= 2;
   if (got(r, 'glass')) k *= 2.5;
+  // A wave is one round. A boss that is still standing gets more of them, of sixteen beats.
+  if (got(r, 'headstart') && r.now < 8) k *= 2;
+  if (got(r, 'lastbar') && r.now >= (r.phrase ? 16 : beatsNow(r)) - 8) k *= 2.5;
+  if (got(r, 'ambush') && r.hp > r.full / 2) k *= 1.5;
+  if (got(r, 'family')) k *= 1 + Math.min(0.8, size(r) * 0.005);
   return k;
 }
 /** How much wider the moment for a Perfect is. */
@@ -128,14 +197,14 @@ export const ease = (r: Run): number => (1 + kinOf(r, 'tide') / 100) * (1 + 0.15
 /** Milliseconds between the first glimpse of a creature and the gate. */
 export function travel(r: Run): number {
   const t = 1750 - Math.min(depth(r), 20) * 32 - (r.night - 1) * 18;
-  return Math.max(760, t * (r.road?.twist === 'rush' ? 0.76 : 1) * (got(r, 'fast') ? 0.85 : 1));
+  return Math.max(760, t * (r.road?.twist === 'rush' ? 0.76 : 1) * (got(r, 'fast') ? 0.85 : 1) * (ruleOf(r).quick ?? 1));
 }
 export const hidden = (r: Run): boolean => r.road?.twist === 'veils' || got(r, 'blindfold');
 /** Light lost by a miss (and per wave), regained after a wave (and in a siege), lost when the night is still standing (and per wave). */
-export const RULE = { miss: 3, missUp: 0.62, heal: 14, siege: 3, rest: 8, burn: 6, burnUp: 3, siegeBurn: 12, bite: 23, biteUp: 1.8 };
+export const RULE = { miss: 3, missUp: 0.62, heal: 14, siege: 3, rest: 8, burn: 6, burnUp: 3, siegeBurn: 12, bite: 23, biteUp: 1.8, rude: 5, guest: 3, encore: 35 };
 export const missCost = (r: Run): number => (r.siege ? RULE.siege + r.wave - 1 : Math.round((RULE.miss + depth(r) * RULE.missUp) * (1 + 0.08 * (r.night - 1))));
 /** What the night can take. Measured with simulated players, see docs/NIGHT.md. */
-export const HP: { waves: number[]; on: number; night: number } = { waves: [50, 150, 400, 800, 2600, 4500, 9000, 15500, 25000, 70000, 78000, 125000, 200000, 300000, 750000], on: 1.3, night: 1.2 };
+export const HP: { waves: number[]; on: number; night: number } = { waves: [50, 150, 400, 800, 2600, 4500, 9000, 15500, 25000, 70000, 78000, 125000, 200000, 300000, 750000], on: 1.3, night: 1.14 };
 export const nightHp = (wave: number, night: number): number => Math.round((HP.waves[wave - 1] ?? HP.waves[DAWN - 1] * Math.pow(HP.on, wave - DAWN)) * Math.pow(HP.night, (night - 1) * Math.min(1, wave / 6)));
 export const beatsOf = (wave: number): number => (isBoss(wave) ? 40 : wave < 3 ? 24 : 32);
 export const beatsNow = (r: Run): number => r.siege?.beats[r.wave - 1] ?? beatsOf(r.wave);
@@ -155,9 +224,10 @@ export function rarityAt(wave: number, lucky: number, r: () => number): Rarity {
 /** The four everybody knows, one in every colour. */
 export const COMMON = ['ashling', 'drippet', 'sporeling', 'zephyrkin'] as const;
 export const startCopies = (sp: string): number => ({ common: 3, rare: 2, epic: 1, legendary: 1, mythic: 1 })[SP[sp].rarity];
-export const empty = (seed: number, night = 1): Run => ({ seed: seed >>> 0, night, wave: 1, light: LIGHT, max: LIGHT, team: [], charms: [], roads: [], road: null, prints: {}, hp: 0, full: 0, streak: 0, best: 0, perfects: 0, hits: 0, misses: 0, bound: 0, gift: 0, grudge: 0, spare: 0, top: 0, phrase: 0, byMiss: 0, byNight: 0, met: [], over: false, caught: {}, siege: null });
-export function begin(seed: number, night = 1, friend = 'ashling'): Run {
+export const empty = (seed: number, night = 1): Run => ({ seed: seed >>> 0, night, wave: 1, light: LIGHT, max: LIGHT, team: [], charms: [], roads: [], road: null, prints: {}, hp: 0, full: 0, streak: 0, best: 0, perfects: 0, hits: 0, misses: 0, bound: 0, gift: 0, grudge: 0, spare: 0, top: 0, phrase: 0, byMiss: 0, byNight: 0, met: [], over: false, caught: {}, siege: null, rule: night, extra: [], feats: [], guests: 0, sleepers: 0, saved: false, now: 0, before: LIGHT, tale: [] });
+export function begin(seed: number, night = 1, friend = 'ashling', rule = night): Run {
   const r = empty(seed, night);
+  r.rule = rule;
   bind(r, friend, startCopies(friend), []);
   r.bound = 0; r.caught = {};
   // The first wave is not a choice: your own creature and two in other colours, so that a new player reads the wards.
@@ -176,7 +246,7 @@ export function paths(r: Run): Road[] {
     const free = many.filter((t) => !used.has(t)), twist = boss ? (['feints', 'pairs', 'veils'] as const)[(Math.floor(r.wave / BOSS_EVERY) - 1) % 3] : pick(free.length ? free : many, q);
     used.add(twist);
     const lucky = (got(r, 'magnet') ? 2 : 1) * (twist === 'feints' || twist === 'veils' ? 1.8 : 1), sp: string[] = [];
-    const known = r.team.filter((u) => u.lv < 3).map((u) => u.sp).sort(() => q() - 0.5);
+    const known = r.team.filter((u) => u.lv < GROW.length).map((u) => u.sp).sort(() => q() - 0.5);
     for (const id of known.slice(0, i ? 1 : 2)) if (sp.length < 2) sp.push(id);
     for (let guard = 0; sp.length < 3 && guard < 60; guard++) {
       const rar = rarityAt(r.wave, lucky, q), some = SPECIES.filter((x) => x.rarity === rar && !sp.includes(x.id));
@@ -185,7 +255,7 @@ export function paths(r: Run): Road[] {
       if (x && !(sp.length === 2 && sp.every((id) => SP[id].el === x.el))) sp.push(x.id);
     }
     const lead = sp.slice().sort((a, b) => POW[SP[b].rarity] - POW[SP[a].rarity])[0];
-    out.push({ sp, twist, leader: boss ? bossAt(r.wave).species : lead, notes: notesOf(r.wave, twist) });
+    out.push({ sp, twist, leader: boss ? bossAt(r.wave).species : lead, notes: Math.round(notesOf(r.wave, twist) * (ruleOf(r).crowd ?? 1)) });
   }
   return out;
 }
@@ -233,11 +303,43 @@ export function phrase(r: Run, road: Road, beats: number, n: number, salt = 0): 
     out.push({ beat: x.beat, sp, el, from: el });
   }
   if (road.twist === 'feints') for (const x of out) if (q() < 0.5) { const i = WARDS.indexOf(x.el), to = [i - 1, i + 1].filter((k) => k >= 0 && k < 4); x.from = WARDS[pick(to, q)]; }
+  mingle(out, kindsNow(r), beats, q);
   return out.sort((a, b) => a.beat - b.beat || WARDS.indexOf(a.el) - WARDS.indexOf(b.el));
 }
 
+/** Turns some of a phrase into the stubborn, guests and sleepwalkers, so that two thumbs are always enough. */
+function mingle(out: Note[], kinds: readonly Kind[], beats: number, q: () => number): void {
+  const share = kinds.length > 1 ? 0.1 : 0.17, n = out.length, all = out.slice();
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(q() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  const at = (b: number): number => out.filter((x) => x.beat === b).length;
+  /** Nobody else on this path from `a` to `b` beats after somebody. */
+  const free = (x: Note, a: number, b: number): boolean => !out.some((y) => y !== x && y.el === x.el && y.beat >= x.beat + a && y.beat <= x.beat + b);
+  const asleep = (b: number): boolean => out.some((x) => x.kind === 'sleep' && b >= x.beat && b <= x.beat + x.long! + 0.5);
+  for (const kind of kinds) {
+    let left = Math.max(1, Math.round(n * share));
+    for (const x of all) {
+      if (!left) break;
+      if (x.kind || x.first) continue;
+      if (kind === 'guest') { if (at(x.beat) > 1 || !free(x, -1, 1)) continue; x.kind = 'guest'; }
+      else if (kind === 'twice') {
+        const b = x.beat + 1;
+        if (b > beats - 1 || !free(x, 0, 1.5) || at(b) > 1 || asleep(b) || asleep(x.beat)) continue;
+        x.kind = 'twice'; x.then = { beat: b, sp: x.sp, el: x.el, from: x.el, first: x };
+        out.push(x.then);
+      } else {
+        const long = 2;
+        if (x.beat + long > beats - 0.5 || !free(x, 0, long + 0.5) || at(x.beat) > 1 || asleep(x.beat) || asleep(x.beat + long)) continue;
+        // One thumb is busy, so the others come one at a time meanwhile.
+        if (out.some((y) => y.beat > x.beat && y.beat <= x.beat + long + 0.5 && (at(y.beat) > 1 || y.kind === 'sleep'))) continue;
+        x.kind = 'sleep'; x.long = long;
+      }
+      left--;
+    }
+  }
+}
+
 export function open(r: Run, road: Road): Note[] {
-  r.road = road; r.phrase = 0; r.grudge = 0; r.spare = got(r, 'second') ? 2 : 0;
+  r.road = road; r.phrase = 0; r.grudge = 0; r.now = 0; r.before = r.light; r.spare = got(r, 'second') ? 2 : 0;
   r.full = r.hp = r.siege?.hp[r.wave - 1] ?? nightHp(r.wave, r.night);
   for (const u of r.team) u.rest = 0;
   return phrase(r, road, beatsNow(r), road.notes);
@@ -253,15 +355,26 @@ export function again(r: Run, ev: Ev[]): Note[] {
   return phrase(r, r.road!, 16, 12 + r.phrase, r.phrase);
 }
 
+/** What a charm does for this one alone. */
+function alone(r: Run, u: Unit): number {
+  const x = SP[u.sp];
+  let k = x.role === 'Striker' && got(r, 'teeth') ? 1.6 : 1;
+  if (u.lv > 2 && got(r, 'gilded')) k *= 1.6;
+  if (got(r, 'escort') && RARITIES.indexOf(x.rarity) > 1) k *= 1.8;
+  if (got(r, 'oddone') && r.team.filter((y) => SP[y.sp].el === x.el).length === 1) k *= 2;
+  return k;
+}
 function strike(r: Run, u: Unit, k: number, ev: Ev[], big = false): void {
   if (r.hp <= 0) return;
-  const dmg = Math.max(1, Math.round(powOf(u) * k * force(r) * (SP[u.sp].role === 'Striker' && got(r, 'teeth') ? 1.6 : 1)));
+  const dmg = Math.max(1, Math.round(powOf(u) * k * force(r) * alone(r, u)));
   r.hp = Math.max(0, r.hp - dmg);
   u.dealt += dmg;
   r.top = Math.max(r.top, dmg);
   ev.push({ t: 'shot', u, dmg, big });
-  if (r.hp <= 0) ev.push({ t: 'down' });
+  if (r.hp <= 0) { ev.push({ t: 'down' }); if (!r.siege && isBoss(r.wave) && !r.phrase && r.now < beatsNow(r) / 2) feat(r, 'swift'); }
 }
+const feat = (r: Run, id: GoalId): void => { if (!r.feats.includes(id)) r.feats.push(id); };
+const best = (r: Run): Unit => r.team.reduce((a, b) => (powOf(b) > powOf(a) ? b : a));
 function volley(r: Run, why: string, ev: Ev[]): void {
   ev.push({ t: 'volley', why });
   for (const u of r.team) strike(r, u, 1.4, ev);
@@ -278,7 +391,9 @@ function hurt(r: Run, n: number, ev: Ev[], sure = false): void {
   }
   r.light = Math.max(0, r.light - n);
   ev.push({ t: 'hurt', n, free: false });
-  if (r.light <= 0) { r.over = true; ev.push({ t: 'out' }); }
+  if (r.light > 0) return;
+  if (got(r, 'encore') && !r.saved) { r.saved = true; r.light = Math.min(r.max, RULE.encore); ev.push({ t: 'encore' }); return; }
+  r.over = true; r.tale.push(0); ev.push({ t: 'out' });
 }
 /** `k` copies of somebody come to stand on your side. */
 export function bind(r: Run, sp: string, k: number, ev: Ev[]): void {
@@ -299,13 +414,25 @@ export function bind(r: Run, sp: string, k: number, ev: Ev[]): void {
   }
   u.n += k;
   ev.push({ t: 'join', u, fresh, k });
-  while (!u.own && u.lv < 3 && u.n >= growAt(r, u.lv)) { u.lv++; ev.push({ t: 'grow', u }); }
+  while (!u.own && u.lv < GROW.length && u.n >= growAt(r, u.lv)) { u.lv++; ev.push({ t: 'grow', u }); if (u.lv === 3) feat(r, 'gold'); }
+  if (size(r) >= 300) feat(r, 'army');
+  if (WARDS.every((w) => r.team.filter((y) => SP[y.sp].el === w || SP[y.sp].el === 'hollow').length > 1)) feat(r, 'rainbow');
 }
 /** Somebody reached the gate, and this is how well you warded. */
 export function ward(r: Run, x: Note, g: Grade): Ev[] {
   const ev: Ev[] = [];
+  if (x.kind === 'guest') {
+    // A guest wanted nothing. That you pushed it away costs you.
+    x.done = 'miss'; r.streak = 0;
+    ev.push({ t: 'rude' });
+    if (r.hp > 0) { const was = r.light; hurt(r, RULE.rude, ev, true); r.byMiss += Math.max(0, was - r.light); }
+    return ev;
+  }
+  if (g === 'good' && got(r, 'nothing')) g = 'miss';
   x.done = g;
   if (g === 'miss') {
+    // Whoever is through does not come again.
+    if (x.then) x.then.done = 'miss';
     r.misses++; r.streak = 0; r.grudge++;
     // Without their leader they only walk past: a strong side also keeps you safe.
     if (r.hp > 0) { const was = r.light; hurt(r, missCost(r), ev); r.byMiss += was - r.light; } else ev.push({ t: 'hurt', n: 0, free: true });
@@ -313,25 +440,41 @@ export function ward(r: Run, x: Note, g: Grade): Ev[] {
   }
   r.hits++;
   r.best = Math.max(r.best, ++r.streak);
+  if (r.streak >= 40) feat(r, 'row');
+  if (x.kind === 'sleep') r.sleepers++;
+  const two = x.first || x.kind === 'sleep' ? 2 : 1;
   let k = 0;
   if (g === 'perfect') {
     r.perfects++;
     k = got(r, 'echo') && r.perfects % 5 === 0 ? 2 : 1;
     if (got(r, 'fast') && r.perfects % 2 === 0) k++;
-  } else if (got(r, 'arms')) k = 1;
-  else if ((r.prints[x.sp] = (r.prints[x.sp] ?? 0) + 1) >= 2) { r.prints[x.sp] = 0; k = 1; } else ev.push({ t: 'print', sp: x.sp });
-  if (k) bind(r, x.sp, k, ev);
+    if (got(r, 'nothing')) k++;
+  } else {
+    if (got(r, 'arms')) k = 1;
+    else if (x.kind !== 'twice') { if ((r.prints[x.sp] = (r.prints[x.sp] ?? 0) + two) >= 2) { r.prints[x.sp] = 0; k = 1 / two; } else ev.push({ t: 'print', sp: x.sp }); }
+    if (got(r, 'patience') && r.team.length) strike(r, best(r), 1.4, ev);
+  }
+  // The stubborn only stay the second time.
+  if (x.kind === 'twice') ev.push({ t: 'bounce' }); else if (k) bind(r, x.sp, k * two, ev);
   if (g === 'perfect') {
     for (const u of r.team) {
       const s = SP[u.sp], same = s.el === x.el || s.el === 'hollow';
       if (s.role === 'Caster' && (same || got(r, 'magic'))) strike(r, u, SPELL * (got(r, 'magic') ? 0.7 : 1), ev, true);
       else if (s.role === 'Mender' && same) { heal(r, 1 + u.lv * 0.5, ev, u); if (got(r, 'teacup')) strike(r, u, 5, ev, true); }
     }
-    if (got(r, 'drum') && r.team.length) { const u = r.team.reduce((a, b) => (powOf(b) > powOf(a) ? b : a)); strike(r, u, 0.5, ev); }
+    if (got(r, 'drum') && r.team.length) strike(r, best(r), 0.5, ev);
     const every = kinOf(r, 'storm');
     if (every && r.perfects % every === 0) volley(r, 'Thunder', ev);
   }
   if (got(r, 'metronome') && r.streak % 10 === 0) volley(r, 'Metronome', ev);
+  return ev;
+}
+/** A guest came through, and nobody stood in its way. */
+export function pass(r: Run, x: Note): Ev[] {
+  const ev: Ev[] = [{ t: 'guest', sp: x.sp }];
+  x.done = 'perfect'; r.guests++;
+  heal(r, RULE.guest, ev);
+  if (got(r, 'guestbook')) bind(r, x.sp, 1, ev);
   return ev;
 }
 /** A tap on a path where nobody was, while somebody stood elsewhere. Pressing everything at once is not warding. */
@@ -343,7 +486,9 @@ export function stray(r: Run): Ev[] {
 }
 /** Called on every beat of the music: whose turn is it to throw something at the night? */
 export function beat(r: Run, b: number): Ev[] {
-  const ev: Ev[] = [];
+  const ev: Ev[] = [], mend = ruleOf(r).mend;
+  r.now = b;
+  if (mend && b % 4 === 3 && r.hp > 0 && r.hp < r.full) { const was = r.hp; r.hp = Math.min(r.full, r.hp + Math.ceil(r.full * mend)); ev.push({ t: 'mend', n: r.hp - was }); }
   r.team.forEach((u, i) => {
     if (u.rest > 0) u.rest--;
     const role = SP[u.sp].role, p = PACE[role] && got(r, 'choir') ? 2 : PACE[role];
@@ -364,8 +509,12 @@ export function close(r: Run): { bite: number; heal: number; ev: Ev[] } {
   if (bite) { r.byNight += Math.min(r.light, bite); hurt(r, bite, ev, true); }
   else if (r.road) bind(r, r.road.leader, bossNow(r) ? 2 : 1, ev);
   if (r.over) return { bite, heal: 0, ev };
+  if (r.light <= 8) feat(r, 'close');
+  if (!r.grudge && r.wave >= 5) feat(r, 'clean');
+  if (r.wave >= DAWN && !r.siege) { feat(r, 'dawn'); if (r.night >= NIGHTS.length) feat(r, 'last'); }
+  r.tale.push(r.light >= r.before ? 2 : 1);
   const was = r.light;
-  heal(r, (r.siege ? RULE.rest : RULE.heal) + 8 * count(r, 'supper') + (bossNow(r) ? 15 : 0), ev);
+  heal(r, Math.round(((r.siege ? RULE.rest : RULE.heal) + 8 * count(r, 'supper') + (bossNow(r) ? 15 : 0)) * (ruleOf(r).heal ?? 1)) + (got(r, 'clean') && r.grudge < 2 ? 15 : 0), ev);
   const k = kinOf(r, 'bloom');
   if (k) for (const u of r.team) if (SP[u.sp].el === 'bloom' || SP[u.sp].el === 'hollow') u.grow *= 1 + k / 100;
   return { bite, heal: Math.round(r.light - was), ev };
@@ -373,7 +522,7 @@ export function close(r: Run): { bite: number; heal: number; ev: Ev[] } {
 /** Charms that need a whole night to be worth anything. A siege is over in three waves. */
 const SLOW: readonly CharmId[] = ['table', 'magnet', 'gift', 'signpost', 'cradle', 'supper', 'few', 'fast'];
 export function charmsFor(r: Run): Charm[] {
-  const q = rnd(r, 2), pool = CHARMS.filter((c) => !(r.siege && SLOW.includes(c.id)) && count(r, c.id) < (c.max ?? 1) && (!c.needs || c.needs(r))), out: Charm[] = [];
+  const q = rnd(r, 2), pool = CHARMS.filter((c) => !(r.siege && SLOW.includes(c.id)) && (!c.goal || r.extra.includes(c.id)) && count(r, c.id) < (c.max ?? 1) && (!c.needs || c.needs(r))), out: Charm[] = [];
   while (out.length < 3 && pool.length) {
     const w = pool.map((c) => [10, 5, 2.5][c.rare] * (c.id === 'oil' && r.light < 45 ? 2 : 1));
     let x = q() * w.reduce((a, b) => a + b, 0), i = 0;
@@ -386,7 +535,7 @@ export function take(r: Run, id: CharmId): void {
   r.charms.push(id);
   if (id === 'oil') { r.max += 20; r.light = Math.min(r.max, r.light + 40); }
   if (id === 'glass') { r.max = Math.max(20, Math.round(r.max / 2)); r.light = Math.min(r.light, r.max); }
-  if (id === 'cradle') for (const u of r.team) while (!u.own && u.lv < 3 && u.n >= growAt(r, u.lv)) u.lv++;
+  if (id === 'cradle') for (const u of r.team) while (!u.own && u.lv < GROW.length && u.n >= growAt(r, u.lv)) u.lv++;
 }
 export function next(r: Run): void {
   r.wave++;
@@ -394,3 +543,11 @@ export function next(r: Run): void {
   r.roads = paths(r);
 }
 export const elOf = (sp: string): El => SP[sp].el;
+
+/** The night of a day: the same for everybody, with every charm in the bag and a first friend you did not choose. */
+export function tonight(day: number): { seed: number; friend: string; rule: number } {
+  const seed = (Math.imul(day + 7, 0x9e3779b1) ^ 0x5bd1e995) >>> 0, q = seeded(seed), some = SPECIES.filter((x) => x.rarity === 'rare' || x.rarity === 'common');
+  return { seed, friend: pick(some, q).id, rule: 2 + (((day % 8) + 8) % 8) };
+}
+export const EXTRA: readonly CharmId[] = CHARMS.filter((c) => c.goal).map((c) => c.id);
+export function beginTonight(day: number): Run { const t = tonight(day), r = begin(t.seed, 1, t.friend, t.rule); r.extra = [...EXTRA]; return r; }

@@ -6,7 +6,7 @@ import { still, type Skin } from '../ui/creatures';
 import { h, icon, setText, sprite, toggle } from '../ui/dom';
 import { EL_COLOR } from '../ui/theme';
 import * as N from './core';
-import { Stage, type Live } from './stage';
+import { Stage, gilded, type Live } from './stage';
 
 /** Milliseconds around the landing that count, before anything widens them, and how early a tap still means that creature. */
 const PERFECT = 64, GOOD = 135, EARLY = 250;
@@ -16,7 +16,15 @@ export const ROLE: Record<Role, { icon: string; text: string }> = {
 };
 export const EL_ICON: Record<Ward, string> = { ember: 'flame', tide: 'waves', bloom: 'leaf', storm: 'zap' };
 const TEMPO = 60000 / 104;
+const KEYS: Record<string, number> = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
 type Mode = 'idle' | 'lesson' | 'wave' | 'rest' | 'end';
+/** What can be taught: the wards themselves, and every kind that is different. */
+export type Topic = 'basics' | N.Kind;
+const TEACH: Record<N.Kind, { say: string; again: string; end: string; el: Ward; sp: string }> = {
+  twice: { say: 'This one is stubborn. It bounces off, so ward it again when it comes back.', again: 'It came back one beat later. Once more.', end: 'Twice warded, and it counts as two.', el: 'tide', sp: 'drippet' },
+  guest: { say: 'A lantern and a heart: this one is a guest. Do nothing. Let it through.', again: 'Hands off the ward. It means no harm.', end: 'Guests bring you light.', el: 'bloom', sp: 'sporeling' },
+  sleep: { say: 'This one walks in its sleep. Press the ward and keep it down until the trail is gone.', again: 'Keep it down a little longer.', end: 'It never noticed. Sleepwalkers count as two.', el: 'storm', sp: 'zephyrkin' },
+};
 
 /** What the game around it has to know and decide: the trial game (main.ts) and the siege in Wardbound (ui/hold.ts). */
 export interface Host {
@@ -56,6 +64,9 @@ export class Play {
   private slow = 16;
   private lastTap: { lane: number; t: number } = { lane: -1, t: 0 };
   private step = 0;
+  private topics: Topic[] = [];
+  /** Sleepwalkers whose ward is being kept down, and by which finger or key. */
+  private downs: { n: Live; g: Grade; by: number }[] = [];
   private ending = 0;
   private wide = 1;
   private hush = 0;
@@ -79,9 +90,14 @@ export class Play {
     this.stage = new Stage(this.cv);
     this.stage.shakeOn = shake;
     this.stage.keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
-    this.stage.skin = (u) => host.skin?.(u) ?? (u.lv > 2 ? 'gild' : 'own');
+    this.stage.skin = (u) => host.skin?.(u) ?? 'own';
     this.run = run;
-    this.cv.addEventListener('pointerdown', (e) => { e.preventDefault(); host.snd.unlock(); this.tap(this.stage.laneOf(e.clientX, e.pointerType !== 'mouse'), e.timeStamp); }, on);
+    this.cv.addEventListener('pointerdown', (e) => { e.preventDefault(); host.snd.unlock(); this.tap(this.stage.laneOf(e.clientX, e.pointerType !== 'mouse'), e.timeStamp, e.pointerId); }, on);
+    // Keeping a finger down must not open the magnifying glass of the phone.
+    this.cv.addEventListener('touchstart', (e) => e.preventDefault(), { ...on, passive: false });
+    for (const k of ['pointerup', 'pointercancel'] as const) window.addEventListener(k, (e) => this.release(e.pointerId), on);
+    window.addEventListener('keyup', (e) => { const lane = KEYS[e.code]; if (lane !== undefined) this.release(-10 - lane); }, on);
+    window.addEventListener('blur', () => { for (const x of this.downs.slice()) this.release(x.by); }, on);
     window.addEventListener('keydown', (e) => this.key(e), on);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); }, on);
     this.hud(false);
@@ -115,7 +131,7 @@ export class Play {
   }
   private demoWave(): void {
     const r = this.run, x = N.paths(r)[0];
-    r.over = false; r.light = r.max;
+    r.over = false; r.light = r.max; this.downs = [];
     this.notes = N.open(r, { ...x, twist: 'plain' });
     this.stage.leader({ sp: x.leader, name: '', big: false });
     this.ms = TEMPO; this.len = N.beatsNow(r); this.nextBeat = 0;
@@ -123,13 +139,13 @@ export class Play {
   }
   begin(r: N.Run): void {
     this.demo = false; this.ending = 0; this.paused = 0; this.stage.peace = false;
-    this.run = r; this.gained.clear(); this.notes = [];
+    this.run = r; this.gained.clear(); this.notes = []; this.downs = [];
     this.stage.reset(r); this.stage.leader(null);
     this.hide();
   }
   /** The first three creatures teach the game: they stand still until you have warded them. */
-  lesson(then: () => void): void {
-    this.after = then;
+  lesson(then: () => void, topics: Topic[] = ['basics']): void {
+    this.after = then; this.topics = topics.slice(); this.downs = [];
     this.mode = 'lesson'; this.step = 0; this.hud(true);
     this.stage.leader(null);
     this.host.music(this.host.song(this.run).replace('_f', ''));
@@ -137,27 +153,44 @@ export class Play {
     this.t0 = performance.now(); this.notes = [];
     this.teach();
   }
-  private teach(): void {
+  private teach(again = false): void {
+    const topic = this.topics[0];
+    if (topic !== 'basics') {
+      const x = TEACH[topic], beat = (performance.now() + N.travel(this.run) + 500 - this.t0) / this.ms, n: Live = { beat, sp: x.sp, el: x.el, from: x.el, kind: topic };
+      if (topic === 'sleep') n.long = 2;
+      this.notes.push(n);
+      if (topic === 'twice') { n.then = { beat: beat + 1, sp: x.sp, el: x.el, from: x.el, first: n }; this.notes.push(n.then); }
+      this.tell(again ? x.again : x.say);
+      return;
+    }
     const el: Ward = (['ember', 'tide', 'storm'] as const)[Math.min(2, this.step)], sp = { ember: 'ashling', tide: 'drippet', storm: 'zephyrkin' }[el as 'ember'];
     this.notes.push({ beat: (performance.now() + N.travel(this.run) + 500 - this.t0) / this.ms, sp, el, from: el, hold: this.step < 2 });
     this.tell(this.step === 0 ? `Somebody is coming. ${this.stage.keys ? 'Press D, or click the ward' : 'Tap the ward'} when it gets there.` : this.step === 1 ? 'It stays, and it fights for you now. Here is another one.' : 'Now without help. Tap at the moment it lands on the ward.');
   }
-  private taught(g: Grade): void {
-    const go = (ms: number, f: () => void): void => { setTimeout(() => { if (this.mode === 'lesson') f(); }, ms); };
+  private taught(g: Grade, n: Live, ok: boolean): void {
+    const go = (ms: number, f: () => void): void => { setTimeout(() => { if (this.mode === 'lesson') f(); }, ms); }, topic = this.topics[0];
+    if (topic !== 'basics') {
+      if (n.kind === 'twice' && ok) return;
+      if (!ok) { go(900, () => this.teach(true)); return; }
+      this.host.learned(topic); this.tell(TEACH[topic].end); this.topics.shift();
+      go(1900, () => this.next());
+      return;
+    }
     if (this.step >= 2 && g === 'miss') { this.tell('Not yet. Wait until the ring closes, then tap.'); return go(700, () => this.teach()); }
     this.step++;
     if (this.step < 3) return go(900, () => this.teach());
     this.host.learned('basics');
     this.tell(g === 'perfect' ? 'Perfect! Perfect means: it stays.' : 'Good keeps it out. Perfect makes it stay.');
-    go(2000, () => { this.tell('Your side strikes at the leader up there by itself. Drive it off before the song ends!'); this.after?.(); this.after = null; setTimeout(() => this.tell(''), 6500); });
+    go(2000, () => { this.tell('Your side strikes at the leader up there by itself. Drive it off before the song ends!'); this.topics.shift(); this.next(); setTimeout(() => this.tell(''), 6500); });
   }
+  private next(): void { if (this.topics.length) this.teach(); else { const f = this.after; this.after = null; f?.(); } }
   tell(text: string): void { setText(this.bubble, text); toggle(this.bubble, 'on', !!text); }
   /** Things worth knowing, each said once, at the moment they happen. */
   private tip(id: string, text: string): void { if (this.demo || this.host.knows(id)) return; this.host.learned(id); this.tell(text); clearTimeout(this.hush); this.hush = window.setTimeout(() => { if (this.bubble.textContent === text) this.tell(''); }, 5200); }
 
   start(road: N.Road): void {
     const r = this.run, wave = r.wave, boss = N.bossNow(r), song = this.host.song(r), [k, place] = this.host.scene(r), last = N.lastWave(r);
-    this.mode = 'wave'; this.stage.peace = false;
+    this.mode = 'wave'; this.stage.peace = false; this.downs = [];
     this.gained.clear();
     this.notes = N.open(r, road);
     const name = this.host.leader(r);
@@ -191,20 +224,23 @@ export class Play {
     return [p, Math.max(GOOD * k, p + 45)];
   }
   private get live(): boolean { return this.mode === 'wave' || this.mode === 'lesson'; }
-  tap(lane: number, stamp = performance.now()): void {
+  tap(lane: number, stamp = performance.now(), by = -1): void {
     if (this.paused || !this.live) return;
     const real = performance.now(), now = Math.abs(real - stamp) < 120 ? stamp : real, el = WARDS[lane], [P, G] = this.span();
     this.stage.tap(lane);
     const held = this.notes.find((n) => n.hold && !n.done && now >= this.at(n) - 60);
     if (held) { if (held.el === el) this.grade(held, 'perfect', 'PERFECT'); return; }
-    const off = (n: N.Note): number => now - this.at(n) - this.host.lag, mine = this.notes.filter((n) => n.el === el && !n.done);
-    const hit = mine.find((n) => Math.abs(off(n)) <= G) ?? mine.find((n) => off(n) < 0 && off(n) > -EARLY);
+    const off = (n: N.Note): number => now - this.at(n) - this.host.lag, mine = this.notes.filter((n) => n.el === el && !n.done && !n.held && !(n.first && !n.first.done));
+    const hit = mine.find((n) => Math.abs(off(n)) <= G) ?? mine.find((n) => n.kind !== 'guest' && off(n) < 0 && off(n) > -EARLY);
     if (hit) {
       const o = off(hit), a = Math.abs(o);
       if (hit.hold) return;
+      this.lastTap = { lane, t: now };
+      if (hit.kind === 'guest') { this.shoo(hit); return; }
       if (a <= G) this.learn(o);
+      if (hit.kind === 'sleep' && a <= G) { this.keep(hit, a <= P ? 'perfect' : 'good', by); return; }
       this.grade(hit, a <= P ? 'perfect' : a <= G ? 'good' : 'miss', a <= P ? 'PERFECT' : a <= G ? (o < 0 ? 'Early' : 'Late') : 'Too early');
-    } else if (this.mode === 'wave' && this.notes.some((n) => n.el !== el && Math.abs(off(n)) <= G * 0.8) && !(this.lastTap.lane === lane && now - this.lastTap.t < 280)) {
+    } else if (this.mode === 'wave' && this.notes.some((n) => n.el !== el && n.kind !== 'guest' && !n.held && Math.abs(off(n)) <= G * 0.8) && !(this.lastTap.lane === lane && now - this.lastTap.t < 280)) {
       this.events(N.stray(this.run));
       const [x] = this.stage.at(lane, 1);
       this.stage.say(x, this.stage.wardY - this.stage.R - 10, 'Wrong path', '#ff9d9d', 16, 0.6);
@@ -212,14 +248,40 @@ export class Play {
     }
     this.lastTap = { lane, t: now };
   }
+  /** Somebody asleep: the ward stays down until it has passed. */
+  private keep(n: Live, g: Grade, by: number): void {
+    n.held = true; this.downs.push({ n, g, by });
+    const [x] = this.stage.at(WARDS.indexOf(n.el), 1);
+    this.stage.say(x, this.stage.wardY - this.stage.R - 10, 'Hold', '#fff', 17, 0.6);
+    if (!this.demo) this.host.snd.good();
+  }
+  private release(by: number): void { for (const x of this.downs.filter((q) => q.by === by)) this.wake(x, performance.now()); }
+  /** The ward came up, or it is past. A little early is fine, much too early wakes it. */
+  private wake(x: { n: Live; g: Grade; by: number }, now: number): void {
+    this.downs.splice(this.downs.indexOf(x), 1);
+    x.n.held = false;
+    const early = now < this.at(x.n) + (x.n.long! - 0.45) * this.ms;
+    this.grade(x.n, early ? 'good' : x.g, early ? 'Too soon' : x.g === 'perfect' ? 'PERFECT' : 'Good', !early);
+  }
+  private shoo(n: Live): void {
+    this.stage.guest(n, false); if (!this.demo) this.host.snd.deny();
+    this.events(N.ward(this.run, n, 'good'), n);
+    if (this.mode === 'lesson') this.taught('miss', n, false);
+  }
+  private welcome(n: Live): void {
+    this.stage.guest(n, true); if (!this.demo) this.host.snd.good();
+    this.events(N.pass(this.run, n), n);
+    if (this.mode === 'lesson') this.taught('perfect', n, true);
+  }
   /** Every screen and every hand is a little late. The landing moves along, slowly. */
   private learn(off: number): void { this.host.lag = Math.max(-40, Math.min(120, this.host.lag + Math.max(-70, Math.min(70, off)) * 0.045)); }
-  private grade(n: Live, g: Grade, text: string): void {
+  private grade(n: Live, g: Grade, text: string, ok = g !== 'miss'): void {
     const r = this.run, snd = this.host.snd, p = 1 - (this.at(n) - performance.now()) / N.travel(r);
-    this.stage.graded(n, g, text, Math.min(1.1, p));
+    if (g === 'good' && N.got(r, 'nothing')) { g = 'miss'; text = 'Only Good'; }
+    this.stage.graded(n, g, n.kind === 'twice' && g !== 'miss' ? 'Again!' : text, Math.min(1.1, p));
     if (!this.demo) { if (g === 'perfect') snd.perfect(r.streak); else if (g === 'good') snd.good(); else snd.miss(); }
     this.events(N.ward(r, n, g), n);
-    if (this.mode === 'lesson') this.taught(g);
+    if (this.mode === 'lesson') this.taught(g, n, ok);
   }
   private events(ev: N.Ev[], from: N.Note | null = null): void {
     const r = this.run, st = this.stage, quiet = this.demo, snd = this.host.snd;
@@ -232,11 +294,13 @@ export class Play {
         st.join(e.u, e.k, from);
       } else if (e.t === 'grow') {
         st.grow(e.u); if (!quiet) { snd.fanfare(e.u.lv > 2); this.host.grew?.(e.u); }
-        this.tip('grow', `${N.GROW[0]} of the same creature and it grows. Then ${N.GROW[1]}, then ${N.GROW[2]}.`);
+        this.tip('grow', `${N.GROW[0]} of the same creature and it grows. Then ${N.GROW[1]}, ${N.GROW[2]} and ${N.GROW[3]}.`);
       } else if (e.t === 'print') this.tip('good', 'Two Goods on the same creature also make it stay.');
       else if (e.t === 'leave') st.leave(e.sp);
       else if (e.t === 'block') { st.block(e.u); this.tip('block', 'A Guardian took that one for you. Now it rests a while.'); }
       else if (e.t === 'tower') { st.tower(e.dmg); shots += e.dmg; this.tip('tower', 'That was your Watchtower. It shoots along with you, once every bar.'); }
+      else if (e.t === 'mend') { st.mend(e.n); this.tip('mend', 'The moon heals the leader a little in every bar.'); }
+      else if (e.t === 'encore') { if (!quiet) { snd.fanfare(true); this.shout('It burns on', 'Your Encore is used up', true); } }
       else if (e.t === 'hurt') st.hurt(e.n);
       else if (e.t === 'heal') st.heal(e.u, e.n);
       else if (e.t === 'volley') { st.volley(e.why); if (!quiet) snd.surge(); }
@@ -250,9 +314,9 @@ export class Play {
   private key(e: KeyboardEvent): void {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     this.host.snd.unlock();
-    const lane = ({ KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 } as Record<string, number>)[e.code];
+    const lane = KEYS[e.code];
     if (e.code === 'Escape' || e.code === 'KeyP') { if (this.paused) this.resume(); else this.pause(); return; }
-    if (this.live && !this.paused && lane !== undefined) { e.preventDefault(); this.stage.keys = true; this.tap(lane, e.timeStamp); return; }
+    if (this.live && !this.paused && lane !== undefined) { e.preventDefault(); this.stage.keys = true; this.tap(lane, e.timeStamp, -10 - lane); return; }
     if (/^Digit[1-4]$/.test(e.code)) this.sheet.querySelectorAll<HTMLButtonElement>('.ng-pick')[lane]?.click();
   }
 
@@ -268,7 +332,7 @@ export class Play {
     const r = this.run, st = this.stage, now = performance.now();
     const top = this.bars.firstElementChild as HTMLElement;
     st.roof = this.demo ? Math.min(150, innerHeight * 0.12) : top.offsetHeight + 4; st.floor = this.demo ? 40 : st.keys ? 78 : 62; st.mute = this.demo;
-    st.resize();
+    st.resize(); st.ms = this.ms; st.bare = !!N.ruleOf(r).bare && this.mode === 'wave';
     if (this.mode !== 'end') st.scenery(...this.host.scene(r));
     // The page was away for a moment without telling us: do as after a pause.
     if (gap > 400 && this.mode === 'wave' && this.nextBeat > 0) this.align(0, this.beat - gap / this.ms);
@@ -279,8 +343,10 @@ export class Play {
   }
   private late(now: number): void {
     const [, G] = this.span();
-    for (const n of this.notes) if (!n.done && !n.hold) {
-      if (this.demo) { if (now >= this.at(n)) this.grade(n, 'perfect', ''); } else if (now > this.at(n) + this.host.lag + G) this.grade(n, 'miss', 'Miss');
+    for (const x of this.downs.slice()) if (now >= this.at(x.n) + x.n.long! * this.ms) this.wake(x, now);
+    for (const n of this.notes) if (!n.done && !n.hold && !n.held) {
+      if (this.demo) { if (now >= this.at(n)) { if (n.kind === 'guest') this.welcome(n); else if (n.kind === 'sleep') this.keep(n, 'perfect', -1); else this.grade(n, 'perfect', ''); } }
+      else if (now > this.at(n) + this.host.lag + G) { if (n.kind === 'guest') this.welcome(n); else this.grade(n, 'miss', 'Miss'); }
     }
   }
   private play(now: number): void {
@@ -341,6 +407,7 @@ export class Play {
   hide(): void { this.sheet.className = 'ng-sheet none'; toggle(this.bars, 'away', false); toggle(this.bubble, 'away', false); this.sheet.replaceChildren(); (document.activeElement as HTMLElement | null)?.blur?.(); }
   pause(): void {
     if (this.paused || !this.live) return;
+    for (const x of this.downs.slice()) { this.downs.splice(this.downs.indexOf(x), 1); x.n.held = false; this.grade(x.n, x.g, ''); }
     this.paused = performance.now();
     this.host.snd.pause();
     this.halted();
@@ -376,12 +443,12 @@ export class Play {
   }
 
   // ------------------------------------------------------------ pieces of a sheet
-  private face(u: N.Unit): HTMLElement { return sprite(still(u.sp, Math.min(2, u.lv), this.stage.skin(u))); }
+  face(u: N.Unit): HTMLElement { const im = still(u.sp, Math.min(2, u.lv), this.stage.skin(u)); return sprite(u.lv > 2 && !u.own ? gilded(im, u.lv) : im); }
   /** Who you have, and how far each of them is from growing. */
   side(): HTMLElement {
     const r = this.run;
     return h('div', { class: 'ng-side' }, h('div', { class: 'ng-unit lit', 'aria-label': `Light: ${Math.ceil(r.light)}` }, icon('lamp'), h('b', {}, String(Math.ceil(r.light))), h('i', {}, h('u', { style: `width:${Math.round((r.light / r.max) * 100)}%` }))), ...r.team.slice().sort((a, b) => N.powOf(b) - N.powOf(a)).map((u) => {
-      const need = N.growAt(r, u.lv), was = u.lv ? N.growAt(r, u.lv - 1) : 0, g = this.gained.get(u), got = g ? u.n - g.from : 0, full = u.own || u.lv > 2;
+      const need = N.growAt(r, u.lv), was = u.lv ? N.growAt(r, u.lv - 1) : 0, g = this.gained.get(u), got = g ? u.n - g.from : 0, full = u.own || u.lv >= N.GROW.length;
       return h('div', { class: `ng-unit${!u.own && u.lv > 2 ? ' gold' : ''}${u.own ? ' mine' : ''}`, style: `--c:${EL_COLOR[SP[u.sp].el]}`, 'aria-label': u.own ?? `${SP[u.sp].name}, ${u.n}` }, this.face(u), h('b', {}, u.own ? 'Yours' : `×${u.n}`), got > 0 ? h('em', {}, `+${got}`) : null, h('i', {}, h('u', { style: `width:${full ? 100 : Math.round(((u.n - was) / (need - was)) * 100)}%` })));
     }));
   }

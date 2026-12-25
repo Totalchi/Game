@@ -35,16 +35,21 @@ export function wave(r: N.Run, x: N.Road, w: Who, q: () => number, parts = 14): 
   let beats = 0;
   let notes = N.open(r, x), len = N.beatsNow(r);
   // Harder paths, faster nights and the later waves cost everybody some Perfects.
-  const k = HARD[x.twist] * (1 + N.depth(r) * 0.012) * (N.got(r, 'fast') ? 1.12 : 1) * (N.got(r, 'blindfold') && x.twist !== 'veils' ? 1.3 : 1) * (1 + (r.night - 1) * 0.02);
+  const k = HARD[x.twist] * (N.ruleOf(r).bare ? 1.15 : 1) * (N.ruleOf(r).quick ? 1.15 : 1) * (N.ruleOf(r).crowd ? 1.08 : 1) * (1 + N.depth(r) * 0.012) * (N.got(r, 'fast') ? 1.12 : 1) * (N.got(r, 'blindfold') && x.twist !== 'veils' ? 1.3 : 1) * (1 + (r.night - 1) * 0.02);
   for (let part = 0; part < parts; part++) {
     let i = 0;
     for (let b = 0; b < len && !r.over; b++) {
       beats++;
       N.beat(r, b);
       for (; i < notes.length && notes[i].beat < b + 1 && !r.over; i++) {
+        const x = notes[i];
+        if (x.done) continue;
+        // A guest is sometimes warded off by somebody who only looks at the beat. Keeping a ward down sometimes ends too soon.
+        if (x.kind === 'guest') { if (q() < (1 - w.perfect) * 0.35 * k) N.ward(r, x, 'good'); else N.pass(r, x); continue; }
         const e = N.ease(r), miss = Math.min(0.8, (1 - w.perfect - w.good) * k), p = Math.min(0.97, 1 - (1 - w.perfect) * k / Math.pow(e, 1.3)), z = q();
-        const g: Grade = z < miss ? 'miss' : z < miss + Math.max(0, 1 - miss - Math.max(0, p)) ? 'good' : 'perfect';
-        N.ward(r, notes[i], g);
+        let g: Grade = z < miss ? 'miss' : z < miss + Math.max(0, 1 - miss - Math.max(0, p)) ? 'good' : 'perfect';
+        if (x.kind === 'sleep' && g === 'perfect' && q() < (1 - w.perfect) * 0.3) g = 'good';
+        N.ward(r, x, g);
       }
     }
     if (r.over || r.hp <= 0 || !N.bossNow(r)) break;
@@ -53,9 +58,10 @@ export function wave(r: N.Run, x: N.Road, w: Who, q: () => number, parts = 14): 
   return beats;
 }
 export interface Tale { run: N.Run; won: boolean; left: number[]; light: number[]; beats: number }
-export function play(seed: number, w: Who, night = 1, last = N.DAWN, spy: (r: N.Run) => void = () => undefined, parts = 14): Tale {
+export function play(seed: number, w: Who, night = 1, last = N.DAWN, spy: (r: N.Run) => void = () => undefined, parts = 14, extra: N.CharmId[] = []): Tale {
   const r = N.begin(seed, night, ['ashling', 'drippet', 'sporeling', 'zephyrkin'][seed % 4]), q = seeded(seed * 31 + 7), left: number[] = [], light: number[] = [];
   let beats = 0;
+  r.extra = extra;
   for (;;) {
     const x = road(r, w, q);
     beats += wave(r, x, w, q, parts);
