@@ -8,8 +8,7 @@ import { LESSONS, LESSON_OF, LOOK, needsWhere, newTour, type Lesson, type TourId
 import { chapterCard, chapterLine, landOf, nameSheet, reelFor, storybook, vision } from './story';
 import { SIZES, sizeText, talk } from './reader';
 import { keepsake } from './olddays';
-import { VOW_AT } from '../core/vows';
-import { vowSheet } from './vows';
+import { moonRow, offerHard } from './hard';
 import { newCourse } from '../core/course';
 import { inCourse } from './course';
 import { howto, lessonDone, tour, touring, whereHelp } from './help';
@@ -318,13 +317,13 @@ export class App {
     // The very first Wraith stands a little longer, so there is time to learn both halves of a fight.
     if (first) for (const f of fight.foes) { f.guard = f.guardMax = 6; f.hp = f.max *= 1.25; }
     this.enter(fight, kindOf(stage) === 'boss' ? bossOf(stage).name : `Stage ${stage}`, REGIONS[k].id + (nightOf(stage) % 2 ? '2' : ''), k + nightOf(stage), kindOf(stage) === 'boss', (won, f) => {
-      if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightStage(stage), f.vows.length ? `You had sworn ${f.vows.length === 1 ? 'a vow' : `${f.vows.length} vows`}. Try it again, or set one down.` : ''); }
+      if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightStage(stage), f.hard ? `This was Hard${f.vows.length ? `, with ${f.vows.length === 1 ? 'a vow' : `${f.vows.length} vows`}` : ''}. Most people need more than one try.` : '', '', f.hard ? () => { this.s.hard = false; this.persist(); this.panels.road.show(); this.fightStage(stage); } : null); }
       const w = A.winStage(this.s, this.st, f, stage);
       this.refresh();
       this.snd.fanfare(true);
       const last = stage % PER_REGION === 0;
       // Whatever is still to be told comes first, then the next fight.
-      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, w.first ? (last || stage === 2 || stage === 3 ? null : () => this.later(() => this.fightStage(stage + 1))) : () => this.later(() => this.fightStage(stage)), '', f, !w.first, w.first && stage > 2 ? this.followed() : null));
+      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, w.first ? (last || stage === 2 || stage === 3 ? null : () => this.later(() => this.fightStage(stage + 1))) : () => this.later(() => this.fightStage(w.moon ? stage + 1 : stage)), '', f, !w.first && !w.moon, moonRow(this, w.moon) ?? (w.first && stage > 2 ? this.followed() : null)));
       if (w.first && last) {
         const n = stage / PER_REGION;
         this.tell(`b${n - 1}`);
@@ -341,7 +340,7 @@ export class App {
       // The first ones follow you home after stage 2. From then on they are mentioned after a win, and wait on the road page.
       if (w.first && stage === 2) this.later(() => siegeSheet(this));
       if (w.first && stage === 10) this.tell('siege');
-      if (this.s.best >= VOW_AT && !this.s.seen.includes('vows')) { this.s.seen.push('vows'); this.later(() => vowSheet(this)); }
+      offerHard(this);
     }, { lesson: first ? 1 : 0, stage, auto: A.mayAuto(this.s, stage), pays: true });
   }
   /** The dangerous shortcut from a split in the road. */
@@ -482,13 +481,13 @@ export class App {
     if (guided(s) && (done || (g.do !== 'fight' && !lacking(this)))) return h('div', { class: 'two' }, again ? next('ghost') : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); if (done) this.claim(); else this.go(g.where); } }, done ? 'Claim goal' : 'Next goal'));
     return h('div', { class: 'two' }, h('button', { class: `btn ${again ? 'ghost' : ''}`, 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Map' : 'Continue'), again ? next('') : null);
   }
-  private lost(f: Fight, again: (() => void) | null, text = '', idea = ''): void {
+  private lost(f: Fight, again: (() => void) | null, text = '', idea = '', easier: (() => void) | null = null): void {
     this.snd.miss();
     const kind = comfort(this.s), d = debrief(f, this.s.opts.relax);
     // With borrowed creatures nobody can say: come back stronger.
     if (idea && d.tip.startsWith('You played this well')) d.tip = idea;
     this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), text ? h('p', {}, text) : null, h('p', { class: 'near' }, d.near), h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), h('p', { class: 'note' }, 'You lost nothing. Earlier stages still pay well.'),
-      h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Back' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); again(); } }, 'Try again') : null))));
+      h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Back' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); again(); } }, 'Try again') : null), easier ? h('button', { class: 'link', onclick: () => { this.closeModal(); easier(); } }, 'Fight it on Normal instead') : null)));
   }
   haul(title: string, l: A.Loot): void {
     this.later(() => this.results(title, l, 0, 0, null));

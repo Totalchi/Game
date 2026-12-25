@@ -1,3 +1,4 @@
+import { MOON } from '../src/core/hard';
 import { describe, expect, it } from 'vitest';
 import { winStage } from '../src/core/actions';
 import { calc, powerOf, skinOf } from '../src/core/calc';
@@ -14,7 +15,7 @@ const start = () => { const s = fresh(NOW); s.robes = [...SHOP]; s.owned.ashling
 
 describe('regalia', () => {
   it('has eight sets, some of which can be earned', () => {
-    expect(new Set(REGALIA.map((r) => r.id)).size).toBe(8);
+    expect(new Set(REGALIA.map((r) => r.id)).size).toBe(9);
     expect(REGALIA.filter((r) => r.earn).length).toBeGreaterThanOrEqual(2);
   });
   it('dresses only creatures you own, in sets you may wear', () => {
@@ -50,6 +51,7 @@ describe('regalia', () => {
       const s = fresh(NOW);
       s.best = 120; s.robes = [...SHOP]; s.team = ['ashling', 'drippet', 'sporeling'];
       for (const id of s.team) { s.owned[id] = { ...own(24), mem: 3 }; }
+      s.stars = Array(120).fill(1 | MOON);
       SPECIES.slice(0, 12).forEach((x) => { s.owned[x.id] ??= { ...own(20), mem: 3 }; });
       if (look) for (const id of s.team) expect(dress(s, id, look)).toBe(true);
       const out: unknown[] = [];

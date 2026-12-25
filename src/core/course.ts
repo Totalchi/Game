@@ -41,7 +41,7 @@ function lent(real: State, now: number, best: number, who: Record<string, Partia
   s.team = team;
   s.base = s.base.map(() => null);
   for (const [i, b, lv, worker] of homes) s.base[i] = { b, lv, left: 0, worker: worker ?? null, bank: 0 };
-  s.seen = ['copies', 'vows', 'where', 'full', 'quill', ...TALKS.map((t) => t.id)];
+  s.seen = ['copies', 'hard', 'where', 'full', 'quill', ...TALKS.map((t) => t.id)];
   // Everybody has been asked already, so nobody calls out in the middle of a lesson.
   s.folk = Object.fromEntries(['wren', 'rook', 'jory', 'bram', 'ilse', 'pim', 'quill', 'hale'].map((k) => [k, { n: 1, from: 1e6, on: true }]));
   s.lvl = 6; s.xp = 20; s.essence = 900; s.timber = 420; s.stone = 360; s.keys = 1;
@@ -222,12 +222,12 @@ export const COURSE: readonly Chapter[] = [
     ],
   },
   {
-    id: 'later', name: 'What the road still brings', icon: 'telescope', text: 'Strays, splits, vows, sieges, dice and the Long Watch', learned: 'That’s everything I know. The rest you find out by walking. Go on. The road is waiting.',
+    id: 'later', name: 'What the road still brings', icon: 'telescope', text: 'Strays, splits, Hard, sieges, dice and the Long Watch', learned: 'That’s everything I know. The rest you find out by walking. Go on. The road is waiting.',
     build: (r, n) => lent(r, n, 23, { ...TRIO, ashling: { lv: 24, path: 1, bond: 6 }, drippet: { lv: 23, path: 1 }, thornhide: { lv: 23, path: 1 } }, ['ashling', 'drippet', 'thornhide'], [[HEARTH, 'hearth', 4], [WELL, 'well', 4], [5, 'garden', 4], [14, 'tower', 3]], { strays: [{ st: 22, sp: 'waxwane', shiny: false }], fork: { a: 'wraith', b: 'shrine', seed: 5, pick: -1 }, siege: SIEGE_EVERY, dice: { left: 2, n: 3, on: false, pts: 0, out: 0, last: [] }, old: ['bread', 'pier'] }),
     steps: [
       { on: 'road', at: '.strays button', title: 'Strays', text: 'Some Wraiths still have their colour. Break one, and a Bind button appears. Hit the three rings well enough and it comes home with you.' },
       { on: 'road', at: '.forkbox .ways', title: 'The road splits', text: 'Now and then you may choose between two ways: a wounded creature, a trader, a riddle, a shrine. You see what’s there, and you can only take one.' },
-      { on: 'road', at: '.stagecard .vowrow', title: 'Vows', text: 'When it gets too easy, swear something before a fight. It gets harder, and it pays more. Nobody will ever ask you to.' },
+      { on: 'road', at: '.stagecard .modes', title: 'Normal or Hard', text: 'When it gets too easy, choose Hard. Every stage has a rule of its own there, and it pays more. Nobody will ever ask you to.' },
       { on: 'road', at: '.chest.siege', title: 'A siege', text: 'When this lights up, there are Wraiths at your gate. Fight them off for keys and goods, and your builders hurry along as well.' },
       { on: 'road', at: '.dicebtn', title: 'Jory’s dice', text: 'Throw as often as you dare. Stop in time and the prize is yours. If the lanterns go out, you only lose what was in the pot.' },
       { on: 'road', at: '.chest.watch', title: 'The Long Watch', text: 'A new challenge every week, the same for everybody, with borrowed creatures. What you own doesn’t count there. Only how you play.' },

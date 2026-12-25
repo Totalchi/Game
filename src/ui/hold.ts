@@ -73,7 +73,7 @@ function hold(app: App): void {
     play!.rest(false);
     const why = r.byMiss > r.byNight ? 'Most of your light went to misses. Relaxed timing in the settings gives you more time, and costs nothing.' : `Most of your light went to leaders who were still standing. ${A.strayTime(s) ? 'More Perfects and higher levels' : 'Higher levels, stars and your Watchtower'} all help here.`;
     play!.show('ng-done', [h('h2', {}, gaveUp ? 'You let them through' : 'The light went out'), gaveUp ? null : h('p', { class: 'ng-sub' }, why), parade(r), numbers(r),
-      h('p', { class: 'ng-sub' }, wait ? 'You lost nothing. They wait for you, so you can try again right away.' : 'You lost nothing. They come back in an hour and a half.'),
+      h('p', { class: 'ng-sub' }, wait ? A.strayTime(s) ? 'You lost nothing. Some of them went home, so the next try is a little lighter.' : 'You lost nothing. They wait for you, so you can try again right away.' : 'You lost nothing. They come back in an hour and a half.'),
       wait ? h('button', { class: 'ng-big', onclick: () => { play!.destroy(); hold(app); } }, icon('rotate-ccw'), 'Once more') : null,
       h('button', { class: wait ? 'ng-link' : 'ng-big', onclick: leave }, wait ? 'Back' : 'Go on')]);
   };

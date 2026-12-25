@@ -1,7 +1,8 @@
+import { moons } from './hard';
 import type { State } from './state';
 
 /** Regalia: a complete look that any creature can wear. It never changes a number in a fight. */
-export type RegaliaId = 'starborn' | 'molten' | 'winter' | 'seraph' | 'eclipse' | 'clockwork' | 'springs' | 'rose';
+export type RegaliaId = 'starborn' | 'molten' | 'winter' | 'seraph' | 'eclipse' | 'clockwork' | 'springs' | 'rose' | 'moonlit';
 export interface Regalia {
   id: RegaliaId;
   name: string;
@@ -23,6 +24,7 @@ export const REGALIA: readonly Regalia[] = [
   { id: 'clockwork', name: 'Grand Clockwork', text: 'Wound once, a very long time ago, by someone who meant it.', adds: 'Brass plates, turning gears and a winding key', color: '#e0a44a' },
   { id: 'springs', name: 'A Thousand Springs', text: 'Broken many times. Mended with gold, every time.', adds: 'Porcelain mended with gold, and a cherry tree in bloom', color: '#ffa9c8', earn: { text: 'Hear 25 memories', need: 25, have: (s) => Object.values(s.owned).reduce((a, o) => a + o.mem, 0) } },
   { id: 'winter', name: 'Winter Crown', text: 'The first snow asked who was king here. Nobody else answered.', adds: 'Cut ice, a crown of frost and falling snow', color: '#8fdcff', earn: { text: 'Reach the end of the second night', need: 120, have: (s) => s.best } },
+  { id: 'moonlit', name: 'Moonlit Water', text: 'It was only ever a pond. But the moon came every night to look at it.', adds: 'Skin like a still lake, a great pale moon and moths that follow it', color: '#8fb4c9', earn: { text: 'Win 12 moons on Hard', need: 12, have: (s) => moons(s.stars) } },
 ];
 export const REGAL: Record<string, Regalia> = Object.fromEntries(REGALIA.map((x) => [x.id, x]));
 export const isRegalia = (x: unknown): x is RegaliaId => typeof x === 'string' && Object.prototype.hasOwnProperty.call(REGAL, x);

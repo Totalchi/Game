@@ -1,3 +1,4 @@
+import { HARD } from './hard';
 import { VOW, VOW_AT, VOW_MAX, type VowId } from './vows';
 import { DICE_EVERY, DICE_MAX, FACES, LANTERNS, TOP, freshDice, type Dice } from './dice';
 import { FOLK, HEARTS } from './folk';
@@ -83,6 +84,8 @@ export interface State {
   siege: number;
   /** The last stage after which stragglers were turned away at the gate. Only counts before the first boss. */
   early: number;
+  /** Times you lost to the ones that are waiting at your gate now. Some of them go home each time, see siege.ts. */
+  turned: number;
   /** Sets of regalia you own, and the one you may choose at the gate: not won yet, won, chosen. */
   robes: RegaliaId[];
   robe: 0 | 1 | 2;
@@ -131,6 +134,8 @@ export interface State {
   keep: string[];
   /** What you have sworn for your next fight on the road, see vows.ts. */
   vow: VowId[];
+  /** Whether stages are fought on Hard, see hard.ts. */
+  hard: boolean;
   /** Who you hope to meet in the rift. */
   wish: string | null;
   /** Regions whose ten creatures were all found, and paid for. */
@@ -166,11 +171,11 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, early: 0, robes: [], robe: 0, stay: [], run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, last: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), gate: freshGate(), log: freshLog(now), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
+    patrol: 0, trips: [], siege: 0, early: 0, turned: 0, robes: [], robe: 0, stay: [], run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, last: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), gate: freshGate(), log: freshLog(now), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     hand: [0.5, 0.35, 0],
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0, games: 0, brews: 0, buys: 0, met: 0 },
     opts: { shake: true, fast: false, auto: false, relax: false, voice: true, read: true },
-    old: [], keep: [], vow: [], set: { music: 0.7, sfx: 0.8, voice: 1, text: 0 },
+    old: [], keep: [], vow: [], hard: false, set: { music: 0.7, sfx: 0.8, voice: 1, text: 0 },
   };
 }
 
@@ -194,7 +199,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   for (const k of ['keys', 'insight', 'goal', 'pity', 'tut', 'deep', 'scent'] as const) s[k] = int(r[k], 0);
   s.lvl = int(r.lvl, 1, 1, 1e4);
   s.best = int(r.best, 0, 0, 1e4);
-  s.stars = Array.from({ length: s.best }, (_, i) => int(list(r.stars)[i], 1, 1, 15) | 1);
+  s.stars = Array.from({ length: s.best }, (_, i) => int(list(r.stars)[i], 1, 1, 31) | 1);
   const ch = rec(r.charms);
   for (const id of Object.keys(ch)) if (has(CHARM, id)) s.charms[id] = { lv: int(rec(ch[id]).lv, 1, 1, MAX_BUILD), n: int(rec(ch[id]).n, 0) };
   readOwned(s, r);
@@ -248,6 +253,7 @@ export function sanitize(raw: unknown, now: number): State | null {
     s.bounties.push({ k, need: int(b.need, TASKS[k].need[1], ...TASKS[k].need), from: int(b.from, 0), pay: b.pay as Bounty['pay'] });
   }
   s.early = int(r.early, 0, 0, Math.min(9, s.best));
+  s.turned = int(r.turned, 0, 0, 9);
   s.robe = int(r.robe, 0, 0, 2) as State['robe'];
   // Before sets had to be won or bought everybody could try them on. Whatever somebody was wearing then stays theirs.
   s.robes = Array.isArray(r.robes) ? [...new Set(r.robes)].filter(forSale) : [...new Set(Object.values(s.owned).map((o) => o.look))].filter(forSale);
@@ -278,6 +284,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   }
   s.old = OLD_DAYS.filter((x) => s.best >= x.at && list(r.old).includes(x.id)).map((x) => x.id);
   s.keep = [...new Set(list(r.keep))].filter((k): k is string => has(KEEP, k) && OLD_DAYS.some((x) => x.keep.id === k && s.old.includes(x.id))).slice(0, keepRoom(s));
+  s.hard = r.hard === true && s.best >= HARD.from - 1;
   s.vow = s.best < VOW_AT ? [] : [...new Set(list(r.vow))].filter((k): k is VowId => has(VOW, k)).slice(0, VOW_MAX);
   if (int(r.gv, 0) < 2) {
     for (const list of NEW_GOALS.slice(int(r.gv, 0))) for (const at of list) if (s.goal >= at) s.goal++;

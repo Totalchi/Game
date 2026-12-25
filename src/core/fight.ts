@@ -1,10 +1,11 @@
+import { HARD, twistTip, type TwistId } from './hard';
 import { VOW_K, vowPay, type VowId } from './vows';
 import type { RegaliaId } from './regalia';
 import {
   ALT, BIND_NEED, EL_NAME, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, ECHO, FIRST, bossOf, nightOf, kindOf, reactionOf, regionOf, stepOf,
   type El, type Fx, type Intent, type Mod, type Mods, type Move, type Reaction, type Status, type Trait, type Ward, type Boss,
 } from './data';
-import { formOf, grow, heroMods, heroStats, skinOf } from './calc';
+import { baseStats, formOf, grow, heroMods, heroStats, skinOf } from './calc';
 import { LAW, LAWS, LESSONS, pricks, type Law } from './laws';
 import type { State } from './state';
 
@@ -66,6 +67,9 @@ export interface Unit {
   stray: boolean;
   spent: boolean;
   tries: number;
+  /** On Hard: whether it was hurt this round, and whether it has already stood up again. */
+  struck: boolean;
+  rose: boolean;
 }
 export interface Foe {
   trait?: Trait | null;
@@ -115,7 +119,7 @@ export const PATIENCE = 14;
 export const HUM = { strike: 5, ward: 7, react: 5, break: 12, kill: 5, miss: -5, open: -12, dull: -3, faint: -30, fade: 0.8, tiers: [30, 60, 85], pay: [1, 1.25, 1.5, 2] };
 export const humTier = (v: number): number => HUM.tiers.filter((t) => v >= t).length;
 /** What the spoils of a won fight are multiplied by. */
-export const spoils = (f: Fight): number => (f.auto ? 1 : HUM.pay[humTier(f.hum)] * vowPay(f.vows));
+export const spoils = (f: Fight): number => (f.auto ? 1 : HUM.pay[humTier(f.hum)] * vowPay(f.vows) * (f.hard ? HARD.pay : 1));
 /** Bonus on a strike, and what is left of a blow, by how well it was timed. */
 export const STRIKE: Record<Grade, number> = { perfect: 1.5, good: 1.2, miss: 1 };
 export const BLOCK: Record<Grade, number> = { perfect: 0, good: 0.5, miss: 1 };
@@ -154,10 +158,25 @@ export function seeded(seed: number): () => number {
 }
 
 // ---------------------------------------------------------------- who stands in the way
-/** Levels per stage, and the extra ones that make up the first climb: from stage `from` to `full` the road rises above that line. */
-export const ROAD = { slope: 1.6, late: 0.75, lift: 13, from: 2, full: 10 };
+/**
+ * Levels per stage, and on top of that the first climb: at which stage the road lies how many levels above that line.
+ * Steep up to the first boss, highest at the second, lowest in the fifth region, where good hands used to get stuck. Measured with
+ * players who come back after hours with everybody well fed: whoever never leaves meets it with lower levels.
+ */
+export const ROAD: { slope: number; late: number; climb: [number, number][]; first: number } = { slope: 1.6, late: 0.75, climb: [[2, 0], [4, 3], [6, 9], [8, 13], [10, 16], [20, 19.5], [34, 12], [46, 8], [60, 9.5], [70, 6], [88, 13]], first: 7 };
+/**
+ * Some companies happen to fit together so well that they were a wall, with stages on both sides that fell in one try. They come
+ * this many levels lower. Found by counting how often good hands needed more than five tries.
+ */
+export const EASE: Record<number, number> = { 35: 4, 38: 3, 43: 2, 47: 5, 48: 4, 50: 4, 58: 2, 60: 3, 61: 2, 65: 7, 69: 5, 78: 4, 93: 5, 104: 4, 107: 3, 108: 8 };
+const climb = (stage: number): number => {
+  const c = ROAD.climb, i = c.findIndex(([at]) => stage < at);
+  if (i < 1) return i ? c[c.length - 1][1] : 0;
+  const [a, x] = c[i - 1], [b, y] = c[i];
+  return x + ((y - x) * (stage - a)) / (b - a);
+};
 /** Levels stop at the last Hearth, so after the first night the road climbs far more gently: strength then comes from stars, skills and charms. */
-export const stageLevel = (stage: number): number => 1 + (Math.min(stage, 60) - 1) * ROAD.slope + Math.max(0, stage - 60) * ROAD.late + ROAD.lift * Math.max(0, Math.min(1, (stage - ROAD.from) / (ROAD.full - ROAD.from)));
+export const stageLevel = (stage: number): number => 1 + (Math.min(stage, 60) - 1) * ROAD.slope + Math.max(0, stage - 60) * ROAD.late + climb(stage);
 const traitPool = (region: number): Trait[] => TRAITS.slice(0, region + 1).flat();
 /** Elites stand last, so a trait about the others would mean nothing. */
 const elite = (q: Trait | null): Trait | null => (q === 'volatile' || q === 'vengeful' ? 'plated' : q);
@@ -171,7 +190,7 @@ export function stageWaves(stage: number): Foe[][] {
   return waves;
 }
 function dayWaves(stage: number): Foe[][] {
-  const r = seeded(stage * 7919 + 13), reg = REGIONS[regionOf(stage)], step = stepOf(stage), kind = kindOf(stage), lv = stageLevel(stage);
+  const r = seeded(stage * 7919 + 13), reg = REGIONS[regionOf(stage)], step = stepOf(stage), kind = kindOf(stage), lv = stageLevel(stage) - (EASE[stage] ?? 0);
   const early = stage <= PER_REGION;
   const pool = reg.pool.slice(0, Math.min(reg.pool.length, early ? 2 + Math.floor(step / 3) : reg.pool.length));
   const pick = (): string => pool[Math.floor(r() * pool.length)];
@@ -182,7 +201,7 @@ function dayWaves(stage: number): Foe[][] {
   if (stage === 3) return [[{ sp: 'sporeling', lv, rank: 0 }, { sp: 'drippet', lv, rank: 0 }], [{ sp: 'ashling', lv, rank: 0, trait: 'plated' }]];
   if (stage === 4) return [[{ sp: 'ashling', lv, rank: 0, trait: 'volatile' }, { sp: 'sporeling', lv, rank: 0 }, { sp: 'drippet', lv, rank: 0 }]];
   // The very first boss stands a little lower: a wall, not a cliff.
-  if (kind === 'boss') return [[{ sp: bossOf(stage).species, lv: early ? lv - 4 : lv + 1, rank: 2, boss: bossOf(stage) }]];
+  if (kind === 'boss') return [[{ sp: bossOf(stage).species, lv: early ? lv - ROAD.first : lv + 1, rank: 2, boss: bossOf(stage) }]];
   if (kind === 'elite') return [pack(stage < 6 ? 1 : 2), [{ sp: reg.pool[reg.pool.length - 1 - (step === 8 ? 1 : 0)], lv, rank: 1, trait: elite(mark(true)) }, ...pack(stage < 10 ? 0 : 1)]];
   if (stage === 1) return [[{ sp: 'sporeling', lv: 1, rank: 0 }]];
   if (stage === 2) return [[{ sp: 'ashling', lv: 1, rank: 0 }, { sp: 'sporeling', lv: 1, rank: 0 }]];
@@ -228,18 +247,24 @@ export interface Setup {
   yard?: 'calm' | 'spar';
   /** What was sworn before this fight. */
   vows?: readonly VowId[];
+  /** The rules of a stage on Hard. */
+  twists?: readonly TwistId[];
   rnd?: () => number;
 }
 let uid = 1;
 const blank = (): Omit<Unit, 'hero' | 'sp' | 'name' | 'form' | 'el' | 'lv' | 'hp' | 'max' | 'atk'> => ({
-  uid: uid++, shiny: false, skin: 'wild', moves: [], stray: false, spent: false, tries: 0, shield: 0, mark: null, st: { burn: 0, weak: 0, expose: 0, regen: 0, taunt: 0 }, burnDmg: 0, mods: {}, spirit: 0, acted: false, lives: 0,
+  uid: uid++, shiny: false, skin: 'wild', moves: [], stray: false, spent: false, tries: 0, struck: false, rose: false, shield: 0, mark: null, st: { burn: 0, weak: 0, expose: 0, regen: 0, taunt: 0 }, burnDmg: 0, mods: {}, spirit: 0, acted: false, lives: 0,
   guard: 0, guardMax: 0, fears: [], broken: 0, rank: 0, pattern: [], step: 0, intent: null, wards: [], aim: 0, law: null, count: 0, used: -1, calls: null, flow: 0, cool: 0, trait: null, bare: 0, next: null,
 });
 /** The four moves a creature takes into a fight. */
 export const movesOf = (lv: number, id: string, kit: number[]): Move[] => SP[id].moves.map((m, i) => (kit[i] && lv >= LEARN[i] ? ALT[id][i] : m));
-export function heroUnits(s: State, global: Mods, boons: Mods = {}, hp?: Record<string, number>): Unit[] {
+/** `limit` holds health and attack back to a level, and to so many times what a bare creature of that level has. It leaves moves and looks alone. */
+export interface Limit { lv: number; extra: number }
+export function heroUnits(s: State, global: Mods, boons: Mods = {}, hp?: Record<string, number>, limit: Limit | null = null): Unit[] {
+  const as = (id: string, star?: number): State => { const o = s.owned[id]; return limit ? { ...s, owned: { ...s.owned, [id]: { ...o, lv: Math.min(o.lv, limit.lv), star: star ?? o.star } } } : s; };
   return s.team.map((id) => {
-    const o = s.owned[id], m = heroMods(s, id, s.team, global, boons), v = heroStats(s, id, m);
+    const o = s.owned[id], m = heroMods(s, id, s.team, global, boons), v = heroStats(as(id), id, m);
+    if (limit) { const b = baseStats(as(id, 0), id); v.hp = Math.min(v.hp, b.hp * limit.extra); v.atk = Math.min(v.atk, b.atk * limit.extra); }
     return { ...blank(), hero: true, sp: id, name: SP[id].name, form: formOf(o.lv), shiny: o.shiny, skin: skinOf(o), moves: movesOf(o.lv, id, o.kit), el: SP[id].el, lv: o.lv, hp: v.hp * (hp?.[id] ?? 1), max: v.hp, atk: v.atk, mods: m, spirit: Math.min(100, m.startSpirit ?? 0), lives: m.survive ?? 0 };
   });
 }
@@ -293,6 +318,9 @@ export class Fight {
   readonly hold: number;
   readonly yard: 'calm' | 'spar' | null;
   readonly vows: readonly VowId[];
+  readonly twists: readonly TwistId[];
+  /** On Hard: those that fell this round and will stand up again. */
+  down: Unit[] = [];
   private r: () => number;
   private carry = 0;
   private queue: Unit[] = [];
@@ -317,6 +345,7 @@ export class Fight {
     this.heroes = x.heroes;
     this.waves = x.waves;
     this.vows = x.vows ?? [];
+    this.twists = x.twists ?? [];
     this.flasks = this.vows.includes('dry') ? 0 : x.flasks;
     this.tower = x.tower ?? 0;
     this.hold = x.hold ?? 0;
@@ -342,6 +371,21 @@ export class Fight {
     return e;
   }
 
+  get hard(): boolean {
+    return this.twists.length > 0;
+  }
+  /** Does this creature act for the second round in a row, in heavy air? `used` is what it did in the round before. */
+  weary(h: Unit, used = h.used): boolean {
+    return used >= 0 && this.twists.includes('air');
+  }
+  /** Does the bell toll this round? */
+  get tolls(): boolean {
+    return this.twists.includes('third') && this.round % HARD.bell === 0;
+  }
+  /** What the i-th hit of a blow weighs: an echo is lighter. */
+  private weight(it: Intent, i: number): number {
+    return i >= INTENT[it].hits ? HARD.echo : 1;
+  }
   /** The boss, if there is one. */
   get judge(): Unit | undefined {
     return this.foes.find((f) => f.law && f.hp > 0);
@@ -390,11 +434,13 @@ export class Fight {
   }
   private nextWave(): void {
     this.wave++;
+    this.down = [];
     this.foes = this.waves[this.wave].map((f) => this.sworn(foeUnit(f, this.r)));
     this.ev.push({ k: 'wave', n: this.wave });
   }
   private sworn(f: Unit): Unit {
     const v = this.vows;
+    if (this.hard) f.atk *= HARD.hit;
     if (v.includes('open')) f.atk *= VOW_K.hit;
     if (v.includes('long')) f.hp = f.max *= VOW_K.hp;
     if (v.includes('wary')) f.guard = f.guardMax = Math.ceil(f.guardMax * VOW_K.guard);
@@ -424,6 +470,12 @@ export class Fight {
     }
     this.last = 0;
     if (this.yard) for (const x of [...this.heroes, ...this.foes]) { x.hp = x.max; x.shield = 0; }
+    if (this.down.length && this.up.length) {
+      const back = this.down.map((u): Unit => ({ ...u, uid: uid++, hp: u.max * HARD.rise, shield: 0, guard: u.guardMax, broken: 0, bare: 0, mark: null, burnDmg: 0, st: { burn: 0, weak: 0, expose: 0, regen: 0, taunt: 0 }, struck: false, rose: true }));
+      this.foes = [...this.up, ...back];
+      for (const u of back) { this.ev.push({ k: 'summon', u: u.uid }); this.say(u, 'It stands up again', '#dfe9ff'); }
+    }
+    this.down = [];
     for (const f of this.up) {
       // Nobody wins by waiting: long fights turn against you.
       if (this.round > PATIENCE && !this.yard) { f.atk *= 1.12; if (this.round === PATIENCE + 1) this.say(f, 'Restless!', '#ff7b72'); }
@@ -447,13 +499,14 @@ export class Fight {
     f.intent = it;
     const n = INTENT[it].hits;
     f.wards = Array.from({ length: n }, () => (f.el === 'hollow' ? WARDS[Math.floor(this.r() * 4)] : f.rank > 0 && this.r() < 0.35 ? WARDS[Math.floor(this.r() * 4)] : f.el));
+    if (n && this.twists.includes('echo')) { const other = WARDS.filter((w) => w !== f.wards[n - 1]); f.wards.push(other[Math.floor(this.r() * other.length)]); }
     const live = this.live.filter((h) => !this.holds(h));
     f.aim = live.length ? live[Math.floor(this.r() * live.length)].uid : 0;
   }
   /** Attack of a Wraith with a leader next to it and the law of a boss counted in. */
   might(f: Unit): number {
     const law = f.law && this.law, k = law === 'stoke' ? 1 + LAWS.flame * f.count : law === 'toll' ? ((this.phase === 'player' ? this.focus >= 1 : this.paid) ? LAWS.paid : LAWS.owed) : 1;
-    return f.atk * k * (this.up.some((x) => x !== f && this.has(x, 'leader')) ? 1.5 : 1);
+    return f.atk * k * (this.tolls ? HARD.toll : 1) * (this.up.some((x) => x !== f && this.has(x, 'leader')) ? 1.5 : 1);
   }
   /**
    * Who steps in front of which blow. Creatures that held back while others acted cover for the rest, and share the work:
@@ -482,7 +535,8 @@ export class Fight {
   private toll(f: Unit, t: Unit): number {
     if (!f.intent || this.holds(t)) return 0;
     let v = 0;
-    for (const w of f.wards) v += this.might(f) * INTENT[f.intent].pow * this.brace(t, w);
+    const it = f.intent;
+    f.wards.forEach((w, i) => { v += this.might(f) * INTENT[it].pow * this.weight(it, i) * this.brace(t, w); });
     return v * (f.st.weak ? 0.7 : 1) * (t.st.expose ? 1.25 : 1) * (1 - Math.min(0.6, t.mods.armor ?? 0));
   }
   /** How well a creature takes a blow of this element, whatever the timing. */
@@ -580,7 +634,7 @@ export class Fight {
     const mv = this.moveOf(h, i), react = reactionOf(f.mark, h.el), weak = this.isWeak(h.el, f), rk = 1 + (h.mods.react ?? 0);
     const boom = react === 'blast' ? 1 : react === 'collapse' ? 0.8 : react === 'steam' ? 0.5 : 0;
     const res = react && f.trait === 'veiled' ? 1 : this.resist(f, i);
-    let dmg = this.damage(h, f, mv.pow * res * this.bent(h, f, i) * this.surge(h, i) * this.bargain(h, i, !!react, !this.last) * (i === 2 ? 1 + (h.mods.ultimate ?? 0) : 1), 'good', 1) * (mv.hits + boom * rk);
+    let dmg = this.damage(h, f, mv.pow * res * this.bent(h, f, i) * (this.weary(h) ? HARD.tired : 1) * this.surge(h, i) * this.bargain(h, i, !!react, !this.last) * (i === 2 ? 1 + (h.mods.ultimate ?? 0) : 1), 'good', 1) * (mv.hits + boom * rk);
     const det = mv.fx.find(([k]) => k === 'detonate');
     if (det && f.st.burn) dmg += f.burnDmg * f.st.burn * det[1];
     const chip = (weak && !(f.law && this.flood) ? mv.hits * (1 + Math.min(2, h.mods.crack ?? 0)) : 0) + (react ? 1 : 0) + (react === 'conduct' ? 1 : 0) + mv.fx.reduce((a, [k, v]) => a + (k === 'break' ? v : 0), 0);
@@ -683,7 +737,7 @@ export class Fight {
     const law = f.law ? this.law : null, bent = this.bent(h, f, i, this.cur?.used);
     if (bent !== 1 || law === 'names' || law === 'tides') this.judged(bent < 1);
     if (law === 'regrow') this.judged(!this.sealed && !react);
-    let dmg = this.damage(h, f, pow * this.resist(f, i) * bent * this.bargain(h, i, !!react, !!this.cur?.first), g, 0.95 + this.r() * 0.1);
+    let dmg = this.damage(h, f, pow * this.resist(f, i) * bent * (this.weary(h, this.cur?.used) ? HARD.tired : 1) * this.bargain(h, i, !!react, !!this.cur?.first), g, 0.95 + this.r() * 0.1);
     if (g !== 'perfect' && first && this.has(f, 'spiked')) this.tick(h, h.max * 0.09, 'spikes');
     const rk = 1 + (h.mods.react ?? 0);
     if (react === 'blast') dmg *= 1 + rk;
@@ -717,6 +771,7 @@ export class Fight {
   }
   private lose(u: Unit, dmg: number): void {
     if (u.hp <= 0) return;
+    if (dmg > 0) u.struck = true;
     const s = Math.min(u.shield, dmg);
     u.shield -= s;
     u.hp -= dmg - s;
@@ -742,6 +797,7 @@ export class Fight {
     this.stir(u.hero ? HUM.faint : HUM.kill);
     this.ev.push({ k: 'faint', u: u.uid });
     if (u.hero) return;
+    if (this.twists.includes('kin') && !u.rose && !u.law) this.down.push(u);
     for (const x of this.up) if (this.has(x, 'vengeful')) { x.atk *= 1.6; this.say(x, 'Furious!', TRAIT.vengeful.color); }
     if (this.has(u, 'volatile')) for (const x of this.up) this.tick(x, u.max * 0.55, 'blast');
     const boss = this.judge;
@@ -947,7 +1003,7 @@ export class Fight {
       if (i === 0 && SP[t.sp].role === 'Guardian') this.build(t, 1);
       const through = g === 'perfect' ? d.pierce ?? 0 : BLOCK[g];
       if (through > 0) {
-        let dmg = this.might(f) * d.pow * through * (0.94 + this.r() * 0.12) * (1 - Math.min(0.6, t.mods.armor ?? 0));
+        let dmg = this.might(f) * d.pow * this.weight(b.intent, i) * through * (0.94 + this.r() * 0.12) * (1 - Math.min(0.6, t.mods.armor ?? 0));
         if (f.st.weak) dmg *= 0.7;
         if (t.st.expose) dmg *= 1.25;
         dmg *= this.brace(t, ward);
@@ -964,7 +1020,7 @@ export class Fight {
     if (g === 'perfect' && f.hp > 0) {
       const t = targets.filter((x) => x.hp > 0).reduce<Unit | null>((a, x) => (!a || x.atk * (1 + (x.mods.counter ?? 0)) > a.atk * (1 + (a.mods.counter ?? 0)) ? x : a), null);
       if (t) {
-        const dmg = t.atk * RULES.counter * (1 + (t.mods.counter ?? 0)) * (d.hits > 1 ? 0.6 : 1) * (f.broken ? 1.5 : 1) * (f.law && t === this.duellist ? LAWS.riposte : 1);
+        const dmg = t.atk * RULES.counter * (1 + (t.mods.counter ?? 0)) * (b.hits.length > 1 ? 0.6 : 1) * (f.broken ? 1.5 : 1) * (f.law && t === this.duellist ? LAWS.riposte : 1);
         this.ev.push({ k: 'counter', u: f.uid, from: t.uid, dmg });
         this.lose(f, dmg);
         if (!this.parried) {
@@ -987,6 +1043,11 @@ export class Fight {
     }
     for (const u of [...this.heroes, ...this.foes]) for (const k of Object.keys(u.st) as Status[]) if (u.st[k] > 0 && !(k === 'burn' && !u.hero)) u.st[k]--;
     for (const f of this.foes) f.bare = Math.max(0, f.bare - 1);
+    if (this.twists.includes('mend')) for (const f of this.up) {
+      if (!f.struck && !f.stray && f.hp < f.max * 0.999) { this.say(f, 'Left alone', '#8fe08a'); this.heal(f, f.max * HARD.back, null); }
+      if (!f.struck && !f.broken) f.guard = f.guardMax;
+      f.struck = false;
+    }
     const boss = this.judge;
     if (boss && this.law === 'regrow' && this.wound > 0) {
       this.say(boss, 'It grows back', '#8fe08a');
@@ -1013,7 +1074,7 @@ export function debrief(f: Fight, relaxed = false): { near: string; tip: string 
   const [score, tip] = list.reduce((a, b) => (b[0] > a[0] ? b : a));
   return {
     near: last && left < 0.25 ? `So close: ${Math.max(1, Math.round(left * 100))}% of their health was left.` : last ? 'You reached the last of them.' : `You fell in wave ${f.wave + 1} of ${f.waves.length}.`,
-    tip: score > 0.06 ? tip : 'You played this well. They are simply stronger: a few levels, a charm or a Proving Yard will do it.',
+    tip: score > 0.06 ? tip : f.hard ? twistTip(f.twists) : 'You played this well. They are simply stronger: a few levels, a charm or a Proving Yard will do it.',
   };
 }
 

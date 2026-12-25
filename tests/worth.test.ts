@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as A from '../src/core/actions';
 import { calc } from '../src/core/calc';
 import { INTENT } from '../src/core/data';
-import { Fight, HUM, heroUnits, humTier, seeded, spoils, stageLevel, stageWaves } from '../src/core/fight';
+import { EASE, Fight, HUM, heroUnits, humTier, seeded, spoils, stageLevel, stageWaves } from '../src/core/fight';
 import { fresh, sanitize } from '../src/core/state';
 import { SKILLS, manage, playFight, type Skill } from './sim';
 
@@ -38,8 +38,11 @@ describe('danger', () => {
     expect(mean(later.map((x) => x.wins[1]))).toBeLessThan(mean(later.map((x) => x.wins[0])));
     expect(mean(later.map((x) => x.wins[2]))).toBeLessThan(0.3);
   }, 40000);
+  it('lowers a few stages that were a wall, and never by more than the neighbours differ', () => {
+    for (const [k, v] of Object.entries(EASE)) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(8); expect(stageWaves(Number(k)).flat()[0].lv).toBeGreaterThan(stageLevel(Math.max(1, Number(k) - 12))); }
+  });
   it('climbs without a gap', () => {
-    for (let n = 1; n < 130; n++) { const d = stageLevel(n + 1) - stageLevel(n); expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(3.5); }
+    for (let n = 1; n < 130; n++) { const d = stageLevel(n + 1) - stageLevel(n); expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(5); }
   });
   it('lets a third of a heavy blow and a Nova through a Perfect, and nothing of the others', () => {
     for (const intent of ['heavy', 'nova', 'sweep', 'flurry'] as const) {

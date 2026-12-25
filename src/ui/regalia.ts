@@ -46,6 +46,7 @@ const ICE = R('#12306e', '#2a6cb8', '#62b4e6', '#b4e6fa', '#ffffff'), ROCK = R('
 const IVORY = R('#8d7ba8', '#c0b2d4', '#e8e0ee', '#fffaf2', '#ffffff'), GOLD = R('#5e2f0c', '#a8640f', '#e6a21c', '#ffd75a', '#fff7c8'), HEAVEN = R('#5a74b8', '#8fb0ea', '#bcdcff', '#e4f4ff', '#ffffff');
 const VOID = R('#040208', '#0a0614', '#140b24', '#22123c', '#3c2060'), BRASS = R('#3a1d0e', '#7a4516', '#b9772a', '#e6b254', '#ffeab0'), STEEL = R('#1d2230', '#3a4660', '#667898', '#9fb2c8', '#e6f0f6'), COPPER = R('#3c120c', '#7e2e1a', '#bb5a34', '#e8935e', '#ffd6b4');
 const CHINA = R('#6d83a8', '#b4c6da', '#e6eef2', '#fbfdfb', '#ffffff'), JADE = R('#13483f', '#2a8068', '#5cb893', '#a4e2c0', '#e6fff0'), CHERRY = R('#8a2850', '#d05a86', '#f795b5', '#ffc6d8', '#fff0f4'), BARK = R('#22100e', '#3e2019', '#653a2a', '#8f5c42', '#bd8a68');
+const LAKE = R('#04141f', '#0b2f42', '#17566c', '#3a8c9e', '#a4dfdc'), PALE = R('#6b7688', '#a3adb4', '#d5d8cc', '#f4efd2', '#fffdf0'), REED = R('#07211f', '#12403a', '#25665a', '#4b9680', '#a8d8b8'), MOTH = R('#8a6f4a', '#cbb184', '#f0dfb0', '#fff6d8', '#ffffff');
 const FEATHER: Pt[] = [[0, -1.6], [6, -2.4], [12, -1.6], [15.5, 0.4], [11, 1.7], [5, 1.7], [0, 1.2]];
 const SHARD: Pt[] = [[-2.2, 0], [-2.8, -7], [0, -14], [2.4, -8], [2.2, 0]];
 
@@ -287,8 +288,53 @@ export const THEME: Record<RegaliaId, Theme> = {
       for (const [d, h] of [[-1, 6], [1, 6], [0, 10]]) { const x = s.hx + d * 4 * k; p.poly([[x - 1.9 * k, s.hy + 1.4], [x - 1.9 * k, s.hy - h * 0.45 * k], [x, s.hy - h * k], [x + 1.9 * k, s.hy - h * 0.45 * k], [x + 1.9 * k, s.hy + 1.4]], 3); p.poly([[x - 0.8 * k, s.hy], [x - 0.8 * k, s.hy - h * 0.4 * k], [x, s.hy - h * 0.7 * k], [x + 0.8 * k, s.hy - h * 0.4 * k], [x + 0.8 * k, s.hy]], d ? 2 : 1, { t: 3, soft: true }); }
     },
   },
+  moonlit: {
+    line: [10, 46, 66],
+    deco: [PALE, LAKE, REED, MOTH],
+    // Still water: the light lies on it in short strokes, and in a path below the moon.
+    paint: (x, y, m, t, ph, rim) => {
+      if (m === 3) return t > 2 ? [255, 255, 255] : [255, 232, 140];
+      if (t === 0) return m === 2 ? PALE[0] : LAKE[0];
+      if (m === 2) return pick(PALE, t);
+      const a = ph * TAU, drift = Math.sin(a + y * 0.5) * 1.3, row = Math.floor((y + Math.sin(x * 0.28 + a) * 0.9) / 3), at = (((y + Math.sin(x * 0.28 + a) * 0.9) % 3) + 3) % 3;
+      const path = Math.max(0, 1 - Math.abs(x + drift) / (6 + (row & 1) * 3)), lit = at < 1.1 && noise((x + drift * 2) * 0.24, row * 3.7, 71) > 0.66 - path * 0.36 - (t - 2) * 0.05;
+      if (lit) return path > 0.3 ? pick(PALE, 2 + t * 0.5) : mix(LAKE[4], [255, 255, 255], 0.15 * t);
+      const c = pick(m === 1 ? REED : LAKE, t * 0.86 + (noise(x * 0.09, y * 0.12 + Math.sin(a) * 0.3, 72) - 0.5) * 1.5 + (m === 4 ? -0.8 : 0));
+      return rim && t > 1 ? mix(c, [226, 240, 224], 0.7) : c;
+    },
+    back: (p, s, f, ph) => {
+      const r = 15.5 + f * 3.2, x = s.cx + 1, y = s.cy - 9 - f * 2;
+      for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, q = wave(ph + i * 0.15); p.dot(x + Math.cos(a) * (r + 3.2 + (i % 2) * 1.4), y + Math.sin(a) * (r + 3.2 + (i % 2) * 1.4), 0, q > 0.5 ? 2 : 1); }
+      p.ell(x, y, r, r, 0, { t: 3, soft: true }).ell(x + 1.4, y - 1.4, r * 0.86, r * 0.86, 0, { t: 4, soft: true });
+      for (const [u, v, k] of [[-0.42, -0.34, 0.2], [0.3, -0.52, 0.13], [0.5, 0.05, 0.17], [-0.62, 0.2, 0.12], [-0.12, -0.72, 0.09], [0.66, -0.3, 0.08]] as const) p.ell(x + u * r, y + v * r, k * r, k * r * 0.86, 0, { t: 2, soft: true }).ell(x + u * r + 0.5, y + v * r + 0.5, k * r * 0.72, k * r * 0.6, 0, { t: 3, soft: true });
+      // A strip of cloud that never quite covers it.
+      if (f) { const w = Math.sin(ph * TAU) * 1.6; p.limb(x - r * 1.05 + w, y + r * 0.34, x - r * 0.1 + w, y + r * 0.3, 1.8, 0.9, 1, { t: 2, soft: true }).limb(x + r * 1.1 - w, y - r * 0.1, x + r * 0.42 - w, y - r * 0.06, 1.5, 0.8, 1, { t: 2, soft: true }); }
+      for (const d of [-1, 1]) for (let i = 0; i < 2 + f; i++) {
+        const u = s.cx + d * (15 + f * 2 + i * 3.1), h = 19 - i * 3.2 + f * 3.4, b = Math.sin((ph + i * 0.2 + (d > 0 ? 0.35 : 0)) * TAU) * 1.1 + d * i * 0.9;
+        p.limb(u, 1, u + b, -h, 1.5, 0.9, 2, { t: 2 });
+        if (i % 2 === 0) p.limb(u + b * 0.9, -h + 1, u + b, -h - 4.6, 2.6, 2.4, 3, { t: 0 }); else p.poly([[u, 1], [u + d * 5 + b, -h * 0.62], [u + d * 1.6, 1]], 2, { t: 1 });
+      }
+    },
+    front: (p, s, f, ph) => {
+      const k = 1 + f * 0.24, y = s.hy - 4.6 * k, n = 14, arc: Pt[] = [];
+      // The new moon, worn as a crown: open at the top.
+      for (let i = 0; i <= n; i++) { const a = -0.32 + (i / n) * (Math.PI + 0.64); arc.push([s.hx + Math.cos(a) * 5.4 * k, y + Math.sin(a) * 5.4 * k]); }
+      for (let i = n; i >= 0; i--) { const a = -0.32 + (i / n) * (Math.PI + 0.64); arc.push([s.hx + Math.cos(a) * 4.5 * k, y - 2.1 * k + Math.sin(a) * 4.7 * k]); }
+      p.poly(arc, 0, { t: 4 });
+      p.dot(s.hx, y - 1.4 * k, 0, 4, 1.6);
+      const w = (s.right - s.left) * 0.5;
+      for (let i = 0; i < 2; i++) { const q = (ph + i * 0.5) % 1; for (let j = 0; j < 26; j++) { const a = (j / 26) * TAU; if (Math.sin(a) > -0.2 && (j + i) % 3) p.dot(s.cx + Math.cos(a) * w * (0.7 + q * 0.75), 0.5 + Math.sin(a) * 3.4 * (0.5 + q * 0.8), 1, q < 0.6 ? 4 : 3); } }
+      for (let i = 0; i < 2 + f; i++) { const a = (ph + i / (2 + f)) * TAU; moth(p, s.cx + Math.cos(a) * (17 + f * 2 + i), s.cy - 11 - f * 3 + Math.sin(a * 2 + i) * 5 - i * 2.5, 0.82 + (i % 2) * 0.2, ph * 3 + i * 0.3); }
+    },
+  },
 };
 
+/** Two wings that open and close, seen from behind. */
+function moth(p: Pix, x: number, y: number, k: number, beat: number): void {
+  const w = 0.35 + 0.65 * Math.abs(Math.cos(beat * TAU));
+  for (const d of [-1, 1]) { p.poly([[x, y - 0.4 * k], [x + d * 3.6 * k * w, y - 3.1 * k], [x + d * 4 * k * w, y - 0.6 * k], [x, y + 0.8 * k]], 3, { t: 3, soft: true }); p.poly([[x, y], [x + d * 2.7 * k * w, y + 0.5 * k], [x + d * 1.9 * k * w, y + 2.5 * k], [x, y + 1.3 * k]], 3, { t: 2, soft: true }); }
+  p.dot(x, y, 3, 0).dot(x, y + 1, 3, 1);
+}
 /** Find the head, the back and the size of whatever has been drawn. */
 function measure(p: Pix, cx: number, base: number, k: number): Spot {
   let n = 0, sx = 0, sy = 0, top = p.h, left = p.w, right = 0, tx = cx;

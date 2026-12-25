@@ -1,6 +1,7 @@
-import { EL_NAME, FEARS, FLOW, FLOW_MAX, INTENT, REACTION, SP, TRAIT, ULTIMATE_LEVEL, type Fx, type Move } from '../core/data';
+import { EL_NAME, FEARS, FLOW, FLOW_MAX, INTENT, REACTION, SP, TRAIT, ULTIMATE_LEVEL, WARDS, type Fx, type Move, type Ward } from '../core/data';
 import { autoPick, HUM, humTier, RULES, type Ev, type Fight, type Grade, type Unit } from '../core/fight';
 import { feel, late } from '../core/actions';
+import { TWIST, twistLine, twistTag, type TwistId } from '../core/hard';
 import type { Happening, Lesson } from '../core/lessons';
 import { LAW, lawLine, lawMark, lawTag, type Law } from '../core/laws';
 import { fmt } from '../core/num';
@@ -40,11 +41,15 @@ const FX_TEXT: Record<Fx[0], (v: number) => string> = {
   detonate: () => 'burn explodes', strip: (v) => `removes its trait for ${v} round${v > 1 ? 's' : ''}`, stagger: () => 'cancels its next action', again: () => 'acts again', flow: () => 'builds up fully',
 };
 /** A law in full: what it does, and what to do about it. */
+/** A rule of a stage on Hard, in full. */
+export const twistBox = (q: TwistId): HTMLElement => h('div', { class: 'lawbox twist' }, icon(TWIST[q].icon), h('b', {}, TWIST[q].name), h('p', {}, TWIST[q].text), h('p', { class: 'how' }, TWIST[q].answer));
 export const lawBox = (q: Law): HTMLElement => h('div', { class: 'lawbox' }, icon(LAW[q].icon), h('b', {}, LAW[q].name), h('p', {}, LAW[q].text), h('p', { class: 'how' }, LAW[q].answer));
 export const moveText = (m: Move): string => [m.pow ? `${m.hits > 1 ? `${m.hits} hits, ` : ''}${m.aim === 'foes' ? 'all foes' : ''}`.replace(/, $/, '') : m.aim === 'team' ? 'whole team' : m.aim === 'self' ? 'itself' : 'one ally', ...m.fx.map(([k, v]) => FX_TEXT[k](v))].filter(Boolean).join(', ');
 
 /** Order on screen: the ultimate stands last. */
 const ORDER = [0, 1, 3, 2];
+/** Where the false ring goes: on any of the other three signs. */
+const other = (w: Ward): Ward => { const x = WARDS.filter((q) => q !== w); return x[Math.floor(Math.random() * x.length)]; };
 export const KIND = ['Light', 'Heavy', 'Ultimate', 'Trick'];
 /** The battle screen. A small script (a generator) walks through the fight; every pause in it is a yield. */
 export class BattleView {
@@ -93,6 +98,7 @@ export class BattleView {
     e.lawText = h('span', {});
     e.lawIcon = h('span', { class: 'lawicon' });
     e.law = h('button', { class: 'lawbar', 'aria-label': 'The law of this boss', onclick: () => this.explain() }, e.lawIcon, h('span', {}, e.lawName, e.lawText));
+    e.twists = h('div', { class: 'twistbar' });
     e.heroes = h('div', { class: 'heroes' });
     e.moves = h('div', { class: 'moves' });
     e.pips = h('div', { class: 'focus', 'aria-label': 'Focus' });
@@ -109,7 +115,7 @@ export class BattleView {
     e.cmd = h('div', { class: 'cmd' }, h('div', { class: 'cmdrow' }, e.pips, e.flask, e.end), e.moves, pad);
     this.el = h('div', { class: 'battle' }, h('section', { class: 'bstage' }, cv,
       h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.aside, e.banner, e.hum, e.bind, e.coach), e.drill,
-    h('section', { class: 'bpanel' }, e.law, e.hint, e.heroes, e.cmd));
+    h('section', { class: 'bpanel' }, e.law, e.twists, e.hint, e.heroes, e.cmd));
     this.scene = new Scene(cv, () => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top);
     this.timing = new Timing(pad);
     this.timing.onTap = () => app.snd.unlock();
@@ -140,7 +146,7 @@ export class BattleView {
   private opt(k: 'auto' | 'fast'): void {
     if (k === 'auto' && this.job && !this.job.auto) {
       this.app.snd.deny();
-      this.coach(this.job.fight.vows.length ? 'You swore a vow. That is something to do yourself.' : this.job.stage > 0 && this.job.stage <= this.app.s.best ? 'A stray wants to be bound by hand. No Auto here.' : this.job.stage > 0 ? 'Win this stage yourself first. After that Auto can gather here for you.' : 'This one is yours to fight. Auto only gathers where you have won before.');
+      this.coach(this.job.fight.hard ? 'This is Hard. That is something to do yourself.' : this.job.stage > 0 && this.job.stage <= this.app.s.best ? 'A stray wants to be bound by hand. No Auto here.' : this.job.stage > 0 ? 'Win this stage yourself first. After that Auto can gather here for you.' : 'This one is yours to fight. Auto only gathers where you have won before.');
       return;
     }
     this.app.s.opts[k] = !this.app.s.opts[k];
@@ -181,6 +187,9 @@ export class BattleView {
     setText(e.title, job.title);
     toggle(this.el, 'simple', this.simple);
     toggle(e.law, 'none', !f.judge);
+    toggle(e.twists, 'none', !f.hard);
+    toggle(this.el, 'nightfall', f.hard);
+    e.twists.replaceChildren(...f.twists.map((q) => h('button', { class: 'twistchip', 'aria-label': `${TWIST[q].name}, a rule of this stage`, onclick: () => this.rules() }, icon(TWIST[q].icon), h('span', {}, h('b', {}, TWIST[q].name), h('small', {})))));
     this.murmured = this.hushIn = this.clock = this.tune = 0; e.aside.classList.remove('on');
     this.heroCards = f.heroes.map((u, i) => {
       const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {}), guard = h('span', { class: 'gmark' }, icon('shield')), mark = h('span', { class: 'lmark' }), flow = h('span', { class: 'flow', title: FLOW[SP[u.sp].role].name }, ...Array.from({ length: FLOW_MAX }, () => h('i', {})));
@@ -193,7 +202,7 @@ export class BattleView {
     this.measure();
     this.scene.shakeOn = this.app.shakeOn;
     this.timing.ease = this.app.s.opts.relax ? 1.7 : 1;
-    this.timing.span = windows(job.drill ? 1 : job.stage, job.region);
+    this.timing.span = windows(job.drill ? 1 : job.stage, job.region, f.hard);
     this.timing.lag = this.app.s.hand[2];
     toggle(e.auto, 'locked', !job.auto);
     e.auto.replaceChildren(icon(job.auto ? 'repeat' : 'lock'), 'Auto');
@@ -310,6 +319,8 @@ export class BattleView {
     yield* this.play();
     yield 0.5;
     if (this.job!.boss) { this.banner(f.foes[0].name, 'boss'); this.app.snd.kill(true); yield 1.3; if (f.judge && !this.app.s.seen.includes('l' + f.judge.law)) { this.app.s.seen.push('l' + f.judge.law); this.explain(); yield 0.1; } }
+    // A rule you have not met yet is said once, before anything happens.
+    if (f.twists.some((q) => !this.app.s.seen.includes('w' + q))) { for (const q of f.twists) if (!this.app.s.seen.includes('w' + q)) this.app.s.seen.push('w' + q); this.rules(); yield 0.1; }
     while (!this.passed && (f.phase === 'player' || f.phase === 'enemy')) {
       if (f.phase === 'player') yield* this.mine();
       else yield* this.theirs();
@@ -323,6 +334,7 @@ export class BattleView {
     this.scene.attacker = 0;
     const round = f.round;
     this.told({ k: 'turn' });
+    if (f.tolls) { this.banner('The bell tolls', 'boss'); this.app.snd.surge(); yield 0.5; }
     if (f.heroes[this.sel]?.acted || !(f.heroes[this.sel]?.hp > 0) || f.mute(f.heroes[this.sel])) this.nextHero();
     while (f.phase === 'player' && f.round === round && !this.passed) {
       this.aim();
@@ -430,6 +442,12 @@ export class BattleView {
     this.told({ k: 'law' });
     this.app.openModal(this.app.sheet('lawsheet', h('h2', {}, b.name), lawBox(b.law), h('button', { class: 'btn', 'data-go': true, onclick: () => this.app.closeModal() }, 'Got it')));
   }
+  /** The rules of this stage on Hard. */
+  private rules(): void {
+    const f = this.job?.fight;
+    if (!f?.hard || this.app.blocked) return;
+    this.app.openModal(this.app.sheet('lawsheet', h('h2', {}, f.twists.length > 1 ? 'Two rules here' : 'The rule here'), ...f.twists.map(twistBox), h('button', { class: 'btn', 'data-go': true, onclick: () => this.app.closeModal() }, 'Got it')));
+  }
   private aim(): void {
     const f = this.job!.fight, t = f.unit(this.target);
     if (!t || t.hero || t.hp <= 0) this.target = f.up.reduce<Unit | null>((a, u) => (!a || u.hp < a.hp ? u : a), null)?.uid ?? 0;
@@ -449,15 +467,15 @@ export class BattleView {
       setText(this.e.hint, `${b.by.name}: ${INTENT[b.intent].name}${all ? ' on your whole team' : b.hits[0].targets[0] ? ` on your ${b.hits[0].targets[0].name}` : ''}`);
       if (b.intent === 'nova') { this.scene.dim(true); this.banner('Nova', 'boss'); this.app.snd.surge(); yield 0.5; }
       const lesson = this.job!.lesson === 1 && !this.auto && !this.taught.has('ward');
-      const base = Math.max(720, 1000 - this.job!.region * 45);
+      const base = Math.max(720, 1000 - this.job!.region * 45), feint = f.twists.includes('feint') && !this.auto;
       for (let i = 0; i < b.hits.length && f.blow === b; i++) {
         const x = b.hits[i];
         let g: Grade | null = null;
         this.timing.hold = lesson || this.waits('block');
         if (lesson) this.coach(`Now it attacks with ${EL_NAME[x.ward]}. Tap the sign inside the ring when the ring lands.`);
         this.timing.auto = this.auto ? () => (Math.random() < 0.5 ? 'good' : 'miss') : null;
-        const ms = (i ? 520 : base) * this.sway * (this.auto && o.fast ? 0.6 : 1) * this.slow;
-        this.timing.start(x.ward, ms, (q) => { g = q; });
+        const ms = (i ? (feint ? 660 : 520) : base) * this.sway * (this.auto && o.fast ? 0.6 : 1) * this.slow;
+        this.timing.start(x.ward, ms, (q) => { g = q; }, feint ? other(x.ward) : null);
         yield ms / 1000 - 0.17;
         const t = x.targets.find((q) => q.hp > 0);
         if (t) this.scene.lungeAt(b.by.uid, all ? b.by.uid : t.uid);
@@ -597,7 +615,8 @@ export class BattleView {
       toggle(c.el, 'down', c.u.hp <= 0);
       toggle(c.el, 'guarding', f.phase !== 'won' && !c.u.acted && c.u.hp > 0 && f.up.some((x) => f.guardOf(x) === c.u));
       toggle(c.el, 'full', c.u.spirit >= 100);
-      const lm = c.u.hp > 0 ? lawMark(f, c.u) ?? '' : '';
+      const lm = c.u.hp > 0 ? lawMark(f, c.u) ?? (f.phase === 'player' && !c.u.acted && f.weary(c.u) ? 'weight' : '') : '';
+      toggle(c.el, 'tired', lm === 'weight');
       toggle(c.el, 'mute', lm === 'moon');
       toggle(c.el, 'held', lm === 'hand');
       if (c.mark.dataset.v !== lm) { c.mark.dataset.v = lm; c.mark.replaceChildren(...(lm ? [icon(lm)] : [])); }
@@ -619,6 +638,7 @@ export class BattleView {
       setText(e.lawName, law.name); setText(e.lawText, law.text); toggle(e.law, 'bad', law.bad);
       if (e.lawIcon.dataset.v !== law.law) { e.lawIcon.dataset.v = law.law; e.lawIcon.replaceChildren(icon(LAW[law.law].icon)); }
     }
+    [...e.twists.children].forEach((c, i) => { const q = twistLine(f, f.twists[i]); setText(c.querySelector('small')!, q.text); toggle(c, 'bad', q.bad); });
     const y = mine ? this.stray() : null;
     toggle(e.bind, 'on', !!y);
     if (y) { setText(e.bindName, `Bind ${y.name}`); setText(e.bindNote, `${f.bindNeed(y)} points, ${y.tries} ${y.tries > 1 ? 'tries' : 'try'} left`); }
@@ -638,6 +658,8 @@ export class BattleView {
       setText(b.note, i === 3 && u.cool > 0 ? `Trick, ready in ${u.cool} round${u.cool > 1 ? 's' : ''}` : i === 2 && u.lv < ULTIMATE_LEVEL ? `Opens at level ${ULTIMATE_LEVEL}` : [i === 1 && !m.pow ? '' : KIND[i], moveText(m)].filter(Boolean).join(', '));
       const tags: [string, string][] = [], bent = lawTag(f, u, i, t?.hero ? null : t ?? null);
       if (bent) tags.push([bent.text, bent.good ? '#9ff0c8' : '#ff9d95']);
+      const heavy = twistTag(f, u, i);
+      if (heavy) tags.push([heavy, '#ff9d95']);
       if (p?.half) tags.push(['Resists', '#ff9d95']);
       else if (p && u.el === t!.el) tags.push(['Same element', '#ff9d95']);
       if (surge > 1) tags.push([`${FLOW[SP[u.sp].role].name} +${Math.round((surge - 1) * 100)}%`, '#ffffff']);

@@ -121,7 +121,13 @@ describe('the first gates', () => {
       const mid = run(S.MIDDLE, 20);
       expect(share(mid)).toBeGreaterThan(0.9);
       expect(Math.max(...mid.map((t) => t.beats))).toBeLessThan(135);
-      expect(share(run(S.NOVICE, 30))).toBeGreaterThan(s.best < 6 ? 0.8 : 0.3);
+      if (s.best < 6) expect(share(run(S.NOVICE, 30))).toBeGreaterThan(0.6);
+      // Later ones may be too much for new hands, but every try sends some of them home.
+      const again = structuredClone(s); for (let i = 0; i < 3; i++) A.loseGate(again, 0);
+      expect(again.turned).toBe(3);
+      expect(Array.from({ length: 30 }, (_, k) => S.siege(structuredClone(again), S.NOVICE, k + 1).won).filter(Boolean).length / 30).toBeGreaterThan(0.6);
+      A.winGate(again, calc(again), { perfects: 1, pay: 1, stay: [] });
+      expect(again.turned).toBe(0);
       expect(share(run({ perfect: 0, good: 0, wise: false }, 20))).toBeLessThan(0.1);
       const q = seeded(4), f = A.startSiege(s, calc(s), q);
       playFight(f, SKILLS.mid, q);

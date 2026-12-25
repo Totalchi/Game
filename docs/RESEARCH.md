@@ -280,3 +280,28 @@ Five questions, what others found, and what we did with it.
 | What is worth unlocking in a rhythm game? | Songs: another speed is another task for the hands | Eleven songs, one of them a waltz, plus sounds and lights |
 
 What this does not prove: every number about difficulty comes from simulated players. Whether real people come back more often shows only when real people play.
+
+## Normal or Hard (December 2026)
+
+A player had reached stage 6 with everybody at the highest level, found it a little too easy, and asked: should every stage have a harder version, and what should make it harder?
+
+**Is it a good idea?** Yes, under conditions. What others found:
+
+| Finding | Where | How sure |
+| --- | --- | --- |
+| Most people want to set difficulty themselves, and feel freer when they do. On other measures the way of choosing hardly mattered | [Smeddinck and others, CHI 2016](https://www.cs.mcgill.ca/~jeromew/data/COMP766/CHI2016/p5595-smeddinck.pdf) | Small groups (40 people in the first study) |
+| People go on more often after a success. How long they play is highest somewhere in the middle, perhaps around 70% success | [Success frequency, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8482356/) | One simple game |
+| Learning something and getting what you expected explain fun better than difficulty alone | [Brändle, Wu and Schulz, 2025](https://charleywu.github.io/downloads/braendle2025leveling.pdf) | Several games, partly correlational |
+| An easier game was played longer | [Carnegie Mellon, CHI 2013](https://hcii.cmu.edu/news/chi-preview-researchers-hcii-believe-difficulty-can-be-overrated-games) | One maths game, many players |
+| Hades lets players choose their own hardships, each with a rule of its own, and pays for them once per step | [RPG Site](https://www.rpgsite.net/feature/10287-hades-pact-of-punishment-heat-modifiers-and-how-to-maximize-your-rewards) | An example, not a study |
+
+**What we did with it**
+
+- Normal got a little harder up to the first boss, and stays the road. It has to stay friendly: easier games are played longer.
+- Hard is a new rule first, sharper timing second, bigger numbers last. A new rule is something to learn. More health only makes a fight longer, so there is none.
+- One choice per stage, with an honest label and an estimate for your own hands, instead of a slider.
+- The reward is worth having (keys, a set of regalia) and never needed.
+- Difficulty never changes in secret.
+
+**What this does not prove.** We found no study that compares a rule with sharper timing or bigger numbers for the same stage, and none about regalia that can only be won on a harder setting. Those choices are ours. All numbers come from simulated players.
+

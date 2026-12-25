@@ -5,6 +5,7 @@ import {
 } from '../core/data';
 import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, nextForm, passiveMods, powerOf, skinOf } from '../core/calc';
 import * as A from '../core/actions';
+import { HARD } from '../core/hard';
 import { HUM, deepWaves, humTier, movesOf, type Fight } from '../core/fight';
 import { dur, fmt, pct } from '../core/num';
 import { h, hold, icon, setText, sprite, toast, toggle } from './dom';
@@ -457,7 +458,7 @@ export function lootRow(l: Partial<A.Loot>): HTMLElement {
 export function spoilsRow(f: Fight): HTMLElement {
   if (f.auto) return h('p', { class: 'note' }, 'Auto gathered this for you. Fight it yourself for stars, and for up to double with Resonance.');
   const t = humTier(f.hum), c = f.counts, bits = ([[c.perfects + c.parries, 'Perfect'], [c.reactions, 'reaction'], [c.breaks, 'break']] as const).filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`);
-  return h('div', { class: `spoils t${t}` }, h('b', {}, `×${HUM.pay[t]}`), h('span', {}, h('strong', {}, t === 3 ? 'Full resonance' : t ? 'Resonance' : 'No Resonance'), h('small', {}, `${bits.join(', ')}${bits.length ? '. ' : ''}${t === 3 ? 'Double spoils!' : `Finish with a fuller bar for ×${HUM.pay[t + 1]}.`}`)));
+  return h('div', { class: `spoils t${t}` }, h('b', {}, `×${HUM.pay[t]}`), h('span', {}, h('strong', {}, t === 3 ? 'Full resonance' : t ? 'Resonance' : 'No Resonance'), h('small', {}, `${bits.join(', ')}${bits.length ? '. ' : ''}${t === 3 ? 'Double spoils!' : `Finish with a fuller bar for ×${HUM.pay[t + 1]}.`}${f.hard ? ` Hard paid ${Math.round((HARD.pay - 1) * 100)}% more.` : ''}`)));
 }
 export function deepPanel(app: App): Panel {
   const el = h('div', { class: 'pane deep' });

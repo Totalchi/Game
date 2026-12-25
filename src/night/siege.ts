@@ -17,12 +17,16 @@ const NOTES = [18, 23, 34], BEATS = [40, 40, 48];
 /** Light at the start, and for every level of your Hearth. */
 export const LAMP = [60, 2];
 /** Measured with simulated players, see tests/hold.test.ts. */
-export const SIEGE_HP = [680, 2100, 11000];
+export const SIEGE_HP = [720, 2300, 12200];
 /** They learn as well: a little stronger with every siege you hold, up to the fortieth. */
 export const SIEGE_UP = 0.012;
-/** Stragglers before the first boss: two short waves, a little stronger after every stage. */
-const FEW = { notes: [13, 20], beats: [28, 36] };
-export const FEW_HP = [450, 1450], FEW_UP = 0.045;
+/** Stragglers before the first boss: two short waves. The first ones are gentle, and every stage they come back stronger. */
+export const FEW = { notes: [14, 23], beats: [28, 36] };
+/** What the second of those waves does: plain at first, then two at once, and from stage 5 on now and then a false one. */
+const fewTwist = (best: number): N.Twist => (best < 3 ? 'plain' : best < 5 || best % 2 === 0 ? 'pairs' : 'feints');
+export const FEW_HP = [450, 1450], FEW_UP = 0.085;
+/** After every try you lose, this part of them is still there. So a gate always gives way in the end. */
+export const FEW_LEFT = 0.82;
 
 /** Who is at the gate this time: five creatures, the same ones until this siege is over. Every fourth time one of them is Epic. */
 export function guests(s: State): { waves: string[][]; leader: string } {
@@ -56,8 +60,8 @@ export function openGate(s: State, st: Stats): N.Run {
     r.team.push(u);
   }
   if (strayTime(s)) {
-    const k = 1 + FEW_UP * (s.best - 2);
-    r.siege = { hp: FEW_HP.map((x) => Math.round(x * k)), beats: FEW.beats, tower: st.tower * 0.4, room: r.team.length + 5, roads: g.waves.map((sp, i) => ({ sp, twist: i && s.best > 5 ? 'pairs' : 'plain', leader: i ? g.leader : sp[0], notes: FEW.notes[i] })) };
+    const k = (1 + FEW_UP * (s.best - 2)) * Math.pow(FEW_LEFT, Math.min(4, s.turned));
+    r.siege = { hp: FEW_HP.map((x) => Math.round(x * k)), beats: FEW.beats, tower: st.tower * 0.4, room: r.team.length + 5, roads: g.waves.map((sp, i) => ({ sp, twist: i ? fewTwist(s.best) : s.best > 6 ? 'pairs' : 'plain', leader: i ? g.leader : sp[0], notes: FEW.notes[i] })) };
     r.roads = N.paths(r);
     return r;
   }

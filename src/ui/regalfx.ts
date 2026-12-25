@@ -2,7 +2,7 @@ import type { RegaliaId } from '../core/regalia';
 
 /** What regalia do around a creature: drifting bits, a blow of their own, and the picture that crosses the screen at an ultimate. */
 type G = CanvasRenderingContext2D;
-export type Shape = 'square' | 'star' | 'feather' | 'petal' | 'shard' | 'gear' | 'flake';
+export type Shape = 'square' | 'star' | 'feather' | 'petal' | 'shard' | 'gear' | 'flake' | 'moth';
 export interface Bit { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; color: string; g: number; shape?: Shape; rot?: number }
 interface Flair { shape: Shape; colors: string[]; glow: string; sky: [string, string, string]; falls: boolean }
 export const FLAIR: Record<RegaliaId, Flair> = {
@@ -13,6 +13,7 @@ export const FLAIR: Record<RegaliaId, Flair> = {
   rose: { shape: 'shard', colors: ['#ff5a80', '#5aa8ff', '#ffd05a', '#b070ff', '#50d890'], glow: '#ff7ab0', sky: ['#0e0a1c', '#4a1a6a', '#e04a80'], falls: true },
   clockwork: { shape: 'gear', colors: ['#e6b254', '#bb5a34', '#b0fff0'], glow: '#50e6d0', sky: ['#1c100c', '#6a3a18', '#e0a850'], falls: true },
   springs: { shape: 'petal', colors: ['#ffc6d8', '#f795b5', '#fff0f4'], glow: '#ffb0cc', sky: ['#5a2a4a', '#e07a9c', '#fff0e8'], falls: true },
+  moonlit: { shape: 'moth', colors: ['#fff6d8', '#f0dfb0', '#bfe6e4'], glow: '#a4dfdc', sky: ['#04141f', '#17566c', '#f4e9b8'], falls: false },
   winter: { shape: 'flake', colors: ['#ffffff', '#b4e6fa', '#8ab8ff'], glow: '#7ad0ff', sky: ['#0c1e4a', '#2a70b8', '#dff6ff'], falls: true },
 };
 const any = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
@@ -36,7 +37,8 @@ export function drawBit(g: G, p: Bit): void {
   if (p.shape === 'star') { const q = s * (0.7 + 0.5 * Math.sin(p.t * 16 + (p.rot ?? 0))); g.fillRect(-q * 1.5, -0.35, q * 3, 0.7); g.fillRect(-0.35, -q * 1.5, 0.7, q * 3); g.fillRect(-q / 2.6, -q / 2.6, q / 1.3, q / 1.3); g.restore(); return; }
   g.rotate((p.rot ?? 0) + (p.shape === 'gear' ? p.t * 5 : Math.sin(p.t * 3 + (p.rot ?? 0)) * 0.9));
   g.beginPath();
-  if (p.shape === 'feather') { g.moveTo(-s * 1.7, 0); g.quadraticCurveTo(0, -s * 0.85, s * 1.9, 0); g.quadraticCurveTo(0, s * 0.6, -s * 1.7, 0); }
+  if (p.shape === 'moth') { const w = 0.25 + 0.75 * Math.abs(Math.sin(p.t * 17 + (p.rot ?? 0))); for (const d of [-1, 1]) { g.moveTo(0, 0); g.lineTo(d * s * 1.7 * w, -s * 1.3); g.lineTo(d * s * 1.9 * w, 0); g.lineTo(d * s * w, s); g.lineTo(0, s * 0.4); } }
+  else if (p.shape === 'feather') { g.moveTo(-s * 1.7, 0); g.quadraticCurveTo(0, -s * 0.85, s * 1.9, 0); g.quadraticCurveTo(0, s * 0.6, -s * 1.7, 0); }
   else if (p.shape === 'petal') { g.moveTo(-s, 0); g.quadraticCurveTo(0, -s, s, -s * 0.2); g.lineTo(s * 0.7, s * 0.15); g.quadraticCurveTo(0, s * 0.8, -s, 0); }
   else if (p.shape === 'shard') { g.moveTo(-s, -s * 0.4); g.lineTo(s * 0.5, -s); g.lineTo(s, s * 0.6); g.lineTo(-s * 0.3, s * 0.7); }
   else if (p.shape === 'flake') { for (let i = 0; i < 3; i++) { g.rotate(TAU / 6); g.rect(-s, -0.3, s * 2, 0.6); } }
@@ -77,6 +79,20 @@ export function drawBlow(g: G, id: RegaliaId, t: number, x: number, y: number, f
   } else if (id === 'springs') {
     for (let i = 0; i < 34; i++) { const q = i / 34, a = q * 9 + t * 7, r = (6 + q * 30) * o * k; drawBit(g, { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.72, vx: 0, vy: 0, t, life: 1, size: (3.4 - q * 1.6) * k, color: f.colors[i % 3], g: 0, shape: 'petal', rot: a }); }
     g.strokeStyle = '#ffd75a'; g.lineWidth = 1.6 * k * (1 - t); g.lineCap = 'round'; g.beginPath(); for (const a of [0.3, 1.5, 2.6, 3.9, 5.2]) { g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 11 * o * k, y + Math.sin(a) * 11 * o * k); g.lineTo(x + Math.cos(a + 0.35) * 22 * o * k, y + Math.sin(a + 0.35) * 22 * o * k); } g.stroke();
+  } else if (id === 'moonlit') {
+    // The moon comes down into the water, and the water closes over it.
+    const q = Math.min(1, t / 0.38), my = y - 78 * k * (1 - q * q), r = 17 * k * (t < 0.38 ? 1 : Math.max(0, 1 - (t - 0.38) * 2.4));
+    if (t > 0.34) {
+      const w = out(Math.min(1, (t - 0.34) * 1.9));
+      g.strokeStyle = '#a4dfdc'; for (let i = 0; i < 3; i++) { const e = w * (18 + i * 15) * k; g.lineWidth = (3 - i * 0.7) * k * (1 - w * 0.6); g.beginPath(); g.ellipse(x, floor, e, e * 0.26, 0, 0, TAU); g.stroke(); }
+      for (let i = 0; i < 14; i++) { const a = (i / 13 - 0.5) * 2, u = x + a * 34 * w * k, v = floor - (Math.sin(w * Math.PI) * (40 - Math.abs(a) * 22)) * k; g.fillStyle = i % 3 ? '#a4dfdc' : '#fffdf0'; g.beginPath(); g.ellipse(u, v, 1.5 * k, 3.4 * k * (1 - w * 0.6), a * 0.6, 0, TAU); g.fill(); }
+    }
+    if (r > 0.5) {
+      const gl = g.createRadialGradient(x, my, r * 0.6, x, my, r * 2.4); gl.addColorStop(0, 'rgba(244,239,210,.55)'); gl.addColorStop(1, 'rgba(164,223,220,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(x, my, r * 2.4, 0, TAU); g.fill();
+      g.fillStyle = '#fffdf0'; g.beginPath(); g.arc(x, my, r, 0, TAU); g.fill();
+      g.fillStyle = '#d5d8cc'; for (const [u, v, s] of [[-0.35, -0.3, 0.22], [0.35, 0.1, 0.18], [-0.1, 0.45, 0.13]] as const) { g.beginPath(); g.arc(x + u * r, my + v * r, s * r, 0, TAU); g.fill(); }
+    }
   } else {
     for (let i = 0; i < 9; i++) { const q = (i - 4) / 4, h = (44 - Math.abs(q) * 24) * out(Math.max(0, Math.min(1, t * 4 - Math.abs(q) * 0.8))) * k, bx = x + q * 23 * k, a = q * 0.42; for (const [c, w, l] of [['#2a6cb8', 5, 1], ['#b4e6fa', 3.4, 0.94], ['#ffffff', 1.3, 0.8]] as const) { g.fillStyle = c; spike(g, bx, floor, -Math.PI / 2 + a, h * l, w * k); } }
   }

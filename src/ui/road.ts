@@ -13,6 +13,8 @@ import { glyph, type Panel } from './panels';
 import { TILE, land } from './world';
 import { forkCard, helpers } from './wayside';
 import { VOW_AT } from '../core/vows';
+import { HARD, hardHands, MOON, twistsOf } from '../core/hard';
+import { hardRow, modes } from './hard';
 import { vowRow } from './vows';
 import { nextLesson } from '../core/lessons';
 import { nextChapter } from '../core/course';
@@ -47,7 +49,7 @@ export function roadPanel(app: App): Panel {
   let page = 0, sel = 1, sig = '';
   const waiting = (): boolean => A.siegeReady(app.s) || app.s.stay.length > 0 || app.s.robe === 1;
   const lead = (): number => app.s.best + 1;
-  const signature = (): string => JSON.stringify([app.s.vow, app.s.best, app.s.seen.length, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
+  const signature = (): string => JSON.stringify([app.s.vow, app.s.hard, app.s.best, app.s.seen.length, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
 
   function turn(d: number): void {
     const to = clamp(page + d, 0, Math.floor((lead() - 1) / PER_REGION));
@@ -84,7 +86,7 @@ export function roadPanel(app: App): Panel {
     nodes.replaceChildren(svg, ...SPOT.map(([x, y], i) => {
       const st = first + i, kind = kindOf(st), open = st <= lead(), c = A.countStars(s.stars[st - 1]);
       return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''}`, style: `left:${x}%;top:${y}%`, 'aria-label': `Stage ${st}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } sel = st; app.snd.tap(); draw(); } },
-        kind === 'boss' ? sprite(still(bossOf(st).species, 2, night ? 'night' : 'wild')) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null, A.strayAt(s, st) ? h('i', { class: 'paw' }, icon('paw-print')) : null);
+        kind === 'boss' ? sprite(still(bossOf(st).species, 2, night ? 'night' : 'wild')) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null, (s.stars[st - 1] ?? 0) & MOON ? h('i', { class: 'mooned', title: 'Won on Hard' }, icon('moon')) : null, A.strayAt(s, st) ? h('i', { class: 'paw' }, icon('paw-print')) : null);
     }));
     toggle(strays, 'none', !s.strays.length);
     strays.replaceChildren(...s.strays.map((x) => h('button', { class: x.st === sel ? 'on' : '', style: `--c:${RARITY[SP[x.sp].rarity].color}`, onclick: () => { page = Math.floor((x.st - 1) / PER_REGION); sel = x.st; app.snd.tap(); draw(); } }, sprite(still(x.sp, 0, x.shiny ? 'gild' : 'own')), h('span', {}, h('b', {}, `${x.shiny ? 'Gilded ' : ''}${SP[x.sp].name}`), h('small', {}, `Stray at stage ${x.st}`)))));
@@ -97,13 +99,14 @@ export function roadPanel(app: App): Panel {
   }
   function stage(): void {
     const s = app.s, kind = kindOf(sel), waves = stageWaves(sel), have = s.stars[sel - 1] ?? 0, isNew = sel > s.best;
+    const hard = A.onHard(s, sel), twists = hard ? twistsOf(sel) : [], [ph, gh] = hard ? hardHands(s.hand[0], s.hand[1], twists) : s.hand;
     const foes = [...new Map(waves.flat().map((f) => [`${f.sp}${f.rank}`, f])).values()];
     const el2 = [...new Set(waves.flat().map((f) => SP[f.sp].el))];
     const kinds = [...new Set(waves.flat().flatMap((f): (Trait | null | undefined)[] => f.boss?.traits ?? [f.trait, f.next]))].filter((q): q is Trait => !!q);
     // Fight it a few times behind the scenes with the timing this player really has, so the estimate is honest.
     let wins = 0;
-    for (let k = 0; k < 7; k++) { const r = seeded(sel * 31 + k); if (rehearse(A.startStage(s, app.st, sel, r), r, s.hand[0], s.hand[1])) wins++; }
-    const [odds, cls] = wins >= 7 ? ['Easy', 'o0'] : wins >= 4 ? ['Fair', 'o1'] : wins >= 1 ? ['Hard', 'o2'] : ['Very hard', 'o3'];
+    for (let k = 0; k < 7; k++) { const r = seeded(sel * 31 + k); if (rehearse(A.startStage(s, app.st, sel, r), r, ph, gh)) wins++; }
+    const [odds, cls] = wins >= 7 ? ['Easy', 'o0'] : wins >= 4 ? ['Fair', 'o1'] : wins >= 1 ? ['Tough', 'o2'] : ['Very tough', 'o3'];
     const star = (on: boolean, text: string): HTMLElement => h('span', { class: on ? 'on' : '' }, icon('star'), text);
     const firstWin: string[] = [];
     if (isNew) {
@@ -111,14 +114,16 @@ export function roadPanel(app: App): Panel {
       if (keys) firstWin.push(`${keys} rift key${keys > 1 ? 's' : ''}`);
       if (kind !== 'fight') firstWin.push('a charm');
     }
-    card.replaceChildren(...[h('div', { class: 'schead' }, h('div', {}, h('h2', {}, kind === 'boss' ? bossOf(sel).name : `Stage ${sel}${kind === 'elite' ? ', elite' : ''}`), h('small', {}, `${waves.length > 1 ? `${waves.length} waves` : '1 wave'}${firstWin.length ? `. First win: ${firstWin.join(' and ')}` : ''}`)), h('span', { class: `odds ${cls}` }, odds)),
-      h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank, f.night ? 'night' : 'wild')), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? '' : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
+    toggle(card, 'moonlit', hard);
+    card.replaceChildren(...[sel >= HARD.from ? modes(app, draw) : null, h('div', { class: 'schead' }, h('div', {}, h('h2', {}, kind === 'boss' ? bossOf(sel).name : `Stage ${sel}${kind === 'elite' ? ', elite' : ''}`), h('small', {}, `${waves.length > 1 ? `${waves.length} waves` : '1 wave'}${firstWin.length ? `. First win: ${firstWin.join(' and ')}` : ''}`)), h('span', { class: `odds ${cls}` }, odds)),
+      h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank, f.night || hard ? 'night' : 'wild')), glyph(SP[f.sp].el))), h('small', {}, kind === 'boss' ? '' : el2.length > 1 ? 'Mixed elements. Bring a mixed team.' : '')),
       kind === 'boss' ? lawBox(bossOf(sel).law) : null,
+      hard ? hardRow(app, sel, twists) : null,
       kinds.length ? h('div', { class: 'traits' }, ...kinds.map((q) => h('div', {}, icon(TRAIT[q].icon), h('b', { style: `color:${TRAIT[q].color}` }, TRAIT[q].name), h('span', {}, TRAIT[q].text)))) : null,
       paperAt(s, sel) && (!isNew || sel % 10 === 5) ? h('p', { class: 'hintline' }, icon('scroll-text'), h('span', {}, 'Somebody left a paper here. Win to pick it up.')) : null,
       h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(sel)} rounds`)),
-      s.best >= VOW_AT ? vowRow(app, sel, draw) : null,
-      h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), isNew ? 'Fight' : 'Fight again')].flatMap((x) => (x ? [x] : [])));
+      hard && s.best >= VOW_AT ? vowRow(app, sel, draw) : null,
+      h('button', { class: 'btn wide can fightbtn', onclick: () => app.fightStage(sel) }, icon(hard ? 'moon' : 'swords'), hard ? 'Fight on Hard' : isNew ? 'Fight' : 'Fight again')].flatMap((x) => (x ? [x] : [])));
   }
   function paint(id: string): void {
     const l = land(id), W = 180, H = 150, g = ((cv.width = W), (cv.height = H), cv.getContext('2d')!), top = -28;

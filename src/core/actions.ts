@@ -1,3 +1,4 @@
+import { HARD, MOON, MOONS_PER_KEY, hardLimit, hardUp, moons, twistsOf } from './hard';
 import { SEAL, SEALS_PER_KEY, VOW_AT, VOW_MAX, seals, type VowId } from './vows';
 import { HOME_OF, KIN } from './bestiary';
 import { earnThrow } from './dice';
@@ -7,7 +8,7 @@ import {
 } from './data';
 import { IDLE, add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
 import { LAST, fifthOpen, stairOpen } from './acts';
-import { Fight, echoWaves, firstWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves, strayWaves } from './fight';
+import { Fight, echoWaves, firstWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves, strayWaves, type Limit } from './fight';
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREWS } from './tale';
 import { emptyBowl, needOf } from './gate';
@@ -73,8 +74,16 @@ export const parRounds = (stage: number): number => (kindOf(stage) === 'boss' ? 
 export function startStage(s: State, st: Stats, stage: number, rnd?: () => number): Fight {
   const waves = stageWaves(stage), x = strayAt(s, stage);
   if (x) { const last = waves[waves.length - 1]; last[0] = { sp: x.sp, lv: last[0].lv, rank: 0, stray: { shiny: x.shiny } }; }
-  return new Fight({ heroes: heroUnits(s, st.mods), waves, flasks: st.flasks, vows: s.vow, rnd });
+  if (!onHard(s, stage)) return new Fight({ heroes: heroUnits(s, st.mods), waves, flasks: st.flasks, rnd });
+  // By moonlight, with a rule of its own. Whatever was sworn comes on top of that.
+  const up = hardUp(stage);
+  for (const f of waves.flat()) { f.night = true; f.lv += up; }
+  return new Fight({ heroes: heroUnits(s, st.mods, {}, undefined, limitOf(stage)), waves, flasks: st.flasks, vows: s.vow, twists: twistsOf(stage), rnd });
 }
+export const onHard = (s: State, stage: number): boolean => s.hard && stage >= HARD.from;
+/** How strong a creature can be on this stage on Hard, and whether that holds this team back. */
+export const limitOf = (stage: number): Limit => hardLimit(stage, stageLevel(stage));
+export const heldBack = (s: State, st: Stats, stage: number): boolean => { const free = heroUnits(s, st.mods); return heroUnits(s, st.mods, {}, undefined, limitOf(stage)).some((u, i) => u.max < free[i].max * 0.995 || u.atk < free[i].atk * 0.995); };
 /** Swear something, or take it back. */
 export function swear(s: State, id: VowId): boolean {
   if (s.vow.includes(id)) { s.vow = s.vow.filter((x) => x !== id); return true; }
@@ -83,7 +92,7 @@ export function swear(s: State, id: VowId): boolean {
   return true;
 }
 /** Auto walks only where you have won yourself, and a stray wants to be bound by hand. */
-export const mayAuto = (s: State, stage: number): boolean => stage > 0 && stage <= s.best && !s.vow.length && !strayAt(s, stage);
+export const mayAuto = (s: State, stage: number): boolean => stage > 0 && stage <= s.best && !onHard(s, stage) && !strayAt(s, stage);
 /** Remember how a ring was hit, slowly. */
 export function feel(s: State, g: 'perfect' | 'good' | 'miss'): void {
   const h = s.hand;
@@ -95,17 +104,19 @@ export function late(s: State, off: number): void {
   s.hand[2] = Math.max(-LAG, Math.min(LAG * 2, s.hand[2] + off * 0.06));
 }
 export function starsFor(f: Fight, stage: number): number {
-  return 1 | (f.fainted === 0 ? 2 : 0) | (f.round <= parRounds(stage) ? 4 : 0) | (f.vows.length >= VOW_MAX ? SEAL : 0);
+  return 1 | (f.fainted === 0 ? 2 : 0) | (f.round <= parRounds(stage) ? 4 : 0) | (f.vows.length >= VOW_MAX ? SEAL : 0) | (f.hard ? MOON : 0);
 }
 export const countStars = (v: number | undefined): number => (v ? [1, 2, 4].filter((b) => v & b).length : 0);
 export const totalStars = (s: State): number => s.stars.reduce((a, x) => a + countStars(x), 0);
 
 /** Book a won stage. Every victory also pushes the building work forward. */
-export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () => number = Math.random): { loot: Loot; first: boolean; stars: number; hurried: number; guest: Pull | null } {
+export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () => number = Math.random): { loot: Loot; first: boolean; stars: number; hurried: number; guest: Pull | null; moon: boolean } {
   const first = stage > s.best, kind = kindOf(stage), step = stepOf(stage);
   // Auto gathers, but it does not impress anyone.
   const got = f.auto ? 1 : starsFor(f, stage), had = s.stars[stage - 1] ?? 0, fresh = countStars(got | had) - countStars(had);
-  const k = (first ? 3 : 1) * (kind === 'boss' ? 2.5 : kind === 'elite' ? 1.6 : 1) * spoils(f), e = (k * (first ? WAGE.first / 3 : WAGE.again));
+  // Whoever takes a new stage on Hard at once is paid for both.
+  const moon = !!(got & MOON) && !(had & MOON), news = (first ? 1 : 0) + (moon ? 1 : 0);
+  const k = (news * 3 || 1) * (kind === 'boss' ? 2.5 : kind === 'elite' ? 1.6 : 1) * spoils(f), e = (k * (news ? WAGE.first / 3 : WAGE.again));
   const l = loot({
     essence: stageEssence(stage) * e * (1 + (st.mods.essence ?? 0)), timber: stageGoods(stage) * k * (1 + (st.mods.timber ?? 0)), stone: stageGoods(stage) * 0.8 * k * (1 + (st.mods.stone ?? 0)),
     xp: (8 + stage * 2) * (kind === 'fight' ? 1 : 2) * (first ? 1.5 : 1), insight: Math.max(0, fresh - (had ? 0 : 1)),
@@ -116,6 +127,7 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
     s.best = stage;
   } else if (kind !== 'fight' && rnd() < 0.12) l.charms.push(rollCharm(s, rnd));
   if ((got & SEAL) && !(had & SEAL) && (seals(s.stars) + 1) % SEALS_PER_KEY === 0) l.keys++;
+  if (moon && (moons(s.stars) + 1) % MOONS_PER_KEY === 0) l.keys++;
   s.stars[stage - 1] = got | had;
   tally(s, f, true);
   smell(s, st, rnd);
@@ -124,11 +136,12 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
   give(s, after, l);
   // At the end of the second night the First Bell comes home with you.
   const guest = first && stage === 120 ? welcome(s, 'knellkeeper', false) : null;
-  return { loot: l, first, stars: got, hurried: hurry(s), guest };
+  return { loot: l, first, stars: got, hurried: hurry(s), guest, moon };
 }
 export function tally(s: State, f: Fight, won: boolean): void {
   if (won) { s.stats.wins++; earnThrow(s); }
-  else { s.stats.losses++; fell(s); }
+  // The diary asks where people get stuck. Nobody gets stuck on something they did not have to do.
+  else { s.stats.losses++; if (!f.hard) fell(s); }
   if (s.brew && --s.brew.left <= 0) s.brew = null;
   if (s.bless && --s.bless.left <= 0) s.bless = null;
   if (won) {
@@ -615,6 +628,7 @@ function siegePays(s: State, st: Stats, pay: number, charm: string | null, rnd: 
   if (prize === 'robe') s.robe = 1;
   if (strayTime(s)) {
     s.early = s.best;
+    s.turned = 0;
     const l = loot({ essence: stageEssence(s.best) * 1.5 * (1 + (st.mods.essence ?? 0)) * pay, timber: stageGoods(s.best), stone: stageGoods(s.best) * 0.8, keys: prize === 'key' ? 1 : 0, xp: 8 + s.best * 2, charms: prize === 'charm' ? [rollCharm(s, rnd)] : [] });
     give(s, st, l);
     return { loot: l, hurried: 0 };
@@ -653,6 +667,7 @@ export function loseGate(s: State, perfects: number): boolean {
   fell(s);
   s.stats.perfects += perfects;
   const wait = strayTime(s) || !s.seen.includes('held');
+  if (strayTime(s)) s.turned = Math.min(9, s.turned + 1);
   if (!wait) s.siege = SIEGE_EVERY * 0.75;
   return wait;
 }

@@ -46,12 +46,16 @@ A fight has to be able to go wrong. These are the targets, for hands that hit 70
 
 | Where | Won at the first try | Wins in which someone faints |
 | --- | --- | --- |
-| Stages 1 to 4 | nearly always | nearly never |
-| Stages 5 to 9 | about 90% | about one in five |
-| The first boss | about half | about one in four |
-| After that | 40 to 80% | a third to a half |
+| Stages 1 to 3 | nearly always | nearly never |
+| Stages 4 to 6 | nearly always | one in five |
+| Stages 7 to 9 | about 80% | one in three |
+| The first boss | about half | one in three |
+| After that | 30 to 75%, lowest in the fifth and sixth region | a third to two thirds |
 
-- **The road** (`ROAD`): 1.55 levels per stage, plus 13 levels spread over stages 2 to 10. The first boss stands four levels lower.
+Measured with eight careers of three visits of a quarter of an hour a day, ten tries at every stage. Hands that hit 48% Perfect win stages 7 to 9 half the time, hands that hit 88% nearly always.
+
+- **The road** (`ROAD`): 1.6 levels per stage, and a first climb on top of that: 9 levels at stage 6, 16 at the first boss, highest at the second boss. The first boss stands seven levels lower.
+- **No walls** (`EASE`): a few stages whose companions fit together too well took good hands 5 to 20 tries, between neighbours that fell in one. They stand a few levels lower.
 - **Wraiths** (`BODY`): health and attack per rank. The first levels are softer.
 - **The rings** (`windows` in `timing.ts`): a Perfect is ±78 ms in the first three stages, ±60 after that and ±48 from the sixth region. Relaxed timing makes that 1.7 times as long. No two rings take equally long, so counting does not work.
 - **Slow screens** cost nothing. The game measures how late a player taps on average and moves the landing along, by at most 70 ms. It is kept in the save as `hand`, together with the share of Perfects. The stage card uses that share to say how hard a stage is *for you*.
@@ -132,9 +136,42 @@ The same creature again is a copy, and copies give it stars: 1, 2, 4, 7, 12 and 
 - **Knowing where it is.** After the first win one card points at the question mark and says that the tutorial is there for whoever wants it. It comes once, also for players from before. Skipping a walk repeats it in one line. A small dot stays on the question mark until somebody has looked at the full tutorial.
 - **Look something up.** Every word, sign, building and person, with a search box. It is built from the same tables as the rules, so it cannot be out of date.
 
+## Normal or Hard
+
+From stage 4 the card of every stage has a switch (`src/core/hard.ts`). Normal is the road. Hard is the same stage with a question of its own.
+
+- **A rule per stage.** Always the same one, so you can plan for it. One rule up to stage 20, two after that: one for the hands and one for the head.
+
+| Rule | What happens | The answer |
+| --- | --- | --- |
+| Echoes | Every blow has a second, lighter one in another element | Read both signs above the Wraith |
+| False rings | Two rings, one of them fades halfway | The sign above the Wraith never lies |
+| The third bell | Every third round blows are 70% harder | Break them before it, or let creatures wait |
+| Heavy air | Acting two rounds in a row costs 40% damage | Take turns |
+| Together | Who falls stands up once, if another still stands | Let them fall in the same round |
+| Left alone | Who is not hurt for a round recovers | Leave nobody alone |
+
+- **Sharper timing.** The ring counts 15% shorter. Relaxed timing still works, and costs nothing.
+- **It stays hard.** Wraiths stand up to four levels higher on the first stages and hit 12% harder, but have no more health. Levels, stars, skills and charms count up to what fits the stage. So nobody can outgrow it, and nothing one could ever buy would help.
+- **What it gives.** Half as much again on every win. The first win leaves a moon on the stage and pays like a new stage. Every third moon is a rift key, and twelve moons are the Moonlit Water regalia, which cannot be had in any other way.
+- **What it does not give.** No story, creature or strength that Normal does not have. The screen says so. A loss costs nothing and offers the same stage on Normal.
+- **No Auto** on Hard.
+
+Won at the first try, for hands that hit 48, 70 and 88% Perfect:
+
+| Stages | Normal | Hard, on arrival | Hard, coming back later |
+| --- | --- | --- | --- |
+| 4 to 6 | 83, 99, 100 | 20, 58, 77 | 40, 73, 90 |
+| 7 to 9 | 49, 80, 95 | 14, 47, 69 | 27, 65, 85 |
+| 10 | 25, 49, 66 | 9, 21, 29 | 31, 55, 74 |
+| 11 to 20 | 28, 61, 81 | 8, 27, 53 | 16, 42, 70 |
+| 21 to 30 | 41, 74, 89 | 12, 39, 67 | 27, 59, 78 |
+
+Normal was measured with three visits of a quarter of an hour a day, Hard with two of eight minutes. Why it is built like this: see [RESEARCH.md](RESEARCH.md#normal-or-hard-december-2026).
+
 ## Vows
 
-From stage 5 you may swear up to three things before a fight on the road (`src/core/vows.ts`): Wraiths hit harder, live longer or have more guard, healing does half, or you get less focus. Each pays 10% to 15% more. Winning with three leaves a seal on the stage, and every fifth seal is worth a key. No Auto while a vow holds. The estimate on the stage counts them in, and nothing ever asks for one.
+On Hard, from stage 5, you may swear up to three things before a fight on the road (`src/core/vows.ts`): Wraiths hit harder, live longer or have more guard, healing does half, or you get less focus. Each pays 10% to 15% more. Winning with three leaves a seal on the stage, and every fifth seal is worth a key. No Auto while a vow holds. The estimate on the stage counts them in, and nothing ever asks for one.
 
 ## Keepsakes
 
@@ -247,7 +284,7 @@ Twenty plots that open with the Hearth. The Hearth also sets the highest level f
 - **Workers:** creatures that are not on the team can work. A matching element works best.
 - **Effect on fights:** damage, health, elements, flasks, charms, siege support and the Descent all come from buildings.
 - **Fights speed up building:** each win takes 45 seconds per Hearth level off the work.
-- **Strays:** once after every new stage from 2 to 9, two short waves at the gate. It costs nothing to lose. The first one you win gives a regalia set of your choice.
+- **Strays:** once after every new stage from 2 to 9, two short waves at the gate. They start gentle and come back stronger after every stage: the second wave brings two at once from stage 3, and false signs on some stages from 5 on. It costs nothing to lose, and after every lost try a part of them goes home, so the gate always gives way in the end. The first one you win gives a regalia set of your choice.
 - **Sieges:** every six hours, from stage 10. The Watchtower helps. You choose how to meet one:
   - **Hold the gate:** three waves of [Beatstiary](NIGHT.md#in-wardbound-the-siege), about two minutes in time with the music, the last one with a boss. Your team stands at the gate, the Hearth gives light, the Watchtower shoots every bar. Whoever you ward off perfectly five times or more may stay afterwards: you choose one, as a new creature or a copy. Until you have held it once, a loss costs no waiting.
   - **Fight them:** turn by turn, as before, with a chance of a charm.
@@ -365,8 +402,8 @@ The first evening is generous, after that every rare find is an event. Measured 
 | Where from | Commons and Rares only from places already reached. Epics and better from anywhere. |
 | Rift keys | About 50 on the first day, then about 15 to 20 a day |
 | Gilded | 0.8%, twice that for strays |
-| Main story (stage 60) | 8 to 17 days, depending on how well you tap |
-| Second night (stage 120) | 3 to 5 weeks |
+| Main story (stage 60) | about 15 days at three quarters of an hour a day |
+| Second night (stage 120) | about 9 weeks at three quarters of an hour a day |
 | All Legendaries, wishing each time | about 6 weeks |
 | Every creature, wishing each time | about 11 months |
 
@@ -387,6 +424,7 @@ A regalia set is a complete look that any of the sixty creatures can wear, in al
 | Grand Clockwork | Brass plates, turning gears and a winding key | Shop later |
 | A Thousand Springs | Porcelain mended with gold, and a cherry tree in bloom | Hear 25 memories |
 | Winter Crown | Cut ice, a crown of frost and falling snow | Win stage 120 |
+| Moonlit Water | Skin like a still lake, a great pale moon and moths | Win 12 moons on Hard |
 
 - Regalia never change a number in a fight, and a test guards that.
 - **One set is free.** The first gate you hold, from stage 2, lets you choose between Heart of the Forge, Starborn and Rose Window. You see it on your own creature before you choose. Choosing for yourself [raises motivation](https://pubmed.ncbi.nlm.nih.gov/18298272/) (41 studies).

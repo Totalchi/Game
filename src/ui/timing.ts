@@ -1,17 +1,22 @@
 import { EL_NAME, WARDS, type El, type Ward } from '../core/data';
 import type { Grade } from '../core/fight';
+import { HARD } from '../core/hard';
 import { EL_COLOR, EL_DARK, glyphPath } from './theme';
 
 /** Milliseconds around the landing that still count, for a Perfect and for a Good: wide while you learn, then a little tighter in every region. */
-export function windows(stage: number, region: number): [number, number] {
+export function windows(stage: number, region: number, hard = false): [number, number] {
   if (stage > 0 && stage < 4) return [78, 165];
-  const k = Math.min(5, region);
-  return [60 - k * 2.4, 136 - k * 3.2];
+  const k = Math.min(5, region), x = hard ? HARD.ring : 1;
+  return [(60 - k * 2.4) * x, (136 - k * 3.2) * x];
 }
 /** Taps earlier than this before the landing are forgiven, so a double tap never costs a hit. */
 const IDLE_MS = 330;
 
-interface Cue { el: El; born: number; land: number; done: (g: Grade) => void; ward: boolean }
+/** Something that looks like a ring and is not one: it fades at `out`, and from then on you can still make it. */
+interface Decoy { el: Ward; out: number }
+/** A false ring is gone by half way, and never later than this before the real one lands. */
+export const FEINT_MS = 330;
+interface Cue { el: El; born: number; land: number; done: (g: Grade) => void; ward: boolean; decoy: Decoy | null }
 interface Mark { x: number; y: number; r: number; t: number; g: Grade; text: string }
 
 /**
@@ -60,9 +65,9 @@ export class Timing {
     const W = Math.round(this.w * this.dpr), H = Math.round(this.h * this.dpr);
     if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
   }
-  start(el: El, ms: number, done: (g: Grade) => void): void {
+  start(el: El, ms: number, done: (g: Grade) => void, decoy: Ward | null = null): void {
     const now = performance.now();
-    this.cue = { el, born: now, land: now + ms, done, ward: this.mode === 'ward' };
+    this.cue = { el, born: now, land: now + ms, done, ward: this.mode === 'ward', decoy: decoy && decoy !== el ? { el: decoy, out: now + Math.min(ms * 0.5, Math.max(0, ms - FEINT_MS)) } : null };
     this.held = false;
   }
   get busy(): boolean {
@@ -111,7 +116,7 @@ export class Timing {
     const g = this.g, { w, h } = this;
     if (w < 10 || h < 10) return;
     const now = performance.now(), c = this.cue;
-    if (c && gap > 0.25) { c.land += gap * 1000; c.born += gap * 1000; }
+    if (c && gap > 0.25) { c.land += gap * 1000; c.born += gap * 1000; if (c.decoy) c.decoy.out += gap * 1000; }
     if (c) {
       if (this.hold && now >= c.land) { c.land = now; c.born = now - 900; this.held = true; }
       else if (now > c.land + (this.auto ? 0 : this.lag + this.span[1] * this.ease)) this.finish(this.auto ? this.auto() : 'miss', null);
@@ -159,10 +164,15 @@ export class Timing {
     g.fillText(EL_NAME[el], x, cy + R + 24);
   }
   private ring(c: Cue, now: number): void {
+    // The false one goes under the real one, looks exactly the same, and falls apart in a tenth of a second.
+    if (c.decoy && now < c.decoy.out + 120) this.hoop(c, c.decoy.el, now, 1 - Math.max(0, now - c.decoy.out) / 120);
+    this.hoop(c, c.el, now, 1);
+  }
+  private hoop(c: Cue, el: El, now: number, show: number): void {
     const g = this.g, total = c.land - c.born, left = c.land - now, q = 1 - left / total;
-    const el = c.el, [x, y, R] = this.place(el), near = Math.abs(left + this.lag) < this.span[0] * this.ease;
+    const [x, y, R] = this.place(el), near = Math.abs(left + this.lag) < this.span[0] * this.ease;
     const r = R + Math.max(-5, (left / 900) * Math.min(120, R * 1.9));
-    g.globalAlpha = Math.min(1, q * 5) * (left < 0 ? Math.max(0, 1 + left / (260 * this.ease)) : 1);
+    g.globalAlpha = Math.min(1, q * 5) * (left < 0 ? Math.max(0, 1 + left / (260 * this.ease)) : 1) * show;
     g.strokeStyle = near ? '#fff' : '#fff3d6';
     g.lineWidth = near ? 8 : 5;
     this.circle(x, y, r);
