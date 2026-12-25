@@ -142,7 +142,7 @@ They are one House that broke in four. Each of them is right about one beat and 
 | **II. Echoes of the Forgotten** | 3–4 | 21–40 | Hears that it might all be the other way round. Loses Wren. |
 | **III. The Price of Harmony** | 5–6 | 41–60 | Finds out who they are, and what somebody else already knew. |
 | **IV. The Broken Symphony** | 7–10 | 61–100 | The fourth beat is back, and it is not only good news. Everybody wants something. |
-| **V. The Last Note** | 11–12, and *Below* | 101–120 and after | Whose hand it is on the bell. What to do with your own. |
+| **V. The Last Note** | 11–12, and 13 (*The stair*) | 101–120 and after | Whose hand it is on the bell. What to do with your own. |
 
 ### Clue and reveal
 Nothing important may be news. For every reveal there are at least three things in plain sight.
@@ -155,7 +155,7 @@ Nothing important may be news. For every reveal there are at least three things 
 | The House knew | the day book [d3], the minutes [d6] and their fair copy [d7], Hale's report [s53] |
 | The fire was a child | "let the fire off its lead" [s9], lit from next door [d2], "it would only make them gentle" [d6], somebody who knocks low on the door [s71], a shopping list with shoes on it [d15] |
 | Her name | "Nobody saw the trouble with that name until later" [s7]; W's shoes [d15]; a hard K at the end [s88]; the town sign [s109] |
-| Pim is a stray | always the same size; "it was only me walking"; the gate; Mourne counted 411 [s91]; number 88 [d18] |
+| Pim is a stray | always the same size; "it was only me walking"; the gate; Mourne counted 411 [s97]; number 88 [d18] |
 | There is a fifth beat | Hale breathes in a gap; "I always fell asleep at four"; "Five. There. It is leaving." [b9]; "on the fifth beat the floor went"; the carving on the swing [d17]; Osk's verse |
 
 ## 7. Decisions
@@ -170,7 +170,7 @@ Eight times the player decides something about somebody else. The answer is kept
 | q12 | s75 | the bell under the water | give Lull the clapper / keep it | Who remembers the lower town. |
 | q13 | s86 | the Loose End, after the snow | build them a gate / sit in the gap | Fray is grateful, and angry. |
 | q14 | s93 | your own card | as it happened / as an accident / leave it open | What strangers on the road have heard about you. |
-| q15 | s97 | the minutes | read them out / only to Hale / burn them | Who is still talking to whom. |
+| q15 | s95 | the minutes | read them out / only to Hale / burn them | Who is still talking to whom. |
 | q16 | talk, from 99 | number 88 | tell Bram / leave it / ask Tam | The helmet, and the gate. |
 
 If you decided for somebody without asking, you can come back later and say so. That is not a consolation prize; it is the way to the Fifth Beat.
@@ -200,7 +200,7 @@ Not for collecting. All five have to be true, and all of them can still be done 
 4. You know her name, and how it is said. [s109]
 5. You have told Edda. [s61]
 
-If something is missing, the choice is not shown greyed out. There is only a line: *There is something else you could do. You can almost hear it.* The storybook, under Questions, says what you know so far.
+If something is missing, the choice is not shown greyed out. There is only a line: *There is something else you could do. You can almost hear it.* The storybook, under Clues, says what you know so far, and where to look for the rest.
 
 None of the leaders gets what they asked for in the fifth. Maud says so.
 
@@ -241,15 +241,15 @@ One tune holds it together: the **rhyme**, five short phrases. The game plays th
 
 | When | What you hear | What it says on the screen, for who cannot |
 |---|---|---|
-| Act I | Region tunes keep the last beat of a phrase empty. A music box plays three lines of a rhyme. | *A skipping tune. It stops before the last line.* |
-| Wren alive | A flute at home. | *Someone is playing the flute, badly.* |
+| Act I | Region tunes keep the last beat of a phrase empty. A music box plays three lines of a rhyme [s15]. | *A skipping tune. It stops before the last line.* |
+| Wren alive | A flute at home. | Nothing. You are only told when it has gone. |
 | Wren gone | Home, without the flute. The place where it was stays open. | *The same tune. Nobody is playing the flute.* |
-| Stage 60 | All four lines, for the first time. | *The tune goes on. It has a fourth line.* |
-| Each of the four | Their own sound under their scenes. | Name of the sound, once. |
-| Below | Every Warden's tune, one after the other, over the laying of a hand on metal. | Each is named as it comes in. |
+| After stage 60 | Four beats at home again, but no flute. At [s79] the music box plays four lines, for the first time. | *The tune goes on. It has a fourth line.* |
+| Each of the four | Their own sound under their scenes: an organ that never changes key, a hymn without its last line, three measures at once, a harpsichord with a clock that is wrong. | What it sounds like, once. |
+| Below | Wren's tune, Hale's, Mourne's, yours, and then the rhyme with everybody. It stops after three, and there is only the bell. | Each is named as it comes in. |
 | The choice | Nothing at all. | *It is quiet.* |
-| Harmony | Home in perfect time. After a while you notice that it never breathes. | *Everyone is humming the same thing.* |
-| Silence | One piano, long rests, no bell. | *There is no bell in it any more.* |
+| Harmony | Home in perfect time. After a while you notice that it never breathes. | *Four beats, all exactly alike.* |
+| Silence | One piano, long rests, no bell. | *The bell stops. There is no other sound.* |
 | Unbound | Three, four and five at once. | *Everybody is playing something else. It nearly fits.* |
 | The Fifth | The whole rhyme, in five. The flute is back, played by somebody who is still learning. | *There is a fifth line.* |
 

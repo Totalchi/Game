@@ -84,6 +84,7 @@ A trait asks for another move. A law asks the player to drop a habit for a whole
 | The Ferryman | 1 focus at the end of your turn and he hits 30% softer. Without it, 60% harder. | Ending on zero |
 | The First Bell | Strikes back in the element you last struck it with. | Any order of moves |
 | Wren | The wind, the burned names, the duel and the last word, one each round. | Not reading |
+| Averil | Holds one creature by the hand each round, and two below half health. It cannot be hurt. Pulling it loose costs 1 extra focus and does 50% more to her. | Keeping everybody safe |
 
 The numbers live in `LAWS` (`src/core/laws.ts`). `heft` in `data.ts` multiplies the health and attack of a boss, so that it is as hard with its law as it was without. New law or new number: measure `heft` again with `tests/lab.ts`. [RESEARCH.md](RESEARCH.md) says what each law is worth.
 
@@ -175,17 +176,23 @@ The road climbs a little steeper (`ROAD.slope` 1.6, was 1.55) to make up for the
 
 ### The story
 
-`src/core/saga.ts` holds all of it: twelve chapters, one for every place, that together answer seven questions. Who are you, and why does everybody seem to have forgotten something?
+Three documents say what is true and why: [STORY_AUDIT.md](STORY_AUDIT.md) (what there was), [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md) (the world, five acts, factions, choices, endings) and [CHARACTERS.md](CHARACTERS.md). Read those before writing a line.
 
-- A chapter opens with a card, has short scenes at some of its stages, and closes with what the boss had been keeping. Ten remembered moments are drawn in pixels (`src/ui/story.ts`).
-- Seven questions run through the chapters. Each has at least three clues, spread over scenes, memories and talks. The story book keeps the clues and says when a question is answered.
-- Five times somebody asks you something. There is no wrong answer and nothing to gain; people remember what you said.
+`src/core/saga.ts` and `src/core/acts.ts` hold the text: thirteen chapters in five acts, one for every place and one below them all, that together answer twelve questions. Who are you, and why does everybody seem to have forgotten something?
+
+- A chapter opens with a card, has short scenes at some of its stages, and closes with what the boss had been keeping. Fourteen remembered moments are drawn in pixels (`src/ui/story.ts`).
+- Twelve questions run through the chapters. Each has at least three clues, spread over scenes, memories and talks. The story book keeps the clues and says when a question is answered.
+- Eight times you decide something about somebody else. No answer pays better than another. It comes back later in what people say, and the book keeps it in plain words.
+- Under the First Bell, after stage 120, waits the last fight and the last question. There are three answers, and a fourth for who understood five things (`NEEDS`). Every one of them can still be understood after any choice; a test walks all of them. All endings are worth the same in a fight, and the stair stays, so you can decide again.
+- Eighteen papers lie along the road (`src/core/papers.ts`). They are found by winning in the right place, and nothing in the main story needs them.
+- The four factions are never enemies. You meet them, and you never fight them.
+- During a boss fight one line appears at two thirds and at one third of its health. It is not spoken and stops nobody.
 - At stage 120 you may type your name. It stays on the device and is cleaned like everything else in a save.
 - Edda, a lamplighter from Candlewick, lost her son on the night the story turns around. Her part runs from chapter 2 to the end.
 - What the fourth Warden says in a memory is burned away until you know who that was. Then the same words can be read, and heard.
 - Everything is spoken. Tap to go on, or let it go on by itself. You can go back a line, and choose the size of the letters.
 - The story book shows a whole chapter on one page and can read it to you. Tap a line to hear the story from there.
-- Everything can be read again in the story book, by the fire or from the road. Players from before this story get the parts of the places they have already passed.
+- Everything can be read again in the story book, by the fire or from the road. Players from before this story get the parts of the places they have already passed. Scenes that were written later wait in their own chapters, with a number, and can be heard one by one.
 
 - After a defeat someone at the fire says something. The first defeats also open new talks.
 - Every creature has three memories, at 10, 40 and 120 wins together. Each gives 1 insight, 4% damage and 4% health.
@@ -262,9 +269,10 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 
 ## Sound
 
-- Ten melodies, written out in `tools/music/score.py`. All of them grow from the same three notes and a rest: the heartbeat that is one beat short. After the ending the home song gets its fourth beat.
+- Seventeen melodies, written out in `tools/music/score.py`. All of them grow from the same three notes and a rest: the heartbeat that is one beat short. After the ending the home song gets its fourth beat. The flute in it is Wren's: after stage 30 there is a hole where it was. Each of the four last endings has its own version of home.
 - Every place has a calm version and a version for fights that are equally long, so one flows into the other.
-- 22 voices, made with an open speech model. `tools/voice/print.ts` lists every spoken line, `tools/voice/master.py` finishes the recordings. A test fails when a line has no recording, or a recording has no line.
+- 28 voices, made with an open speech model. `tools/voice/print.ts` lists every spoken line, `tools/voice/master.py` finishes the recordings. A test fails when a line has no recording, or a recording has no line.
+- Whatever a sound tells is also on the screen (`Line.note`), so the story works without sound.
 - Songs and lines are loaded when they are needed, not at the start.
 
 ## Structure
@@ -279,6 +287,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/state.ts` | Save format, checks, migration |
 | `src/core/goals.ts`, `src/ui/guide.ts` | The goal bar, and the glow that leads new players |
 | `src/core/saga.ts`, `src/ui/story.ts` | The storyline: chapters, scenes, memories, questions; how they are shown |
+| `src/core/acts.ts`, `papers.ts`, `src/ui/below.ts` | The five acts: scenes, choices, endings, papers; the stair and the last question |
 | `src/ui/reader.ts`, `src/core/voice.ts`, `tools/voice` | Talking, reading and listening; which recording belongs to a line; how the voices are made |
 | `src/core/olddays.ts`, `vows.ts`, `lessons.ts`, `course.ts` | Memories, keepsakes and lamps; vows; exercises and tours; the full tutorial |
 | `src/ui/audio.ts`, `tools/music` | Music, effects and voices; the score of every song |

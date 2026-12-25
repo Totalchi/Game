@@ -310,3 +310,7 @@ b { font-weight: 800; } small { font-size: 13px; color: var(--soft); } em { font
 .baside { position: absolute; left: 14px; right: 14px; bottom: 6px; z-index: 3; padding: 9px 14px; border-radius: 14px; background: rgba(24, 12, 34, .84); color: #ffeccc; font-size: 16px; font-style: italic; line-height: 1.3; text-align: center; text-wrap: balance; opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; pointer-events: none; } .baside.on { opacity: 1; transform: none; }
 .held { box-shadow: 0 0 0 2px #ffd98a; }
 @media (max-height: 520px) { .baside { font-size: 14px; } }
+/* A long line in big letters: the picture gives way, the words and the buttons stay. */
+.vision:not(.chapter) { grid-template-rows: minmax(0, max-content) auto auto; } .vision:not(.chapter) .film { align-self: stretch; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; } .vision:not(.chapter) .film .reel { min-height: 0; height: 100%; object-fit: contain; }
+@media (max-width: 374px), (max-height: 520px) { .vision:not(.chapter) { padding-bottom: calc(var(--sab) + 10px); gap: 8px; } }
+@media (max-height: 520px) { .vision:not(.chapter) .film { width: min(88vw, 680px); } }
