@@ -6,7 +6,8 @@ import {
   type BuildId, type Mods, type Rarity,
 } from './data';
 import { IDLE, add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
-import { Fight, echoWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves } from './fight';
+import { LAST, fifthOpen, stairOpen } from './acts';
+import { Fight, echoWaves, firstWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves } from './fight';
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREWS } from './tale';
 import { brewFights, closer } from './folk';
@@ -195,6 +196,16 @@ export function winEcho(s: State, f: Fight): boolean {
   s.keys += 5;
   s.insight += 10;
   return true;
+}
+/** Down the stair. */
+export const startFirst = (s: State, st: Stats, rnd?: () => number): Fight => new Fight({ heroes: heroUnits(s, st.mods), waves: firstWaves(), flasks: st.flasks, rnd });
+/** What the bell will do from now on. The first time you also bring something back up. */
+export function decide(s: State, n: number): boolean {
+  if (n < 1 || n > LAST.length || !stairOpen(s) || (n === 4 && !fifthOpen(s))) return false;
+  const fresh = !s.last;
+  s.last = n;
+  if (fresh) { s.keys += 10; s.insight += 15; }
+  return fresh;
 }
 /** Welcome a bound stray. It is yours at once, whether or not the fight is won. */
 export function tame(s: State, stage: number, id: string, shiny: boolean): Pull {

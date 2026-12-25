@@ -1,4 +1,5 @@
 import type { Line, Reply, Who } from './data';
+import { ACT_STORY, AFTER } from './acts';
 import type { State } from './state';
 
 /**
@@ -152,6 +153,7 @@ export const STORY: Record<string, Line[]> = {
   folk: [l('rook', 'We don’t stand round this fire for our health, you know. Everybody here does something for you.'), l('rook', 'Names are under the boots, jobs are in the list below. Do one of us a good turn and we’ll help you more. That’s a village. I looked it up.')],
   siege: [l('hale', 'The Wraiths have found your fire. They will come here now, and they will come in numbers.'), l('you', 'Then we hold them at the gate.')],
   deep: [l('wren', 'The Loom goes down further than I ever did. Take what it offers, and come back up.')],
+  ...ACT_STORY,
 };
 
 // ---------------------------------------------------------------- what comes back
@@ -210,6 +212,7 @@ export const VISION: Record<string, { name: string; frames: Frame[] }> = {
     { land: 'hollow2', prop: ['bell', 90], text: 'Far away, with nobody there to ring it, a bell swung once, all by itself.' },
     { land: 'hollow2', prop: ['bell', 90], text: 'You can burn a name out of every book and every head. But nobody can un-ring a bell.' },
     { land: 'hollow2', prop: ['bell', 90], cast: [['you', 40]], text: 'And now it says it again, quite clearly, as if it had only been waiting to be asked.' }] },
+  ...AFTER,
 };
 
 // ---------------------------------------------------------------- chapters
@@ -227,7 +230,10 @@ export const CHAPTERS: readonly Chapter[] = [
   { name: 'As far as four', open: 'You used to count the thunder. You always fell asleep before five.', recap: 'A hundred years of rain finally came home. Hale counted the last one with you. Edda heard, after thirty years, that it was quick, and that he was singing.' },
   { name: 'The last passenger', open: 'A boat in a dry river, and one seat that nobody ever sat in.', recap: 'The Ferryman rowed all of Candlewick across, and waited thirty years for the one who said: don’t wait for me. This time you rowed. Before you burned your name, you carried people to that boat for ten nights. Edda was one of them.' },
   { name: 'The roll call', open: 'The First Bell rang once for everyone who was ever born. It knows your name.', recap: 'You can burn a name out of every book and every head, but nobody can un-ring a bell. It said your name, and you were there to hear it. It said Osk’s as well. Edda does not forgive you. She has given you the south side.' },
+  { name: 'The stair', open: 'Under the First Bell there is a stair. Hale had taken it for a cellar.', recap: 'The first Warden still had her hand on the bell. She only wanted one night more. She had forgotten what her daughter was called, and you could tell her. Then it was up to you how it goes on.' },
 ];
+/** The road has twelve chapters. The last one goes down. */
+export const BELOW = CHAPTERS.length - 1;
 
 // ---------------------------------------------------------------- what you know so far
 export interface Question { q: string; clues: [string, string][]; key: string; a: string }
@@ -241,6 +247,9 @@ export const QUESTIONS: readonly Question[] = [
   { q: 'Who does Edda light her lamps for?', clues: [['s8', 'Four hundred and twelve, one for everybody who died in Candlewick.'], ['s26', 'There is one name that she would not tell Wren.'], ['s44', 'She is looking for whoever let go of the fire.']], key: 's61', a: 'For all of them. But most of all for Osk, who was eight, and carried the little ladder.' },
   { q: 'What burns in Edda’s lantern?', clues: [['s64', 'When every lamp in Candlewick was off, that one still burned.'], ['s76', 'It never goes out, and she has never filled it.'], ['s118', 'She never lit it either. It has kept its colour.']], key: 'x12', a: 'Osk. He always did walk in front.' },
   { q: 'What is your name?', clues: [['s49', 'You put a hat on your sevens. So did whoever burned that line.'], ['s62', 'The First Bell rang every name once, and it does not forget.'], ['v8', 'Your grandmother kept a swing for somebody she could not remember.'], ['v10', 'The Ferryman kept a seat.']], key: 'x11', a: 'The bell knew. Now you do too.' },
+  { q: 'What were you holding, that night?', clues: [['s18', 'In Candlewick every fire was lit from the one next door.'], ['s53', 'Mourne heard a beat that pushed. Somebody took that sentence out of the report.'], ['s95', '“Should they not be told?” “It would only make them gentle.”']], key: 's112', a: 'Somebody’s hand. She was six, and she ran home.' },
+  { q: 'Who knocks so low down?', clues: [['s71', 'She says thank you for the biscuit. She is not allowed to say her name until her mother calls her.'], ['s99', 'The first Warden had a daughter. Nobody ever asked what she was called.'], ['s108', '“Shoes for W., she has grown.”'], ['s109', 'It is written on the oldest town sign, in two words.']], key: 'z2', a: 'Wick. She only had one shoe on.' },
+  { q: 'What comes after four?', clues: [['s15', 'The rhyme stops at three. “You fall over. That’s the whole game.”'], ['s79', 'It goes on. Four is for going.'], ['cm5', 'Osk sang a line that Mourne did not know.'], ['cn5', 'Osk sang a line that Mourne did not know.'], ['d17', 'Somebody carved a fifth line into a swing, and pressed very hard.']], key: 'w4', a: 'Asking who else is coming. Osk made it up himself.' },
 ];
 
 // ---------------------------------------------------------------- reading it
@@ -249,13 +258,21 @@ export function placeOf(k: string): number {
   const n = Number(k.slice(1));
   if (k === 'fire') return 60.8;
   if (k === 'x12') return 120.3;
+  if (k === 'r12') return 120.35;
+  if (/^z[012]$/.test(k)) return 120.4 + n / 10;
+  if (/^w[1-4]$/.test(k)) return 120.7;
   if (!/^[rsbvx]\d+$/.test(k)) return -1;
   return k[0] === 's' ? n : k[0] === 'r' ? n * 10 + 0.5 : n * 10 + 10 + (k[0] === 'v' ? 0.1 : k[0] === 'x' ? 0.2 : 0);
 }
 export const PARTS: readonly string[] = [...Object.keys(STORY), ...Object.keys(VISION)].filter((k) => placeOf(k) >= 0).sort((a, b) => placeOf(a) - placeOf(b));
 /** Everything of a chapter you have seen, in order. */
-export const partsOf = (s: State, c: number): string[] => PARTS.filter((k) => placeOf(k) > c * 10 + 0.4 && placeOf(k) < c * 10 + (c === CHAPTERS.length - 1 ? 11 : 10.4) && s.seen.includes(k));
-export const chapterAt = (best: number): number => Math.min(CHAPTERS.length - 1, Math.floor(best / 10));
+export const chapterOf = (k: string): number => { const at = placeOf(k); return at < 0 ? -1 : at > 120.38 ? BELOW : Math.min(BELOW - 1, Math.max(0, Math.floor((at - 0.4) / 10))); };
+export const partsOf = (s: State, c: number): string[] => PARTS.filter((k) => chapterOf(k) === c && s.seen.includes(k) && (k[0] !== 'w' || k === `w${s.last}`));
+/** Scenes of a chapter that you walked past before they were written. They are not lost. */
+export const missedOf = (s: State, c: number): string[] => PARTS.filter((k) => ACT_STORY[k] && k[0] === 's' && placeOf(k) <= s.best && chapterOf(k) === c && !s.seen.includes(k));
+export const missed = (s: State): number => CHAPTERS.reduce((a, _, c) => a + missedOf(s, c).length, 0);
+export const chapterAt = (best: number): number => Math.min(BELOW - 1, Math.floor(best / 10));
+export const chapterNow = (s: State): number => (s.seen.includes('z0') ? BELOW : chapterAt(s.best));
 export const cluesOf = (s: State, x: Question): string[] => x.clues.filter(([k]) => s.seen.includes(k)).map(([, t]) => t);
 export const answered = (s: State, x: Question): boolean => s.seen.includes(x.key);
 /** The lines that fit what was said and chosen before. */
@@ -270,7 +287,7 @@ export function reply(s: State, all: readonly Reply[], id: string): void {
 }
 /** For whoever walked past these places before the story was written down: it is all in the book. */
 export function catchUp(s: State): void {
-  for (const k of PARTS) if (k !== 'fire' && k !== 'x11' && k !== 'v11' && k !== 'x12' && Math.floor(placeOf(k)) <= s.best && !s.seen.includes(k)) s.seen.push(k);
+  for (const k of PARTS) if (!ACT_STORY[k] && !AFTER[k] && k !== 'fire' && k !== 'x11' && k !== 'v11' && k !== 'x12' && Math.floor(placeOf(k)) <= s.best && !s.seen.includes(k)) s.seen.push(k);
 }
 export const NAME_MAX = 14;
 /** A name is typed by hand, so it is treated like any other untrusted input. */
