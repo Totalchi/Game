@@ -327,3 +327,30 @@ Two people who live close to each other both played, and the game gave them noth
 - Equal strength, so that whoever started later, or never pays, has the same chance.
 
 **What this does not prove.** That people with friends stay longer does not mean that letters make them stay. We found no study about losing to a friend, nor one that separates being seen from other reasons to buy a look. Only simulated players have tried this so far.
+
+## A village that fills slowly, a bigger screen, more music and voices that mean it (December 2026)
+
+A player who had been on the road for a while wrote: seven people by the fire after one chapter is far too many, the game is *perfect* on a phone and not attractive on a pc, it is one tune all the time, and the voices are flat and clearly made by a computer. Four questions, and what was measured before and after.
+
+| | Before | Now | How it was measured |
+| --- | --- | --- | --- |
+| People by the fire after chapter 1, 2, 3 | 5, 8, 8 | 2, 4, 5 | From the table of arrivals |
+| Buildings after one hour, after three | 10, 12 to 14 | 8, 11 | Simulated players, an hour a day |
+| Steps of the village after a week | did not exist | 3 or 4 of 10 | The same |
+| Different pieces in an hour of play | 4 | 15 to 17 | A simulated hour of road, fights and home |
+| The most common one | about 70% of the time | 19 to 23% | The same |
+| Boxes on a phone that moved because of the pc layout | | 0 | Every box on seven screens at four sizes, before and after |
+
+**What others found, and what was done with it**
+
+| Finding | Where | What was done |
+| --- | --- | --- |
+| A loop is not a problem because it is short, but because it comes back in the same way. Changing the order, leaving something out and silence all help. | [Game Developer: rethinking the audio loop](https://gamedeveloper.com/audio/rethinking-the-audio-loop-in-games) | Every place has a list of pieces, a fight starts in another part of the piece, and somewhere quiet there are seconds of nothing in between |
+| Music in blocks that can follow each other in any order | [GDC 2021 on horizontal resequencing](https://www.gamedeveloper.com/audio/horizontal-resequencing-and-dynamic-transitions-for-game-music-composers) | Pieces of the same length and pulse per place |
+| People recognise an emotion in a voice from pitch, how far it moves, and pace, also in a language they do not speak | [Pell and others, 2009](https://www.mcgill.ca/pell_lab/files/pell_lab/pell_paulmann_dara_alasseri__kotz_2009_0.pdf) | Those are what a mood changes: 21 of them, per sentence |
+| Excitement is heard first of all in a higher, louder and more varied voice | [Overview](https://pmc.ncbi.nlm.nih.gov/articles/PMC3689256) | Cheers are higher and louder, whispers softer and slower |
+| A speech model can be told the tune and the length of its sounds instead of guessing them | [Prosody-TTS](https://arxiv.org/pdf/2110.02854) | The model was cut into three, and the direction goes in between |
+
+**The voices.** The same lines were recorded flat and with direction. With direction the voice moves further (4.0 half tones on average instead of 3.0, over a range of 13 instead of 10) and is silent for 21% of the time instead of 15%. A recogniser understood 94% of the words in both, so the feeling does not cost clarity. Of the first 196 finished lines, 187 were understood; the other nine are lines of one to five words.
+
+**What this does not prove.** No person was asked. A computer can measure how far a voice moves and whether the words can be understood, but not whether somebody believes it. The same goes for the music: that it varies is measured, that it is pleasant is not. The pc layout was looked at in Chromium and WebKit at six sizes, not on a real pc.
