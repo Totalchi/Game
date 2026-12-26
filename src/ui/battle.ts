@@ -1,3 +1,4 @@
+import { isRegalia } from '../core/regalia';
 import { EL_NAME, FEARS, FLOW, FLOW_MAX, INTENT, REACTION, SP, TRAIT, ULTIMATE_LEVEL, WARDS, type Fx, type Move, type Ward } from '../core/data';
 import { autoPick, HUM, humTier, RULES, type Ev, type Fight, type Grade, type Unit } from '../core/fight';
 import { feel, late } from '../core/actions';
@@ -319,6 +320,9 @@ export class BattleView {
     yield* this.play();
     yield 0.5;
     if (this.job!.boss) { this.banner(f.foes[0].name, 'boss'); this.app.snd.kill(true); yield 1.3; if (f.judge && !this.app.s.seen.includes('l' + f.judge.law)) { this.app.s.seen.push('l' + f.judge.law); this.explain(); yield 0.1; } }
+    // Somebody else's creature in regalia makes an entrance: that is what regalia are for.
+    const grand = f.foes.find((u) => isRegalia(u.skin));
+    if (grand && this.scene.entrance(grand.uid)) { this.banner(SP[grand.sp].name, 'ult low'); this.app.snd.regal(); yield 1.05; }
     // A rule you have not met yet is said once, before anything happens.
     if (f.twists.some((q) => !this.app.s.seen.includes('w' + q))) { for (const q of f.twists) if (!this.app.s.seen.includes('w' + q)) this.app.s.seen.push('w' + q); this.rules(); yield 0.1; }
     while (!this.passed && (f.phase === 'player' || f.phase === 'enemy')) {

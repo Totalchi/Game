@@ -18,6 +18,7 @@ A turn-based creature RPG for phone and desktop. You choose who does what, and y
 - **Meet people:** the campfire in the sanctuary is where they talk, trade and hand out work. Creatures you fight beside remember who they were.
 - **Learn:** behind the question mark is a full tutorial in twelve short chapters that teaches everything in a practice game. It also explains every screen, has ten exercises, and lets you look things up.
 - **Listen:** the whole story is spoken. The story book can read a chapter to you.
+- **Write to a friend:** send three of your creatures and a rule as a link. They fight them with three of their own, on equal terms, and answer.
 - **Come back for:** splits in the road, bounties, a second night after stage 60, and a new Long Watch every week.
 - **Keyboard:** `1` to `4` for moves, `Tab` for the target, `E` to end the turn, `1` to `4` or `A S D F` for wards.
 

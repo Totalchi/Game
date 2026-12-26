@@ -10,6 +10,8 @@ import { freshGate, readGate, type Gate } from './gate';
 import { freshLog, readLog, type Log } from './journey';
 import { PEOPLE_SP, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
 import { KIN } from './bestiary';
+import { freshPost, readPost, type Post } from './letters';
+import { PEN_IDS } from './pen';
 import { canWear, forSale, isRegalia, type RegaliaId } from './regalia';
 
 export interface Owned {
@@ -148,6 +150,8 @@ export interface State {
   log: Log;
   /** The creature Pim looks after. */
   friend: string | null;
+  /** Duels by letter: what came, what went out, and how you sign. */
+  post: Post;
   /** How this player taps: share of Perfects, share of Goods, and how many ms late on average. Only used to be honest about odds and fair to slow screens. */
   hand: [number, number, number];
   stats: { wins: number; perfects: number; parries: number; reactions: number; breaks: number; pulls: number; sieges: number; trips: number; built: number; play: number; bound: number; losses: number; kind: number; bounties: number; games: number; brews: number; buys: number; met: number };
@@ -171,7 +175,7 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, early: 0, turned: 0, robes: [], robe: 0, stay: [], run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, last: 0, brew: null, friend: null, wish: null, sets: [], dice: freshDice(), gate: freshGate(), log: freshLog(now), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
+    patrol: 0, trips: [], siege: 0, early: 0, turned: 0, robes: [], robe: 0, stay: [], run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, last: 0, brew: null, friend: null, post: freshPost(), wish: null, sets: [], dice: freshDice(), gate: freshGate(), log: freshLog(now), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     hand: [0.5, 0.35, 0],
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0, games: 0, brews: 0, buys: 0, met: 0 },
     opts: { shake: true, fast: false, auto: false, relax: false, voice: true, read: true },
@@ -268,6 +272,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   }
   s.gate = readGate(r.gate, s.best);
   s.log = readLog(r.log, s.best);
+  s.post = readPost(r.post, PEN_IDS);
   const run = rec(r.run);
   if (int(run.floor, 0) > 0) {
     const boon = (v: unknown): string[] => list(v).filter((x): x is string => has(BOON, x)).slice(0, 400);

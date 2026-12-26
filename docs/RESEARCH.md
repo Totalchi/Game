@@ -305,3 +305,25 @@ A player had reached stage 6 with everybody at the highest level, found it a lit
 
 **What this does not prove.** We found no study that compares a rule with sharper timing or bigger numbers for the same stage, and none about regalia that can only be won on a harder setting. Those choices are ours. All numbers come from simulated players.
 
+
+## Playing with each other (December 2026)
+
+Two people who live close to each other both played, and the game gave them nothing to do together. Looks had nobody to look at them either. We read summaries of the sources below, not every paper in full.
+
+| Finding | Where | How sure |
+| --- | --- | --- |
+| Players with friends in the game play longer, most clearly among those who are far along | [Park and others, WWW 2017](https://arxiv.org/abs/1702.08005), 51,104 players | Large, but a correlation |
+| People who play alone stop more often | [Borbora and others, 2019](https://experts.umn.edu/en/publications/on-churn-and-social-contagion/) | Correlation |
+| Who you play with helps to predict who stops, in a mobile game of one against one | [Óskarsdóttir and others, 2022](https://link.springer.com/article/10.1007/s41109-022-00524-5) | One game |
+| Showing who you are goes together with spending on looks in Fortnite | [CHI PLAY 2020](https://digitalcommons.njit.edu/fac_pubs/4853), 247 players | Questionnaire |
+| Competition mostly motivates when it makes people feel capable, and wanting to avoid losing works against it | [Overview of the research](https://medium.com/practical-motivation-science/how-to-motivate-with-leaderboards-da5a461fb2f6), [review, 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12412733/) | Not about games among friends |
+| Playing in turns takes away waiting and planning | [Game Developer](https://www.gamedeveloper.com/game-platforms/analysis-asynchronicity-in-game-design) | An essay |
+
+**What we did with it**
+
+- A duel in turns, so nobody has to be there at the same time, and without an account.
+- A win is likely and a loss is private, because we expect losing in front of a friend to put people off. The contest is about who did better.
+- Your own creatures, in your own colours, are what the other sees.
+- Equal strength, so that whoever started later, or never pays, has the same chance.
+
+**What this does not prove.** That people with friends stay longer does not mean that letters make them stay. We found no study about losing to a friend, nor one that separates being seen from other reasons to buy a look. Only simulated players have tried this so far.

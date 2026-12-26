@@ -77,6 +77,8 @@ export interface Foe {
   /** Second night: another trait at half health, and moonlight instead of ash. */
   next?: Trait | null;
   night?: boolean;
+  /** A creature of somebody else, in its own colours: grown up, whatever its level here. */
+  guise?: Unit['skin'];
   sp: string;
   lv: number;
   rank: 0 | 1 | 2;
@@ -280,7 +282,7 @@ function foeUnit(f: Foe, r: () => number): Unit {
   const hp = BODY.hp[f.rank] * RULES.tough * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1) * (f.boss?.heft ?? 1);
   return {
     ...blank(), hero: false, sp: f.sp, name: f.boss?.name ?? sp.name, form: f.rank === 2 ? 2 : f.rank === 1 ? 1 : f.lv > 30 ? 1 : 0, el, lv: f.lv, hp, max: hp,
-    atk: BODY.atk[f.rank] * RULES.fierce * k * (f.boss?.heft ?? 1), guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), law: f.boss?.law ?? null, calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : {}),
+    atk: BODY.atk[f.rank] * RULES.fierce * k * (f.boss?.heft ?? 1), guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), law: f.boss?.law ?? null, calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : f.guise ? { skin: f.guise, form: 2, shiny: f.guise === 'gild' } : {}),
     ...(f.stray ? { stray: true, tries: 2, shiny: f.stray.shiny, skin: f.stray.shiny ? 'gild' as const : 'own' as const } : {}),
   };
 }

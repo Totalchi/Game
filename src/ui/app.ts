@@ -37,6 +37,7 @@ import { gateSheet } from './gate';
 import { guests as siegeGuests } from '../night/siege';
 import { PRIZE, prizes, siegeSheet, staySheet } from './hold';
 import { robeSheet } from './wardrobe';
+import { openLink, postman } from './letters';
 import { apple, bringSheet, canHome, hold, homeSheet, installed, offerHome, unsafeSheet } from './keep';
 import { reportSheet } from './report';
 import { askCount, forgetAll, linkRows, syncBell, tellDiary, wantsCount } from './link';
@@ -105,6 +106,8 @@ export class App {
     this.build();
     this.applyOpts();
     this.title();
+    openLink(this);
+    window.addEventListener('hashchange', () => openLink(this));
     if (moved) this.later(() => this.openModal(this.sheet('', h('h2', {}, 'Wardbound has changed'), h('p', {}, 'Fights are now turn by turn, and your sanctuary is a place you lay out yourself.'), h('p', {}, 'Your creatures, their stars and your keys came with you, plus 5 keys as thanks. Levels and buildings start fresh.'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Let’s go'))));
     else if (loaded) this.welcomeBack();
     else if (veteran) this.later(() => toast('Thank you for playing the first version. 5 rift keys are yours.', 'gold'));
@@ -317,7 +320,7 @@ export class App {
     // The very first Wraith stands a little longer, so there is time to learn both halves of a fight.
     if (first) for (const f of fight.foes) { f.guard = f.guardMax = 6; f.hp = f.max *= 1.25; }
     this.enter(fight, kindOf(stage) === 'boss' ? bossOf(stage).name : `Stage ${stage}`, REGIONS[k].id + (nightOf(stage) % 2 ? '2' : ''), k + nightOf(stage), kindOf(stage) === 'boss', (won, f) => {
-      if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightStage(stage), f.hard ? `This was Hard${f.vows.length ? `, with ${f.vows.length === 1 ? 'a vow' : `${f.vows.length} vows`}` : ''}. Most people need more than one try.` : '', '', f.hard ? () => { this.s.hard = false; this.persist(); this.panels.road.show(); this.fightStage(stage); } : null); }
+      if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightStage(stage), f.hard ? `This was Hard${f.vows.length ? `, with ${f.vows.length === 1 ? 'a vow' : `${f.vows.length} vows`}` : ''}. Most people need more than one try.` : '', '', f.hard ? { text: 'Fight it on Normal instead', go: () => { this.s.hard = false; this.persist(); this.panels.road.show(); this.fightStage(stage); } } : null); }
       const w = A.winStage(this.s, this.st, f, stage);
       this.refresh();
       this.snd.fanfare(true);
@@ -341,6 +344,7 @@ export class App {
       if (w.first && stage === 2) this.later(() => siegeSheet(this));
       if (w.first && stage === 10) this.tell('siege');
       offerHard(this);
+      postman(this);
     }, { lesson: first ? 1 : 0, stage, auto: A.mayAuto(this.s, stage), pays: true });
   }
   /** The dangerous shortcut from a split in the road. */
@@ -354,6 +358,20 @@ export class App {
       this.later(() => this.results('Out the other side', { essence: w.essence, timber: 0, stone: 0, keys: 1, insight: 0, xp: 0, charms: [w.charm], levels: 0 }, 0, 0, null, '', f));
       this.panels.road.show();
     }, { pays: true });
+  }
+  /** Something else is going on that a duel would interrupt. */
+  engaged(): boolean {
+    if (this.battle.active) return true;
+    if (this.s.run) { this.snd.deny(); toast('Return from the Descent first'); return true; }
+    return false;
+  }
+  /** An even fight from a letter. It pays nothing by itself and costs nothing. */
+  duel(fight: Fight, title: string, land: string, done: (won: boolean, f: Fight) => void): void {
+    if (this.engaged()) return;
+    // Whatever was still waiting to be shown comes after the result, not in front of it.
+    const rest = this.queue;
+    this.queue = [];
+    this.enter(fight, title, land, 1, false, (won, f) => { done(won, f); this.queue.push(...rest); });
   }
   fightWatch(team: string[]): void {
     if (this.battle.active || this.s.run) return;
@@ -481,13 +499,13 @@ export class App {
     if (guided(s) && (done || (g.do !== 'fight' && !lacking(this)))) return h('div', { class: 'two' }, again ? next('ghost') : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); if (done) this.claim(); else this.go(g.where); } }, done ? 'Claim goal' : 'Next goal'));
     return h('div', { class: 'two' }, h('button', { class: `btn ${again ? 'ghost' : ''}`, 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Map' : 'Continue'), again ? next('') : null);
   }
-  private lost(f: Fight, again: (() => void) | null, text = '', idea = '', easier: (() => void) | null = null): void {
+  lost(f: Fight, again: (() => void) | null, text = '', idea = '', other: { text: string; go: () => void } | null = null, note = 'You lost nothing. Earlier stages still pay well.'): void {
     this.snd.miss();
     const kind = comfort(this.s), d = debrief(f, this.s.opts.relax);
     // With borrowed creatures nobody can say: come back stronger.
     if (idea && d.tip.startsWith('You played this well')) d.tip = idea;
-    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), text ? h('p', {}, text) : null, h('p', { class: 'near' }, d.near), h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), h('p', { class: 'note' }, 'You lost nothing. Earlier stages still pay well.'),
-      h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Back' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); again(); } }, 'Try again') : null), easier ? h('button', { class: 'link', onclick: () => { this.closeModal(); easier(); } }, 'Fight it on Normal instead') : null)));
+    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), text ? h('p', {}, text) : null, h('p', { class: 'near' }, d.near), h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), h('p', { class: 'note' }, note),
+      h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Back' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => this.close(again) }, 'Try again') : null), other ? h('button', { class: 'link', onclick: () => this.close(other.go) }, other.text) : null)));
   }
   haul(title: string, l: A.Loot): void {
     this.later(() => this.results(title, l, 0, 0, null));
@@ -532,7 +550,8 @@ export class App {
     this.closeModal();
   }
   openModal(el: HTMLElement): void {
-    const old = this.modal?.querySelector('.card')?.scrollTop ?? 0, same = !!this.modal;
+    // A page that draws itself again stays where it was; another page begins at the top.
+    const bare = (x: HTMLElement): string => x.className.replace(/ ?\bstill\b/, ''), old = this.modal && bare(this.modal) === bare(el) ? this.modal.querySelector('.card')?.scrollTop ?? 0 : 0, same = !!this.modal;
     this.snd.hush();
     this.modal?.remove();
     this.modal = el;

@@ -5,6 +5,8 @@ import { FOLK } from '../core/folk';
 import { WHO, type Who } from '../core/data';
 import { h, icon, sprite, toast, toggle } from './dom';
 import { lawBox, twistBox } from './battle';
+import { LETTERS_AT } from '../core/letters';
+import { DUEL_LV } from '../core/duel';
 import { HARD, MOONS_PER_KEY, TWISTS } from '../core/hard';
 import { portrait } from './portraits';
 import { wheel } from './panels';
@@ -113,6 +115,7 @@ export function handbook(app: App): void {
     ['What roles build up', (Object.keys(FLOW) as (keyof typeof FLOW)[]).map((k) => entry(`${k}: ${FLOW[k].name}`, FLOW[k].text, 'zap'))],
     ['Laws of bosses you have met', (Object.keys(LAW) as Law[]).filter((k) => s.seen.includes('l' + k)).map(lawBox)],
     ['Hard', s.best < HARD.from - 1 ? [] : [entry('Normal or Hard', `From stage ${HARD.from} on you choose on the card of a stage. Hard gives every stage a rule of its own and rings that ask for sharper timing. It pays ${Math.round((HARD.pay - 1) * 100)}% more, and you never need it.`, 'moon'), entry('Moons', `The first win on Hard leaves a moon on that stage. Every ${MOONS_PER_KEY} moons bring a rift key, and 12 a set of regalia.`, 'moon'), ...TWISTS.filter((x) => s.seen.includes('w' + x.id)).map((x) => twistBox(x.id))]],
+    ['Letters', s.best < LETTERS_AT ? [] : [entry('A letter', `Three of your creatures and a rule, as a link. A friend fights them with three of their own, whenever it suits them. You have to beat them yourself before the letter can go out.`, 'mail'), entry('An even fight', `In a letter everybody counts as level ${DUEL_LV}, without stars, skills, charms or memories. You keep the moves you chose, and your looks.`, 'swords'), entry('Who did better', 'Fewer rounds comes first, then how many are still standing, then health. Only your best try counts, and losing costs nothing.', 'trophy')]],
     ['Buildings', (Object.keys(BUILD) as BuildId[]).map((k) => entry(BUILD[k].name, BUILD[k].text, 'house'))],
     ['People by the fire', folk.map((k) => entry(WHO[k], `${FOLK[k]!.use}.`, 'heart'))],
     ['Rarity', RARITIES.map((r) => entry(RARITY[r].name, r === 'common' || r === 'rare' ? 'From places you have reached.' : 'From anywhere, if you are lucky.', undefined, RARITY[r].color))],

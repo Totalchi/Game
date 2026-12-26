@@ -1,5 +1,6 @@
 import { lawBox } from './battle';
 import { PRIZES, WATCH_AT, sync } from '../core/weekly';
+import { letterbox, lettersOpen, post, postLine } from './letters';
 import { watchSheet } from './watch';
 import { bossOf, PER_REGION, RARITY, REGIONS, SP, TRAIT, type Trait, kindOf, nightOf, regionOf, stepOf } from '../core/data';
 import * as A from '../core/actions';
@@ -38,6 +39,7 @@ export function roadPanel(app: App): Panel {
   const chestText = h('b', {}), chestSub = h('small', {}), chest = h('button', { class: 'chest adv', onclick: () => app.claimPatrol() }, icon('gift'), h('span', {}, chestText, chestSub));
   const siegeName = h('b', {}, 'Siege'), siegeText = h('small', {}), siege = h('button', { class: 'chest siege', onclick: () => app.siege() }, icon('castle'), h('span', {}, siegeName, siegeText));
   const watchText = h('small', {}), watch = h('button', { class: 'chest watch', onclick: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }, icon('moon'), h('span', {}, h('b', {}, 'The Long Watch'), watchText));
+  const postText = h('small', {}), mail = h('button', { class: 'chest mail', onclick: () => { app.snd.tap(); letterbox(app); } }, icon('mail'), h('span', {}, h('b', {}, 'Letters'), postText));
   const diceText = h('small', {}), dice = h('button', { class: 'chest dicebtn', onclick: () => diceSheet(app) }, icon('dices'), h('span', {}, h('b', {}, 'Jory’s dice'), diceText));
   const taleName = h('b', {}), taleSub = h('small', {}), tale = h('button', { class: 'chest talebtn adv', onclick: () => storybook(app) }, icon('book-open'), h('span', {}, taleName, taleSub));
   const yardText = h('small', {}), yard = h('button', { class: 'chest yardbtn', onclick: () => { const x = nextLesson(app.s), c = nextChapter(app.s); if (x) app.practise(x.id); else if (c) chapter(app, c.id); } }, icon('graduation-cap'), h('span', {}, h('b', {}, 'Practise with Wren'), yardText));
@@ -45,7 +47,7 @@ export function roadPanel(app: App): Panel {
   const gateName = h('b', {}), gateSub = h('small', {}), gate = h('button', { class: 'chest gatebtn', onclick: () => { app.snd.tap(); app.atGate(); } }, icon('paw-print'), h('span', {}, gateName, gateSub));
   const tell = h('button', { class: 'chest tellbtn', onclick: () => reportSheet(app) }, icon('message-square'), h('span', {}, h('b', {}, 'Tell how it goes'), h('small', {}, 'You are testing this game. Send what you found')));
   const card = h('div', { class: 'stagecard' }), strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' });
-  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), stair, gate, fork, strays, aid, card, yard, tale, h('div', { class: 'two extras' }, chest, siege), dice, watch, tell);
+  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes), stair, gate, fork, strays, aid, card, yard, tale, h('div', { class: 'two extras' }, chest, siege), mail, dice, watch, tell);
   let page = 0, sel = 1, sig = '';
   const waiting = (): boolean => A.siegeReady(app.s) || app.s.stay.length > 0 || app.s.robe === 1;
   const lead = (): number => app.s.best + 1;
@@ -152,6 +154,9 @@ export function roadPanel(app: App): Panel {
     const les = nextLesson(s), part = nextChapter(s);
     toggle(yard, 'none', !(les || part) || !s.best || s.best > 14 || app.practising);
     setText(yardText, les ? `${les.name}: about a minute, and nobody can fall` : part ? `${part.name}: a minute or two, in a practice game` : '');
+    toggle(mail, 'none', !lettersOpen(app) || app.practising);
+    toggle(mail, 'can', post(app) > 0);
+    setText(postText, postLine(app));
     toggle(dice, 'none', s.best < DICE_AT);
     toggle(dice, 'can', s.dice.left > 0 || s.dice.on);
     setText(diceText, diceLine(app));

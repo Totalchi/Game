@@ -276,6 +276,18 @@ Whoever hears all of Wren's journal and twelve memories finds a page that was to
 - Prizes at 5, 9 and 13 waves, once a week. Weeks differ in rule, never in prizes, so missing one costs nothing special.
 - Scores stay on the device. An online ranking needs a server and protection against cheating.
 
+### Letters: a duel with a friend
+
+- From stage 3, with three creatures. You choose three of yours and one of the six rules of Hard, **beat them yourself**, and send them as a link. A friend fights them with three of their own, whenever it suits them, and their answer brings both results back.
+- **Even for everybody.** Every creature counts as level 50, without stars, skills, charms or memories, and gilded ones are not stronger here. A test compares a beginner with a collector and demands the same numbers. You keep the moves you chose; second moves come with levels, so a beginner has fewer to choose from.
+- **They come in their own colours.** Somebody else sees your regalia, and a creature that wears them makes an entrance. This is what looks are for, and it is the only thing about them that counts.
+- Fewer rounds comes first, then how many are standing, then health. Only your best try is kept, trying is unlimited, and nobody hears about a loss.
+- Strength: three elites of level 55 (`DUEL` in `src/core/duel.ts`). Simulated players of 48%, 70% and 88% Perfect win 58 to 79%, 85 to 94% and 92 to 99% of the first tries, depending on the rule, usually in 4 to 6 rounds and about a minute. Winning is meant to be likely; doing better than the other is the contest.
+- **Letters from home.** Six people write once each (Rook at 7, Jory at 12, Pim at 18, Ilse at 26, Wren at 36, Hale at 48), one for every rule, so there is something to answer without a friend who plays. Wren's was hidden before he died.
+- Pays one key for the first letter sent, one for the first answered, and one key plus a little insight per letter from home, all once. Sending letters must never be work.
+- The whole letter is behind the `#` of the link, so it reaches no server of ours. It holds creatures, looks, a rule, a result and the name you signed with. `read` in `src/core/letters.ts` rebuilds it field by field and refuses everything else.
+- **Limits.** Without a server somebody can forge a result; between friends that is their own business, and it is the reason why there is no ranking. On an iPhone a link opens in Safari, which cannot see the game on the home screen, so a letter can also be pasted.
+
 ## Sanctuary
 
 Twenty plots that open with the Hearth. The Hearth also sets the highest level for creatures and buildings.
@@ -359,6 +371,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/tale.ts`, `book.ts` | People, talks, memories, the hidden lesson; tracks, bounties, trophies |
 | `src/core/ways.ts`, `roadside.ts` | Splits in the road |
 | `src/core/weekly.ts` | The Long Watch |
+| `src/core/letters.ts`, `duel.ts`, `pen.ts`, `src/ui/letters.ts` | Letters: the link, the box, the even fight, letters from home |
 | `src/core/gate.ts`, `ahead.ts`, `src/ui/gate.ts` | The guest at the gate; what goes on while you are away |
 | `src/core/link.ts`, `src/ui/link.ts`, `public/bell.js` | What a player said yes to, counting, the bell |
 | `server/`, `src/owner/`, `src/core/stats.ts` | The server, the page for the makers, the sums |
