@@ -354,7 +354,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 
 ## Without a connection
 
-- After one visit with a connection the game opens without one (about 1 MB, `tools/offline/worker.js`). Voices and music are about 65 MB, a lot on mobile data, so the game asks once per device whether they may come along, at a quiet moment after stage 2. The answer can be changed under Settings, *Without a connection*. It used to be only there, and the first player who took the game on a plane heard nobody speak. Whoever plays without them hears once why it is silent. Beatstiary offers only the music.
+- After one visit with a connection the game opens without one (about 1 MB, `tools/offline/worker.js`). Voices and music are about 75 MB, a lot on mobile data, so the game asks once per device whether they may come along, at a quiet moment after stage 2. The answer can be changed under Settings, *Without a connection*. It used to be only there, and the first player who took the game on a plane heard nobody speak. Whoever plays without them hears once why it is silent. Beatstiary offers only the music.
 - With a connection the newest page always wins. Without one, or when nothing answers within three seconds, the kept version opens.
 - A build is kept whole or not at all: every file is checked against its sum, so a half-published version is never kept. Voices travel in twelve parts, and only a part that changed is fetched again.
 - What needs a connection: sending something to the makers, the bell, and handing over a letter. A letter can be written and copied without one.
