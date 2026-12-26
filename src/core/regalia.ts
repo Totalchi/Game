@@ -1,7 +1,7 @@
 import { moons } from './hard';
 import type { State } from './state';
 
-/** Regalia: a complete look that any creature can wear. It never changes a number in a fight. */
+/** Regalia: a complete look, and there is one of each. One creature wears it, and it can be handed on. It never changes a number in a fight. */
 export type RegaliaId = 'starborn' | 'molten' | 'winter' | 'seraph' | 'eclipse' | 'clockwork' | 'springs' | 'rose' | 'moonlit';
 export interface Regalia {
   id: RegaliaId;
@@ -24,7 +24,7 @@ export const REGALIA: readonly Regalia[] = [
   { id: 'clockwork', name: 'Grand Clockwork', text: 'Wound once, a very long time ago, by someone who meant it.', adds: 'Brass plates, turning gears and a winding key', color: '#e0a44a' },
   { id: 'springs', name: 'A Thousand Springs', text: 'Broken many times. Mended with gold, every time.', adds: 'Porcelain mended with gold, and a cherry tree in bloom', color: '#ffa9c8', earn: { text: 'Hear 25 memories', need: 25, have: (s) => Object.values(s.owned).reduce((a, o) => a + o.mem, 0) } },
   { id: 'winter', name: 'Winter Crown', text: 'The first snow asked who was king here. Nobody else answered.', adds: 'Cut ice, a crown of frost and falling snow', color: '#8fdcff', earn: { text: 'Reach the end of the second night', need: 120, have: (s) => s.best } },
-  { id: 'moonlit', name: 'Moonlit Water', text: 'It was only ever a pond. But the moon came every night to look at it.', adds: 'Skin like a still lake, a great pale moon and moths that follow it', color: '#8fb4c9', earn: { text: 'Win 12 moons on Hard', need: 12, have: (s) => moons(s.stars) } },
+  { id: 'moonlit', name: 'Moonlit Water', text: 'It was only ever a pond. But the moon came every night to look at it.', adds: 'Skin like a still lake, a great pale moon and moths that follow it', color: '#8fb4c9', earn: { text: 'Win 12 moons on the road', need: 12, have: (s) => moons(s.stars) } },
 ];
 export const REGAL: Record<string, Regalia> = Object.fromEntries(REGALIA.map((x) => [x.id, x]));
 export const isRegalia = (x: unknown): x is RegaliaId => typeof x === 'string' && Object.prototype.hasOwnProperty.call(REGAL, x);
@@ -38,10 +38,14 @@ export function takeSet(s: State, id: string, sp: string): boolean {
   if (!s.robes.includes(id as RegaliaId)) s.robes.push(id as RegaliaId);
   return dress(s, sp, id);
 }
-/** Dress one creature, or undress it with null. */
+/** Who wears this set now. */
+export const wearerOf = (s: State, look: string): string | null => Object.keys(s.owned).find((id) => s.owned[id].look === look) ?? null;
+/** Dress one creature, or undress it with null. There is one of every set: whoever wore it hands it over. */
 export function dress(s: State, sp: string, look: string | null): boolean {
   const o = s.owned[sp];
   if (!o || (look !== null && !canWear(s, look))) return false;
-  if (look === null) delete o.look; else o.look = look as RegaliaId;
+  if (look === null) { delete o.look; return true; }
+  for (const x of Object.values(s.owned)) if (x.look === look) delete x.look;
+  o.look = look as RegaliaId;
   return true;
 }

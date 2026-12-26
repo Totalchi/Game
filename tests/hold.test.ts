@@ -44,9 +44,18 @@ describe('Hold the gate', () => {
     for (const i of [0, 1]) {
       const won = (w: S.Who): number => Array.from({ length: 60 }, (_, k) => S.siege(at(i, k % 4), w, k + 1).won).filter(Boolean).length / 60;
       expect(won(S.MIDDLE)).toBeGreaterThan(0.75);
-      expect(won(S.EXPERT)).toBeGreaterThan(0.95);
-      expect(won(S.NOVICE)).toBeLessThan(0.45);
+      expect(won(S.EXPERT)).toBe(1);
+      expect(won(S.NOVICE)).toBeLessThan(0.7);
       expect(won({ perfect: 0, good: 0, wise: false })).toBe(0);
+    }
+  });
+  it('is never lost by hands that do nearly everything right, whoever stands there', () => {
+    const pool = Object.keys(SP).filter((id) => ['common', 'rare'].includes(SP[id].rarity)), q = seeded(9), good: S.Who = { perfect: 0.8, good: 0.17, wise: false };
+    for (let k = 0; k < 60; k++) {
+      const s = at(k % 2, k % 4), lv = s.owned[s.team[0]].lv;
+      s.team = [];
+      while (s.team.length < 3) { const id = pool[Math.floor(q() * pool.length)]; if (!s.team.includes(id)) { s.owned[id] = { ...structuredClone(Object.values(s.owned)[0]), lv: Math.max(1, Math.round(lv * (0.4 + q() * 0.6))), star: 0 }; s.team.push(id); } }
+      expect(S.siege(s, good, k + 1).won, s.team.join()).toBe(true);
     }
   });
   it('is over in about two minutes', () => {

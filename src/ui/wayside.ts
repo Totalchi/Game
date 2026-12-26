@@ -40,13 +40,19 @@ export function wayPic(way: WayId, region: number, sp: string): HTMLCanvasElemen
 }
 const pic = (app: App, w: WayId): HTMLCanvasElement => wayPic(w, regionOf(Math.max(1, app.s.best)) + (nightOf(Math.max(1, app.s.best)) % 2) * 6, R.ditchWho(app.s));
 
-/** The choice itself: two pictures, one road each. */
+/** The signpost on the map: a road that splits, or the way you were on. */
 export function forkCard(app: App, redraw: () => void): HTMLElement[] {
   const s = app.s, f = s.fork;
   if (!f) return [];
   const now = R.wayPicked(s);
-  if (now) return [h('button', { class: 'way wide', onclick: () => openWay(app, redraw) }, sprite(pic(app, now)), h('b', {}, WAYS[now].name), h('small', {}, 'Go back to it'))];
-  return [h('h2', {}, 'The road splits'), h('div', { class: 'ways' }, ...[f.a, f.b].map((w, i) => h('button', { class: 'way', onclick: () => { R.takeWay(s, i as 0 | 1); app.snd.tap(); app.persist(); redraw(); openWay(app, redraw); } }, sprite(pic(app, w)), h('b', {}, WAYS[w].name), h('small', {}, WAYS[w].text))))];
+  if (now) return [h('button', { class: 'post', onclick: () => openWay(app, redraw) }, icon('signpost'), h('span', {}, WAYS[now].name))];
+  return [h('button', { class: 'post', onclick: () => { app.snd.tap(); split(app, redraw); } }, icon('signpost'), h('span', {}, 'The road splits'))];
+}
+/** The choice itself: two pictures, one road each. */
+function split(app: App, redraw: () => void): void {
+  const s = app.s, f = s.fork;
+  if (!f) return;
+  app.openModal(app.sheet('split', h('h2', {}, 'The road splits'), h('p', {}, 'You can take one of the two.'), h('div', { class: 'ways' }, ...[f.a, f.b].map((w, i) => h('button', { class: 'way', onclick: () => { R.takeWay(s, i as 0 | 1); app.snd.tap(); app.persist(); redraw(); openWay(app, redraw); } }, sprite(pic(app, w)), h('b', {}, WAYS[w].name), h('small', {}, WAYS[w].text)))), h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Not yet')));
 }
 function scene(app: App, w: WayId, title: string, text: string, ...kids: (HTMLElement | null)[]): void {
   app.openModal(app.sheet('wayside', sprite(pic(app, w), 'wpic'), h('h2', {}, title), h('p', {}, text), ...kids));

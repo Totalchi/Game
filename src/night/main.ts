@@ -10,7 +10,7 @@ import { clearToasts, h, icon, sprite, toast } from '../ui/dom';
 import * as N from './core';
 import * as Q from './keep';
 import * as P from './pages';
-import { Play, type Host, type Topic } from './play';
+import { Play, drain, type Host, type Topic } from './play';
 import * as K from './save';
 import './style.css';
 
@@ -261,12 +261,13 @@ class Night implements Host, P.Desk {
     clearToasts();
     const news = this.news.splice(0);
     this.play.rest(won);
-    const why = r.byMiss > r.byNight ? 'Most of your light went to misses.' : 'Most of your light went to leaders who were still standing. More copies of the same creature help.';
+    const lost = drain(r, s.relax, 'More copies of the same creature make it grow.');
     this.play.show(won ? 'ng-done ng-won' : 'ng-done', [
       h('h2', {}, won ? 'Dawn!' : this.endless ? `You held until hour ${r.wave - N.DAWN} after dawn` : `The light went out in wave ${r.wave}`),
-      h('p', { class: 'ng-sub' }, won ? (up ? `The gate held. Night ${s.night} is open now: ${N.NIGHTS[s.night - 1].name}.` : r.night >= N.NIGHTS.length ? 'You held the last night. Nobody can do more.' : 'The gate held.') : why),
+      h('p', { class: 'ng-sub' }, won ? (up ? `The gate held. Night ${s.night} is open now: ${N.NIGHTS[s.night - 1].name}.` : r.night >= N.NIGHTS.length ? 'You held the last night. Nobody can do more.' : 'The gate held.') : lost.advice),
       h('div', { class: 'ng-parade' }, ...team.slice(0, 7).map((u) => h('span', { class: u === hero ? 'ng-hero' : '' }, this.play.face(u), h('b', {}, `×${u.n}`)))),
       h('div', { class: 'ng-stats' }, ...([['On your side', r.team.reduce((a, u) => a + u.n, 0)], ['Perfects', r.perfects], ['Best row', r.best], ['Hardest hit', fmt(r.top)]] as const).map(([a, b]) => h('span', {}, h('b', {}, String(b)), h('small', {}, a)))),
+      won ? null : lost.row,
       h('div', { class: 'tale', role: 'img', 'aria-label': `${r.tale.filter((x) => x === 2).length} waves without losing light, ${r.tale.filter((x) => x === 1).length} with` }, ...r.tale.map((x) => h('i', { class: `t${x}` }))),
       this.stays(news, grit),
       won ? h('button', { class: 'ng-big', onclick: () => { this.endless = true; this.play.mode = 'rest'; this.play.stage.peace = false; this.play.hide(); this.play.hud(true); this.snd.tap(); this.charms(); } }, icon('sunrise'), 'One more hour') : h('button', { class: 'ng-big', onclick: () => this.begin(this.today ? 'today' : undefined) }, icon('rotate-ccw'), 'Once more'),

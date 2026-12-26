@@ -1,6 +1,6 @@
 import { HARD } from './hard';
 import { VOW, VOW_AT, VOW_MAX, type VowId } from './vows';
-import { DICE_EVERY, DICE_MAX, FACES, LANTERNS, TOP, freshDice, type Dice } from './dice';
+import { DICE_EVERY, DICE_MAX, FACES, LANTERNS, TOP, carryOver, freshDice, type Dice } from './dice';
 import { FOLK, HEARTS } from './folk';
 import { KEEP, OLD_DAYS } from './olddays';
 import { catchUp, cleanName } from './saga';
@@ -136,8 +136,10 @@ export interface State {
   keep: string[];
   /** What you have sworn for your next fight on the road, see vows.ts. */
   vow: VowId[];
-  /** Whether stages are fought on Hard, see hard.ts. */
-  hard: boolean;
+  /** Whether somebody chose the calm way: stages without a rule of their own, see hard.ts. */
+  calm: boolean;
+  /** The stage that was lost last, and how many times in a row. */
+  tries: [stage: number, n: number];
   /** Who you hope to meet in the rift. */
   wish: string | null;
   /** Regions whose ten creatures were all found, and paid for. */
@@ -179,7 +181,7 @@ export function fresh(now: number): State {
     hand: [0.5, 0.35, 0],
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0, games: 0, brews: 0, buys: 0, met: 0 },
     opts: { shake: true, fast: false, auto: false, relax: false, voice: true, read: true },
-    old: [], keep: [], vow: [], hard: false, set: { music: 0.7, sfx: 0.8, voice: 1, text: 0 },
+    old: [], keep: [], vow: [], calm: false, tries: [0, 0], set: { music: 0.7, sfx: 0.8, voice: 1, text: 0 },
   };
 }
 
@@ -263,12 +265,14 @@ export function sanitize(raw: unknown, now: number): State | null {
   s.robes = Array.isArray(r.robes) ? [...new Set(r.robes)].filter(forSale) : [...new Set(Object.values(s.owned).map((o) => o.look))].filter(forSale);
   s.stay = s.best < 2 ? [] : [...new Set(list(r.stay))].filter((id): id is string => has(SP, id) && !PEOPLE_SP.includes(id) && ['common', 'rare', 'epic'].includes(SP[id].rarity)).slice(0, 5);
   s.friend = has(s.owned, r.friend) ? r.friend : null;
-  for (const id of Object.keys(s.owned)) if (s.owned[id].look && !canWear(s, s.owned[id].look!)) delete s.owned[id].look;
+  // There is one of every set. In older saves several could wear the same: it stays with whoever is on the team, then with the highest level.
+  const taken = new Set<string>(), rank = (id: string): number => (s.team.includes(id) ? 1e6 - s.team.indexOf(id) * 1e4 : 0) + s.owned[id].lv;
+  for (const id of Object.keys(s.owned).sort((a, b) => rank(b) - rank(a))) { const o = s.owned[id]; if (!o.look) continue; if (!canWear(s, o.look) || taken.has(o.look)) delete o.look; else taken.add(o.look); }
   s.wish = has(SP, r.wish) && !PEOPLE_SP.includes(r.wish) ? r.wish : null;
   s.sets = REGIONS.map((x) => x.id).filter((id) => list(r.sets).includes(id) && KIN[id].every((k) => s.owned[k]));
   if (r.dice) {
-    const d = rec(r.dice), on = d.on === true;
-    s.dice = { left: int(d.left, 0, 0, DICE_MAX), n: int(d.n, 0, 0, DICE_EVERY - 1), on, pts: on ? int(d.pts, 0, 0, TOP) : 0, out: on ? int(d.out, 0, 0, LANTERNS - 1) : 0, last: list(d.last).slice(0, 3).map((x) => int(x, 0, 0, FACES - 1)) };
+    const d = rec(r.dice), on = d.on === true, now = d.v === 2;
+    s.dice = { left: int(d.left, 0, 0, DICE_MAX), n: int(d.n, 0, 0, DICE_EVERY - 1), on, pts: !on ? 0 : now ? int(d.pts, 0, 0, TOP) : carryOver(int(d.pts, 0, 0, TOP)), out: on ? int(d.out, 0, 0, LANTERNS - 1) : 0, last: now ? list(d.last).slice(0, 3).map((x) => int(x, 0, 0, FACES - 1)) : [], v: 2 };
   }
   s.gate = readGate(r.gate, s.best);
   s.log = readLog(r.log, s.best);
@@ -289,7 +293,9 @@ export function sanitize(raw: unknown, now: number): State | null {
   }
   s.old = OLD_DAYS.filter((x) => s.best >= x.at && list(r.old).includes(x.id)).map((x) => x.id);
   s.keep = [...new Set(list(r.keep))].filter((k): k is string => has(KEEP, k) && OLD_DAYS.some((x) => x.keep.id === k && s.old.includes(x.id))).slice(0, keepRoom(s));
-  s.hard = r.hard === true && s.best >= HARD.from - 1;
+  s.calm = r.calm === true && s.best >= HARD.from - 1;
+  const tries = list(r.tries);
+  s.tries = [int(tries[0], 0, 0, s.best + 1), int(tries[1], 0, 0, HARD.tries)];
   s.vow = s.best < VOW_AT ? [] : [...new Set(list(r.vow))].filter((k): k is VowId => has(VOW, k)).slice(0, VOW_MAX);
   if (int(r.gv, 0) < 2) {
     for (const list of NEW_GOALS.slice(int(r.gv, 0))) for (const at of list) if (s.goal >= at) s.goal++;

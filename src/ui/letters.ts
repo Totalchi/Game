@@ -1,6 +1,6 @@
 import * as L from '../core/letters';
 import * as P from '../core/pen';
-import { DUEL_LV, cardOf, markOf, startDuel } from '../core/duel';
+import { cardOf, markOf, startDuel } from '../core/duel';
 import { REGIONS, SP, WHO } from '../core/data';
 import { TWIST, TWISTS, type TwistId } from '../core/hard';
 import { NAME_MAX, cleanName } from '../core/saga';
@@ -15,6 +15,7 @@ import type { App } from './app';
 
 /** Letters: three of yours against three of a friend, without a server and without having to be there at the same time. */
 const from = (name: string): string => name || 'A friend';
+const EVEN = 'Bring your own three, just as they are. The others are about as strong.';
 export const lettersOpen = (app: App): boolean => app.s.best >= L.LETTERS_AT && Object.keys(app.s.owned).length >= 3;
 export const post = (app: App): number => (lettersOpen(app) && !app.practising ? L.waiting(app.s.post) + P.unread(app.s.post, app.s.best).length : 0);
 export function postLine(app: App): string {
@@ -41,7 +42,7 @@ export function letterbox(app: App): void {
   };
   const pen = (x: P.Pen): HTMLElement => { const m = p.folk[x.id]; return row(m ? '' : 'new', sprite(portrait(x.who)), WHO[x.who], !m ? `${TWIST[x.rule].name}. Waiting for you` : L.better(m, x.mark) > 0 ? 'You did better' : `Won. To beat: ${L.markText(x.mark)}`, () => penSheet(app, x)); };
   const fresh = [...kept.filter((k) => !k.mine && !k.own).map(line), ...P.unread(p, s.best).map(pen)], rest = [...kept.filter((k) => k.mine || k.own).map(line), ...pens.filter((x) => p.folk[x.id]).map(pen)], score = L.tally(p);
-  app.openModal(app.sheet('letterbox', h('h2', {}, 'Letters'), h('p', {}, `Send three of your creatures to a friend. They fight them with three of their own, whenever it suits them. Everybody counts as level ${DUEL_LV}.`),
+  app.openModal(app.sheet('letterbox', h('h2', {}, 'Letters'), h('p', {}, `Send three of your creatures to a friend. They fight them with three of their own, whenever it suits them, and see who does better. Whoever you fight is always about as strong as you are.`),
     h('div', { class: 'two' }, h('button', { class: 'btn', onclick: () => { app.snd.tap(); writeSheet(app); } }, icon('pen-line'), 'Write'), h('button', { class: 'btn ghost', onclick: () => { app.snd.tap(); pasteSheet(app); } }, icon('clipboard-copy'), 'Paste')),
     ...score.map((x) => h('p', { class: 'score' }, h('b', {}, 'You'), h('i', {}, `${x.won} – ${x.lost}`), h('b', {}, x.name))),
     fresh.length ? h('h3', {}, 'To open') : null, ...fresh, rest.length ? h('h3', {}, 'Kept') : null, ...rest,
@@ -87,12 +88,12 @@ const fight = (app: App, team: string[], foes: readonly L.Card[], rule: TwistId,
   if (!app.s.seen.includes('w' + rule)) app.s.seen.push('w' + rule);
   app.duel(startDuel(app.s, team, foes, rule, seed), title, REGIONS[seed % REGIONS.length].id, done);
 };
-const fell = (app: App, f: Fight, again: () => void, other: () => void): void => app.lost(f, again, '', debrief(f).tip, { text: 'Choose another three', go: other }, 'It is an even fight, and you can try as often as you like. Nobody hears about it.');
+const fell = (app: App, f: Fight, again: () => void, other: () => void): void => app.lost(f, again, '', debrief(f).tip, { text: 'Choose another three', go: other }, 'You lost nothing, and you can try as often as you like. Nobody hears about it.');
 
 // ---------------------------------------------------------------- yours
 /** Nothing goes out that you have not beaten yourself. */
 function own(app: App, foes: L.Card[], rule: TwistId, seed: number, back: () => void, team = usual(app), had: L.Mark | null = null): void {
-  const pick = (t = team): void => pickSheet(app, 'Now beat them yourself', 'Only then can the letter go out. Your result is the one to beat.', foes, rule, back, go, t);
+  const pick = (t = team): void => pickSheet(app, 'Now beat them yourself', 'Only then can the letter go out. Your friend tries to do better than you.', foes, rule, back, go, t);
   const go = (t: string[]): void => fight(app, t, foes, rule, seed, 'Your own letter', (won, f) => {
     if (!won) return fell(app, f, () => go(t), () => pick(t));
     const m = markOf(f), best = had && L.better(had, m) >= 0 ? had : m, k = L.post(app.s.post, seed, rule, foes, best);
@@ -156,7 +157,7 @@ function letterSheet(app: App, k: L.Kept, note = false): void {
 }
 function answer(app: App, k: L.Kept, team = usual(app, k.with)): void {
   if (app.engaged()) return;
-  const name = from(k.name), pick = (t = team): void => pickSheet(app, `Against ${name}`, `Everybody counts as level ${DUEL_LV} here. To beat: ${L.markText(k.mark)}.`, k.team, k.rule, () => letterSheet(app, k), go, t);
+  const name = from(k.name), pick = (t = team): void => pickSheet(app, `Against ${name}`, `${EVEN} To beat: ${L.markText(k.mark)}.`, k.team, k.rule, () => letterSheet(app, k), go, t);
   const go = (t: string[]): void => fight(app, t, k.team, k.rule, k.seed, `Letter from ${name}`, (won, f) => {
     if (!won) return fell(app, f, () => go(t), () => pick(t));
     const m = markOf(f), up = L.tried(k, m, t.map((id) => cardOf(app.s, id)));
@@ -204,7 +205,7 @@ export function postman(app: App): void {
 // ---------------------------------------------------------------- from people at home
 function penSheet(app: App, x: P.Pen): void {
   const s = app.s, m = s.post.folk[x.id] ?? null, foes = P.cardsOf(x), name = WHO[x.who];
-  const pick = (t: string[]): void => pickSheet(app, `Against ${name}`, `Everybody counts as level ${DUEL_LV} here. To beat: ${L.markText(x.mark)}.`, foes, x.rule, () => penSheet(app, x), go, t);
+  const pick = (t: string[]): void => pickSheet(app, `Against ${name}`, `${EVEN} To beat: ${L.markText(x.mark)}.`, foes, x.rule, () => penSheet(app, x), go, t);
   const go = (t: string[]): void => fight(app, t, foes, x.rule, x.seed, `Letter from ${name}`, (won, f) => {
     if (!won) return fell(app, f, () => go(t), () => pick(t));
     const now = markOf(f), got = P.answerPen(s, x, now), d = L.better(now, x.mark);
@@ -213,6 +214,6 @@ function penSheet(app: App, x: P.Pen): void {
       got.keys ? h('p', { class: 'keyline' }, icon('gift'), 'In the envelope: 1 rift key') : null, got.insight ? h('p', { class: 'keyline' }, icon('gift'), `For doing better: ${got.insight} insight`) : d <= 0 ? h('p', { class: 'note' }, `Do better than ${name} for ${P.PEN_PAY.insight} insight.`) : null,
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => app.close(() => go(t)) }, 'Again'), h('button', { class: 'btn', 'data-go': true, onclick: () => { app.snd.tap(); letterbox(app); } }, 'Good')))));
   });
-  app.openModal(app.sheet('letter', h('h2', {}, `A letter from ${name}`), h('div', { class: 'paper' }, sprite(portrait(x.who)), ...x.lines.map((t) => h('p', {}, t))), parade(foes), twistBox(x.rule), marks({ name, mark: x.mark }, m ? { name: 'You', mark: m } : null),
+  app.openModal(app.sheet('letter', h('h2', {}, `A letter from ${name}`), h('div', { class: 'paper' }, sprite(portrait(x.who)), ...x.lines.map((t) => h('p', {}, t))), h('p', { class: 'why1' }, icon('swords'), h('span', {}, h('b', {}, 'A friendly fight, by letter'), h('small', {}, m ? 'For fun, or for a better result.' : `Beat the three of ${name} with three of yours, for a rift key. Losing costs nothing.`))), parade(foes), twistBox(x.rule), marks({ name, mark: x.mark }, m ? { name: 'You', mark: m } : null),
     h('div', { class: 'two foot' }, h('button', { class: 'btn ghost', onclick: () => { app.snd.tap(); letterbox(app); } }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { app.snd.tap(); if (!app.engaged()) pick(usual(app)); } }, m ? 'Try again' : 'Choose three'))));
 }

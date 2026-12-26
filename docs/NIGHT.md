@@ -112,7 +112,7 @@ Why it is built like this:
 
 ## In Wardbound: the siege
 
-**Before that, once per stage.** From stage 2 to 9 a few strays follow you home after every new stage. Two short waves, about a minute, so that players know the gate long before the real sieges. A loss costs nothing and they wait for another try. The prize is on the card beforehand: a rift key, somebody who may stay, or a charm. **The first gate you ever hold gives a regalia set of your own choice out of three**, also to players who were past stage 10 before this existed. Measured: a beginner holds stage 2 to 8 in 77 to 100% of tries and stage 9 in 57%, somebody who does nothing never does, and with or without these gates a simulated player reaches stage 10 in the same 22 to 26 minutes.
+**Before that, once per stage.** From stage 2 to 9 a few strays follow you home after every new stage. Two short waves, about a minute, so that players know the gate long before the real sieges. A loss costs nothing and they wait for another try. The prize is on the card beforehand: a rift key, somebody who may stay, or a charm. **The first gate you ever hold gives a regalia set of your own choice out of three**, also to players who were past stage 10 before this existed. Measured: a beginner holds these in 65 to 100% of the tries, depending on the stage, somebody who does nothing never does, and with or without these gates a simulated player reaches stage 10 in the same 22 to 26 minutes.
 
 From stage 10 the sanctuary is attacked every six hours. Wardbound asks how you want to meet it: hold the gate, or fight turn by turn. `src/night/siege.ts` has the rules, `src/ui/hold.ts` the screens, `winGate`, `loseGate` and `letStay` in `src/core/actions.ts` what it pays.
 
@@ -122,13 +122,17 @@ From stage 10 the sanctuary is attacked every six hours. Wardbound asks how you 
 - The same five creatures come until you have held it: Commons and Rares from places you have reached, and an Epic every fourth siege.
 - It pays the same as the fight. Instead of a charm, one of those you warded perfectly five times or more may stay. The choice is saved: whoever closes the game first finds it on the road later.
 
-Measured with 160 simulated sieges on saves of 1, 3, 7, 14 and 28 days (an hour a day):
+- **Playing well is enough.** A leader has to be driven off before its song ends, and how fast that goes used to depend on the team: somebody who warded nearly everything perfectly still lost with a weak one, and could not see why. Now a leader never has more health than hands of 80% Perfect take off it with the team that stands there (`FAIR` in `src/night/core.ts`), with a little time to spare. A test plays 60 random weak teams with such hands, and none of them may lose. In exchange a missed note costs a little more light.
+- **You can see how it stands.** Two bars run down side by side at the top: the leader and the song. The first has to be empty before the second. If the light does go out, the screen adds up where it went: how many you missed, what leaders did who were still standing, and what helps.
+
+Measured with simulated sieges on saves of 1 to 28 days (an hour a day):
 
 | Player | Held |
 |---|---|
-| Beginner, 36% Perfect | 3 to 19% |
-| Middling, 62% Perfect | 86 to 97% |
-| Expert, 85% Perfect | 100% |
+| Does nothing | 0% |
+| Beginner, 36% Perfect | about 55% |
+| Getting there, 50% Perfect | 95 to 100% |
+| From 62% Perfect | 100% |
 
 Beginners have the ordinary fight, relaxed timing, and as many tries as they like until the first time they hold it. The long road does not get shorter: three guests a day who may stay leave a simulated player at 216 stars after 60 days, against 217 without.
 

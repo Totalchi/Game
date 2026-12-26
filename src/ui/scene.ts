@@ -3,7 +3,7 @@ import { INTENT, REACTION, type El, type Ward } from '../core/data';
 import { RULES, type Ev, type Fight, type Unit } from '../core/fight';
 import { fmt } from '../core/num';
 import { isRegalia, type RegaliaId } from '../core/regalia';
-import { FOOT, flash, frameAt } from './creatures';
+import { bodyOf, FOOT, flash, frameAt } from './creatures';
 import { FLAIR, drawBit, drawBlow, drawCut, drift, fling, type Bit } from './regalfx';
 import { TILE, land } from './world';
 import { EL_COLOR, glyphPath } from './theme';
@@ -27,6 +27,9 @@ interface Actor {
   hop: number;
   dead: number;
   size: number;
+  /** From its feet to the top of its head, in scene pixels. */
+  tall: number;
+  wide: number;
 }
 
 const FONT = '"Baloo 2", system-ui, sans-serif';
@@ -87,7 +90,7 @@ export class Scene {
     this.roof = (this.top() * this.dpr) / this.z + 7;
     this.low.width = this.W;
     this.low.height = this.H;
-    for (const a of this.actors) [a.x, a.y] = this.spot(a.u);
+    for (const a of this.actors) { this.fit(a); [a.x, a.y] = this.spot(a.u); }
   }
   start(f: Fight, landId: string): void {
     this.f = f;
@@ -108,18 +111,31 @@ export class Scene {
   private get horizon(): number {
     return Math.round(this.H * 0.37);
   }
-  private spot(u: Unit): [number, number] {
-    const f = this.f!, list = u.hero ? f.heroes : f.foes;
-    const n = list.length, i = Math.max(0, list.indexOf(u));
-    const q = n === 1 ? 0.55 : n === 2 ? [0.15, 0.85][i] : i / (n - 1);
-    const lo = this.horizon + (u.hero ? 14 : 20), hi = this.H - 17;
-    const mid = this.W / 2, out = Math.min(this.W * 0.27, 74);
-    const stagger = n === 1 ? 0 : n === 2 ? [5, -5][i] : i % 2 ? -13 : 7;
-    return [Math.round(mid + (u.hero ? -1 : 1) * (out - stagger)), Math.round(Math.min(hi, Math.max(lo + (hi - lo) * q, this.roof + (u.hero ? 40 : 46 * SIZE[u.rank]))))];
+  /** Two rows on each side: the ones in front stand close to the middle, the ones behind them further out. */
+  private get rows(): [front: number, back: number] {
+    const front = Math.min(44, this.W * 0.125);
+    return [front, Math.min(this.W / 2 - 20, front + Math.max(32, Math.min(56, this.W * 0.225)))];
   }
+  private get floor(): [far: number, near: number] { return [this.horizon + 15, this.H - 17]; }
+  private spot(u: Unit): [number, number] {
+    const f = this.f!, list = u.hero ? f.heroes : f.foes, [front, back] = this.rows, [lo, hi] = this.floor;
+    const n = list.length, i = Math.max(0, list.indexOf(u));
+    const q = n === 1 ? 0.62 : n === 2 ? [0.12, 0.92][i] : i / (n - 1), out = n === 1 ? (front + back) / 2 + 4 : n === 2 ? [back - 4, front + 8][i] : i % 2 ? front : back;
+    return [Math.round(this.W / 2 + (u.hero ? -1 : 1) * out), Math.round(Math.min(hi, Math.max(lo + (hi - lo) * q, this.roof + this.span(u)[1] + (u.hero ? 4 : 13))))];
+  }
+  /** How big somebody may be, so that nobody stands in front of anybody else: whatever level, shape or clothes. */
+  private span(u: Unit): [size: number, tall: number, wide: number] {
+    const n = (u.hero ? this.f!.heroes : this.f!.foes).length, [w, h] = bodyOf(u.sp, u.form, u.skin), [front, back] = this.rows, [lo, hi] = this.floor;
+    const wide = n > 1 ? back - front + 10 : this.W * 0.42, high = n > 2 ? (hi - lo) * 0.74 : n > 1 ? (hi - lo) * 0.9 : this.H * 0.6, want = u.hero ? (n > 2 ? 0.88 : 1) : SIZE[u.rank];
+    // Whoever has grown further still stands out a little.
+    const size = Math.round(Math.min(want, (wide * (0.94 + 0.05 * u.form)) / w, (high * (0.92 + 0.05 * u.form)) / h) * 50) / 50;
+    return [size, h * size, w * size];
+  }
+  private fit(a: Actor): void { [a.size, a.tall, a.wide] = this.span(a.u); }
   private enter(u: Unit, from: number): Actor {
     const [x, y] = this.spot(u);
-    const a: Actor = { u, x: x + from, y, hp: u.hp, trail: u.hp, hit: 0, kick: 0, lunge: 0, toX: 0, toY: 0, hop: Math.random() * 4, dead: u.hp > 0 ? 0 : 1, size: u.hero ? (this.f!.heroes.length > 2 ? 0.88 : 1) : SIZE[u.rank] };
+    const a: Actor = { u, x: x + from, y, hp: u.hp, trail: u.hp, hit: 0, kick: 0, lunge: 0, toX: 0, toY: 0, hop: Math.random() * 4, dead: u.hp > 0 ? 0 : 1, size: 1, tall: 40, wide: 30 };
+    this.fit(a);
     this.actors.push(a);
     return a;
   }
@@ -368,7 +384,7 @@ export class Scene {
     for (const a of this.actors) {
       const u = a.u;
       if (u.hero && a.dead >= 1) continue;
-      let img = frameAt(u.sp, u.form, u.skin, isRegalia(u.skin) ? a.size * 0.9 : a.size, u.broken === 2 ? 0 : fr + u.uid);
+      let img = frameAt(u.sp, u.form, u.skin, a.size, u.broken === 2 ? 0 : fr + u.uid);
       if (a.hit > 0.07) img = flash(img);
       const lu = Math.sin(Math.min(1, a.lunge) * Math.PI), walkHop = u.hero ? this.walk * Math.abs(Math.sin(this.t * 11 + a.hop)) * 4 : 0;
       const x = Math.round(a.x + a.kick + lu * a.toX), y = Math.round(a.y + lu * a.toY - lu * 6);
@@ -511,7 +527,7 @@ export class Scene {
     for (const a of this.actors) {
       const u = a.u;
       if (a.dead || u.hp <= 0) continue;
-      const w = u.hero ? 30 : u.rank === 2 ? 58 : u.rank ? 42 : 34, x = Math.max(3, Math.min(this.W - w - 3, a.x - w / 2)), y = a.y + 3.5;
+      const w = u.hero ? 30 : u.rank === 2 ? 58 : 34, x = Math.max(3, Math.min(this.W - w - 3, a.x - w / 2)), y = a.y + 3.5;
       if (u.uid === this.target && planning) {
         g.strokeStyle = '#fff';
         g.lineWidth = 1.3;
@@ -529,6 +545,8 @@ export class Scene {
         if (px > 0.6) { g.globalAlpha = (cost >= a.hp ? 0.8 : 0.6) + 0.2 * Math.sin(this.t * 5); this.pill(x + Math.max(0, (w * a.hp) / u.max - px), y, Math.max(1.6, px), 3.4, cost >= a.hp ? '#ff4d4d' : '#ffb13d'); g.globalAlpha = 1; }
       }
       if (u.shield > 0) this.pill(x, y, Math.max(3.4, w * Math.min(1, u.shield / u.max)), 1.6, '#bfeaff');
+      // Whatever it wears, this is what it is made of.
+      if (u.hero) this.disc(x - 2.4, y + 1.7, 3.3, u.el);
       let sx = x;
       if (!u.hero) {
         const gw = Math.min(5, (w - 13) / u.guardMax);
@@ -562,25 +580,35 @@ export class Scene {
         g.fillText(t, sx + 3.4, sy + 0.4);
         sy -= 7.4;
       }
-      const head = a.y - [42, 49, 55][u.form] * a.size + (u.hero ? 4 : 2);
+      const head = a.y - a.tall - (u.hero ? 3 : 7);
       if (u.mark) this.disc(a.x - 21 * a.size, a.y - 15 * a.size + Math.sin(this.t * 4) * 1.5, 4.6, u.mark);
       if (u.hero) {
         const inc = incoming.get(u.uid);
-        if (inc) inc.forEach((el, i) => { const ix = a.x + (i - (inc.length - 1) / 2) * 11; const k = f.brace(u, el) / (u.acted ? 1 : RULES.hold); g.fillStyle = k < 1 ? '#5fd07a' : k > 1 ? '#ff2f45' : '#ffb13d'; if (k !== 1) { g.beginPath(); g.arc(ix, head, 6, 0, 6.3); g.fill(); } g.beginPath(); g.moveTo(ix - 3.4, head + 3); g.lineTo(ix + 3.4, head + 3); g.lineTo(ix, head + 8); g.fill(); this.disc(ix, head, 4.3, el); });
-      } else if (planning) this.intent(u, a.x, Math.max(this.roof, head));
+        const side = !!inc && this.taken(a, a.x - 7, a.x + 7, head - 7, head + 8);
+        if (inc) inc.forEach((el, i) => { const ix = side ? a.x + a.wide / 2 + 5 + i * 11 : a.x + (i - (inc.length - 1) / 2) * 11, head = side ? a.y - a.tall * 0.6 : a.y - a.tall - 3; const k = f.brace(u, el) / (u.acted ? 1 : RULES.hold); g.fillStyle = k < 1 ? '#5fd07a' : k > 1 ? '#ff2f45' : '#ffb13d'; if (k !== 1) { g.beginPath(); g.arc(ix, head, 6, 0, 6.3); g.fill(); } g.beginPath(); g.moveTo(ix - 3.4, head + 3); g.lineTo(ix + 3.4, head + 3); g.lineTo(ix, head + 8); g.fill(); this.disc(ix, head, 4.3, el); });
+      } else if (planning) this.intent(a, Math.max(this.roof, head), f.up.length < 2 || u.uid === this.target);
     }
   }
-  private intent(u: Unit, x: number, y: number): void {
-    const g = this.g;
+  /** Whether somebody else of the same side, or the bars at its feet, is already there. */
+  private taken(a: Actor, x0: number, x1: number, y0: number, y1: number): boolean {
+    return this.actors.some((b) => b !== a && b.u.hero === a.u.hero && !b.dead && b.u.hp > 0 && b.y < a.y && y0 < b.y + (b.u.hero ? 8 : 13) && y1 > b.y - b.tall * 0.8 && x0 < b.x + Math.max(17, b.wide * 0.4) && x1 > b.x - Math.max(17, b.wide * 0.4));
+  }
+  /** In a crowd only the one you look at says in words what it will do. The others show the sign and how hard it hits. */
+  private intent(a: Actor, y: number, full: boolean): void {
+    const g = this.g, u = a.u;
     g.font = `800 6.4px ${FONT}`;
     g.textAlign = 'left';
     const it = u.intent;
     const danger = it === 'nova' || it === 'charge';
     if (!it && u.broken !== 2 && this.f?.yard === 'calm') return;
-    const text = u.broken === 2 ? 'Broken' : !it ? 'Staggered' : INTENT[it].hits ? `${INTENT[it].name} ${fmt(Math.max(1, this.f!.might(u) * INTENT[it].pow * (u.st.weak ? 0.7 : 1)))}${INTENT[it].hits > 1 ? `×${INTENT[it].hits}` : ''}` : it === 'charge' ? 'Charging!' : INTENT[it].name;
+    const text = u.broken === 2 ? 'Broken' : !it ? 'Staggered' : INTENT[it].hits ? `${full ? `${INTENT[it].name} ` : danger ? '! ' : ''}${fmt(Math.max(1, this.f!.might(u) * INTENT[it].pow * (u.st.weak ? 0.7 : 1)))}${INTENT[it].hits > 1 ? `×${INTENT[it].hits}` : ''}` : it === 'charge' ? 'Charging!' : INTENT[it].name;
     const same = u.wards.every((q) => q === u.wards[0]), wards = !it || !INTENT[it].hits ? [] : same ? u.wards.slice(0, 1) : u.wards;
     const tw = g.measureText(text).width, w = tw + 8 + wards.length * 8.4;
-    const px = Math.max(3, Math.min(this.W - w - 3, x - w / 2));
+    // Above its head, a little to the side if somebody else is there, or else next to its feet.
+    let px = Math.max(3, Math.min(this.W - w - 3, a.x - w / 2));
+    const from = px;
+    while (from - px < 26 && this.taken(a, px, px + w, y - 6, y + 6)) px -= 2;
+    if (this.taken(a, px, px + w, y - 6, y + 6)) { px = Math.max(3, Math.min(from, a.x - a.wide / 2 - w)); y = a.y - 5; }
     const bob = danger ? Math.sin(this.t * 9) * 1.2 : 0;
     this.pill(px - 0.8, y - 6 + bob, w + 1.6, 11.6, danger ? '#ffd257' : '#24132b');
     this.pill(px, y - 5.2 + bob, w, 10, it === null ? '#6d5a78' : danger ? '#a32537' : '#fff5e4');

@@ -222,12 +222,12 @@ export const COURSE: readonly Chapter[] = [
     ],
   },
   {
-    id: 'later', name: 'What the road still brings', icon: 'telescope', text: 'Strays, splits, Hard, sieges, dice and the Long Watch', learned: 'That’s everything I know. The rest you find out by walking. Go on. The road is waiting.',
-    build: (r, n) => lent(r, n, 23, { ...TRIO, ashling: { lv: 24, path: 1, bond: 6 }, drippet: { lv: 23, path: 1 }, thornhide: { lv: 23, path: 1 } }, ['ashling', 'drippet', 'thornhide'], [[HEARTH, 'hearth', 4], [WELL, 'well', 4], [5, 'garden', 4], [14, 'tower', 3]], { strays: [{ st: 22, sp: 'waxwane', shiny: false }], fork: { a: 'wraith', b: 'shrine', seed: 5, pick: -1 }, siege: SIEGE_EVERY, dice: { left: 2, n: 3, on: false, pts: 0, out: 0, last: [] }, old: ['bread', 'pier'] }),
+    id: 'later', name: 'What the road still brings', icon: 'telescope', text: 'Strays, splits, rules, sieges, dice and the Long Watch', learned: 'That’s everything I know. The rest you find out by walking. Go on. The road is waiting.',
+    build: (r, n) => lent(r, n, 23, { ...TRIO, ashling: { lv: 24, path: 1, bond: 6 }, drippet: { lv: 23, path: 1 }, thornhide: { lv: 23, path: 1 } }, ['ashling', 'drippet', 'thornhide'], [[HEARTH, 'hearth', 4], [WELL, 'well', 4], [5, 'garden', 4], [14, 'tower', 3]], { strays: [{ st: 22, sp: 'waxwane', shiny: false }], fork: { a: 'wraith', b: 'shrine', seed: 5, pick: -1 }, siege: SIEGE_EVERY, dice: { left: 2, n: 3, on: false, pts: 0, out: 0, last: [], v: 2 }, old: ['bread', 'pier'] }),
     steps: [
       { on: 'road', at: '.strays button', title: 'Strays', text: 'Some Wraiths still have their colour. Break one, and a Bind button appears. Hit the three rings well enough and it comes home with you.' },
-      { on: 'road', at: '.forkbox .ways', title: 'The road splits', text: 'Now and then you may choose between two ways: a wounded creature, a trader, a riddle, a shrine. You see what’s there, and you can only take one.' },
-      { on: 'road', at: '.stagecard .modes', title: 'Normal or Hard', text: 'When it gets too easy, choose Hard. Every stage has a rule of its own there, and it pays more. Nobody will ever ask you to.' },
+      { on: 'road', at: '.forkbox', title: 'The road splits', text: 'Now and then you may choose between two ways: a wounded creature, a trader, a riddle, a shrine. You see what’s there, and you can only take one.' },
+      { on: 'road', at: '.stagecard .rules', title: 'A rule of its own', text: 'From the fourth stage on, every stage has a rule of its own. Tap it to read what it means. And if you want a quiet day, choose Calm there.' },
       { on: 'road', at: '.chest.siege', title: 'A siege', text: 'When this lights up, there are Wraiths at your gate. Fight them off for keys and goods, and your builders hurry along as well.' },
       { on: 'road', at: '.dicebtn', title: 'Jory’s dice', text: 'Throw as often as you dare. Stop in time and the prize is yours. If the lanterns go out, you only lose what was in the pot.' },
       { on: 'road', at: '.chest.watch', title: 'The Long Watch', text: 'A new challenge every week, the same for everybody, with borrowed creatures. What you own doesn’t count there. Only how you play.' },

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { heroUnits, seeded } from '../src/core/fight';
 import { calc } from '../src/core/calc';
 import { SP, SPECIES } from '../src/core/data';
-import { DUEL_LV, cardOf, markOf, startDuel } from '../src/core/duel';
+import { cardOf, evenLevel, markOf, startDuel } from '../src/core/duel';
 import { TWISTS, hardHands } from '../src/core/hard';
 import * as L from '../src/core/letters';
 import { PENS, PEN_IDS, PEN_PAY, answerPen, cardsOf, letterOf, unread } from '../src/core/pen';
@@ -110,11 +110,17 @@ describe('the box', () => {
 });
 
 describe('an even fight', () => {
-  it('gives a beginner and a collector exactly the same strength', () => {
-    const team = ['ashling', 'drippet', 'thornhide'], stat = (s: State) => startDuel(s, team, TEAM, 'kin', 5).heroes.map((u) => [u.sp, u.max, u.atk, u.mods]);
-    expect(stat(owner(true))).toEqual(stat(owner(false)));
-    expect(heroUnits(owner(true), calc(owner(true)).mods)[0].max).toBeGreaterThan(startDuel(owner(true), team, TEAM, 'kin', 5).heroes[0].max);
-    expect(DUEL_LV).toBe(50);
+  it('leaves your own three as they are, and makes the others about as strong', () => {
+    const team = ['ashling', 'drippet', 'thornhide'], stat = (us: { sp: string; lv: number; max: number; atk: number }[]): unknown => us.map((u) => [u.sp, u.lv, u.max, u.atk]);
+    for (const rich of [true, false]) { const s = owner(rich), f = startDuel(s, team, TEAM, 'kin', 5); expect(stat(f.heroes)).toEqual(stat(heroUnits(s, calc(s).mods))); }
+    expect(evenLevel(owner(true), team, TEAM, 'kin')).toBeGreaterThan(evenLevel(owner(false), team, TEAM, 'kin') + 20);
+    // A choice nobody would make on the road is as fair as any other.
+    const s = owner(true); s.owned.zephyrkin = own(2); expect(evenLevel(s, ['zephyrkin', 'ashling', 'drippet'], TEAM, 'kin')).toBeLessThan(evenLevel(s, team, TEAM, 'kin'));
+  });
+  it('is as hard for a beginner as for a collector', () => {
+    const rate = (rich: boolean): number => TWISTS.reduce((a, t) => { const s = owner(rich), [perfect, good] = hardHands(SKILLS.mid.perfect, SKILLS.mid.good, [t.id]); let won = 0; for (let i = 0; i < 12; i++) { const f = startDuel(s, s.team, TEAM, t.id, i + 1); playFight(f, { perfect, good }, seeded(i)); if (f.phase === 'won') won++; } return a + won / 12; }, 0) / TWISTS.length;
+    const a = rate(true), b = rate(false);
+    expect(Math.min(a, b)).toBeGreaterThan(0.65); expect(Math.abs(a - b)).toBeLessThan(0.25);
   });
   it('shows everybody in their own clothes', () => {
     const s = owner(true), f = startDuel(s, s.team, TEAM, 'kin', 5);
@@ -125,7 +131,7 @@ describe('an even fight', () => {
   });
   it('begins the same way for whoever opens the letter', () => {
     const a = startDuel(owner(true), ['ashling', 'drippet', 'thornhide'], TEAM, 'air', 99), b = startDuel(owner(false), ['ashling', 'drippet', 'thornhide'], TEAM, 'air', 99);
-    expect(a.foes.map((u) => [u.intent, u.fears, u.max, u.atk])).toEqual(b.foes.map((u) => [u.intent, u.fears, u.max, u.atk]));
+    expect(a.foes.map((u) => [u.sp, u.intent, u.fears])).toEqual(b.foes.map((u) => [u.sp, u.intent, u.fears]));
   });
   it('touches nothing of the save', () => {
     const s = owner(true), was = JSON.stringify(s), f = startDuel(s, s.team, TEAM, 'mend', 3);
@@ -133,7 +139,8 @@ describe('an even fight', () => {
     expect(JSON.stringify(s)).toBe(was);
   });
   it('can be won with any rule, and better hands win more often', () => {
-    const all = SPECIES.filter((x) => x.rarity === 'common' || x.rarity === 'rare').map((x) => x.id), s = fresh(NOW), rate = (k: 'new' | 'pro'): number[] => TWISTS.map((t) => {
+    const all = SPECIES.filter((x) => x.rarity === 'common' || x.rarity === 'rare').map((x) => x.id), s = fresh(NOW); for (const id of all) s.owned[id] = own(20);
+    const rate = (k: 'new' | 'pro'): number[] => TWISTS.map((t) => {
       const r = seeded(8), pick = (): string[] => { const p = all.slice(); return [0, 1, 2].map(() => p.splice(Math.floor(r() * p.length), 1)[0]); }, [perfect, good] = hardHands(SKILLS[k].perfect, SKILLS[k].good, [t.id]);
       let won = 0;
       for (let i = 0; i < 40; i++) { const f = startDuel(s, pick(), pick().map((sp) => ({ sp, skin: 'own' as const })), t.id, i + 1); playFight(f, { perfect, good }, seeded(i)); if (f.phase === 'won') { won++; const m = markOf(f); expect(L.read(L.write(letter({ mark: m })))?.mark).toEqual(m); } }

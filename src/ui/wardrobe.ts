@@ -1,6 +1,6 @@
 import { formOf, skinOf } from '../core/calc';
 import { SP } from '../core/data';
-import { canWear, dress, FIRST_SETS, REGAL, REGALIA, takeSet, type RegaliaId } from '../core/regalia';
+import { canWear, dress, FIRST_SETS, REGAL, REGALIA, takeSet, wearerOf, type RegaliaId } from '../core/regalia';
 import type { App } from './app';
 import { FOOT, frameAt, still, type Skin } from './creatures';
 import { h, icon, sprite, toast } from './dom';
@@ -60,7 +60,8 @@ export function wardrobe(app: App, id: string, back?: () => void): void {
   let at: RegaliaId | null = o.look ?? (REGALIA.find((r) => canWear(s, r.id)) ?? REGALIA[0]).id;
   const show = stage(id, form, () => at, plain), name = h('h2', {}), text = h('p', { class: 'robetext' }), adds = h('p', { class: 'note' }), how = h('p', { class: 'robehow' });
   const wear = h('button', { class: 'btn', onclick: () => {
-    if (o.look === (at ?? undefined)) { dress(s, id, null); app.snd.tap(); } else if (dress(s, id, at)) { app.snd.fanfare(true); show.strike(); } else { app.snd.deny(); if (at) toast(way(at)); return; }
+    const from = at && at !== o.look ? wearerOf(s, at) : null;
+    if (o.look === (at ?? undefined)) { dress(s, id, null); app.snd.tap(); } else if (dress(s, id, at)) { app.snd.fanfare(true); show.strike(); if (from) toast(`${SP[from].name} hands it to ${SP[id].name}`); } else { app.snd.deny(); if (at) toast(way(at)); return; }
     app.persist();
     app.refresh();
     paint();
@@ -71,13 +72,13 @@ export function wardrobe(app: App, id: string, back?: () => void): void {
   const tile = (r: RegaliaId | null): HTMLElement => h('button', { class: 'robetile', 'data-r': r ?? '', style: `--c:${r ? REGAL[r].color : '#a58cb0'}`, 'aria-label': r ? REGAL[r].name : 'Its own look', onclick: () => { at = r; app.snd.tap(); paint(); } }, sprite(still(id, form, r ?? plain, 1)), r && !canWear(s, r) ? icon('lock') : null);
   const tiles = h('div', { class: 'robes few' }, ...[...REGALIA.map((r) => r.id), null].map(tile));
   const paint = (): void => {
-    const r = at ? REGAL[at] : null, on = (o.look ?? null) === at, ok = !at || canWear(s, at);
+    const r = at ? REGAL[at] : null, on = (o.look ?? null) === at, ok = !at || canWear(s, at), by = at && !on ? wearerOf(s, at) : null;
     for (const b of tiles.children as unknown as HTMLElement[]) { const k = b.dataset.r || null; b.classList.toggle('sel', k === at); b.setAttribute('aria-pressed', String(k === at)); b.classList.toggle('worn', k === (o.look ?? null)); }
     name.textContent = r ? r.name : 'Its own look';
     text.textContent = r ? r.text : 'Just as you met it.';
     adds.textContent = r ? r.adds : 'No regalia';
-    how.textContent = !r ? '' : !ok ? way(r.id) : r.earn ? 'You earned this' : 'Yours for good';
-    wear.textContent = on ? (at ? 'Take off' : 'Worn') : ok ? 'Wear it' : 'Not yours yet';
+    how.textContent = !r ? '' : !ok ? way(r.id) : by ? `${SP[by].name} is wearing it now` : r.earn ? 'You earned this' : 'Yours for good';
+    wear.textContent = on ? (at ? 'Take off' : 'Worn') : ok ? (by ? 'Hand it over' : 'Wear it') : 'Not yours yet';
     wear.classList.toggle('ghost', on || !ok);
     (wear as HTMLButtonElement).disabled = on && !at;
     blow.style.visibility = at ? '' : 'hidden';
@@ -89,7 +90,7 @@ export function wardrobe(app: App, id: string, back?: () => void): void {
 export function dressing(app: App): void {
   const s = app.s, ids = Object.keys(s.owned).sort((a, b) => Number(s.team.includes(b)) - Number(s.team.includes(a)) || s.owned[b].lv - s.owned[a].lv);
   app.snd.tap();
-  app.openModal(app.sheet('dressing', h('h2', {}, 'Wardrobe'), h('p', {}, 'Regalia change how a creature looks and strikes. They never make it stronger.'),
+  app.openModal(app.sheet('dressing', h('h2', {}, 'Wardrobe'), h('p', {}, 'There is one of every set, so one creature wears it at a time. It changes how they look and strike, never how strong they are.'),
     h('div', { class: 'robes' }, ...ids.map((id) => h('button', { class: `robetile ${s.owned[id].look ? 'worn' : ''}`, style: `--c:${s.owned[id].look ? REGAL[s.owned[id].look!].color : '#a58cb0'}`, onclick: () => { app.snd.tap(); wardrobe(app, id, () => dressing(app)); } }, sprite(still(id, formOf(s.owned[id].lv), skinOf(s.owned[id]))), h('small', {}, SP[id].name)))),
     h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
 }
@@ -109,7 +110,7 @@ export function robeSheet(app: App): void {
     wearers.replaceChildren(...team.map((id) => pick(h('button', { class: 'robetile', 'data-w': id, style: '--c:#a58cb0', 'aria-label': SP[id].name, onclick: () => { who = id; app.snd.tap(); paint(true); } }, sprite(still(id, form(id), bare(id)))), id === who)));
   };
   paint(true);
-  app.openModal(app.sheet('robing gifted', box, h('h2', {}, 'Choose one to keep'), name, adds, sets, h('small', { class: 'robehow' }, 'Who wears it first?'), wearers,
+  app.openModal(app.sheet('robing gifted', box, h('h2', {}, 'Choose one to keep'), name, adds, sets, h('small', { class: 'robehow' }, 'Who shall wear it?'), wearers,
     h('button', { class: 'btn', 'data-go': true, onclick: () => {
       if (!takeSet(s, at, who)) return;
       app.snd.fanfare(true);
@@ -121,6 +122,6 @@ export function robeSheet(app: App): void {
 /** Yours, and where to find it again. */
 function wornSheet(app: App, id: string, r: RegaliaId): void {
   const o = app.s.owned[id], show = stage(id, formOf(o.lv), () => r, skinOf({ ...o, look: undefined }));
-  app.openModal(app.sheet('robing', show.el, h('h2', {}, `${REGAL[r].name} is yours`), h('p', {}, `${SP[id].name} is wearing it now.`), h('p', { class: 'keyline' }, icon('shirt'), 'To change it, tap a creature and then the shirt.'), h('p', { class: 'note' }, 'Any of your creatures can wear it. Regalia never make anybody stronger.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Beautiful')));
+  app.openModal(app.sheet('robing', show.el, h('h2', {}, `${REGAL[r].name} is yours`), h('p', {}, `${SP[id].name} is wearing it now.`), h('p', { class: 'keyline' }, icon('shirt'), 'To hand it to somebody else, tap them and then the shirt.'), h('p', { class: 'note' }, 'There is one of it, so one creature wears it at a time. It never makes anybody stronger.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Beautiful')));
   show.strike();
 }

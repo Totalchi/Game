@@ -3,7 +3,7 @@ import * as A from '../src/core/actions';
 import { HOME_OF, KIN } from '../src/core/bestiary';
 import { bondOf, calc } from '../src/core/calc';
 import { ALT, MOD_TEXT, PITY, RARITIES, REGIONS, SP, SPECIES, WARDS, type Role } from '../src/core/data';
-import { DICE_EVERY, DICE_MAX, FACES, HOLLOW, LANTERNS, RUNGS, STAR, TOP, luckOf, prizeAt, risk, rungOf, takePot, throwDice } from '../src/core/dice';
+import { DICE_EVERY, DICE_MAX, FACES, LANTERNS, RUNGS, SKULL, TOP, luckOf, prizeAt, risk, rungOf, takePot, throwDice } from '../src/core/dice';
 import { seeded } from '../src/core/fight';
 import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
 import { MEMORY } from '../src/core/tale';
@@ -109,15 +109,16 @@ describe('Jory’s dice', () => {
     for (let i = 0; i < DICE_EVERY * 30; i++) A.tally(s, f, true);
     expect(s.dice.left).toBe(DICE_MAX);
   });
-  it('count signs, Stars, threes and lanterns', () => {
-    expect([luckOf([0, 0, 0]), luckOf([1, STAR, 1]), luckOf([STAR, STAR, STAR]), luckOf([0, 1, STAR]), luckOf([STAR, STAR, HOLLOW])]).toEqual(['triple', 'triple', 'stars', null, null]);
+  it('count pips, and skulls put out lanterns', () => {
+    expect([luckOf([1, 1, 1]), luckOf([5, 5, 5]), luckOf([SKULL, SKULL, SKULL]), luckOf([1, 1, 2]), luckOf([5, 5, SKULL])]).toEqual([true, true, false, false, false]);
     const s = at(10);
-    expect(throwDice(s, faces(0, 1, HOLLOW))).toMatchObject({ pts: 2, bust: false });
+    // What you see is what you get: the pips are the points.
+    expect(throwDice(s, faces(1, 5, SKULL))).toMatchObject({ pts: 8, bust: false });
     expect(s.dice.out).toBe(1);
-    expect(throwDice(s, faces(2, 2, STAR))).toMatchObject({ pts: 9, luck: 'triple' });
-    expect(s.dice.out).toBe(0);
-    throwDice(s, faces(HOLLOW, HOLLOW, 1));
-    expect(throwDice(s, faces(HOLLOW, 1, 1))).toMatchObject({ bust: true });
+    expect(throwDice(s, faces(2, 2, 5))).toMatchObject({ pts: 12, luck: false });
+    expect(s.dice).toMatchObject({ pts: 20, out: 1 });
+    throwDice(s, faces(SKULL, 1, 2));
+    expect(throwDice(s, faces(SKULL, 1, 1))).toMatchObject({ bust: true });
     expect(s.dice).toMatchObject({ on: false, pts: 0, out: 0 });
     expect(takePot(s)).toBe(null);
   });
@@ -125,23 +126,23 @@ describe('Jory’s dice', () => {
     const r = seeded(3);
     for (let out = 0; out < LANTERNS; out++) {
       let bust = 0;
-      for (let i = 0; i < 20000; i++) { const s = at(10); s.dice = { left: 0, n: 0, on: true, pts: 1, out, last: [] }; if (throwDice(s, r)!.bust) bust++; }
+      for (let i = 0; i < 20000; i++) { const s = at(10); s.dice = { left: 0, n: 0, on: true, pts: 1, out, last: [], v: 2 }; if (throwDice(s, r)!.bust) bust++; }
       expect(Math.abs(bust / 20000 - risk(out))).toBeLessThan(0.012);
     }
   });
   it('get better with every rung, and bring someone new at the top', () => {
     const s = at(20);
     for (let i = 1; i < RUNGS.length; i++) expect(RUNGS[i]).toBeGreaterThan(RUNGS[i - 1]);
-    expect([rungOf(0), rungOf(5), rungOf(TOP)]).toEqual([0, 1, RUNGS.length]);
+    expect([rungOf(0), rungOf(RUNGS[0]), rungOf(TOP)]).toEqual([0, 1, RUNGS.length]);
     expect(prizeAt(s, 4).keys).toBe(1);
-    throwDice(s, faces(STAR));
+    throwDice(s, faces(5));
     expect(s.dice.pts).toBe(TOP);
-    expect(throwDice(s, faces(0))).toBe(null);
+    expect(throwDice(s, faces(1))).toBe(null);
     const p = takePot(s, seeded(1))!;
     expect(p.guest!.isNew).toBe(true);
     for (const x of SPECIES) s.owned[x.id] ??= own();
     s.dice.left = 1;
-    throwDice(s, faces(STAR));
+    throwDice(s, faces(5));
     expect(takePot(s, seeded(1))!.guest!.isNew).toBe(false);
   });
   it('survive a damaged or tampered save', () => {
@@ -155,7 +156,9 @@ describe('Jory’s dice', () => {
       expect(q.wish).toBe(null);
       expect(q.sets).toEqual([]);
     }
-    s.dice = { left: 2, n: 3, on: true, pts: 12, out: 2, last: [1, 2, 5] };
+    s.dice = { left: 2, n: 3, on: true, pts: 42, out: 2, last: [1, 2, 5], v: 2 };
     expect(decode(encode(s), NOW)!.dice).toEqual(s.dice);
+    // A game from before the dice had pips goes on where it was: at the same prize.
+    for (const [was, rung] of [[0, 0], [5, 1], [900, RUNGS.length]] as const) { const q = sanitize({ ...JSON.parse(JSON.stringify(s)), dice: { left: 1, n: 1, on: true, pts: was, out: 1, last: [1, 2, 3] } }, NOW)!.dice; expect(rungOf(q.pts)).toBe(rung); expect(q.v).toBe(2); expect(q.last).toEqual([]); }
   });
 });

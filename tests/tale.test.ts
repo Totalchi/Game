@@ -118,7 +118,7 @@ describe('Wren’s yard', () => {
 });
 
 describe('vows', () => {
-  const f = (vow: State['vow'], best = 20): Fight => { const s = at(best); s.vow = vow; s.hard = true; return A.startStage(s, calc(s), best + 1, seeded(4)); };
+  const f = (vow: State['vow'], best = 20): Fight => { const s = at(best); s.vow = vow; return A.startStage(s, calc(s), best + 1, seeded(4)); };
   it('do what they say', () => {
     const a = f([]), b = f(['open', 'long', 'wary']), c = f(['dry', 'breath']);
     expect(b.foes[0].atk / a.foes[0].atk).toBeCloseTo(1.25);
@@ -128,7 +128,7 @@ describe('vows', () => {
     expect(c.flasks).toBe(0);
   });
   it('pay for the risk, leave a seal, and never go together with Auto', () => {
-    const s = at(20), st = calc(s); s.hard = true; s.vow = ['open', 'long', 'wary'];
+    const s = at(20), st = calc(s); s.vow = ['open', 'long', 'wary'];
     expect(A.mayAuto(s, 5)).toBe(false);
     const x = f(['open', 'long', 'wary']), y = f([]);
     expect(spoils(x) / spoils(y)).toBeCloseTo(vowPay(['open', 'long', 'wary']));

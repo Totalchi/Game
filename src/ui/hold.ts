@@ -3,7 +3,7 @@ import * as A from '../core/actions';
 import { skinOf } from '../core/calc';
 import * as N from '../night/core';
 import * as G from '../night/siege';
-import { Play, type Host } from '../night/play';
+import { Play, drain, hands, type Host } from '../night/play';
 import { still, type Skin } from './creatures';
 import { h, icon, sprite } from './dom';
 import { boundSheet, face } from './panels';
@@ -16,7 +16,7 @@ const SONGS = ['cinder_f', 'span_f', 'boss'] as const;
 
 /** What there is to win at the gate besides essence. */
 export const PRIZE: Record<A.Prize, { icon: string; name: string; text: string }> = {
-  robe: { icon: 'shirt', name: 'A set of regalia of your choice', text: 'A new look for your creatures, yours for good.' },
+  robe: { icon: 'shirt', name: 'A set of regalia of your choice', text: 'A new look for one of your creatures, yours for good.' },
   key: { icon: 'key', name: 'A rift key', text: 'It brings you one creature.' },
   stay: { icon: 'paw-print', name: 'One of them stays with you', text: 'You choose which one.' },
   charm: { icon: 'gem', name: 'A charm', text: 'For one of your creatures to carry.' },
@@ -71,8 +71,8 @@ function hold(app: App): void {
     app.persist();
     host.music('home');
     play!.rest(false);
-    const why = r.byMiss > r.byNight ? 'Most of your light went to misses. Relaxed timing in the settings gives you more time, and costs nothing.' : `Most of your light went to leaders who were still standing. ${A.strayTime(s) ? 'More Perfects and higher levels' : 'Higher levels, stars and your Watchtower'} all help here.`;
-    play!.show('ng-done', [h('h2', {}, gaveUp ? 'You let them through' : 'The light went out'), gaveUp ? null : h('p', { class: 'ng-sub' }, why), parade(r), numbers(r),
+    const x = drain(r, s.opts.relax, A.strayTime(s) ? '' : 'Your Watchtower helps as well.');
+    play!.show('ng-done', [h('h2', {}, gaveUp ? 'You let them through' : 'The light went out'), gaveUp ? parade(r) : null, hands(r), gaveUp ? null : x.row, gaveUp ? null : h('p', { class: 'ng-sub' }, x.advice),
       h('p', { class: 'ng-sub' }, wait ? A.strayTime(s) ? 'You lost nothing. Some of them went home, so the next try is a little lighter.' : 'You lost nothing. They wait for you, so you can try again right away.' : 'You lost nothing. They come back in an hour and a half.'),
       wait ? h('button', { class: 'ng-big', onclick: () => { play!.destroy(); hold(app); } }, icon('rotate-ccw'), 'Once more') : null,
       h('button', { class: wait ? 'ng-link' : 'ng-big', onclick: leave }, wait ? 'Back' : 'Go on')]);

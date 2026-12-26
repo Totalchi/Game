@@ -5,7 +5,6 @@ import {
 } from '../core/data';
 import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, nextForm, passiveMods, powerOf, skinOf } from '../core/calc';
 import * as A from '../core/actions';
-import { HARD } from '../core/hard';
 import { HUM, deepWaves, humTier, movesOf, type Fight } from '../core/fight';
 import { dur, fmt, pct } from '../core/num';
 import { h, hold, icon, setText, sprite, toast, toggle } from './dom';
@@ -14,7 +13,7 @@ import { EL_COLOR, EL_DARK, GLYPH } from './theme';
 import { KIND, lawBox, moveText } from './battle';
 import { LAW, type Law } from '../core/laws';
 import { BOND, BOND_BONUS } from '../core/tale';
-import { REGAL } from '../core/regalia';
+import { REGAL, REGALIA } from '../core/regalia';
 import { KIN, HOME_OF } from '../core/bestiary';
 import { ledger } from './ledger';
 import { memorySheet } from './fireside';
@@ -141,7 +140,7 @@ export function creaturesPanel(app: App): Panel {
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
     h('div', { class: 'gate-t' }, h('h2', {}, 'The Rift'), wait, pity, wish, h('div', { class: 'two' }, one, ten), h('button', { class: 'link', onclick: () => oddsSheet(app) }, 'See the odds')));
   el.append(h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
-    keepBtn, h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, 'Eight sets of regalia for any creature'))), h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), amount), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize);
+    keepBtn, h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, `${REGALIA.length} sets of regalia, one creature each`))), h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), amount), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize);
 
   let rows: (() => void)[] = [], sig = '';
   const signature = (): string => { const s = app.s; return JSON.stringify([s.keep, s.old, s.team, s.wish, s.sets, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };
@@ -458,7 +457,7 @@ export function lootRow(l: Partial<A.Loot>): HTMLElement {
 export function spoilsRow(f: Fight): HTMLElement {
   if (f.auto) return h('p', { class: 'note' }, 'Auto gathered this for you. Fight it yourself for stars, and for up to double with Resonance.');
   const t = humTier(f.hum), c = f.counts, bits = ([[c.perfects + c.parries, 'Perfect'], [c.reactions, 'reaction'], [c.breaks, 'break']] as const).filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`);
-  return h('div', { class: `spoils t${t}` }, h('b', {}, `×${HUM.pay[t]}`), h('span', {}, h('strong', {}, t === 3 ? 'Full resonance' : t ? 'Resonance' : 'No Resonance'), h('small', {}, `${bits.join(', ')}${bits.length ? '. ' : ''}${t === 3 ? 'Double spoils!' : `Finish with a fuller bar for ×${HUM.pay[t + 1]}.`}${f.hard ? ` Hard paid ${Math.round((HARD.pay - 1) * 100)}% more.` : ''}`)));
+  return h('div', { class: `spoils t${t}` }, h('b', {}, `×${HUM.pay[t]}`), h('span', {}, h('strong', {}, t === 3 ? 'Full resonance' : t ? 'Resonance' : 'No Resonance'), h('small', {}, `${bits.join(', ')}${bits.length ? '. ' : ''}${t === 3 ? 'Double spoils!' : `Finish with a fuller bar for ×${HUM.pay[t + 1]}.`}`)));
 }
 export function deepPanel(app: App): Panel {
   const el = h('div', { class: 'pane deep' });

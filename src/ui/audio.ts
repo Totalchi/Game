@@ -81,6 +81,9 @@ export class Sound {
   }
 
   // ------------------------------------------------------------ recordings
+  private said = false;
+  /** Called once when something cannot be heard because there is no connection. */
+  silent: () => void = () => undefined;
   private async load(url: string, rate: number, channels: number): Promise<AudioBuffer | null> {
     try {
       const r = await fetch(url);
@@ -91,6 +94,8 @@ export class Sound {
       try { small = new OfflineAudioContext(channels, 1, rate); } catch { small = this.ac!; }
       return await small.decodeAudioData(data);
     } catch {
+      // Silence without a reason looks like something broken, so say it once.
+      if (!navigator.onLine && !this.said) { this.said = true; this.silent(); }
       return null;
     }
   }
@@ -250,6 +255,13 @@ export class Sound {
   }
   tap(): void {
     if (this.on) this.tone(560, this.ac!.currentTime, 0.05, 0.12, 'sine', this.sfx, 1.3);
+  }
+  /** A die on a wooden table. */
+  clack(hard: number): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime, k = 0.9 + Math.random() * 0.25;
+    this.tone(310 * k, t, 0.055, 0.34 * hard, 'triangle', this.sfx, 0.55);
+    this.hiss(t, 0.03, 0.5 * hard, 2100 * k, this.sfx);
   }
   deny(): void {
     if (this.on) this.tone(190, this.ac!.currentTime, 0.09, 0.16, 'square', this.sfx, 0.8);

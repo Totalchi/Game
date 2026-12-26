@@ -1,46 +1,45 @@
 import * as A from '../core/actions';
-import { HARD, MOON, MOONS_PER_KEY, moons, TWISTS, type TwistId } from '../core/hard';
+import { HARD, MOONS_PER_KEY, moons, TWISTS } from '../core/hard';
 import { h, icon } from './dom';
 import { REGALIA } from '../core/regalia';
-import { twistBox } from './battle';
 import type { App } from './app';
 
-const PAY = `${Math.round((HARD.pay - 1) * 100)}%`;
 /** The set of regalia that moons are for. */
 const SET = REGALIA.find((x) => x.id === 'moonlit')!;
 export const NEED = SET.earn!.need;
-/** Normal or Hard, on top of the card of a stage. It stays where you put it. */
-export function modes(app: App, again: () => void): HTMLElement {
-  const s = app.s, side = (on: boolean, name: string, ic: string): HTMLElement => h('button', { class: `mode ${s.hard === on ? 'on' : ''}`, 'aria-pressed': String(s.hard === on), onclick: () => { if (s.hard === on) return; s.hard = on; app.snd[on ? 'surge' : 'tap'](); app.persist(); again(); if (on) introduce(app); } }, icon(ic), name);
-  return h('div', { class: 'modes', role: 'group', 'aria-label': 'How hard' }, side(false, 'Normal', 'sunrise'), side(true, 'Hard', 'moon'));
+/** What else holds on this stage, in a line each: the moon, and how much of your team counts. */
+export function hardNotes(app: App, stage: number): [icon: string, text: string][] {
+  const s = app.s, n = moons(s.stars), left = NEED - n;
+  if (stage < HARD.from) return [];
+  if (s.calm) return [['leaf', 'You fight calmly: no rule here, wider rings, and no moon to win.']];
+  if (A.hasMoon(s, stage)) return [['moon', 'You have the moon of this stage. All your strength counts, and Auto may fight here.']];
+  const out: [string, string][] = [['moon', `A first win leaves a moon here${left > 0 ? `: ${n} of ${NEED} for the ${SET.name} regalia` : ''}. ${MOONS_PER_KEY} moons bring a rift key.`]];
+  if (A.heldBack(s, app.st, stage)) out.push(['weight', `Until then your team counts as level ${A.limitOf(stage, A.triesAt(s, stage)).lv} at most. Every try that fails raises that a little.`]);
+  return out;
 }
-/** What Hard means here: its rule, what it pays, and how far you are. */
-export function hardRow(app: App, stage: number, twists: readonly TwistId[]): HTMLElement {
-  const s = app.s, won = !!((s.stars[stage - 1] ?? 0) & MOON), n = moons(s.stars), top = A.limitOf(stage).lv, over = A.heldBack(s, app.st, stage);
-  const key = MOONS_PER_KEY - (n % MOONS_PER_KEY);
-  return h('div', { class: 'hardbox' }, ...twists.map(twistBox),
-    h('p', {}, icon('timer'), h('span', {}, `Sharper timing, no Auto${over ? `, and your team counts as level ${top}` : ''}.`)),
-    h('p', { class: 'pays' }, icon('moon'), h('span', {}, won ? `You have this moon. Every win still pays ${PAY} more.` : `First win: a moon${key === 1 ? ', a rift key' : ''} and the pay of a new stage.`)),
-    h('small', {}, `${n < NEED ? `${n} of ${NEED} moons for the ${SET.name} regalia` : `${n} moons`}. ${key === 1 ? 'The next one brings a rift key.' : `${key} more for a rift key.`}`));
+/** For whoever wants less of a fight. It costs a moon, and nothing else. */
+export function calmRow(app: App, again: () => void): HTMLElement {
+  const s = app.s;
+  return h('button', { class: `vowrow calmrow ${s.calm ? 'on' : ''}`, role: 'switch', 'aria-checked': String(s.calm), onclick: () => { setCalm(app, !s.calm); again(); } }, icon('leaf'),
+    h('span', {}, h('b', {}, 'Calm'), h('small', {}, s.calm ? 'On, for every stage. Tap to turn it off' : 'No rules, wider rings, less pay and no moons')), h('i', { class: 'knob' }));
 }
-/** Said once, when it opens or when somebody finds it. */
-export function hardSheet(app: App): void {
-  app.openModal(app.sheet('hardsheet', h('div', { class: 'bigcharm' }, icon('moon')), h('h2', {}, 'Too easy? Try Hard'),
-    h('p', {}, 'From now on you choose on every stage: Normal or Hard.'),
-    h('ul', { class: 'why' }, h('li', {}, icon(TWISTS[0].icon), h('span', {}, 'Every stage gets a rule of its own.')), h('li', {}, icon('timer'), h('span', {}, 'The rings ask for sharper timing.')), h('li', {}, icon('gift'), h('span', {}, `A first win leaves a moon on the stage. ${MOONS_PER_KEY} moons are a rift key, ${NEED} are a set of regalia.`))),
-    h('p', { class: 'note' }, 'You never need it. The road, the story and every creature are there on Normal too.'),
+export function setCalm(app: App, on: boolean): void { app.s.calm = on; app.snd.tap(); app.persist(); app.refresh(); }
+/** Said once: to whoever gets to the first stage with a rule, and to whoever was further than that before every stage had one. */
+export function ruleSheet(app: App, old: boolean): void {
+  app.openModal(app.sheet('hardsheet', h('div', { class: 'bigcharm' }, icon('swords')), h('h2', {}, old ? 'The road fights back' : 'Every stage has a rule now'),
+    h('p', {}, old ? 'What was called Hard is now simply how the road is, for everybody.' : `From stage ${HARD.from} on, no two stages are quite the same.`),
+    h('ul', { class: 'why' }, h('li', {}, icon(TWISTS[0].icon), h('span', {}, 'Every stage has a rule of its own. You read it before the fight.')), h('li', {}, icon('gift'), h('span', {}, `Every win pays ${Math.round((HARD.pay - 1) * 100)}% more, and a first win leaves a moon: ${MOONS_PER_KEY} are a rift key, ${NEED} are a set of regalia.`)),
+      old ? h('li', {}, icon('moon'), h('span', {}, 'Stages you won before can be won again for their moon, as if they were new. After that Auto may fight there.')) : null),
+    h('p', { class: 'note' }, 'Too much for today? Tap the magnifying glass next to Fight and choose Calm. The story and every creature are there as well.'),
     h('button', { class: 'btn', 'data-go': true, onclick: () => { app.closeModal(); app.go('road'); } }, 'Good to know')));
 }
-function introduce(app: App): void {
-  if (app.s.seen.includes('hard')) return;
-  app.s.seen.push('hard');
-  app.later(() => hardSheet(app));
+export function sayRules(app: App, old = false): void {
+  if (app.s.seen.includes('rules') || app.s.best < HARD.from - 1 || app.practising) return;
+  app.s.seen.push('rules');
+  // Whoever has just been playing on Hard knows all of this, except that it is no longer a choice.
+  app.later(() => ruleSheet(app, old));
 }
-/** After a win, once, when there is something to choose for the first time. */
-export function offerHard(app: App): void {
-  if (app.s.best >= HARD.from) introduce(app);
-}
-/** On the page of a win on Hard. */
+/** On the page of a first win of a stage with a rule. */
 export function moonRow(app: App, fresh: boolean): HTMLElement | null {
   const n = moons(app.s.stars), left = NEED - n;
   if (!fresh) return null;

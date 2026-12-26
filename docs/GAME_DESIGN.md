@@ -136,9 +136,9 @@ The same creature again is a copy, and copies give it stars: 1, 2, 4, 7, 12 and 
 - **Knowing where it is.** After the first win one card points at the question mark and says that the tutorial is there for whoever wants it. It comes once, also for players from before. Skipping a walk repeats it in one line. A small dot stays on the question mark until somebody has looked at the full tutorial.
 - **Look something up.** Every word, sign, building and person, with a search box. It is built from the same tables as the rules, so it cannot be out of date.
 
-## Normal or Hard
+## The road and Calm
 
-From stage 4 the card of every stage has a switch (`src/core/hard.ts`). Normal is the road. Hard is the same stage with a question of its own.
+From stage 4 every stage has a rule of its own and the rings ask for a sharper eye (`src/core/hard.ts`). This was a second version called Hard, beside a Normal one. A player who had an hour with both called Normal too easy and Hard "really fun and interactive", and came close to losing for the first time. So Hard became the road, for everybody, and **Calm** stands next to it for whoever wants less of a fight.
 
 - **A rule per stage.** Always the same one, so you can plan for it. One rule up to stage 20, two after that: one for the hands and one for the head.
 
@@ -152,26 +152,28 @@ From stage 4 the card of every stage has a switch (`src/core/hard.ts`). Normal i
 | Left alone | Who is not hurt for a round recovers | Leave nobody alone |
 
 - **Sharper timing.** The ring counts 15% shorter. Relaxed timing still works, and costs nothing.
-- **It stays hard.** Wraiths stand up to four levels higher on the first stages and hit 12% harder, but have no more health. Levels, stars, skills and charms count up to what fits the stage. Skills and charms with an effect of their own still help. Measured with teams of level 30 and 70 that come back: stages 4 to 10 on Hard are won nearly always, stages 12 to 29 between 3% and 93%, mostly around two in three. On Normal the strongest of those teams never loses there.
-- **What it gives.** Half as much again on every win. The first win leaves a moon on the stage and pays like a new stage. Every third moon is a rift key, and twelve moons are the Moonlit Water regalia, which cannot be had in any other way.
-- **What it does not give.** No story, creature or strength that Normal does not have. The screen says so. A loss costs nothing and offers the same stage on Normal.
-- **No Auto** on Hard.
+- **It stays a fight.** Wraiths stand up to two and a half levels higher on the first stages and hit 12% harder, but have no more health. Until a stage is won, levels, stars, skills and charms count up to what fits the stage.
+- **Nobody stays stuck.** Every lost try makes a place more familiar: four levels and 13% of everything else count more the next time, up to six times. After the second loss the game offers the same stage on Calm.
+- **What a first win gives.** Three times the essence, a moon on the stage, and Auto on that stage from then on. Every third moon is a rift key, twelve are the Moonlit Water regalia.
+- **Calm.** No rules, the wide rings, all of your own strength. It pays a third less, leaves no moons and misses no story and no creature. It is behind the magnifying glass on the stage card and in Settings, holds until you switch it off, and nobody remarks on it.
+- **Older saves** hear about the change once. Stages they won before can be won again for their moon, as if they were new.
 
-Won at the first try, for hands that hit 48, 70 and 88% Perfect:
+Won at the first try in 75 minutes from the start, 24 simulated careers, for hands that hit 48, 70 and 88% Perfect:
 
-| Stages | Normal | Hard, on arrival | Hard, coming back later |
-| --- | --- | --- | --- |
-| 4 to 6 | 83, 99, 100 | 20, 58, 77 | 40, 73, 90 |
-| 7 to 9 | 49, 80, 95 | 14, 47, 69 | 27, 65, 85 |
-| 10 | 25, 49, 66 | 9, 21, 29 | 31, 55, 74 |
-| 11 to 20 | 28, 61, 81 | 8, 27, 53 | 16, 42, 70 |
-| 21 to 30 | 41, 74, 89 | 12, 39, 67 | 27, 59, 78 |
+| Stages | Won at the first try |
+| --- | --- |
+| 4 | 92, 100, 100 |
+| 5 | 71, 75, 83 |
+| 6 and 7 | 50, 85, 98 |
+| 8 and 9 | 31, 46, 79 |
+| 10 (boss) | 39, 38, 50 |
+| 11 to 19 | 31, 41, 58 |
 
-Normal was measured with three visits of a quarter of an hour a day, Hard with two of eight minutes. Why it is built like this: see [RESEARCH.md](RESEARCH.md#normal-or-hard-december-2026).
+On average a stage costs half a loss to nearly three. After a week of an hour a day these players stand at stage 42 to 54, on Calm at 45 to 59. Where the rules come from: see [RESEARCH.md](RESEARCH.md#normal-or-hard-december-2026).
 
 ## Vows
 
-On Hard, from stage 5, you may swear up to three things before a fight on the road (`src/core/vows.ts`): Wraiths hit harder, live longer or have more guard, healing does half, or you get less focus. Each pays 10% to 15% more. Winning with three leaves a seal on the stage, and every fifth seal is worth a key. No Auto while a vow holds. The estimate on the stage counts them in, and nothing ever asks for one.
+From stage 5 you may swear up to three things before a fight on the road (`src/core/vows.ts`): Wraiths hit harder, live longer or have more guard, healing does half, or you get less focus. Each pays 10% to 15% more. Winning with three leaves a seal on the stage, and every fifth seal is worth a key. No Auto while a vow holds. The estimate on the stage counts them in, and nothing ever asks for one.
 
 ## Keepsakes
 
@@ -278,11 +280,12 @@ Whoever hears all of Wren's journal and twelve memories finds a page that was to
 
 ### Letters: a duel with a friend
 
-- From stage 3, with three creatures. You choose three of yours and one of the six rules of Hard, **beat them yourself**, and send them as a link. A friend fights them with three of their own, whenever it suits them, and their answer brings both results back.
-- **Even for everybody.** Every creature counts as level 50, without stars, skills, charms or memories, and gilded ones are not stronger here. A test compares a beginner with a collector and demands the same numbers. You keep the moves you chose; second moves come with levels, so a beginner has fewer to choose from.
+- From stage 3, with three creatures. You choose three of yours and one of the six rules of the road, **beat them yourself**, and send them as a link. A friend fights them with three of their own, whenever it suits them, and their answer brings both results back.
+- **Even for everybody.** You bring your own three exactly as they are, and the other three are made about as strong as yours: `evenLevel` in `src/core/duel.ts` plays the fight a few times out of sight and picks their level. So a level or a charm more wins nothing here, and the same letter is as hard for a beginner as for a collector. A test compares the two. (At first everybody was set to level 50 instead. Nobody understood why their creatures were suddenly somebody else, so that is gone.)
+- **It says what it is.** Above every letter stands one box: a friendly fight, three against three, what it pays, and that losing costs nothing.
 - **They come in their own colours.** Somebody else sees your regalia, and a creature that wears them makes an entrance. This is what looks are for, and it is the only thing about them that counts.
 - Fewer rounds comes first, then how many are standing, then health. Only your best try is kept, trying is unlimited, and nobody hears about a loss.
-- Strength: three elites of level 55 (`DUEL` in `src/core/duel.ts`). Simulated players of 48%, 70% and 88% Perfect win 58 to 79%, 85 to 94% and 92 to 99% of the first tries, depending on the rule, usually in 4 to 6 rounds and about a minute. Winning is meant to be likely; doing better than the other is the contest.
+- Strength: simulated players of 48% Perfect win about four in five of the first tries and never less than two in three, whatever the rule, usually in 7 to 15 rounds. Winning is meant to be likely; doing better than the other is the contest.
 - **Letters from home.** Six people write once each (Rook at 7, Jory at 12, Pim at 18, Ilse at 26, Wren at 36, Hale at 48), one for every rule, so there is something to answer without a friend who plays. Wren's was hidden before he died.
 - Pays one key for the first letter sent, one for the first answered, and one key plus a little insight per letter from home, all once. Sending letters must never be work.
 - The whole letter is behind the `#` of the link, so it reaches no server of ours. It holds creatures, looks, a rule, a result and the name you signed with. `read` in `src/core/letters.ts` rebuilds it field by field and refuses everything else.
@@ -338,7 +341,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 
 ## Without a connection
 
-- After one visit with a connection the game opens without one (about 1 MB, `tools/offline/worker.js`). Voices and music come along when a player asks for them under Settings, *Without a connection* (about 50 MB), because that is a lot for a phone on mobile data. Beatstiary offers only the music.
+- After one visit with a connection the game opens without one (about 1 MB, `tools/offline/worker.js`). Voices and music are about 50 MB, a lot on mobile data, so the game asks once per device whether they may come along, at a quiet moment after stage 2. The answer can be changed under Settings, *Without a connection*. It used to be only there, and the first player who took the game on a plane heard nobody speak. Whoever plays without them hears once why it is silent. Beatstiary offers only the music.
 - With a connection the newest page always wins. Without one, or when nothing answers within three seconds, the kept version opens.
 - A build is kept whole or not at all: every file is checked against its sum, so a half-published version is never kept. Voices travel in twelve parts, and only a part that changed is fetched again.
 - What needs a connection: sending something to the makers, the bell, and handing over a letter. A letter can be written and copied without one.
@@ -408,8 +411,9 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 The wish was for something with the thrill of slots or dice. Slot machines and betting push a game into adult ratings and, in some countries, into gambling law, even with play money. So the thrill is kept and the bet is gone:
 
 - **No stake.** Every eighth win earns a game (from stage 7, 20 can wait). Games cannot be bought, with anything. The only thing at risk is the pot of the game itself.
-- **Three dice, three lanterns.** A sign is 1 point, a Star 2. Three the same (Stars count as anything): 5 extra and a lantern lights again. Three Stars: straight to the top. A skull puts out a lantern; when all three are out the pot is gone, and Jory still pays a little essence.
-- **Six prizes** at 5, 11, 18, 26, 36 and 50 points: essence, goods, insight, a rift key, a key with a charm, and at the top a creature you have not met.
+- **Three real dice.** They tumble over a table (`src/ui/die.ts`), and what lies on top is what counts: add up the pips. There is one thing to learn: where the one would be there is a skull, which gives nothing and puts out one of three lanterns. When all three are out the pot is gone, and Jory still pays a little essence. Three the same go straight to the top.
+- **Six prizes** at 15, 30, 50, 65, 90 and 120 points: essence, goods, insight, a rift key, a key with a charm, and at the top a creature you have not met.
+- **One choice at a time.** The screen shows what is yours if you stop now, what comes next and how far that is, and the chance to lose the pot.
 - **Honest:** the exact risk of the next throw is always shown, and a test checks it against 60,000 throws. A throw is saved before it is shown, so reloading changes nothing.
 - Measured: someone who stops when one lantern is left goes home empty-handed 1 in 5 times and reaches the top 1 in 14 times. Always throwing on reaches it 1 in 7 times and loses the pot the other 6.
 - Before a store release: declare it in the age-rating questionnaire. If games could ever be bought for money, directly or through another currency, this would have to go.
@@ -446,12 +450,12 @@ A regalia set is a complete look that any of the sixty creatures can wear, in al
 | Grand Clockwork | Brass plates, turning gears and a winding key | Shop later |
 | A Thousand Springs | Porcelain mended with gold, and a cherry tree in bloom | Hear 25 memories |
 | Winter Crown | Cut ice, a crown of frost and falling snow | Win stage 120 |
-| Moonlit Water | Skin like a still lake, a great pale moon and moths | Win 12 moons on Hard |
+| Moonlit Water | Skin like a still lake, a great pale moon and moths | Win 12 moons |
 
 - Regalia never change a number in a fight, and a test guards that.
 - **One set is free.** The first gate you hold, from stage 2, lets you choose between Heart of the Forge, Starborn and Rose Window. You see it on your own creature before you choose. Choosing for yourself [raises motivation](https://pubmed.ncbi.nlm.nih.gov/18298272/) (41 studies).
 - **Where you put it on:** open a creature and tap the shirt under its picture. The wardrobe shows all sets, and how to get the ones you do not have.
 - There is no shop and no payment yet. The other shop sets are locked and say so. Whoever wore some while everybody could try them keeps those. A save that claims an unearned set loses it on loading. A save lives on the player's device, so real purchases need to be checked with the store or a server, not with the save.
-- One set fits all creatures, so a buyer never needs to buy it twice, and new creatures get every set for free.
+- **One wearer at a time.** A set fits all creatures and all three forms, but it is one set of clothes: whoever you give it to, takes it over from the one who wore it. So choosing who wears it means something. New creatures can wear every set you have.
 - Gilded stays something you can only find. A creature in regalia is still Gilded underneath.
 - With reduced motion, or with shake and flashes switched off, the ultimate entrance is skipped.

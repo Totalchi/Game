@@ -8,7 +8,8 @@ import { LESSONS, LESSON_OF, LOOK, needsWhere, newTour, type Lesson, type TourId
 import { chapterCard, chapterLine, landOf, nameSheet, reelFor, storybook, vision } from './story';
 import { SIZES, sizeText, talk } from './reader';
 import { keepsake } from './olddays';
-import { moonRow, offerHard } from './hard';
+import { calmRow, moonRow, sayRules, setCalm } from './hard';
+import { HARD } from '../core/hard';
 import { newCourse } from '../core/course';
 import { inCourse } from './course';
 import { howto, lessonDone, tour, touring, whereHelp } from './help';
@@ -38,7 +39,7 @@ import { guests as siegeGuests } from '../night/siege';
 import { PRIZE, prizes, siegeSheet, staySheet } from './hold';
 import { robeSheet } from './wardrobe';
 import { openLink, postman } from './letters';
-import { kitRow } from './offline';
+import { asksKit, kitQuestion, kitRow } from './offline';
 import { apple, bringSheet, canHome, hold, homeSheet, installed, offerHome, unsafeSheet } from './keep';
 import { reportSheet } from './report';
 import { askCount, forgetAll, linkRows, syncBell, tellDiary, wantsCount } from './link';
@@ -106,6 +107,7 @@ export class App {
     this.st = calc(this.s);
     this.build();
     this.applyOpts();
+    this.snd.silent = () => toast('No connection, so no voices or music. Settings can take them along next time', 'bad');
     this.title();
     openLink(this);
     window.addEventListener('hashchange', () => openLink(this));
@@ -115,6 +117,7 @@ export class App {
     // Whoever has played for a while knows where everything is.
     if (loaded && loaded.best > 3) for (const t of Object.keys(this.nav) as TourId[]) if (this.open(t as Tab) && newTour(this.s, t) && grown) this.s.seen.push('tour' + t);
     if (grown) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'The story has found its voice'), h('p', {}, 'Everybody speaks now, and the book can read itself to you. There is much more in it, also about places you have already been.'), h('p', {}, this.s.best >= 10 ? 'You can live through the old days yourself, and bring something back.' : 'There are exercises in Wren’s yard, for whenever you want to practise.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this, 0); } }, 'Read it')))));
+    if (loaded) sayRules(this, true);
     // Whoever is far along already hears it once: there is more, and nothing of it is lost.
     if (acts && !grown && missed(this.s)) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'There is more to it'), h('p', {}, `The story has grown. There are ${missed(this.s)} scenes in places you have already been, and some of them ask you something.`), h('p', {}, 'They are in your book, in their own chapters, whenever you like. Your fights, creatures and buildings have not changed.'),
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': true, onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', onclick: () => { this.closeModal(); storybook(this); } }, 'Open the book')))));
@@ -321,7 +324,13 @@ export class App {
     // The very first Wraith stands a little longer, so there is time to learn both halves of a fight.
     if (first) for (const f of fight.foes) { f.guard = f.guardMax = 6; f.hp = f.max *= 1.25; }
     this.enter(fight, kindOf(stage) === 'boss' ? bossOf(stage).name : `Stage ${stage}`, REGIONS[k].id + (nightOf(stage) % 2 ? '2' : ''), k + nightOf(stage), kindOf(stage) === 'boss', (won, f) => {
-      if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightStage(stage), f.hard ? `This was Hard${f.vows.length ? `, with ${f.vows.length === 1 ? 'a vow' : `${f.vows.length} vows`}` : ''}. Most people need more than one try.` : '', '', f.hard ? { text: 'Fight it on Normal instead', go: () => { this.s.hard = false; this.persist(); this.panels.road.show(); this.fightStage(stage); } } : null); }
+      if (!won) {
+        const held = f.hard && A.heldBack(this.s, this.st, stage);
+        A.tally(this.s, f, false);
+        if (f.hard) A.learn(this.s, stage);
+        this.persist();
+        return this.lost(f, () => this.fightStage(stage), held ? 'You know this place a little better now: next time more of your strength counts.' : '', '', f.hard && A.triesAt(this.s, stage) > 1 ? { text: 'Fight it calmly instead', go: () => { setCalm(this, true); toast('Calm is on. You can turn it off next to Fight'); this.panels.road.show(); this.fightStage(stage); } } : null);
+      }
       const w = A.winStage(this.s, this.st, f, stage);
       this.refresh();
       this.snd.fanfare(true);
@@ -344,7 +353,7 @@ export class App {
       // The first ones follow you home after stage 2. From then on they are mentioned after a win, and wait on the road page.
       if (w.first && stage === 2) this.later(() => siegeSheet(this));
       if (w.first && stage === 10) this.tell('siege');
-      offerHard(this);
+      sayRules(this);
       postman(this);
     }, { lesson: first ? 1 : 0, stage, auto: A.mayAuto(this.s, stage), pays: true });
   }
@@ -481,7 +490,7 @@ export class App {
   results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = '', f: Fight | null = null, same = false, extra: HTMLElement | null = null): void {
     this.openModal(this.sheet('results', h('h2', {}, title),
       stars ? h('div', { class: 'bigstars' }, ...[1, 2, 4].map((b, i) => h('span', { class: stars & b ? 'on' : '', style: `animation-delay:${0.15 + i * 0.18}s` }, icon('star')))) : null,
-      stars && !f?.auto ? h('p', { class: 'note' }, [stars & 2 ? null : 'Next time: let nobody faint', stars & 4 ? null : 'Next time: be faster'].filter(Boolean).join('. ') || 'All three stars!') : null,
+      stars && !f?.auto ? h('p', { class: 'note' }, [stars & 2 ? '' : 'let nobody faint', stars & 4 ? '' : 'be faster'].filter(Boolean).join(' and ').replace(/^(?=.)/, 'For the missing stars: ') || 'All three stars!') : null,
       note ? h('p', {}, note) : null, lootRow(l), f && this.s.best > 1 ? spoilsRow(f) : null,
       ...l.charms.map((c) => h('div', { class: 'charm won' }, icon(CHARM[c].icon), h('b', {}, CHARM[c].name), h('small', {}, 'Charm'))),
       l.levels ? h('p', { class: 'keyline' }, icon('sparkles'), `Warden level ${this.s.lvl}`) : null,
@@ -661,7 +670,7 @@ export class App {
     const st = s.stats, kit = kitRow('all', { button: 'btn ghost', text: 'facts' });
     this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), h('button', { class: 'btn ghost', onclick: () => howto(this) }, icon('circle-help'), 'How to play'),
       h('h3', {}, 'Sound'), slide('Music', 'music', () => undefined), slide('Effects', 'sfx', () => this.snd.good()), slide('Voices', 'voice', () => this.snd.say('wren', LESSONS[2].learned)), row('Read stories aloud', 'voice'), row('Go on by itself', 'read'), h('p', { class: 'facts' }, 'No sound on an iPhone? Look at the silent switch on the side.'),
-      h('h3', {}, 'Playing'), sizes, row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'),
+      h('h3', {}, 'Playing'), sizes, row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'), s.best >= HARD.from - 1 ? calmRow(this, () => { this.closeModal(); this.settings(); }) : null,
       h('p', { class: 'facts' }, `${fmt(st.wins)} fights won. ${fmt(st.perfects)} Perfects. ${fmt(st.reactions)} reactions. ${fmt(st.breaks)} breaks. Furthest stage ${s.best}. ${dur(st.play)} played.`),
       ...(kit ? [h('h3', {}, 'Without a connection'), kit] : []),
       h('h3', {}, 'Keep your game safe'), this.unsafe ? h('p', { class: 'bad' }, 'Your browser is not saving this game. Copy your code before you go.') : null, canHome() ? h('button', { class: 'btn ghost', onclick: () => homeSheet(this) }, icon('house'), 'Put it on my home screen') : null, h('p', { class: 'facts' }, 'With this code you can also play on another device. It is a copy of your whole game.'), code,
@@ -735,6 +744,13 @@ export class App {
     this.saveT += dt;
     if (this.saveT > 5) { this.save(); tellDiary(this); void syncBell(this); }
   }
+  private askedKit = false;
+  private askKit(size: string, yes: () => void, no: () => void): void {
+    const done = (f: () => void): void => { f(); this.snd.tap(); this.closeModal(); };
+    this.openModal(this.sheet('asks', h('div', { class: 'bigcharm' }, icon('download')), h('h2', {}, 'Voices without a connection?'),
+      h('p', {}, 'The game already opens without internet, on a plane or a train. Everybody is silent then, unless you take their voices and the music along.'), h('p', { class: 'note' }, `${size} MB, once, so Wi-Fi is best. You can go on playing meanwhile. It is in Settings as well.`),
+      h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => done(no) }, 'Not now'), h('button', { class: 'btn', 'data-go': true, onclick: () => done(yes) }, 'Take them along'))));
+  }
   /** The first visit to a screen starts with a walk around it, once everything else has been said. */
   private introduce(): void {
     if (this.real) return;
@@ -742,6 +758,7 @@ export class App {
     // Whoever tests the game is asked once, at a quiet moment.
     if (s.log.test && s.stats.play > 900 && !this.blocked && !this.queue.length && !s.seen.includes('asked')) { s.seen.push('asked'); return reportSheet(this); }
     const still = !where && !newTour(s, this.tab) && (this.tab === 'road' || this.tab === 'home') && !this.blocked && !this.queue.length;
+    if (still && s.best > 1 && !this.askedKit && asksKit()) { if (++this.calm > 1) { this.calm = 0; this.askedKit = true; void kitQuestion((size, yes, no) => this.later(() => this.askKit(size, yes, no))); } return; }
     if (still && wantsCount(this)) { if (++this.calm > 3) { this.calm = 0; askCount(this); } return; }
     // Stages have their own scenes, so the guest waits for a moment when nothing else is going on.
     if (this.stranger && still) { if (++this.calm > 5) { this.calm = 0; this.atGate(); } return; }
@@ -797,7 +814,7 @@ export class App {
     if (this.unsafe && !this.warned && s.best && !this.battle.active) { this.warned = true; this.later(() => unsafeSheet(this)); }
     if (!this.held && s.best >= 3) { this.held = true; hold(); }
     const got = REGALIA.filter((r) => r.earn && canWear(s, r.id)).map((r) => r.id);
-    if (this.regalia) for (const id of got) if (!this.regalia.includes(id)) this.later(() => this.note('shirt', REGAL[id].name, 'You earned a set of regalia. Any of your creatures can wear it: open the Wardrobe under Creatures.', 'creatures'));
+    if (this.regalia) for (const id of got) if (!this.regalia.includes(id)) this.later(() => this.note('shirt', REGAL[id].name, 'You earned a set of regalia. Choose who wears it: open the Wardrobe under Creatures.', 'creatures'));
     this.regalia = got;
   }
 }

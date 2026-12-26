@@ -8,8 +8,9 @@ import type { State } from './state';
  * so the only thing that can be lost is the pot itself. Every chance is shown before the choice.
  */
 export const DICE_AT = 7, DICE_EVERY = 8, DICE_MAX = 20, LANTERNS = 3;
-/** 0-3 are the four signs, then the Star and the Hollow face. */
-export const STAR = 4, HOLLOW = 5, FACES = 6;
+/** An ordinary die, with a skull where the one would be: face 0 is the skull, the others show 2 to 6 pips. */
+export const SKULL = 0, FACES = 6;
+export const pipsOf = (face: number): number => (face === SKULL ? 0 : face + 1);
 export interface Dice {
   /** Games waiting, and wins since the last one was earned. */
   left: number;
@@ -19,9 +20,18 @@ export interface Dice {
   /** Lanterns that went out. */
   out: number;
   last: number[];
+  /** Which rules a game that is still open was counted with. */
+  v: 2;
 }
-export const freshDice = (): Dice => ({ left: 2, n: 0, on: false, pts: 0, out: 0, last: [] });
-export const RUNGS = [5, 11, 18, 26, 36, 50] as const;
+export const freshDice = (): Dice => ({ left: 2, n: 0, on: false, pts: 0, out: 0, last: [], v: 2 });
+/** The chance of ever getting there is about 9 in 10, 3 in 4, 1 in 2, 2 in 5, 1 in 4 and 1 in 7. */
+export const RUNGS = [15, 30, 50, 65, 90, 120] as const;
+/** The same places on the ladder when a throw still counted signs and Stars. */
+const BEFORE = [5, 11, 18, 26, 36, 50];
+export function carryOver(pts: number): number {
+  const i = BEFORE.filter((x) => pts >= x).length, a = i ? BEFORE[i - 1] : 0, b = BEFORE[i], x = i ? RUNGS[i - 1] : 0;
+  return b === undefined ? TOP : Math.floor(x + ((pts - a) / (b - a)) * (RUNGS[i] - x));
+}
 export const TOP = RUNGS[RUNGS.length - 1];
 export const rungOf = (pts: number): number => RUNGS.filter((x) => pts >= x).length;
 
@@ -35,14 +45,9 @@ export function risk(out: number): number {
   const need = LANTERNS - out, p = 1 / FACES, q = 1 - p;
   return need <= 1 ? 1 - q ** 3 : need === 2 ? 3 * p * p * q + p ** 3 : p ** 3;
 }
-export type Luck = 'triple' | 'stars' | null;
-export interface Throw { faces: number[]; pts: number; luck: Luck; bust: boolean; consolation: number }
-/** Three the same, with Stars counting as anything. */
-export function luckOf(f: number[]): Luck {
-  if (f.includes(HOLLOW)) return null;
-  const signs = new Set(f.filter((x) => x !== STAR));
-  return signs.size === 0 ? 'stars' : signs.size === 1 ? 'triple' : null;
-}
+export interface Throw { faces: number[]; pts: number; luck: boolean; bust: boolean; consolation: number }
+/** Three the same, and not three skulls: straight to the top. */
+export const luckOf = (f: readonly number[]): boolean => f[0] !== SKULL && f.every((x) => x === f[0]);
 export function throwDice(s: State, rnd: () => number = Math.random): Throw | null {
   const d = s.dice;
   if (!d.on) {
@@ -52,18 +57,15 @@ export function throwDice(s: State, rnd: () => number = Math.random): Throw | nu
   } else if (d.pts >= TOP) return null;
   const faces = [0, 1, 2].map(() => Math.min(FACES - 1, Math.floor(rnd() * FACES))), luck = luckOf(faces), had = d.pts;
   d.last = faces;
-  d.out += faces.filter((x) => x === HOLLOW).length;
+  d.out += faces.filter((x) => x === SKULL).length;
   if (d.out >= LANTERNS) {
     Object.assign(d, { on: false, pts: 0, out: 0 });
     const consolation = Math.round(stageEssence(Math.max(1, s.best)));
     s.essence += consolation;
     s.stats.games++;
-    return { faces, pts: 0, luck: null, bust: true, consolation };
+    return { faces, pts: 0, luck: false, bust: true, consolation };
   }
-  for (const x of faces) d.pts += x === HOLLOW ? 0 : x === STAR ? 2 : 1;
-  if (luck === 'triple') { d.pts += 5; d.out = Math.max(0, d.out - 1); }
-  if (luck === 'stars') d.pts = TOP;
-  d.pts = Math.min(TOP, d.pts);
+  d.pts = luck ? TOP : Math.min(TOP, d.pts + faces.reduce((a, x) => a + pipsOf(x), 0));
   return { faces, pts: d.pts - had, luck, bust: false, consolation: 0 };
 }
 export interface Prize { essence: number; goods: number; insight: number; keys: number; charms: string[]; guest: Pull | null }

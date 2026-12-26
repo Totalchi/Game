@@ -144,6 +144,8 @@ export interface Run {
   feats: GoalId[]; guests: number; sleepers: number; saved: boolean;
   /** Where we are in the wave, in beats, and how every wave went: 2 without losing light, 1 with, 0 it went out. */
   now: number; before: number; tale: number[];
+  /** Taps on a path where nobody was, and what a wave cost: by misses, by wrong paths, and by a leader who was still there. */
+  wrong: number; byWrong: number;
   /** What you took along from the gatehouse, the omens you called, and which charms you sent back. */
   kit: Kit; rolls: number;
   /** Sparks for this night so far, and what this wave was played well for. */
@@ -210,8 +212,8 @@ export function travel(r: Run): number {
 }
 export const hidden = (r: Run): boolean => r.road?.twist === 'veils' || got(r, 'blindfold');
 /** Light lost by a miss (and per wave), regained after a wave (and in a siege), lost when the night is still standing (and per wave). */
-export const RULE = { miss: 3, missUp: 0.62, heal: 14, siege: 3, rest: 8, burn: 6, burnUp: 3, siegeBurn: 12, bite: 23, biteUp: 1.8, rude: 5, guest: 3, encore: 35 };
-export const missCost = (r: Run): number => (r.siege ? RULE.siege + r.wave - 1 : Math.round((RULE.miss + depth(r) * RULE.missUp) * (1 + 0.08 * (r.night - 1)) * (omen(r, 5) ? 1.25 : 1) * (1 - GRIT_MISS * r.kit.grit)));
+export const RULE = { miss: 3, missUp: 0.62, heal: 14, siege: 5, few: 4, rest: 8, burn: 6, burnUp: 3, siegeBurn: 12, bite: 23, biteUp: 1.8, rude: 5, guest: 3, encore: 35 };
+export const missCost = (r: Run): number => (r.siege ? (r.siege.roads.length > 2 ? RULE.siege : RULE.few) + r.wave - 1 : Math.round((RULE.miss + depth(r) * RULE.missUp) * (1 + 0.08 * (r.night - 1)) * (omen(r, 5) ? 1.25 : 1) * (1 - GRIT_MISS * r.kit.grit)));
 /** What the night can take. Measured with simulated players, see docs/NIGHT.md. */
 export const HP: { waves: number[]; on: number; night: number } = { waves: [50, 150, 400, 800, 2600, 4500, 9000, 15500, 25000, 70000, 78000, 125000, 200000, 300000, 750000], on: 1.3, night: 1.14 };
 export const nightHp = (wave: number, night: number): number => Math.round((HP.waves[wave - 1] ?? HP.waves[DAWN - 1] * Math.pow(HP.on, wave - DAWN)) * Math.pow(HP.night, (night - 1) * Math.min(1, wave / 6)));
@@ -233,7 +235,7 @@ export function rarityAt(wave: number, lucky: number, r: () => number): Rarity {
 /** The four everybody knows, one in every colour. */
 export const COMMON = ['ashling', 'drippet', 'sporeling', 'zephyrkin'] as const;
 export const startCopies = (sp: string): number => ({ common: 3, rare: 2, epic: 1, legendary: 1, mythic: 1 })[SP[sp].rarity];
-export const empty = (seed: number, night = 1): Run => ({ seed: seed >>> 0, night, wave: 1, light: LIGHT, max: LIGHT, team: [], charms: [], roads: [], road: null, prints: {}, hp: 0, full: 0, streak: 0, best: 0, perfects: 0, hits: 0, misses: 0, bound: 0, gift: 0, grudge: 0, spare: 0, top: 0, phrase: 0, byMiss: 0, byNight: 0, met: [], over: false, caught: {}, siege: null, rule: night, extra: [], feats: [], guests: 0, sleepers: 0, saved: false, now: 0, before: LIGHT, tale: [], kit: NOKIT, rolls: 0, sparks: 0, clear: [0, 0], heard: null });
+export const empty = (seed: number, night = 1): Run => ({ seed: seed >>> 0, night, wave: 1, light: LIGHT, max: LIGHT, team: [], charms: [], roads: [], road: null, prints: {}, hp: 0, full: 0, streak: 0, best: 0, perfects: 0, hits: 0, misses: 0, bound: 0, gift: 0, grudge: 0, spare: 0, top: 0, phrase: 0, byMiss: 0, byNight: 0, wrong: 0, byWrong: 0, met: [], over: false, caught: {}, siege: null, rule: night, extra: [], feats: [], guests: 0, sleepers: 0, saved: false, now: 0, before: LIGHT, tale: [], kit: NOKIT, rolls: 0, sparks: 0, clear: [0, 0], heard: null });
 export function begin(seed: number, night = 1, friend = 'ashling', rule = night, kit: Kit = NOKIT): Run {
   const r = empty(seed, night);
   r.rule = rule; r.kit = kit;
@@ -362,7 +364,23 @@ export function open(r: Run, road: Road): Note[] {
   r.road = road; r.phrase = 0; r.clear = [r.perfects, r.hits + r.misses]; r.grudge = 0; r.now = 0; r.before = r.light; r.spare = got(r, 'second') ? 2 : 0;
   r.full = r.hp = r.siege?.hp[r.wave - 1] ?? Math.round(nightHp(r.wave, r.night) * (omen(r, 2) ? 1.2 : 1) * (omen(r, 8) ? 1.5 : 1));
   for (const u of r.team) u.rest = 0;
-  return phrase(r, road, beatsNow(r), road.notes);
+  const notes = phrase(r, road, beatsNow(r), road.notes);
+  // Whoever you brought along: good hands always hold the gate.
+  if (r.siege) r.full = r.hp = Math.max(1, Math.min(r.full, Math.round(reach(r) * FAIR.room)));
+  return notes;
+}
+/** At the gate of the sanctuary nobody is stronger than what this many Perfects (the rest Good) can drive off with a little time to spare. */
+export const FAIR = { perfect: 0.8, room: 0.95 };
+/** What this side does in one wave with hands like that. Played on a copy, always the same way. */
+function reach(r: Run): number {
+  const c: Run = structuredClone(r), len = beatsNow(c), notes = phrase(c, c.road!, len, c.road!.notes);
+  c.hp = c.full = 1e12;
+  let i = 0, p = 0.35;
+  for (let b = 0; b < len; b++) {
+    beat(c, b);
+    for (; i < notes.length && notes[i].beat < b + 1; i++) { const x = notes[i]; if (x.done) continue; p += FAIR.perfect; const good = p < 1; if (!good) p -= 1; ward(c, x, good ? 'good' : 'perfect'); }
+  }
+  return 1e12 - c.hp;
 }
 /** Beats of silence before a boss comes back. Your side does not wait. */
 export const LULL = 4;
@@ -501,8 +519,8 @@ export function pass(r: Run, x: Note): Ev[] {
 /** A tap on a path where nobody was, while somebody stood elsewhere. Pressing everything at once is not warding. */
 export function stray(r: Run): Ev[] {
   const ev: Ev[] = [], n = Math.min(2, r.light - 1);
-  r.streak = 0;
-  if (n > 0 && r.hp > 0) { r.light -= n; r.byMiss += n; ev.push({ t: 'hurt', n, free: false }); }
+  r.streak = 0; r.wrong++;
+  if (n > 0 && r.hp > 0) { r.light -= n; r.byWrong += n; ev.push({ t: 'hurt', n, free: false }); }
   return ev;
 }
 /** Called on every beat of the music: whose turn is it to throw something at the night? */

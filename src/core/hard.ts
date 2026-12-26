@@ -2,9 +2,10 @@ import { kindOf, stepOf } from './data';
 import type { Fight, Unit } from './fight';
 
 /**
- * Every stage from the fourth on can also be fought on Hard. That is not the same fight with bigger numbers: it brings a rule
- * of its own, and the rings ask for a sharper eye. In studies people enjoyed learning something new, not hardship as such,
- * and they wanted to choose for themselves. So nothing in the game ever needs a win on Hard, and nothing is lost by a try.
+ * From the fourth stage on every stage has a rule of its own, and the rings ask for a sharper eye. This began as a second,
+ * harder version of the road; whoever played it liked it better than the first one, so it became the road itself. Whoever
+ * wants less of a fight chooses Calm: no rules, wider rings, less pay and no moons, and the story goes on all the same.
+ * What counts of a team is held to what fits the place until the stage is won, and every lost try gives a little of it back.
  */
 export type TwistId = 'echo' | 'feint' | 'third' | 'air' | 'kin' | 'mend';
 export interface Twist { id: TwistId; name: string; icon: string; text: string; answer: string }
@@ -14,8 +15,10 @@ export const HARD = {
   ring: 0.85,
   /** Attack of the Wraiths. Their health stays as it was: a longer fight is not a better one. */
   hit: 1.12,
-  /** Levels the Wraiths stand higher on the first stages. It runs out by `out`, where the road itself is steep enough. */
-  up: 4, out: 24,
+  /** Levels the Wraiths stand higher on the first stages. It grows until `full` and runs out by `out`, where the road itself is steep enough. */
+  up: 2.5, full: 10, out: 24,
+  /** What every try that failed adds to what counts of a team: levels, and a share of everything else. Nobody stays stuck. */
+  learn: 4, more: 0.13, tries: 6,
   /** What every win pays, on top of Resonance. */
   pay: 1.5,
   /** An echo is this much of the blow it follows. */
@@ -31,8 +34,8 @@ export const HARD = {
  * How strong a creature can be on a stage whose Wraiths have level `lv`: a little above where most people are when they first
  * get there, in levels and in everything else (stars, skills, charms, memories). So Hard stays a fight from the second region on, however long you have played; the first ten stages do get easy.
  */
-export const hardLimit = (stage: number, lv: number): { lv: number; extra: number } => ({ lv: Math.round(lv * (0.42 + 0.1 * Math.min(1, stage / 40)) + 1.5), extra: 1.12 + 0.045 * Math.min(stage, 60) + 0.02 * Math.max(0, stage - 60) });
-export const hardUp = (stage: number): number => HARD.up * Math.max(0, 1 - (stage - HARD.from) / (HARD.out - HARD.from));
+export const hardLimit = (stage: number, lv: number, tries = 0): { lv: number; extra: number } => ({ lv: Math.round(lv * (0.42 + 0.1 * Math.min(1, stage / 40)) + 1.5) + HARD.learn * tries, extra: 1.12 + 0.045 * Math.min(stage, 60) + 0.02 * Math.max(0, stage - 60) + HARD.more * tries });
+export const hardUp = (stage: number): number => HARD.up * (stage < HARD.full ? (stage - 2) / (HARD.full - 2) : Math.max(0, 1 - (stage - HARD.full) / (HARD.out - HARD.full)));
 const pct = (k: number): string => `${Math.round(Math.abs(k - 1) * 100)}%`;
 export const TWISTS: readonly Twist[] = [
   { id: 'echo', name: 'Echoes', icon: 'repeat-2', text: 'Every blow has an echo: a second, lighter one, in another element.', answer: 'The bubble above a Wraith shows both signs. A Perfect on the echo hits back too.' },
@@ -45,7 +48,7 @@ export const TWISTS: readonly Twist[] = [
 export const TWIST = Object.fromEntries(TWISTS.map((x) => [x.id, x])) as Record<TwistId, Twist>;
 
 /** The first ones come one at a time. After that one for the hands or one for the head, and from the third region on one of each. */
-const FIRST: Record<number, TwistId> = { 4: 'echo', 5: 'third', 6: 'feint', 7: 'kin', 8: 'air', 9: 'mend', 10: 'feint' };
+const FIRST: Record<number, TwistId> = { 4: 'echo', 5: 'feint', 6: 'third', 7: 'kin', 8: 'air', 9: 'mend', 10: 'feint' };
 const HANDS: readonly TwistId[] = ['echo', 'feint'], HEAD: readonly TwistId[] = ['third', 'kin', 'air', 'mend'], ALONE: readonly TwistId[] = ['third', 'air'];
 export function twistsOf(stage: number): TwistId[] {
   if (stage < HARD.from) return [];

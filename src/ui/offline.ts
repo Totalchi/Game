@@ -32,7 +32,7 @@ async function take(p: Part): Promise<void> {
 }
 /** What is going on right now, also while the settings are closed. */
 let job: { done: number; all: number } | null = null, show: () => void = () => undefined;
-async function fetchAll(kind: Kind): Promise<boolean> {
+async function fetchAll(kind: Kind, quiet = false): Promise<boolean> {
   if (job) return false;
   job = { done: 0, all: 1 };
   try {
@@ -45,6 +45,7 @@ async function fetchAll(kind: Kind): Promise<boolean> {
       job.done += p.size;
       show();
     }
+    if (quiet && todo.reduce((a, p) => a + p.size, 0) > 3e6) toast('Voices and music are on this device now', 'gold');
     return true;
   } catch { return false; } finally { job = null; show(); }
 }
@@ -55,9 +56,23 @@ export function settle(): void {
     navigator.serviceWorker.register(WORKER, { scope: './', updateViaCache: 'none' }).catch(() => undefined);
     let wish: string | null = null;
     try { wish = localStorage.getItem(WISH); } catch { /* storage blocked */ }
-    if ((wish === 'all' || wish === 'music') && navigator.onLine) setTimeout(() => void fetchAll(wish as Kind), 8000);
+    if ((wish === 'all' || wish === 'music') && navigator.onLine) setTimeout(() => void fetchAll(wish as Kind, true), 8000);
   };
   if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+}
+const wished = (): string | null => { try { return localStorage.getItem(WISH); } catch { return 'no'; } };
+function begin(kind: Kind): void {
+  hold();
+  try { localStorage.setItem(WISH, wished() === 'all' ? 'all' : kind); } catch { /* then it is only not topped up */ }
+  void fetchAll(kind).then((ok) => { toast(ok ? 'Everything is on this device. It works without a connection now' : 'It stopped. It goes on by itself when you come back with a connection', ok ? 'gold' : 'bad'); });
+}
+/** Whether to ask somebody who has never answered it on this device. */
+export const asksKit = (): boolean => CAN && navigator.onLine && !job && wished() === null;
+/** Asked once per device, because nobody finds a button in the settings before they are on a plane. */
+export async function kitQuestion(ask: (size: string, yes: () => void, no: () => void) => void): Promise<void> {
+  let left = 0;
+  try { left = (await missing(await parts('all'))).reduce((a, p) => a + p.size, 0); } catch { return; }
+  if (left) ask(mb(left), () => begin('all'), () => { try { localStorage.setItem(WISH, 'no'); } catch { /* asked again next time */ } });
 }
 /** For the settings: whether the game is ready, and a button for the sound. */
 export function kitRow(kind: Kind, cls: { button: string; text: string }): HTMLElement | null {
@@ -76,12 +91,7 @@ export function kitRow(kind: Kind, cls: { button: string; text: string }): HTMLE
     } catch { state.textContent = 'There is no connection now, so nothing can be fetched.'; }
   };
   show = () => { if (box.isConnected) void say(); };
-  get.addEventListener('click', () => {
-    hold();
-    try { localStorage.setItem(WISH, localStorage.getItem(WISH) === 'all' ? 'all' : kind); } catch { /* then it is only not topped up */ }
-    void fetchAll(kind).then((ok) => { toast(ok ? 'Everything is on this device' : 'It stopped. Tap again, and it goes on where it was', ok ? 'gold' : 'bad'); });
-    void say();
-  });
+  get.addEventListener('click', () => { begin(kind); void say(); });
   void say();
   if (apple() && !installed()) box.append(h('p', { class: cls.text }, 'Do you play from your home screen? Then do this over there. It keeps its own files.'));
   return box;

@@ -75,12 +75,12 @@ export class Play {
   gained = new Map<N.Unit, { from: number }>();
   // ---- the page
   private cv = h('canvas', { class: 'ng-cv', 'aria-label': 'The gate. Four wards: keys D, F, J and K.' });
-  private wave = h('b'); private foe = h('span'); private hp = h('i'); private pips = h('div', { class: 'ng-pips', 'aria-hidden': 'true' });
+  private wave = h('b'); private foe = h('span'); private hp = h('i'); private left = h('i'); private pips = h('div', { class: 'ng-pips', 'aria-hidden': 'true' });
   private lampNum = h('b'); private lamp = h('i'); private streak = h('span', { class: 'ng-streak' });
   private word = h('div', { class: 'ng-word', role: 'status' });
   private bubble = h('div', { class: 'ng-bubble', role: 'status' });
   private bars = h('div', { class: 'ng-bars' },
-    h('div', { class: 'ng-top' }, h('button', { class: 'ng-sq', 'aria-label': 'Pause', onclick: () => this.pause() }, icon('pause')), h('div', { class: 'ng-mid' }, h('div', { class: 'ng-ln' }, this.wave, this.foe), h('div', { class: 'ng-hp' }, this.hp), this.pips)),
+    h('div', { class: 'ng-top' }, h('button', { class: 'ng-sq', 'aria-label': 'Pause', onclick: () => this.pause() }, icon('pause')), h('div', { class: 'ng-mid' }, h('div', { class: 'ng-ln' }, this.wave, this.foe), h('div', { class: 'ng-race' }, icon('swords'), h('div', { class: 'ng-hp' }, this.hp), icon('music'), h('div', { class: 'ng-hp ng-time' }, this.left)), this.pips)),
     h('div', { class: 'ng-low' }, icon('lamp'), h('div', { class: 'ng-lamp' }, this.lamp, this.lampNum), this.streak));
 
   constructor(root: HTMLElement, private host: Host, run: N.Run, shake: boolean) {
@@ -369,7 +369,9 @@ export class Play {
     this.finish();
   }
   private gauges(): void {
-    const r = this.run, f = r.full ? r.hp / r.full : 0, l = r.light / Math.max(1, r.max);
+    const r = this.run, f = r.full ? r.hp / r.full : 0, l = r.light / Math.max(1, r.max), on = this.mode === 'wave', t = on ? Math.max(0, Math.min(1, 1 - this.beat / Math.max(1, this.len))) : this.mode === 'rest' ? 0 : 1;
+    this.left.style.transform = `scaleX(${t.toFixed(4)})`; toggle(this.hp, 'late', on && f > t + 0.06);
+    if (on && this.beat > 4 && r.hp > 0) this.tip('race', 'Red is the leader, blue is the song. Red has to be empty first!');
     this.wide += (f - this.wide) * 0.25;
     this.hp.style.transform = `scaleX(${this.wide.toFixed(4)})`; this.lamp.style.transform = `scaleX(${l.toFixed(4)})`;
     setText(this.lampNum, String(Math.ceil(r.light))); toggle(this.lamp, 'low', l < 0.35);
@@ -385,8 +387,8 @@ export class Play {
     this.events(ev);
     if (r.over) return;
     this.tell('');
-    if (bite) { this.host.snd.miss(); this.shout('The night bites', `${bite} light lost. Your side was not strong enough yet`); } else this.shout('Held!', `${heal ? `${heal} light back. ` : ''}${SP[r.road!.leader].name} joins you`);
-    if (bite) this.tip('bite', 'What is left of the leader at the end costs you light. A stronger side costs you nothing.');
+    if (bite) { this.host.snd.miss(); this.shout('The song is over', `The leader still had ${Math.max(1, Math.round((r.hp / r.full) * 100))}% left: ${bite} light lost`); } else this.shout('Held!', `${heal ? `${heal} light back. ` : ''}${SP[r.road!.leader].name} joins you`);
+    if (bite) this.tip('bite', 'Every Perfect puts one more on your side, and they all strike the leader. Two Goods count as one Perfect.');
     setTimeout(() => { this.ending = 0; if (this.run === r && this.mode === 'rest') this.host.held(r); }, 1700);
   }
   private out(): void {
@@ -476,3 +478,13 @@ export class Play {
     return h('span', { class: 'ng-who', style: `--c:${EL_COLOR[x.el]};--r:${RARITY[x.rarity].color}` }, h('span', { class: 'ng-pic' }, u ? this.face(u) : sprite(still(id, 0))), h('span', { class: 'ng-tx' }, h('b', {}, x.name, h('em', { class: 'ng-rar' }, RARITY[x.rarity].name)), h('small', {}, icon(ROLE[x.role].icon), ROLE[x.role].text)), more);
   }
 }
+
+/** Where the light went, most of it first, and the one thing that helps most against it. */
+export function drain(r: N.Run, relax: boolean, more: string): { row: HTMLElement; advice: string } {
+  const all = ([['swords', 'Leaders left standing', r.byNight, `Every Perfect puts a creature on your side, and they drive the leader off. Two Goods count as one Perfect. ${more}`],
+    ['x', `${r.misses} missed`, r.byMiss, relax ? 'Look at the ring, not at the creature: tap when it closes.' : 'Relaxed timing in the settings gives you more time, and costs nothing.'],
+    ['signpost', `${r.wrong} on a wrong path`, r.byWrong, 'A tap where nobody is costs light too. Wait until you see who comes.']] as const).filter((x) => x[2] >= 1).sort((a, b) => b[2] - a[2]);
+  return { row: h('div', { class: 'ng-drain' }, h('small', {}, 'Where your light went'), ...all.map(([ic, name, n]) => h('span', {}, icon(ic), h('em', {}, name), h('b', {}, `−${Math.round(n)}`)))), advice: all[0]?.[3] ?? '' };
+}
+/** How you warded, in three numbers that add up. */
+export const hands = (r: N.Run): HTMLElement => h('div', { class: 'ng-stats ng-three' }, ...([['Perfect', r.perfects], ['Good', r.hits - r.perfects], ['Missed', r.misses]] as const).map(([a, b]) => h('span', {}, h('b', {}, String(b)), h('small', {}, a))));

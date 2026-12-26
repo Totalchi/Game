@@ -36,16 +36,20 @@ describe('hard', () => {
     // The first ones are met one after the other.
     expect(new Set([4, 5, 6, 7, 8, 9].flatMap(twistsOf)).size).toBe(6);
   });
-  it('is the same fight on Normal, whatever has been sworn or chosen before', () => {
-    const s = at(9), st = calc(s), a = A.startStage(s, st, 9, seeded(5));
-    s.vow = ['open', 'long']; s.hard = false;
+  it('is a plain fight for whoever chose Calm, whatever has been sworn before', () => {
+    const s = at(9), st = calc(s); s.calm = true;
+    const a = A.startStage(s, st, 9, seeded(5));
+    s.vow = ['open', 'long'];
     const b = A.startStage(s, st, 9, seeded(5));
     expect(b.vows).toEqual([]); expect(b.hard).toBe(false);
     expect(b.foes.map((u) => [u.max, u.atk, u.guard])).toEqual(a.foes.map((u) => [u.max, u.atk, u.guard]));
-    s.hard = true;
+    expect(A.mayAuto(s, 9)).toBe(true);
+    s.calm = false;
     expect(A.startStage(s, st, 3, seeded(5)).hard).toBe(false);
     expect(A.startStage(s, st, 9, seeded(5)).twists).toEqual(twistsOf(9));
+    // Won, but not yet with its rule: that one you do yourself.
     expect(A.mayAuto(s, 3)).toBe(true); expect(A.mayAuto(s, 9)).toBe(false);
+    s.stars[8] |= MOON; expect(A.mayAuto(s, 9)).toBe(true);
   });
   it('asks for sharper timing, and leaves time to see through a false ring', () => {
     for (const [stage, region] of [[4, 0], [15, 1], [60, 5]] as const) { const [p, g] = windows(stage, region), [q, h] = windows(stage, region, true); expect(q / p).toBeCloseTo(HARD.ring); expect(h / g).toBeCloseTo(HARD.ring); expect(q).toBeGreaterThan(38); }
@@ -101,36 +105,40 @@ describe('hard', () => {
     for (const id of old.team) { old.owned[id].star = 5; old.owned[id].mem = 3; }
     expect(A.heldBack(young, calc(young), 7)).toBe(false); expect(A.heldBack(old, calc(old), 7)).toBe(true);
     const cap = A.limitOf(7);
-    old.hard = true;
     const f = A.startStage(old, calc(old), 7, seeded(1)), bare = heroUnits(at(6, cap.lv), {});
     f.heroes.forEach((u, i) => { expect(u.lv).toBe(95); expect(u.atk / bare[i].atk).toBeLessThan(cap.extra * 1.06); expect(u.max / bare[i].max).toBeLessThan(cap.extra * 1.06); });
+    // Every lost try counts for something, up to a point, and a win on another stage does not wipe it out by accident.
+    for (let i = 0; i < 20; i++) A.learn(old, 7);
+    expect(A.triesAt(old, 7)).toBe(HARD.tries); expect(A.triesAt(old, 8)).toBe(0);
+    const g = A.startStage(old, calc(old), 7, seeded(1)); expect(g.heroes[0].atk).toBeGreaterThan(f.heroes[0].atk * 1.5);
+    // Once the moon is won all of you counts.
+    old.stars[6] |= MOON; expect(A.startStage(old, calc(old), 7, seeded(1)).heroes[0].atk).toBeGreaterThan(g.heroes[0].atk);
     for (let n = 5; n < 200; n++) { expect(A.limitOf(n).lv).toBeGreaterThanOrEqual(A.limitOf(n - 1).lv - 1); expect(A.limitOf(n).extra).toBeGreaterThan(A.limitOf(n - 1).extra); }
   });
   it('leaves a moon once, a key for every third, regalia for twelve, and pays more', () => {
-    const s = at(20), st = calc(s); s.hard = true;
+    const s = at(20), st = calc(s);
     const win = (stage: number): ReturnType<typeof A.winStage> => { const f = A.startStage(s, st, stage, seeded(2)); f.phase = 'won'; return A.winStage(s, st, f, stage, seeded(2)); };
     let keys = 0;
     for (let n = 4; n < 16; n++) { expect(canWear(s, 'moonlit')).toBe(false); const w = win(n); expect(w.moon).toBe(true); keys += w.loot.keys; }
     expect(moons(s.stars)).toBe(12); expect(keys).toBeGreaterThanOrEqual(12 / MOONS_PER_KEY); expect(canWear(s, 'moonlit')).toBe(true);
     const again = win(5); expect(again.moon).toBe(false);
-    s.hard = false; const usual = win(5); s.hard = true;
+    s.calm = true; const usual = win(5); s.calm = false;
     const e = (x: typeof again): number => x.loot.essence; expect(e(again) / e(usual)).toBeCloseTo(HARD.pay, 1);
-    // A new stage won on Hard at once: the road goes on, and it pays for both.
+    // A new stage won with its rule at once: the road goes on, and it pays for both.
     const first = win(21); expect(first.first && first.moon).toBe(true); expect(s.best).toBe(21);
     expect(spoils(A.startStage(s, st, 5, seeded(1)))).toBeCloseTo(HARD.pay);
   });
-  it('never says in the diary that somebody is stuck there', () => {
+  it('is counted in the diary like every other stage', () => {
     const s = at(12), st = calc(s), was = JSON.stringify(s.log);
-    s.hard = true; const f = A.startStage(s, st, 13, seeded(2)); f.phase = 'lost'; A.tally(s, f, false);
-    expect(JSON.stringify(s.log)).toBe(was); expect(s.stats.losses).toBe(1);
-    s.hard = false; const g = A.startStage(s, st, 13, seeded(2)); g.phase = 'lost'; A.tally(s, g, false);
+    const g = A.startStage(s, st, 13, seeded(2)); g.phase = 'lost'; A.tally(s, g, false);
     expect(JSON.stringify(s.log)).not.toBe(was);
   });
   it('survives saving, and takes nothing for granted from a save', () => {
-    const s = at(20); s.hard = true; s.stars[6] = 1 | MOON;
-    const back = decode(encode(s), NOW)!; expect(back.hard).toBe(true); expect(moons(back.stars)).toBe(1);
-    for (const bad of ['yes', 1, {}, null]) expect(sanitize({ ...JSON.parse(JSON.stringify(s)), hard: bad }, NOW)!.hard).toBe(false);
-    expect(sanitize({ ...JSON.parse(JSON.stringify(at(2))), hard: true }, NOW)!.hard).toBe(false);
+    const s = at(20); s.calm = true; s.tries = [21, 2]; s.stars[6] = 1 | MOON;
+    const back = decode(encode(s), NOW)!; expect(back.calm).toBe(true); expect(back.tries).toEqual([21, 2]); expect(moons(back.stars)).toBe(1);
+    for (const bad of ['yes', 1, {}, null]) expect(sanitize({ ...JSON.parse(JSON.stringify(s)), calm: bad }, NOW)!.calm).toBe(false);
+    for (const bad of ['x', 7, [1], [1, -4], [21, 1e9], [1.5, 2], null]) { const q = sanitize({ ...JSON.parse(JSON.stringify(s)), tries: bad }, NOW)!.tries; expect(q.length).toBe(2); expect(q[1]).toBeGreaterThanOrEqual(0); expect(q[1]).toBeLessThanOrEqual(HARD.tries); expect(q.every(Number.isInteger)).toBe(true); }
+    expect(sanitize({ ...JSON.parse(JSON.stringify(at(2))), calm: true }, NOW)!.calm).toBe(false);
     expect(Math.max(...sanitize({ ...JSON.parse(JSON.stringify(s)), stars: Array(20).fill(4095) }, NOW)!.stars)).toBeLessThanOrEqual(31);
   });
 });

@@ -77,7 +77,8 @@ export interface Foe {
   /** Second night: another trait at half health, and moonlight instead of ash. */
   next?: Trait | null;
   night?: boolean;
-  /** A creature of somebody else, in its own colours: grown up, whatever its level here. */
+  /** A creature of somebody else, in its own colours, and as grown up as `form` says, whatever its level here. */
+  form?: Unit['form'];
   guise?: Unit['skin'];
   sp: string;
   lv: number;
@@ -170,7 +171,7 @@ export const ROAD: { slope: number; late: number; climb: [number, number][]; fir
  * Some companies happen to fit together so well that they were a wall, with stages on both sides that fell in one try. They come
  * this many levels lower. Found by counting how often good hands needed more than five tries.
  */
-export const EASE: Record<number, number> = { 35: 4, 38: 3, 43: 2, 47: 5, 48: 4, 50: 4, 58: 2, 60: 3, 61: 2, 65: 7, 69: 5, 78: 4, 93: 5, 104: 4, 107: 3, 108: 8 };
+export const EASE: Record<number, number> = { 8: 1, 9: 2, 10: 1, 35: 4, 38: 3, 43: 2, 47: 5, 48: 4, 50: 4, 58: 2, 60: 3, 61: 2, 65: 7, 69: 5, 78: 4, 93: 5, 104: 4, 107: 3, 108: 8 };
 const climb = (stage: number): number => {
   const c = ROAD.climb, i = c.findIndex(([at]) => stage < at);
   if (i < 1) return i ? c[c.length - 1][1] : 0;
@@ -282,7 +283,7 @@ function foeUnit(f: Foe, r: () => number): Unit {
   const hp = BODY.hp[f.rank] * RULES.tough * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1) * (f.boss?.heft ?? 1);
   return {
     ...blank(), hero: false, sp: f.sp, name: f.boss?.name ?? sp.name, form: f.rank === 2 ? 2 : f.rank === 1 ? 1 : f.lv > 30 ? 1 : 0, el, lv: f.lv, hp, max: hp,
-    atk: BODY.atk[f.rank] * RULES.fierce * k * (f.boss?.heft ?? 1), guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), law: f.boss?.law ?? null, calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : f.guise ? { skin: f.guise, form: 2, shiny: f.guise === 'gild' } : {}),
+    atk: BODY.atk[f.rank] * RULES.fierce * k * (f.boss?.heft ?? 1), guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), law: f.boss?.law ?? null, calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : f.guise ? { skin: f.guise, form: f.form ?? 2, shiny: f.guise === 'gild' } : {}),
     ...(f.stray ? { stray: true, tries: 2, shiny: f.stray.shiny, skin: f.stray.shiny ? 'gild' as const : 'own' as const } : {}),
   };
 }

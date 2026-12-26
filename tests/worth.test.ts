@@ -4,6 +4,7 @@ import { calc } from '../src/core/calc';
 import { INTENT } from '../src/core/data';
 import { EASE, Fight, HUM, heroUnits, humTier, seeded, spoils, stageLevel, stageWaves } from '../src/core/fight';
 import { fresh, sanitize } from '../src/core/state';
+import { MOON } from '../src/core/hard';
 import { SKILLS, manage, playFight, type Skill } from './sim';
 
 const NOW = 1_700_000_000_000;
@@ -21,7 +22,7 @@ function road(to: number, look: Skill[], tries = 6): { stage: number; wins: numb
       out.push({ stage: next, wins, faint: faint / tries });
     }
     const stage = fails > 0 ? Math.max(1, s.best - 1) : next, f = A.startStage(s, st, stage, r), secs = playFight(f, SKILLS.mid, r) + 12;
-    if (f.phase === 'won') { A.winStage(s, st, f, stage, r); if (fails) fails--; } else fails = 3;
+    if (f.phase === 'won') { A.winStage(s, st, f, stage, r); if (fails) fails--; } else { fails = 3; A.learn(s, stage); }
     A.passTime(s, st, secs);
   }
   return out;
@@ -33,8 +34,9 @@ describe('danger', () => {
     const all = road(26, [SKILLS.mid, SKILLS.new, SKILLS.auto]), first = all.slice(0, 4), later = all.filter((x) => x.stage > 12);
     expect(Math.min(...first.map((x) => x.wins[1]))).toBeGreaterThanOrEqual(0.66);
     expect(mean(later.map((x) => x.faint))).toBeGreaterThan(0.4);
-    expect(mean(later.map((x) => x.wins[0]))).toBeGreaterThan(0.45);
-    expect(mean(later.map((x) => x.wins[0]))).toBeLessThan(0.97);
+    // The very first try. Whoever loses brings more of their own strength the next time (see hard.test.ts).
+    expect(mean(later.map((x) => x.wins[0]))).toBeGreaterThan(0.28);
+    expect(mean(later.map((x) => x.wins[0]))).toBeLessThan(0.8);
     expect(mean(later.map((x) => x.wins[1]))).toBeLessThan(mean(later.map((x) => x.wins[0])));
     expect(mean(later.map((x) => x.wins[2]))).toBeLessThan(0.3);
   }, 40000);
@@ -94,7 +96,7 @@ describe('auto', () => {
   it('only walks where you have won, never first and never past a stray', () => {
     const s = fresh(NOW);
     expect(A.mayAuto(s, 1)).toBe(false);
-    s.best = 6;
+    s.best = 6; s.stars = [7, 7, 7, 7 | MOON, 7 | MOON, 7 | MOON];
     expect([0, 1, 6, 7, 20].map((n) => A.mayAuto(s, n))).toEqual([false, true, true, false, false]);
     s.strays = [{ st: 5, sp: 'ashling', shiny: false }];
     expect(A.mayAuto(s, 5)).toBe(false);

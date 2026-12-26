@@ -4,7 +4,7 @@ import { winStage } from '../src/core/actions';
 import { calc, powerOf, skinOf } from '../src/core/calc';
 import { Fight, heroUnits, rehearse, seeded, stageWaves } from '../src/core/fight';
 import { SP, SPECIES } from '../src/core/data';
-import { canWear, dress, FIRST_SETS, forSale, isRegalia, REGALIA, takeSet, type RegaliaId } from '../src/core/regalia';
+import { canWear, dress, FIRST_SETS, forSale, isRegalia, REGALIA, takeSet, type RegaliaId, wearerOf } from '../src/core/regalia';
 import { decode, encode, fresh, own, sanitize } from '../src/core/state';
 
 const NOW = 1_700_000_000_000;
@@ -96,9 +96,14 @@ describe('regalia', () => {
     expect(s.owned.ashling.look).toBe(FIRST_SETS[1]);
     expect(takeSet(s, FIRST_SETS[2], 'ashling')).toBe(false);
     expect(s.robes).toEqual([FIRST_SETS[1]]);
+    // One set, one creature: handing it on takes it off the first.
     expect(dress(s, 'drippet', FIRST_SETS[1])).toBe(true);
+    expect(s.owned.ashling.look).toBeUndefined(); expect(s.owned.drippet.look).toBe(FIRST_SETS[1]); expect(wearerOf(s, FIRST_SETS[1])).toBe('drippet');
     const back = decode(encode(s), NOW)!;
-    expect(back.robes).toEqual(s.robes); expect(back.robe).toBe(2); expect(back.owned.ashling.look).toBe(FIRST_SETS[1]);
+    expect(back.robes).toEqual(s.robes); expect(back.robe).toBe(2); expect(back.owned.drippet.look).toBe(FIRST_SETS[1]);
+    // Whoever had it on more than one from before keeps it on one of them.
+    const both = JSON.parse(JSON.stringify(s)); both.owned.ashling.look = both.owned.drippet.look = FIRST_SETS[1];
+    const q = sanitize(both, NOW)!; expect(Object.values(q.owned).filter((o) => o.look === FIRST_SETS[1]).length).toBe(1);
   });
   it('leaves everybody what they were wearing when all sets were still free, and reads nothing else into a changed save', () => {
     const old = copy(start()) as unknown as Record<string, unknown> & { owned: Record<string, { look?: string }> };

@@ -318,3 +318,15 @@ export function flash(src: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 export const FOOT = 6;
+/** How wide and how tall somebody really is at size 1, without the empty edge around the picture. */
+const bodies = new Map<string, [w: number, h: number]>();
+export function bodyOf(id: string, form: number, skin: Skin): [w: number, h: number] {
+  const key = `${id}|${form}|${skin}`, had = bodies.get(key);
+  if (had) return had;
+  const c = still(id, form, skin, 1), d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, x1 = 0, y0 = c.height;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 120) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
+  const out: [number, number] = [Math.max(8, x1 - x0 + 1), Math.max(8, c.height - y0 - FOOT)];
+  bodies.set(key, out);
+  return out;
+}

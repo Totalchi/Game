@@ -1,6 +1,6 @@
 import * as A from '../src/core/actions';
 import * as G from '../src/core/gate';
-import { takePot, throwDice } from '../src/core/dice';
+import { TOP, rungOf, takePot, throwDice } from '../src/core/dice';
 import { REGIONS, BUILDINGS, FEARS, INTENT, TREE, type BuildId, type Ward } from '../src/core/data';
 import { calc, hearthOf, levelCap, powerOf } from '../src/core/calc';
 import { Fight, autoPick, seeded, type Grade } from '../src/core/fight';
@@ -10,6 +10,7 @@ import { claimGoal } from '../src/core/goals';
 import { endErrand, errandOf, takeErrand } from '../src/core/folk';
 import { peopleHere } from '../src/core/tale';
 import { fresh, type State } from '../src/core/state';
+import { hardHands } from '../src/core/hard';
 
 export interface Skill { perfect: number; good: number }
 /**
@@ -18,7 +19,9 @@ export interface Skill { perfect: number; good: number }
  */
 export const SKILLS: Record<'pro' | 'mid' | 'new' | 'auto' | 'afk', Skill> = { pro: { perfect: 0.88, good: 0.1 }, mid: { perfect: 0.7, good: 0.24 }, new: { perfect: 0.48, good: 0.36 }, auto: { perfect: 0, good: 0.57 }, afk: { perfect: 0, good: 0 } };
 /** Play a fight to the end. Returns the seconds a person would need for it. */
-export function playFight(f: Fight, k: Skill, r: () => number): number {
+export function playFight(f: Fight, hands: Skill, r: () => number): number {
+  // A rule of its own and sharper rings cost everybody some Perfects.
+  const [perfect, good] = f.hard ? hardHands(hands.perfect, hands.good, f.twists) : [hands.perfect, hands.good], k = { perfect, good };
   const g = (): Grade => { const x = r(); return x < k.perfect ? 'perfect' : x < k.perfect + k.good ? 'good' : 'miss'; };
   let secs = 2;
   for (let guard = 0; guard < 400 && (f.phase === 'player' || f.phase === 'enemy'); guard++) {
@@ -58,7 +61,7 @@ export function manage(s: State, r: () => number): void {
   for (const x of TRACKS) while (claimTier(s, x.id));
   for (const p of peopleHere(s)) { while (endErrand(s, p.id)); takeErrand(s, p.id); }
   if (!s.brew && /drinks/.test(errandOf(s, 'ilse')?.text ?? '')) A.brew(s, 'root');
-  while (s.dice.on || (s.dice.left > 0 && s.best >= 7)) { if (s.dice.on && (s.dice.pts >= 50 || (s.dice.out === 2 && s.dice.pts >= 5))) takePot(s, r); else if (!throwDice(s, r)) break; }
+  while (s.dice.on || (s.dice.left > 0 && s.best >= 7)) { if (s.dice.on && (s.dice.pts >= TOP || (s.dice.out === 2 && rungOf(s.dice.pts)))) takePot(s, r); else if (!throwDice(s, r)) break; }
   for (const x of REGIONS) A.claimSet(s, x.id);
   let st = calc(s);
   while (s.keys > 0 && !s.run) A.openRift(s, st, r);
@@ -101,11 +104,12 @@ export function manage(s: State, r: () => number): void {
   }
 }
 /** A whole career: `sessions` a day of `mins` minutes. */
-export function career(days: number, sessions: number, mins: number, k: Skill, seed: number, log?: (line: string) => void, daily?: (day: number, s: State) => void, fresh_?: (stage: number, s: State, fails: number) => void): State {
+export function career(days: number, sessions: number, mins: number, k: Skill, seed: number, log?: (line: string) => void, daily?: (day: number, s: State) => void, fresh_?: (stage: number, s: State, fails: number) => void, calm = false): State {
   const r = seeded(seed), s = fresh(0);
   let clock = 0, fails = 0, row = 0, played = 0, lost = 0;
   for (let d = 0; d < days; d++) for (let q = 0; q < sessions; q++) {
     for (let t = 0; t < mins * 60;) {
+      s.calm = calm;
       manage(s, r);
       const st = calc(s);
       let secs: number;
@@ -118,7 +122,7 @@ export function career(days: number, sessions: number, mins: number, k: Skill, s
         secs = playFight(f, k, r);
         if (f.got) A.tame(s, stage, f.got.sp, f.got.shiny); else s.strays = s.strays.filter((x) => x.st !== stage);
         if (f.phase === 'won') { const w = A.winStage(s, st, f, stage, r); if (w.first) { fresh_?.(stage, s, lost); lost = 0; } if (w.first) log?.(`d${d} ${Math.round((played + t) / 60)}min stage ${stage} lv ${s.team.map((i) => s.owned[i].lv).join('/')} hearth ${hearthOf(s)} rounds ${f.round} ${secs.toFixed(0)}s stars ${A.countStars(w.stars)}`); fails = Math.max(0, fails - 1); if (w.first) row = 0; }
-        else { fails = 3; lost++; row = Math.min(12, row + 1); }
+        else { fails = 3; lost++; row = Math.min(12, row + 1); A.learn(s, stage); }
       }
       secs += 12;
       A.passTime(s, st, secs);
