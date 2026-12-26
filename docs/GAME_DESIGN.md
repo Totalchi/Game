@@ -296,7 +296,7 @@ Whoever hears all of Wren's journal and twelve memories finds a page that was to
 
 ## Sanctuary
 
-Twenty plots that open with the Hearth. The Hearth also sets the highest level for creatures and buildings.
+Twenty plots that open with the Hearth: five at first, eight after an evening, and the last ones only at its highest level. There is always more to build than there is room for, so somebody has to choose. Whoever has built more in an older save keeps it. The Hearth also sets the highest level for creatures and buildings.
 
 - **Neighbours:** buildings help or hinder the ones next to them. Moving is free, so trying things costs nothing.
 - **Workers:** creatures that are not on the team can work. A matching element works best.

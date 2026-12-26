@@ -76,7 +76,7 @@ export function roadPanel(app: App): Panel {
     if (now === row) return;
     row = now;
     toggle(dock, 'lines', wide);
-    if (wide) return dock.replaceChildren(h('h3', {}, 'Beside the road'), ...all.map((x) => h('button', { class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, onclick: x.act }, icon(x.icon), h('span', {}, h('b', {}, x.title), h('small', {}, x.sub)))));
+    if (wide) return dock.replaceChildren(...(all.length ? [h('h3', {}, 'Beside the road')] : []), ...all.map((x) => h('button', { class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, onclick: x.act }, icon(x.icon), h('span', {}, h('b', {}, x.title), h('small', {}, x.sub)))));
     const rest = all.slice(k), n = rest.filter((x) => x.hot).length, key = (cls: string, ic: string, text: string, label: string, hot: boolean, act: () => void): HTMLElement => h('button', { class: `chest ${cls} ${hot ? 'can' : ''}`, 'aria-label': label, onclick: act }, icon(ic), h('span', {}, text), hot ? h('em', {}) : null);
     dock.replaceChildren(...all.slice(0, k).map((x) => key(x.cls, x.icon, x.name, `${x.title}. ${x.sub}`, x.hot, x.act)), ...(fits ? [] : [key('morebtn', 'layers', 'More', `More beside the road${n ? `, ${n} waiting` : ''}`, n > 0, () => more(k))]));
   }

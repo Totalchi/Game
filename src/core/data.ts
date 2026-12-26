@@ -320,7 +320,9 @@ export const COLS = 4;
 export const ROWS = 5;
 /** The order in which land is cleared as the Hearth grows. */
 export const LAND: readonly number[] = [9, 10, 5, 6, 13, 14, 8, 11, 4, 7, 12, 15, 1, 2, 17, 18, 0, 3, 16, 19];
-export const landAt = (hearth: number): number => Math.min(LAND.length, 4 + hearth * 2);
+/** How much of it at every level of the Hearth. Never enough for everything that could be built, so you have to choose until the very end. */
+const CLEARED: readonly number[] = [5, 5, 7, 8, 10, 11, 13, 14, 16, 18, 20];
+export const landAt = (hearth: number): number => CLEARED[Math.max(0, Math.min(CLEARED.length - 1, hearth))];
 export const MAX_BUILD = 10;
 
 export interface Trip {

@@ -59,6 +59,18 @@ describe('the sanctuary', () => {
     expect(last).toBe(20);
     expect(new Set(LAND).size).toBe(20);
   });
+  it('never has room for everything, until the end, and never takes a building away', () => {
+    const s = rich(), possible = (lv: number): number => BUILDINGS.reduce((n, x) => n + x.at.filter((h) => h <= lv).length, 0);
+    for (let lv = 2; lv <= 10; lv++) { s.base[LAND[0]]!.lv = lv; expect(landCount(s)).toBeLessThan(possible(lv)); if (lv < 10) expect(landCount(s)).toBeLessThan(20); }
+    s.base[LAND[0]]!.lv = 3;
+    expect(landCount(s)).toBe(8);
+    // From a time when land opened faster.
+    s.base[LAND[9]] = { b: 'loom', lv: 3, left: 0, worker: null, bank: 0 };
+    const back = decode(encode(s), NOW)!;
+    expect(back.base[LAND[9]]?.b).toBe('loom');
+    expect(landCount(back)).toBe(10);
+    expect(A.canUpgrade(back, calc(back), LAND[9])).not.toBe('land');
+  });
   it('builds, takes time, and gives a builder back', () => {
     const s = rich(), st = calc(s), i = LAND[1];
     expect(A.build(s, st, i, 'well')).toBe(true);

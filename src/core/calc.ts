@@ -1,7 +1,7 @@
 import { KEEP } from './olddays';
 import type { RegaliaId } from './regalia';
 import {
-  BUILD, CHARM, COLS, EVOLVE, EVOLVE_MULT, FIXED, MAX_BUILD, MAX_LEVEL, NODE, PATHS, RARITIES, RARITY, ROLE, ROWS, SP, STAR_BONUS, TREE, TUNE, landAt,
+  BUILD, CHARM, COLS, EVOLVE, EVOLVE_MULT, FIXED, LAND, MAX_BUILD, MAX_LEVEL, NODE, PATHS, RARITIES, RARITY, ROLE, ROWS, SP, STAR_BONUS, TREE, TUNE, landAt,
   type BuildId, type Mod, type Mods,
 } from './data';
 import type { Plot, State } from './state';
@@ -29,7 +29,8 @@ export const nextForm = (lv: number): number | null => EVOLVE.find((e) => e > lv
 // ---- the sanctuary ----
 export const hearthOf = (s: State): number => s.base.find((p) => p?.b === 'hearth')?.lv ?? 1;
 export const levelCap = (s: State): number => Math.min(MAX_LEVEL, hearthOf(s) * 10);
-export const landCount = (s: State): number => landAt(hearthOf(s));
+/** Land with something on it stays yours, whatever the table says. */
+export const landCount = (s: State): number => { let n = LAND.length; while (n && !s.base[LAND[n - 1]]) n--; return Math.max(n, landAt(hearthOf(s))); };
 export const levelOf = (s: State, b: BuildId): number => s.base.reduce((a, p) => Math.max(a, p?.b === b ? p.lv : 0), 0);
 export const countOf = (s: State, b: BuildId): number => s.base.filter((p) => p?.b === b).length;
 export function neighbours(i: number): number[] {
