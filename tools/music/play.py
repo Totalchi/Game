@@ -61,6 +61,12 @@ def build(name):
                         put(p, hum(vol, 1.08 if s == 0 else 1.0), s, d * (0.72 if o.get('short') and d <= 1 else 0.97) + (0.25 if m.endswith('r:1') and i == len(ns) - 1 and not o.get('short') else 0))
                 elif kind == 'pad':
                     for p in prev: put(p, hum(vol, 0.95), 0, beats * 1.02)
+                elif kind in ('strum', 'stab'):
+                    # Whole chords at chosen moments: a guitar by the fire, or brass that means it.
+                    for s, v, d in o['hits']:
+                        if s < beats: [put(p, hum(vol, v), s + j * (0.025 if kind == 'strum' else 0), d) for j, p in enumerate(prev)]
+                elif kind == 'trem':
+                    for i in range(beats * 4): [put(p, hum(vol, 1.1 if i % 4 == 0 else 0.85), i / 4, 0.24) for p in prev[:2]]
                 elif kind in ('arp', 'ost'):
                     pat = o['pat']; lo = prev[0] - (0 if kind == 'arp' else 0) + 12 * o.get('oct', 0); lad = [n for n in range(lo, lo + 30) if n % 12 in ts]
                     step = beats / len(pat)
@@ -75,6 +81,8 @@ def build(name):
                     r = 36 + root if root < 9 else 24 + root; r = r if r >= 28 else r + 12; f = r + 7 if r + 7 <= 50 else r - 5
                     pt = o['pat']
                     if pt == 'long': put(r, hum(vol), 0, beats * 0.98)
+                    elif pt == 'jig': put(r, hum(vol, 1.05), 0, 1.3); put(f, hum(vol, 0.88), 1.5, 1.2)
+                    elif pt == 'five': put(r, hum(vol, 1.05), 0, 1.4); put(r, hum(vol, 0.8), 1.5, 0.45); put(f, hum(vol, 0.95), 3, 1.8)
                     elif pt == 'two':
                         if beats == 3: put(r, hum(vol), 0, 1.9); put(f, hum(vol, 0.8), 2, 0.9)
                         else: put(r, hum(vol), 0, 1.9); put(f, hum(vol, 0.88), 2, 1.4); (b % 4 == 3) and put(r + 12 if r < 38 else r, hum(vol, 0.75), 3.5, 0.45)
@@ -99,6 +107,27 @@ def build(name):
                         D(64, 0, 0.9); D(63, 1.5, 0.5); D(64, 2, 0.7); D(63, 3, 0.6); D(63, 3.5, 0.45)
                     elif kit == 'wood':
                         D(77, 0, 0.7); D(76, 1.5, 0.5); D(77, 2.5, 0.5); D(70, 1, 0.4); D(70, 3, 0.45)
+                    elif kit == 'brush': D(70, 0, 0.7); D(70, 1, 0.5); D(70, 1.5, 0.35); D(70, 2, 0.55)
+                    elif kit == 'wood3': D(77, 0, 0.75); D(76, 1, 0.45); D(76, 2, 0.55); D(70, 1.5, 0.3)
+                    elif kit == 'drip': D(76, 0, 0.5); D(77, 2.5, 0.35); D(76, 3, 0.45); D(70, 4, 0.4)
+                    elif kit == 'jig':
+                        for s, v in ((0, 1), (0.5, 0.4), (1, 0.55), (1.5, 0.85), (2, 0.4), (2.5, 0.6)): D(64 if s in (0, 1.5) else 63, s, v)
+                        if full: D(36, 0, 1); D(36, 1.5, 0.8); D(38, 2.5, 0.5); D(54, 0.5, 0.4); D(54, 2, 0.4)
+                        if last: D(50, 1.5, 0.8); D(47, 2, 0.8); D(45, 2.5, 0.9)
+                    elif kit == 'half':
+                        D(36, 0, 1.15); D(41, 0, 1); D(36, 1.75, 0.8); D(38, 2, 1.05); D(41, 2.75, 0.65); D(36, 3.25, 0.8)
+                        for i in range(4): D(42, i, 0.4)
+                        if full: D(47, 3.5, 0.75); D(45, 3.75, 0.8); D(38, 0.75, 0.35)
+                        if b % 4 == 0: D(49, 0, 0.75)
+                    elif kit == 'taps':
+                        D(76, 0, 0.75); D(77, 1.5, 0.55); D(76, 2, 0.6); D(77, 3, 0.6); D(42, 0.5, 0.35); D(42, 2.5, 0.35); D(42, 3.5, 0.4)
+                        if full: D(36, 0, 0.95); D(37, 1, 0.7); D(36, 2.5, 0.8); D(37, 3, 0.75)
+                        if last: D(37, 3.5, 0.6); D(37, 3.75, 0.7)
+                    elif kit == 'five':
+                        D(36, 0, 1.1); D(41, 0, 0.9); D(36, 1.5, 0.75); D(38, 2, 0.75); D(36, 3, 0.95); D(38, 4, 0.9)
+                        for i in range(10): D(42, i / 2, 0.38 if i % 2 else 0.28)
+                        if full: D(38, 4.5, 0.55); D(38, 4.75, 0.6); D(45, 2.5, 0.6)
+                        if b % 8 == 0: D(49, 0, 0.75)
                     elif kit == 'waltz':
                         D(36, 0, 1.1); D(41, 0, 0.8); D(38, 1, 0.55); D(38, 2, 0.62); D(42, 0.5, 0.35); D(42, 1.5, 0.35); D(42, 2.5, 0.4)
                         if full: D(45, 2.5, 0.8)
@@ -117,7 +146,7 @@ def build(name):
 def smf(notes, total, bpm, times=3):
     """A small MIDI file. Every (instrument, part) has its own channel, with a place in the room."""
     chans, ev = {}, []
-    PAN = {'mel': 64, 'arp': 84, 'ost': 46, 'pad': 58, 'counter': 38, 'bass': 64, 'knell': 78}
+    PAN = {'strum': 80, 'stab': 44, 'trem': 74, 'mel': 64, 'arp': 84, 'ost': 46, 'pad': 58, 'counter': 38, 'bass': 64, 'knell': 78}
     for prog, kind, p, v, s, d in notes:
         k = (prog, kind)
         if kind == 'drums': chans[k] = 9

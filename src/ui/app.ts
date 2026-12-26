@@ -22,8 +22,9 @@ import { claimGoal, goalAt, goalOf, guided, type Where } from '../core/goals';
 import { debrief, type Fight } from '../core/fight';
 import { decode, encode, fresh, sanitize, type State } from '../core/state';
 import { clamp, dur, fmt } from '../core/num';
-import { clearToasts, h, icon, setText, sprite, toast, toggle } from './dom';
+import { big, clearToasts, h, icon, setText, sprite, toast, toggle } from './dom';
 import { still } from './creatures';
+import { portrait } from './portraits';
 import { Sound } from './audio';
 import { BattleView } from './battle';
 import { homePanel } from './home';
@@ -43,6 +44,10 @@ import { asksKit, kitQuestion, kitRow } from './offline';
 import { apple, bringSheet, canHome, hold, homeSheet, installed, offerHome, unsafeSheet } from './keep';
 import { reportSheet } from './report';
 import { askCount, forgetAll, linkRows, syncBell, tellDiary, wantsCount } from './link';
+import * as T from './tunes';
+import { settle } from '../core/homes';
+import { lives } from '../core/arrive';
+import { newcomer } from './village';
 import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, type Panel } from './panels';
 
 const KEY = 'wardbound.v6', SPARE = 'wardbound.spare';
@@ -78,7 +83,8 @@ export class App {
   unsafe = false;
   private warned = false;
   private held = false;
-  private music = { region: 0, fight: false, boss: false, drill: false, below: false };
+  private music = { region: 0, stage: 0, fight: false, boss: false, drill: false, below: false };
+  private dj = new T.Dj();
 
   constructor(private root: HTMLElement) {
     const now = Date.now();
@@ -124,6 +130,7 @@ export class App {
     // On an iPhone the home screen has its own storage, so a game from Safari does not come along by itself.
     if (!loaded && installed() && apple()) this.later(() => bringSheet(this));
     this.tell('r0');
+    if (loaded) this.arrivals();
     if (this.s.best >= 60 && !this.s.ending) { this.play('x5'); askEnding(this); }
     if (this.s.best >= 120) { if (!this.s.seen.includes('x11')) this.named(); else this.tell('x12'); }
     for (const k of ['essence', 'timber', 'stone'] as const) this.shown[k] = this.s[k];
@@ -164,10 +171,10 @@ export class App {
     e.goalWin = h('span', { class: 'win' });
     e.goal = h('button', { class: 'goal', onclick: () => this.claim() }, h('span', { class: 'gtext' }, e.goalText, e.goalWhy, h('span', { class: 'gbar' }, e.goalBar)), e.goalWin);
     e.panel = h('section', { class: 'panel' });
-    const nav = h('nav', { class: 'nav' });
+    const nav = h('nav', { class: 'nav' }, h('div', { class: 'brand', 'aria-hidden': 'true' }, sprite(portrait('wren')), h('b', {}, 'Wardbound')));
     const tabs: [Tab, string, string][] = [['road', 'map', 'Road'], ['creatures', 'paw-print', 'Creatures'], ['home', 'house', 'Sanctuary'], ['skills', 'sparkles', 'Skills'], ['deep', 'arrow-down-to-line', 'Descent']];
-    for (const [t, ic, name] of tabs) {
-      const btn = h('button', { onclick: () => this.go(t) }, icon(ic, 'on'), icon('lock', 'off'), h('span', {}, name), h('em', {}));
+    for (const [i, [t, ic, name]] of tabs.entries()) {
+      const btn = h('button', { onclick: () => this.go(t) }, icon(ic, 'on'), icon('lock', 'off'), h('span', {}, name), h('em', {}), h('kbd', { 'aria-hidden': 'true' }, String(i + 1)));
       this.nav[t] = btn;
       nav.append(btn);
     }
@@ -179,8 +186,20 @@ export class App {
     this.yardFrame = home.frame;
     this.panels = { road: roadPanel(this), creatures: creaturesPanel(this), home, skills: skillsPanel(this), deep: deepPanel(this) };
     this.go('road', true);
-    let width = window.innerWidth;
-    window.addEventListener('resize', () => { if (window.innerWidth !== width) { width = window.innerWidth; if (this.tab === 'home') this.panels.home.show(); } });
+    let width = window.innerWidth, wide = big();
+    window.addEventListener('resize', () => {
+      // On a phone the height changes all the time, whenever the bars of the browser come and go.
+      const same = window.innerWidth === width && !big();
+      if (same || (this.tab !== 'home' && big() === wide)) return;
+      width = window.innerWidth; wide = big();
+      this.panels[this.tab].show();
+    });
+    window.addEventListener('keydown', (ev) => {
+      if (this.modal || this.blocked || this.battle.active || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
+      const t = tabs[Number(ev.key) - 1]?.[0];
+      if (t && t !== this.tab) this.go(t);
+      else if ((ev.key === 'Enter' || ev.key === ' ') && this.tab === 'road' && !(ev.target instanceof HTMLButtonElement)) { ev.preventDefault(); (e.panel.querySelector('.sgo .btn') as HTMLElement | null)?.click(); }
+    });
     window.addEventListener('keydown', (ev) => {
       if (!this.modal || this.real || touring() || ev.repeat || this.modal.classList.contains('thegate') || ev.target instanceof HTMLTextAreaElement) return;
       if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Escape') { ev.preventDefault(); (this.modal.querySelector('[data-go]') as HTMLElement | null)?.click(); }
@@ -218,10 +237,10 @@ export class App {
     }
     this.e.panel.replaceChildren(this.panels[t].el);
     this.panels[t].show();
-    this.e.panel.scrollTop = 0;
+    for (const c of [this.e.panel, ...this.panels[t].el.querySelectorAll('.col')]) c.scrollTop = 0;
     if (t === 'home') {
       this.tell('base');
-      if (this.s.best >= 6) this.tell('folk');
+      if (lives(this.s, 'rook')) this.tell('folk');
       if (this.s.ending) this.tell('fire');
       if (!this.real) knock(this);
       // The tune at home has a hole in it now. Said once, quietly, for who plays without sound.
@@ -300,7 +319,7 @@ export class App {
     clearToasts();
     this.snd.surge();
     this.fightName = title;
-    this.music = { region, fight: true, boss, drill: !!more.drill, below: land === 'below' };
+    this.music = { region, stage: more.stage ?? 0, fight: true, boss, drill: !!more.drill, below: land === 'below' };
     document.body.classList.add('fighting');
     this.battle.start({ fight, title, land, region, boss, lesson: 0, stage: 0, auto: false, pays: false, ...more, done: (won, f) => {
       this.music.fight = false;
@@ -347,6 +366,7 @@ export class App {
         this.remind(stage);
       }
       if (w.first) this.tell(`s${stage}`);
+      this.arrivals();
       const paper = !w.first || stage % 10 === 5 ? paperAt(this.s, stage) : null;
       if (paper) this.later(() => found(this, paper));
       if (w.first && stage === 3) this.later(() => this.note('users', 'Room for one more', 'Your team can now hold three creatures. Three elements means many more reactions.', 'creatures'));
@@ -598,6 +618,10 @@ export class App {
     if (CHAPTERS[c]) this.later(() => chapterCard(this, c));
     this.speak(() => tellable(this.s, STORY[key]), done);
   }
+  /** Whoever came to live here since the last time gets introduced, one at a time. The night that Mourne came needs no introduction. */
+  private arrivals(): void {
+    for (const who of settle(this.s)) if (who !== 'mourne' && who !== 'lantern' && who !== 'averil' && who !== 'wick') this.later(() => newcomer(this, who));
+  }
   /** Somebody stands at the gate. From here on there is always a bowl to think about. */
   atGate(): void {
     if (this.stranger) this.tell(this.s.best < 30 ? 'gate' : 'gate2');
@@ -693,19 +717,25 @@ export class App {
     this.openModal(h('div', { class: 'modal titlescreen', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Wardbound', onclick: () => { this.snd.unlock(); this.snd.good(); this.closeModal(); } }, reelFor({ land: landOf(c), text: '' }),
       h('div', { class: 'parade' }, ...s.team.map((id) => face(this, id))), h('div', { class: 'logo' }, h('h1', {}, 'Wardbound'), h('p', {}, last)), h('button', { class: 'btn start', 'data-go': true }, s.best ? 'Continue' : 'Begin'), h('small', {}, 'Best with sound')));
   }
-  /** Which song belongs here and now. */
-  private song(): string {
-    if (this.real) return 'home';
-    const m = this.music, at = (n: number): string => REGIONS[n % REGIONS.length].id, on = (cls: string): boolean => !!this.modal?.classList.contains(cls);
-    const own = this.modal?.dataset.song;
-    if (own !== undefined) return own;
-    if (this.battle.active) return m.drill ? 'home' : m.below ? 'below' : m.boss ? (m.region >= REGIONS.length ? 'night' : 'boss') : `${at(m.region)}_f`;
+  /** Which music belongs here and now. */
+  private spot(): T.Spot | null {
+    const m = this.music, on = (cls: string): boolean => !!this.modal?.classList.contains(cls);
     // Home sounds like who is there: a flute while Wren lives, a gap where it was, and after that whatever you decided.
-    const s = this.s, home = s.last ? `last${s.last}` : s.ending ? 'home2' : s.best >= 30 ? 'home1' : 'home';
+    const s = this.s, home = T.home(this.real ? 'home' : s.last ? `last${s.last}` : s.ending ? 'home2' : s.best >= 30 ? 'home1' : 'home');
+    if (this.real) return home;
+    const own = this.modal?.dataset.song;
+    if (own !== undefined) return own ? T.only(own) : null;
+    if (this.battle.active) return m.drill ? home : m.below ? T.only('below') : T.fight(m.region, m.stage, m.boss);
     if (on('titlescreen')) return home;
-    if (on('vision') || on('pages') || on('storybook') || on('memory')) return 'memory';
-    if (on('talk')) return 'story';
-    return this.tab === 'home' ? home : at(regionOf(this.s.best + 1));
+    if (on('vision') || on('pages') || on('storybook') || on('memory')) return T.memory;
+    if (on('talk')) return T.only('story');
+    return this.tab === 'home' ? home : T.road(regionOf(s.best + 1));
+  }
+  private song(): void {
+    const spot = this.spot();
+    if (!spot) return this.snd.song('');
+    const { song, from } = this.dj.now(spot, (name) => this.snd.through(name), performance.now() / 1000);
+    this.snd.song(song, from);
   }
   applyOpts(): void {
     const { set, opts } = this.s;
@@ -740,7 +770,7 @@ export class App {
       }
     }
     this.slow += dt;
-    if (this.slow > 0.25) { this.slow = 0; this.snd.song(this.song()); if (!this.battle.active) { this.pump(); this.tick(); this.introduce(); } }
+    if (this.slow > 0.25) { this.slow = 0; this.song(); if (!this.battle.active) { this.pump(); this.tick(); this.introduce(); } }
     this.saveT += dt;
     if (this.saveT > 5) { this.save(); tellDiary(this); void syncBell(this); }
   }

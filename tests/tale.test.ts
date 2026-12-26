@@ -1,3 +1,5 @@
+import * as T from '../src/ui/tunes';
+import { BEDS } from '../src/core/beds';
 import { MOON } from '../src/core/hard';
 import { describe, expect, it } from 'vitest';
 import * as A from '../src/core/actions';
@@ -174,6 +176,29 @@ describe('voices', () => {
     for (const id of ['cinder', 'reach', 'rot', 'span', 'pyre', 'hollow']) for (const x of ['', '_f']) expect(SONGS).toContain(`${id}${x}.mp3`);
     for (const m of ['home', 'home1', 'home2', 'last1', 'last2', 'last3', 'last4', 'below', 'keepers', 'choir', 'unbound', 'archive', 'memory', 'story', 'boss', 'night']) expect(SONGS).toContain(`${m}.mp3`);
     expect(SONGS.map((f) => f.slice(0, -4).replace('_f', '')).filter((n) => !SCORE[n])).toEqual([]);
+    const spots = [0, 1, 2, 3, 4, 5, 6, 9, 12].flatMap((k) => [T.road(k), T.fight(k, k * 10 + 1, false), T.fight(k, k * 10 + 5, false), T.fight(k, k * 10 + 10, true)]).concat(T.memory, T.home('home'));
+    for (const n of new Set([...spots.flatMap((x) => x.list), ...Object.values(BEDS)])) expect(SONGS).toContain(`${n}.mp3`);
+  });
+  it('never opens two fights in a row with the same tune, and lets a calm tune go after one round', () => {
+    const dj = new T.Dj(() => 0), none = (): null => null, f = T.fight(0, 3, false), r = T.road(0);
+    let last = '';
+    for (let i = 0; i < 12; i++) {
+      const s = dj.now(f, none, i).song; expect(s).not.toBe(last); last = s;
+      expect(dj.now(f, (n) => (n === s ? 1.5 : null), i).song).toBe(s);
+      dj.now(r, none, i);
+    }
+    const a = dj.now(r, none, 100).song;
+    expect(dj.now(r, (n) => (n === a ? 0.9 : null), 101)).toEqual({ song: a, from: -1 });
+    expect(dj.now(r, (n) => (n === a ? 1 : null), 102).song).toBe('');
+    expect(dj.now(r, none, 104).song).toBe('');
+    const b = dj.now(r, none, 108); expect(b.song).not.toBe(a); expect(b.from).toBe(0);
+    // While the next song is still being fetched the old one goes on, and that does not count.
+    expect(dj.now(r, (n) => (n === a ? 3 : null), 109).song).toBe(b.song);
+  });
+  it('lays the right music under a conversation', () => {
+    const ids = new Set(spoken().map((l) => l.id));
+    expect(Object.keys(BEDS).filter((id) => !ids.has(id))).toEqual([]);
+    expect(T.bedOf([])).toBe('story');
   });
 });
 

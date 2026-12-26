@@ -48,3 +48,5 @@ h1 { font-size: clamp(42px, 13vw, 74px); line-height: .92; font-weight: 800; tex
 @media (max-width: 360px) { .stays { padding: 8px 10px; gap: 5px; } .purse b { font-size: 21px; } .gifts small { font-size: 12px; padding: 2px 7px; } .ng-done .ng-in { gap: 9px; } .ng-done .ng-stats small { font-size: 11.5px; } }
 @media (max-height: 620px) { .ng-done .ng-big { position: sticky; bottom: 0; z-index: 2; } }
 .kit { display: grid; gap: 10px; justify-items: center; width: 100%; } .kit .none { display: none; } .kit [disabled] { opacity: 0.5; }
+/* On a pc everything grows with the window, as in the big game (see rem in vite.config.ts). */
+@media (min-width: 960px) and (min-height: 521px) { html { font-size: clamp(16px, min(1.16vw, 2.12vh), 44px); } }

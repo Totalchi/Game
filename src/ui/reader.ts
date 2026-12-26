@@ -8,6 +8,7 @@ import type { State } from '../core/state';
 import { still } from './creatures';
 import { h, icon, setText, sprite, toggle } from './dom';
 import { portrait } from './portraits';
+import { bedOf } from './tunes';
 import type { App } from './app';
 
 /** Reading aloud, reading back, and reading at your own size: the same few buttons wherever there is a story. */
@@ -26,7 +27,7 @@ export const readyLine = (app: App, l: Line | undefined): void => { if (l && !l.
 
 export const SIZES = ['A', 'A+', 'A++'];
 export function sizeText(app: App): void {
-  document.documentElement.style.setProperty('--tale', ['19px', '23px', '28px'][app.s.set.text]);
+  document.documentElement.style.setProperty('--tale', ['1.1875rem', '1.4375rem', '1.75rem'][app.s.set.text]);
 }
 const tool = (ic: string, label: string, act: () => void): HTMLElement => h('button', { class: 'tool', 'aria-label': label, title: label, onclick: (e: Event) => { e.stopPropagation(); act(); } }, icon(ic));
 /** Voice on or off, going on by itself or by hand, and the size of the letters. */
@@ -53,7 +54,7 @@ const soundOf = (list: readonly Line[]): string | undefined => { const all = new
 /** What there is to hear, written down. */
 const caption = (l: Line): HTMLElement | null => (l.note ? h('em', { class: 'note1' }, icon('music'), l.note) : null);
 /** A conversation, one line per tap. Skipping counts as having heard it, but a question to you is never skipped over. */
-export function talk(app: App, said: readonly Line[], done: () => void, song = soundOf(said)): void {
+export function talk(app: App, said: readonly Line[], done: () => void, song: string | undefined = soundOf(said) ?? bedOf(said)): void {
   const s = app.s, list = said.slice();
   const pic = h('div', { class: 'face' }), who = h('b', {}), text = h('p', { 'aria-live': 'polite' }), more = h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'));
   let i = -1, asking = false, turn = 0;

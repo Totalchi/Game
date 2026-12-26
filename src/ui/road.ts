@@ -7,9 +7,9 @@ import * as A from '../core/actions';
 import { rehearse, seeded, stageWaves } from '../core/fight';
 import { clamp, dur, fmt } from '../core/num';
 import { still } from './creatures';
-import { DICE_AT } from '../core/dice';
+import { lives } from '../core/arrive';
 import { diceLine, diceSheet } from './dice';
-import { h, icon, setText, sprite, toast, toggle } from './dom';
+import { big, h, icon, setText, sprite, toast, toggle } from './dom';
 import { glyph, type Panel } from './panels';
 import { TILE, land } from './world';
 import { forkCard, helpers } from './wayside';
@@ -55,7 +55,7 @@ export function roadPanel(app: App): Panel {
     out.push({ cls: 'patrol adv', icon: 'gift', name: 'Chest', title: 'Patrol chest', sub: !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence so far`, hot: s.patrol >= 600, act: () => app.claimPatrol() });
     if (A.siegeOpen(s) && (timed || own)) out.push({ cls: 'siege', icon: 'castle', name: timed ? 'Siege' : 'Your gate', title: timed ? 'Siege' : 'Your gate', sub: s.robe === 1 ? 'Your prize!' : s.stay.length ? 'Who may stay?' : A.siegeReady(s) ? (timed ? 'At the gate!' : 'Wraiths outside!') : timed ? `In ${dur(A.SIEGE_EVERY - s.siege)}` : 'Quiet for now', hot: waiting(), act: () => app.siege() });
     if (gateOpen(s) && own) { const x = gateLine(app); out.push({ cls: 'gatebtn', icon: 'paw-print', name: 'Guest', title: x.title, sub: x.sub, hot: gateCalls(s), act: () => { app.snd.tap(); app.atGate(); } }); }
-    if (s.best >= DICE_AT) out.push({ cls: 'dicebtn', icon: 'dices', name: 'Dice', title: 'Jory’s dice', sub: diceLine(app), hot: s.dice.left > 0 || s.dice.on, act: () => diceSheet(app) });
+    if (lives(s, 'jory')) out.push({ cls: 'dicebtn', icon: 'dices', name: 'Dice', title: 'Jory’s dice', sub: diceLine(app), hot: s.dice.left > 0 || s.dice.on, act: () => diceSheet(app) });
     if (lettersOpen(app) && own) out.push({ cls: 'mail', icon: 'mail', name: 'Letters', title: 'Letters', sub: postLine(app), hot: post(app) > 0, act: () => { app.snd.tap(); letterbox(app); } });
     if (s.best >= WATCH_AT) { sync(s, Date.now()); out.push({ cls: 'watch', icon: 'moon', name: 'Watch', title: 'The Long Watch', sub: s.week.got >= 3 ? `Best this week: ${s.week.best} waves` : s.week.best ? `This week ${s.week.best} waves, next prize at ${PRIZES[s.week.got].at}` : 'A new weekly challenge with borrowed creatures', hot: false, act: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }); }
     const ch = chapterLine(s), down = stairLine(s);
@@ -72,9 +72,11 @@ export function roadPanel(app: App): Panel {
     app.openModal(app.sheet('besides', h('h2', {}, 'Beside the road'), ...asides().slice(from).map(line), h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
   }
   function docked(): void {
-    const all = asides(), fits = all.length <= ROOM, k = fits ? all.length : ROOM - 1, now = JSON.stringify(all.map((x) => [x.cls, x.title, x.sub, x.hot]));
+    const all = asides(), fits = all.length <= ROOM, k = fits ? all.length : ROOM - 1, wide = big(), now = JSON.stringify([wide, all.map((x) => [x.cls, x.title, x.sub, x.hot])]);
     if (now === row) return;
     row = now;
+    toggle(dock, 'lines', wide);
+    if (wide) return dock.replaceChildren(h('h3', {}, 'Beside the road'), ...all.map((x) => h('button', { class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, onclick: x.act }, icon(x.icon), h('span', {}, h('b', {}, x.title), h('small', {}, x.sub)))));
     const rest = all.slice(k), n = rest.filter((x) => x.hot).length, key = (cls: string, ic: string, text: string, label: string, hot: boolean, act: () => void): HTMLElement => h('button', { class: `chest ${cls} ${hot ? 'can' : ''}`, 'aria-label': label, onclick: act }, icon(ic), h('span', {}, text), hot ? h('em', {}) : null);
     dock.replaceChildren(...all.slice(0, k).map((x) => key(x.cls, x.icon, x.name, `${x.title}. ${x.sub}`, x.hot, x.act)), ...(fits ? [] : [key('morebtn', 'layers', 'More', `More beside the road${n ? `, ${n} waiting` : ''}`, n > 0, () => more(k))]));
   }

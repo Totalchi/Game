@@ -25,10 +25,23 @@ const csp: Plugin = {
   ],
 };
 
+/**
+ * Sizes are written in px, and shipped in rem. On a phone the root is exactly 16 px, so nothing changes there;
+ * on a big screen the root grows with the window (see "On a pc" in style.css) and everything grows with it, in every browser alike.
+ */
+const rem = {
+  postcssPlugin: 'rem',
+  Declaration(d: { prop: string; value: string; parent?: { selector?: string } }): void {
+    if (d.parent?.selector === 'html' || !/\dpx/.test(d.value)) return;
+    d.value = d.value.replace(/(-?(?:\d+\.)?\d+|-?\.\d+)px/g, (_, n: string) => `${Number((Number(n) / 16).toFixed(5))}rem`);
+  },
+};
+
 // Relative base so the build can be opened from any path or static host.
 export default defineConfig({
   base: './',
   define: { __SERVER__: JSON.stringify(server) },
   build: { target: 'es2020', rollupOptions: { input: ['index.html', 'night.html', 'owner.html'] } },
+  css: { postcss: { plugins: [rem] } },
   plugins: [csp, offline()],
 });

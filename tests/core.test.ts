@@ -319,7 +319,6 @@ describe('splits in the road', () => {
   it('sell fair: everything once per stock, never without paying', () => {
     const s = split('trader', 'camp');
     R.takeWay(s, 0);
-    expect(peopleHere(s).some((p) => p.id === 'quill')).toBe(true);
     for (let i = 0; i < 4; i++) { const w = R.stock(s)[i], had = s[w.pay]; expect(R.buy(s, calc(s), i), w.id).toBe(true); expect(s[w.pay]).toBeLessThanOrEqual(had - (w.id === 'cart' ? 0 : w.cost)); expect(R.buy(s, calc(s), i)).toBe(false); }
     expect(R.buy(s, calc(s), 9)).toBe(false);
     s.stats.wins += 12;
@@ -350,7 +349,7 @@ describe('the long and the short goals', () => {
     const s = fresh(NOW), r = seeded(6), kinds = new Set<string>(), pays = new Set<string>();
     fillBounties(s, r);
     expect(s.bounties).toHaveLength(0);
-    s.best = 12; s.stars = Array(12).fill(1);
+    s.best = 37; s.stars = Array(37).fill(1);
     fillBounties(s, r);
     for (let i = 0; i < 60; i++) {
       expect(new Set(s.bounties.map((b) => b.k)).size).toBe(3);

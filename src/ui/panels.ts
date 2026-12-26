@@ -127,7 +127,7 @@ export function burst(at: HTMLElement): void {
 
 // ---------------------------------------------------------------- creatures and rifts
 export function creaturesPanel(app: App): Panel {
-  const el = h('div', { class: 'pane' });
+  const el = h('div', { class: 'pane beasts' });
   const team = h('div', { class: 'team' }), list = h('div', { class: 'list' }), dex = h('div', { class: 'dex' }), charms = h('div', { class: 'charms' });
   const dexTitle = h('h2', {}), bond = h('p', { class: 'note adv' }), charmTitle = h('h2', {}, 'Charms'), charmNote = h('p', { class: 'note' });
   dex.classList.add('adv');
@@ -139,8 +139,8 @@ export function creaturesPanel(app: App): Panel {
   const keepText = h('small', {}), keepBtn = h('button', { class: 'wishrow keeprow', onclick: () => keepSheet(app) }, icon('gift'), h('span', {}, h('b', {}, 'Keepsakes'), keepText));
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
     h('div', { class: 'gate-t' }, h('h2', {}, 'The Rift'), wait, pity, wish, h('div', { class: 'two' }, one, ten), h('button', { class: 'link', onclick: () => oddsSheet(app) }, 'See the odds')));
-  el.append(h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
-    keepBtn, h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, `${REGALIA.length} sets of regalia, one creature each`))), h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), amount), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize);
+  el.append(h('div', { class: 'col' }, h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
+    keepBtn, h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, `${REGALIA.length} sets of regalia, one creature each`)))), h('div', { class: 'col' }, h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), amount), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize));
 
   let rows: (() => void)[] = [], sig = '';
   const signature = (): string => { const s = app.s; return JSON.stringify([s.keep, s.old, s.team, s.wish, s.sets, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };
@@ -392,7 +392,8 @@ export function skillsPanel(app: App): Panel {
     update();
     return true;
   });
-  el.append(h('div', { class: 'bar' }, h('h2', {}, 'Skills'), h('span', { class: 'insight' }, icon('sparkles'), pts)), h('div', { class: 'xp' }, lvl, h('div', { class: 'track' }, xp)), sub, tabs, map, card, reset);
+  const every = h('div', { class: 'every' });
+  el.append(map, h('div', { class: 'col' }, h('div', { class: 'bar' }, h('h2', {}, 'Skills'), h('span', { class: 'insight' }, icon('sparkles'), pts)), h('div', { class: 'xp' }, lvl, h('div', { class: 'track' }, xp)), sub, tabs, card, every, reset));
 
   let cells: (() => void)[] = [];
   function show(): void {
@@ -413,6 +414,17 @@ export function skillsPanel(app: App): Panel {
     }
     map.style.setProperty('--c', EL_COLOR[br]);
     map.style.setProperty('--d', EL_DARK[br]);
+    // With room beside the map: what the whole branch does for you, without having to tap everything.
+    every.replaceChildren(...nodes.map((n) => {
+      const what = h('small', {}), r = h('em', {}), row = h('button', { style: `--c:${EL_COLOR[br]};--d:${EL_DARK[br]}`, onclick: () => { cur = n.id; app.snd.tap(); update(); } }, icon(n.icon), h('span', {}, h('b', {}, n.name), what), r);
+      cells.push(() => {
+        const k = app.s.tree[n.id] ?? 0;
+        setText(r, n.max > 100 ? String(k) : `${k}/${n.max}`);
+        setText(what, modText(times(n.mods, Math.max(1, k))));
+        toggle(row, 'have', k > 0); toggle(row, 'sel', n.id === cur);
+      });
+      return row;
+    }));
     map.replaceChildren(svg, ...nodes.map((n) => {
       const r = h('small', {});
       const b = h('button', { class: `node ${n.ex ? 'key stone' : n.max === 1 ? 'key' : ''}`, 'data-id': n.id, 'aria-label': n.name, style: `left:${X(n)}%;top:${Y(n)}%`, onclick: () => { cur = n.id; app.snd.tap(); update(); } }, h('span', {}, icon(n.icon)), r);
@@ -462,23 +474,25 @@ export function spoilsRow(f: Fight): HTMLElement {
 export function deepPanel(app: App): Panel {
   const el = h('div', { class: 'pane deep' });
   let sig = '';
+  /** The way down, and what there is to say and do beside it. */
+  const page = (top: HTMLElement, ...rest: HTMLElement[]): void => el.replaceChildren(top, h('div', { class: 'col' }, ...rest));
   const signature = (): string => JSON.stringify([app.s.run, app.s.team, app.s.deep, A.deepOpen(app.s)]);
   function show(): void {
     const s = app.s, run = s.run;
     sig = signature();
     const top = h('div', { class: 'well' }, h('h2', {}, 'The Descent'), h('p', {}, run ? `Floor ${run.floor}` : s.deep ? `Deepest floor: ${s.deep}` : 'Nobody has gone down yet.'));
-    if (!A.deepOpen(s)) return el.replaceChildren(top, h('p', {}, 'Build the Rift Loom in your sanctuary to open the way down. It needs a level 2 Hearth.'));
+    if (!A.deepOpen(s)) return page(top, h('p', {}, 'Build the Rift Loom in your sanctuary to open the way down. It needs a level 2 Hearth.'));
     if (!run) {
-      return el.replaceChildren(top, h('p', {}, 'Go down floor by floor. After each one you choose a gift that lasts until you come back up. Wounds stay too, so spend your health with care.'),
+      return page(top, h('p', {}, 'Go down floor by floor. After each one you choose a gift that lasts until you come back up. Wounds stay too, so spend your health with care.'),
         h('ul', { class: 'facts' }, h('li', {}, 'New depths give rift keys and insight.'), h('li', {}, 'You keep all rewards, even when you fall.'), h('li', {}, 'Your team is fixed until you return.')),
         h('button', { class: 'btn wide can', onclick: () => { if (A.enterDeep(s, app.st)) { app.snd.surge(); app.tell('deep'); app.refresh(); show(); } } }, 'Go down'));
     }
     const boons = h('div', { class: 'boonlist' }, ...[...new Set(run.boons)].map((b) => h('span', {}, `${BOON[b].name}${run.boons.filter((x) => x === b).length > 1 ? ` ×${run.boons.filter((x) => x === b).length}` : ''}`)));
     if (run.offer.length) {
-      return el.replaceChildren(top, h('h2', {}, 'Choose a gift'), h('div', { class: 'offer3' }, ...run.offer.map((b) => h('button', { class: `boon ${BOON[b].big ? 'big' : ''}`, onclick: () => { A.takeBoon(s, b); app.snd.fanfare(); app.refresh(); show(); } }, h('b', {}, BOON[b].name), h('span', {}, modText(BOON[b].mods))))), ...(run.boons.length ? [h('h3', {}, 'You carry')] : []), boons);
+      return page(top, h('h2', {}, 'Choose a gift'), h('div', { class: 'offer3' }, ...run.offer.map((b) => h('button', { class: `boon ${BOON[b].big ? 'big' : ''}`, onclick: () => { A.takeBoon(s, b); app.snd.fanfare(); app.refresh(); show(); } }, h('b', {}, BOON[b].name), h('span', {}, modText(BOON[b].mods))))), ...(run.boons.length ? [h('h3', {}, 'You carry')] : []), boons);
     }
     const foes = deepWaves(run.floor, A.deepLevel(s), Math.floor(run.lv * 977) + s.stats.pulls)[0], l = A.deepLoot(s, app.st);
-    el.replaceChildren(top, h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank ? 1 : 0, 'wild')), glyph(SP[f.sp].el)))),
+    page(top, h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank ? 1 : 0, 'wild')), glyph(SP[f.sp].el)))),
       h('p', { class: 'note' }, run.floor % 10 === 0 ? 'Something large is breathing down there.' : run.floor % 5 === 0 ? 'An elite waits here. It guards a great gift.' : `${foes.length} Wraiths wait here.`),
       h('div', { class: 'team small' }, ...s.team.map((id) => h('div', { class: 'slot' }, face(app, id), h('div', { class: 'track hpt' }, h('i', { style: `transform:scaleX(${run.hp[id] ?? 1})` }))))),
       h('button', { class: 'btn wide can', onclick: () => app.fightDeep() }, `Fight floor ${run.floor}`),

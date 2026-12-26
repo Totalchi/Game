@@ -1,9 +1,16 @@
 const raw = import.meta.glob(
-  '/node_modules/lucide-static/icons/{ghost,mail,mail-open,pen-line,send,repeat-2,bell-ring,weight,heart-pulse,moon-star,drum,share,bed,gem,target,calendar-days,download,square-plus,clipboard-copy,smile,message-square,circle-help,bell,scroll-text,badge-check,volume-2,volume-x,play,pause,chevron-left,graduation-cap,cup-soda,cloud-lightning,hand,cookie,music,link,life-buoy,lamp,headphones,a-large-small,search,shirt,dices,wand-sparkles,heart,leaf,copy,signpost,shuffle,sunrise,rotate-ccw,message-circle-more,wind,bomb,triangle-alert,eye-off,angry,crown,hammer,map,gift,flask-round,chevrons-right,tree-pine,mountain,move,footprints,castle,clock,telescope,arrow-down-to-line,sword,crosshair,flame,skull,timer,users,shield,audio-waveform,waves,repeat,coins,house,tag,moon,hourglass,paw-print,book-open,key,star,sparkles,heart-handshake,flag,infinity,settings,lock,swords,trophy,zap,chevron-right,arrow-up,check,plus,x,layers}.svg',
+  '/node_modules/lucide-static/icons/{ghost,soup,mail,mail-open,pen-line,send,repeat-2,bell-ring,weight,heart-pulse,moon-star,drum,share,bed,gem,target,calendar-days,download,square-plus,clipboard-copy,smile,message-square,circle-help,bell,scroll-text,badge-check,volume-2,volume-x,play,pause,chevron-left,graduation-cap,cup-soda,cloud-lightning,hand,cookie,music,link,life-buoy,lamp,headphones,a-large-small,search,shirt,dices,wand-sparkles,heart,leaf,copy,signpost,shuffle,sunrise,rotate-ccw,message-circle-more,wind,bomb,triangle-alert,eye-off,angry,crown,hammer,map,gift,flask-round,chevrons-right,tree-pine,mountain,move,footprints,castle,clock,telescope,arrow-down-to-line,sword,crosshair,flame,skull,timer,users,shield,audio-waveform,waves,repeat,coins,house,tag,moon,hourglass,paw-print,book-open,key,star,sparkles,heart-handshake,flag,infinity,settings,lock,swords,trophy,zap,chevron-right,arrow-up,check,plus,x,layers}.svg',
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
 const ICONS: Record<string, string> = {};
 for (const k of Object.keys(raw)) ICONS[k.split('/').pop()!.replace('.svg', '')] = raw[k].replace(/<!--.*?-->/s, '').replace(/<svg[^>]*>/, (m) => m.replace(/\s(width|height|class)="[^"]*"/g, '')).trim();
+
+/** A window on a pc or a tablet on its side, where the pages lie next to each other. The same line as in style.css. */
+export const big = (): boolean => matchMedia('(min-width: 960px) and (min-height: 521px)').matches;
+/** A mouse and keys, so it helps to say which key does what. */
+export const keyed = (): boolean => matchMedia('(hover: hover) and (pointer: fine)').matches;
+/** How much bigger everything is drawn than on a phone. */
+export const unit = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
 
 type Child = Node | string | null | false;
 type Props = Record<string, unknown>;

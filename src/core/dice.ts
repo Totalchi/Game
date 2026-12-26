@@ -1,3 +1,4 @@
+import { lives } from './arrive';
 import { RARITIES, SPECIES } from './data';
 import { gainCharm, rollCharm, stageEssence, stageGoods, welcome, type Pull } from './actions';
 import { diceEvery } from './folk';
@@ -7,7 +8,7 @@ import type { State } from './state';
  * Jory's dice. Nothing is ever staked: throws are earned by winning fights and cannot be bought with anything,
  * so the only thing that can be lost is the pot itself. Every chance is shown before the choice.
  */
-export const DICE_AT = 7, DICE_EVERY = 8, DICE_MAX = 20, LANTERNS = 3;
+export const DICE_EVERY = 8, DICE_MAX = 20, LANTERNS = 3;
 /** An ordinary die, with a skull where the one would be: face 0 is the skull, the others show 2 to 6 pips. */
 export const SKULL = 0, FACES = 6;
 export const pipsOf = (face: number): number => (face === SKULL ? 0 : face + 1);
@@ -36,7 +37,7 @@ export const TOP = RUNGS[RUNGS.length - 1];
 export const rungOf = (pts: number): number => RUNGS.filter((x) => pts >= x).length;
 
 export function earnThrow(s: State): void {
-  if (s.best < DICE_AT || s.dice.left >= DICE_MAX || ++s.dice.n < diceEvery(s)) return;
+  if (!lives(s, 'jory') || s.dice.left >= DICE_MAX || ++s.dice.n < diceEvery(s)) return;
   s.dice.n = 0;
   s.dice.left++;
 }
@@ -51,7 +52,7 @@ export const luckOf = (f: readonly number[]): boolean => f[0] !== SKULL && f.eve
 export function throwDice(s: State, rnd: () => number = Math.random): Throw | null {
   const d = s.dice;
   if (!d.on) {
-    if (d.left < 1 || s.best < DICE_AT) return null;
+    if (d.left < 1 || !lives(s, 'jory')) return null;
     d.left--;
     Object.assign(d, { on: true, pts: 0, out: 0 });
   } else if (d.pts >= TOP) return null;

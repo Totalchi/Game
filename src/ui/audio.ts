@@ -11,9 +11,13 @@ export const SCORE: Record<string, [beats: number, bpm: number]> = {
   home1: [128, 88], last1: [64, 88], last2: [64, 56], last3: [128, 88], last4: [160, 100], below: [160, 126],
   keepers: [32, 60], choir: [32, 58], unbound: [32, 96], archive: [32, 76],
   cinder: [128, 104], reach: [96, 118], rot: [128, 96], span: [128, 112], pyre: [128, 92], hollow: [128, 84],
+  cinder2: [192, 96], reach2: [128, 76], rot2: [192, 132], span2: [128, 90], pyre2: [128, 74], hollow2: [160, 88],
+  run: [192, 148], jig: [288, 174], iron: [128, 92], sneak: [192, 116], wave: [160, 126], bright: [192, 132],
+  elite: [128, 124], boss2: [192, 150], boss3: [288, 168], morning: [128, 100], dusk: [192, 92],
+  warmth: [64, 62], weight: [64, 58], window: [64, 68],
 };
 /** Beats in a bar, where it is not four. */
-const BAR: Record<string, number> = { reach: 3 };
+const BAR: Record<string, number> = { reach: 3, cinder2: 3, rot2: 3, jig: 3, boss3: 3, dusk: 3, hollow2: 5, wave: 5 };
 export const songLength = (name: string): number => { const [beats, bpm] = SCORE[name.replace('_f', '')]; return beats * 60 / bpm; };
 /** The skipping rhyme, line by line: semitones above A3, and beats. The same notes as in tools/music/score.py. */
 const RHYME: readonly (readonly [number, number][])[] = [[[15, 1], [15, 0.5], [12, 0.5], [17, 1], [15, 1]], [[13, 1], [13, 0.5], [10, 0.5], [15, 1], [12, 1]], [[12, 1], [12, 0.5], [8, 0.5], [10, 2]], [[12, 1], [15, 0.5], [17, 0.5], [20, 1], [15, 1]], [[17, 1], [15, 0.5], [12, 0.5], [10, 1], [12, 1], [15, 1]]];
@@ -36,6 +40,8 @@ export class Sound {
   private lines = new Map<string, Promise<AudioBuffer | null>>();
   private now: Playing | null = null;
   private wanted = '';
+  /** Where a song was when it was left, so that it can go on instead of starting over. */
+  private left = new Map<string, number>();
   private talk: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private turn = 0;
   private lastBuy = 0;
@@ -106,16 +112,19 @@ export class Sound {
     for (const k of store.keys()) if (store.size > max && k !== this.now?.name) store.delete(k);
     return had;
   }
-  /** Fade over to a song. The calm and the wild version of a place are the same tune at the same speed, so it carries on where it was. */
-  song(name: string): void {
+  /**
+   * Fade over to a song. The calm and the wild version of a place are the same tune at the same speed, so it carries on where it was.
+   * Otherwise it begins at `part` of the song, from 0 to 1, or with -1 where it was left the last time.
+   */
+  song(name: string, part = 0): void {
     this.wanted = name;
     if (!this.ac || !this.level.music || this.now?.name === name) return;
-    if (!name) return this.leave(1.2);
+    if (!name) return this.leave(2.2);
     void this.keep(this.songs, name, KEEP_SONGS, () => this.load(`music/${name}.mp3`, 32000, 2)).then((b) => {
       if (!b) { this.songs.delete(name); return; }
       if (this.wanted !== name || this.now?.name === name || !this.ac) return;
       const ac = this.ac, t = ac.currentTime + 0.03, len = songLength(name), was = this.now;
-      const twin = !!was && was.name.replace('_f', '') === name.replace('_f', ''), from = twin && was ? (was.from + t - was.at) % was.len : 0;
+      const twin = !!was && was.name.replace('_f', '') === name.replace('_f', ''), from = twin && was ? (was.from + t - was.at) % was.len : part < 0 ? this.left.get(name) ?? 0 : part * len;
       const src = ac.createBufferSource(), gain = ac.createGain();
       src.buffer = b;
       src.loop = true;
@@ -133,6 +142,10 @@ export class Sound {
   since(name: string): number | null {
     return this.now?.name === name && this.ac ? this.ac.currentTime - this.now.at : null;
   }
+  /** How often a song has come round by now, counted from its first note. Null when it does not play. */
+  through(name: string): number | null {
+    return this.now?.name === name && this.ac ? (this.now.from + this.ac.currentTime - this.now.at) / this.now.len : null;
+  }
   /** Milliseconds until the next bar of the music is heard, and how long a bar lasts. Null while nothing plays. */
   bar(): [next: number, len: number] | null {
     const n = this.now, ac = this.ac;
@@ -146,6 +159,7 @@ export class Sound {
     const n = this.now;
     if (!n || !this.ac) return;
     const t = this.ac.currentTime;
+    this.left.set(n.name, (n.from + t - n.at) % n.len);
     n.gain.gain.cancelScheduledValues(t);
     n.gain.gain.setValueAtTime(Math.max(0.0001, n.gain.gain.value), t);
     n.gain.gain.linearRampToValueAtTime(0.0001, t + secs);

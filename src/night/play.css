@@ -39,7 +39,7 @@
 @media (prefers-reduced-motion: reduce) { .ng-in { animation: none; } .ng-lamp i.low { animation: none; } }
 @media (max-height: 620px) { .ng-sheet.ng-roads .ng-kin, .ng-sheet.ng-roads .ng-sub { display: none; } .ng-sheet { padding-top: calc(var(--sat) + 8px); } .ng-who { grid-template-columns: 40px 1fr auto; } .ng-pic { width: 40px; height: 34px; } .ng-pic .spr { width: 31px; height: 27px; } }
 @media (max-height: 480px) { .ng-parade .spr { width: 36px; height: 32px; } .ng-parade .ng-hero .spr { width: 50px; height: 44px; } .ng-stats span { padding: 3px 2px; } .ng-big { min-height: 50px; font-size: 21px; } }
-@media (min-width: 1100px) and (min-height: 760px) { .ng-in, .ng-bubble { zoom: 1.22; } }
+@media (min-width: 1100px) and (min-height: 760px) { .ng-in, .ng-bubble { zoom: 1.15; } }
 .ng-stats.ng-three { grid-template-columns: repeat(3, 1fr); }
 @media (max-height: 480px) { .ng-charm em { top: 3px; right: 9px; font-size: 11px; } .ng-charm.r1 .ng-tx, .ng-charm.r2 .ng-tx { padding-top: 8px; } }
 .ng-again { justify-self: center; }

@@ -8,6 +8,8 @@ import { FOLK } from '../../src/core/folk';
 import { LAMP_NAMES, OLD_DAYS } from '../../src/core/olddays';
 import { LESSONS, LOOK, TOURS, WHERE } from '../../src/core/lessons';
 import { COURSE } from '../../src/core/course';
+import { TABLE } from '../../src/core/table';
+import { MOVED } from '../../src/core/warm';
 import { mute, speakerOf, voiceId } from '../../src/core/voice';
 
 export interface Spoken { id: string; who: string; text: string }
@@ -26,6 +28,8 @@ export function spoken(): Spoken[] {
   for (const e of LAST) talk(e.lines);
   for (const x of PAPERS) talk(x.lines);
   for (const f of Object.values(FOLK)) for (const e of f!.errands) { talk(e.ask); talk(e.done); }
+  Object.values(TABLE).forEach(talk);
+  for (const who of Object.keys(MOVED) as (keyof typeof MOVED)[]) for (const t of MOVED[who]!) say(who, t);
   for (const m of Object.values(MEMORY)) for (const t of m) say('teller', t);
   for (const x of [...LESSONS, LOOK]) { for (const s of x.steps) say('wren', s.say); if (x.learned) say('wren', x.learned); }
   for (const t of [...Object.values(TOURS), [WHERE]]) for (const s of t) say('wren', s.text);

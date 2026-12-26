@@ -2,6 +2,7 @@ import { HARD, MOON, MOONS_PER_KEY, hardLimit, hardUp, moons, twistsOf } from '.
 import { SEAL, SEALS_PER_KEY, VOW_AT, VOW_MAX, seals, type VowId } from './vows';
 import { HOME_OF, KIN } from './bestiary';
 import { earnThrow } from './dice';
+import { cook } from './supper';
 import {
   BOONS, BOON, BUILD, LAND, CHARM, CHARMS, MAX_BUILD, NODE, PITY, RARITIES, RARITY, SHINY_ODDS, SPECIES, SP, STAR_COST, STRAY_EVERY, STRAY_MAX, STRAY_WEIGHT, REGIONS, TREE, LEARN, TRIPS, kindOf, regionOf, stepOf,
   type BuildId, type Mods, type Rarity,
@@ -144,7 +145,7 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
   return { loot: l, first, stars: got, hurried: hurry(s), guest, moon };
 }
 export function tally(s: State, f: Fight, won: boolean): void {
-  if (won) { s.stats.wins++; earnThrow(s); }
+  if (won) { s.stats.wins++; earnThrow(s); cook(s); }
   else { s.stats.losses++; fell(s); }
   if (s.brew && --s.brew.left <= 0) s.brew = null;
   if (s.bless && --s.bless.left <= 0) s.bless = null;
@@ -304,6 +305,7 @@ export function hurry(s: State): number {
   const v = hurrySecs(s);
   let used = 0;
   for (const p of s.base) if (p && p.left > 0) { used = Math.max(used, Math.min(v, p.left)); p.left -= v; if (p.left <= 0) finishBuild(s, p); }
+  if (s.raise && s.raise.left > 0) { used = Math.max(used, Math.min(v, s.raise.left)); s.raise.left = Math.max(0, s.raise.left - v); }
   return used;
 }
 
@@ -659,6 +661,7 @@ export function loseSiege(s: State, f: Fight): void {
 export function winGate(s: State, st: Stats, x: { perfects: number; pay: number; stay: string[] }): { loot: Loot; hurried: number } {
   s.stats.wins++;
   earnThrow(s);
+  cook(s);
   for (const id of s.team) if (s.owned[id] && id !== s.friend) s.owned[id].bond++;
   if (s.friend && s.owned[s.friend]) s.owned[s.friend].bond += closer(s);
   s.stats.perfects += x.perfects;
@@ -757,6 +760,7 @@ export function passTime(s: State, st: Stats, dt: number): BuildId[] {
       }
     }
   });
+  if (s.raise) s.raise.left = Math.max(0, s.raise.left - dt);
   if (s.best >= 1) s.patrol = Math.min(st.hours * 3600, s.patrol + dt);
   for (const t of s.trips) t.left = Math.max(0, t.left - dt);
   if (siegeTimed(s)) s.siege = Math.min(SIEGE_EVERY, s.siege + dt);

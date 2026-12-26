@@ -2,13 +2,17 @@ import { HARD } from './hard';
 import { VOW, VOW_AT, VOW_MAX, type VowId } from './vows';
 import { DICE_EVERY, DICE_MAX, FACES, LANTERNS, TOP, carryOver, freshDice, type Dice } from './dice';
 import { FOLK, HEARTS } from './folk';
+import { ARRIVE } from './arrive';
+import { GARDEN_HEARTS, HOME_MAX, HOUSES, VILLAGE, comfort, homeLv, homeOf } from './homes';
+import { PAIRS, SUPPER_EVERY, SUPPER_MAX } from './supper';
+import { PEOPLE } from './tale';
 import { KEEP, OLD_DAYS } from './olddays';
 import { catchUp, cleanName } from './saga';
 import { TASKS, TASK_IDS, TRACKS, type Bounty, type Task } from './book';
 import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
 import { freshGate, readGate, type Gate } from './gate';
 import { freshLog, readLog, type Log } from './journey';
-import { PEOPLE_SP, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId } from './data';
+import { PEOPLE_SP, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId, type Who } from './data';
 import { KIN } from './bestiary';
 import { freshPost, readPost, type Post } from './letters';
 import { PEN_IDS } from './pen';
@@ -102,6 +106,14 @@ export interface State {
   name: string;
   /** Per person by the fire: hearts, and the errand they asked for. */
   folk: Record<string, { n: number; from: number; on: boolean }>;
+  /** How good a home everybody has: 1 for a tent up to 5. Being in here means having been let in, see homes.ts. */
+  homes: Partial<Record<Who, number>>;
+  /** The home that is being built. At 0 seconds it waits until you come and look. */
+  raise: { who: Who; left: number } | null;
+  /** How much of a village there is between the homes. */
+  village: number;
+  /** Wins since the last supper, and who sat next to whom. */
+  supper: { n: number; got: string[] };
   seen: string[];
   pity: number;
   tut: number;
@@ -177,7 +189,7 @@ export function fresh(now: number): State {
   return {
     v: 6, t: now, essence: 30, timber: 60, stone: 40, keys: 0, keyT: 0, insight: 0, lvl: 1, xp: 0, best: 0, stars: [],
     owned: { ashling: own(), drippet: own() }, team: ['ashling', 'drippet'], base, tree: {}, charms: {},
-    patrol: 0, trips: [], siege: 0, early: 0, turned: 0, robes: [], robe: 0, stay: [], run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, last: 0, brew: null, friend: null, post: freshPost(), wish: null, sets: [], dice: freshDice(), gate: freshGate(), log: freshLog(now), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
+    patrol: 0, trips: [], siege: 0, early: 0, turned: 0, robes: [], robe: 0, stay: [], run: null, deep: 0, goal: 0, gv: GV, name: '', folk: {}, homes: {}, raise: null, village: 0, supper: { n: 0, got: [] }, seen: [], pity: 0, tut: 0, strays: [], scent: 0, ending: 0, last: 0, brew: null, friend: null, post: freshPost(), wish: null, sets: [], dice: freshDice(), gate: freshGate(), log: freshLog(now), fork: null, steps: 0, bless: null, shop: { n: -1, got: [], lv: 1 }, week: { n: 0, best: 0, got: 0, top: 0 }, echo: false, book: {}, bounties: [], paid: 0,
     hand: [0.5, 0.35, 0],
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0, games: 0, brews: 0, buys: 0, met: 0 },
     opts: { shake: true, fast: false, auto: false, relax: false, voice: true, read: true },
@@ -239,7 +251,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   s.ending = s.best >= 60 ? int(r.ending, 0, 0, 2) : 0;
   s.last = s.best >= 120 && s.ending ? ([1, 2, 3, 4].includes(r.last as number) ? (r.last as number) : 0) : 0;
   const brew = rec(r.brew);
-  if (['root', 'pepper', 'clear'].includes(String(brew.id)) && int(brew.left, 0) > 0) s.brew = { id: String(brew.id), left: int(brew.left, 1, 1, 10 + 2 * HEARTS) };
+  if (['root', 'pepper', 'clear'].includes(String(brew.id)) && int(brew.left, 0) > 0) s.brew = { id: String(brew.id), left: int(brew.left, 1, 1, 10 + 2 * (HEARTS + GARDEN_HEARTS)) };
   const bless = rec(r.bless);
   if (BLESSINGS.some((b) => b.id === bless.id) && int(bless.left, 0) > 0) s.bless = { id: String(bless.id), left: int(bless.left, 1, 1, BLESS_FIGHTS) };
   const fork = rec(r.fork), way = (v: unknown): v is WayId => (WAY_IDS as readonly unknown[]).includes(v);
@@ -291,6 +303,7 @@ export function sanitize(raw: unknown, now: number): State | null {
     const f = rec(folk[k]), n = int(f.n, 0, 0, FOLK[k as keyof typeof FOLK]!.errands.length);
     if (n || f.on === true) s.folk[k] = { n, from: int(f.from, 0), on: f.on === true && n < FOLK[k as keyof typeof FOLK]!.errands.length };
   }
+  readHomes(s, r);
   s.old = OLD_DAYS.filter((x) => s.best >= x.at && list(r.old).includes(x.id)).map((x) => x.id);
   s.keep = [...new Set(list(r.keep))].filter((k): k is string => has(KEEP, k) && OLD_DAYS.some((x) => x.keep.id === k && s.old.includes(x.id))).slice(0, keepRoom(s));
   s.calm = r.calm === true && s.best >= HARD.from - 1;
@@ -302,6 +315,25 @@ export function sanitize(raw: unknown, now: number): State | null {
     if (s.best) catchUp(s);
   }
   return s;
+}
+/** Before there were homes people came much earlier. Whoever lives in an older save stays, in a home that suits the friendship. */
+function readHomes(s: State, r: Rec): void {
+  const homes = rec(r.homes);
+  if (r.homes === undefined) {
+    const was: [Who, boolean][] = [['rook', s.best >= 6], ['jory', s.best >= 7], ['bram', s.best >= 8], ['pim', s.stats.bound >= 1 || s.best >= 12], ['ilse', s.best >= 14], ['quill', s.best >= 16 || s.seen.includes('quill')], ['hale', s.best >= 20], ['edda', s.best > 65], ['tam', s.best >= ARRIVE.tam],
+      ...(['maud', 'fray', 'lull', 'ott'] as Who[]).map((w): [Who, boolean] => [w, s.best >= 99 && s.seen.includes('s99')])];
+    for (const [w, here] of was) if (here) s.homes[w] = HOUSES.includes(w) ? Math.min(4, Math.max(1, (s.folk[w]?.n ?? 0) + (s.folk[w]?.on ? 1 : 0))) : 1;
+    // The village that belongs to those homes is there already, without a present for every step.
+    const c = comfort(s);
+    s.village = VILLAGE.filter((x) => c >= x.need).length;
+    return;
+  }
+  for (const p of PEOPLE) { const n = int(homes[p.id], 0, 0, HOUSES.includes(p.id) ? HOME_MAX : 1); if (n) s.homes[p.id] = n; }
+  s.village = int(r.village, 0, 0, VILLAGE.length);
+  const up = rec(r.raise), who = HOUSES.find((w) => w === up.who);
+  if (who && homeLv(s, who) && homeOf(s, who) < HOME_MAX) s.raise = { who, left: num(up.left, 0, 0, 86400) };
+  const sup = rec(r.supper);
+  s.supper = { n: int(sup.n, 0, 0, SUPPER_EVERY * SUPPER_MAX), got: [...new Set(list(sup.got))].filter((x): x is string => PAIRS.includes(x as string)) };
 }
 function readOwned(s: State, r: Rec): void {
   const owned = rec(r.owned);

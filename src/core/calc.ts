@@ -9,6 +9,8 @@ import { TRACKS, TROPHIES, trophyLv } from './book';
 import { BLESSINGS } from './ways';
 import { STICK, BOND_BONUS, BREWS, ENDING } from './tale';
 import { folkMods } from './folk';
+import { VILLAGE } from './homes';
+import { TIERS, tierOfTable } from './supper';
 import { LAST } from './acts';
 
 /** Every level, for you and for the Wraiths, multiplies health and attack by this. */
@@ -97,6 +99,8 @@ export function calc(s: State): Stats {
   if (s.echo) add(mods, STICK);
   for (const id of s.keep) add(mods, KEEP[id].mods);
   folkMods(s, (m, k) => add(mods, m, k));
+  for (const x of VILLAGE.slice(0, s.village)) add(mods, x.mods);
+  for (const x of TIERS.slice(0, tierOfTable(s.supper.got.length))) add(mods, x.mods);
   const extra = mods.worker ?? 0;
   const rate = { essence: 0, timber: 0, stone: 0 };
   let store = 0, tower = 0;

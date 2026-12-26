@@ -7,7 +7,7 @@ import type { Happening, Lesson } from '../core/lessons';
 import { LAW, lawLine, lawMark, lawTag, type Law } from '../core/laws';
 import { fmt } from '../core/num';
 import { still } from './creatures';
-import { h, icon, setText, sprite, toggle } from './dom';
+import { h, icon, keyed, setText, sprite, toggle } from './dom';
 import { Scene } from './scene';
 import { EL_COLOR, EL_DARK } from './theme';
 import { Timing, windows } from './timing';
@@ -105,11 +105,11 @@ export class BattleView {
     e.pips = h('div', { class: 'focus', 'aria-label': 'Focus' });
     e.flask = h('button', { class: 'flask', 'aria-label': 'Healing flask', onclick: () => this.ask({ k: 'flask' }) }, icon('flask-round'), h('b', {}));
     e.endSub = h('small', {});
-    e.end = h('button', { class: 'endturn', onclick: () => this.ask({ k: 'end' }) }, h('b', {}, 'End turn'), e.endSub);
+    e.end = h('button', { class: 'endturn', onclick: () => this.ask({ k: 'end' }) }, h('b', {}, 'End turn'), e.endSub, h('kbd', { 'aria-hidden': 'true' }, 'E'));
     const pad = h('canvas', { class: 'timing', 'aria-label': 'Tap when the ring lands' });
     for (const i of ORDER) {
       const name = h('b', {}), cost = h('span', { class: 'mcost' }), dmg = h('span', { class: 'mdmg' }), note = h('small', {}), tags = h('span', { class: 'mtags' });
-      const el = h('button', { class: `move m${i}`, onclick: () => this.ask({ k: 'move', i }) }, h('span', { class: 'mtop' }, name, cost), dmg, note, tags);
+      const el = h('button', { class: `move m${i}`, onclick: () => this.ask({ k: 'move', i }) }, h('span', { class: 'mtop' }, name, cost), dmg, note, tags, h('kbd', { 'aria-hidden': 'true' }, 'ASDF'[ORDER.indexOf(i)]));
       this.moveBtns[i] = { el, name, cost, dmg, note, tags };
       e.moves.append(el);
     }
@@ -205,6 +205,7 @@ export class BattleView {
     this.timing.ease = this.app.s.opts.relax ? 1.7 : 1;
     this.timing.span = windows(job.drill ? 1 : job.stage, job.region, f.hard);
     this.timing.lag = this.app.s.hand[2];
+    this.timing.keys = keyed() ? ['A', 'S', 'D', 'F'] : null;
     toggle(e.auto, 'locked', !job.auto);
     e.auto.replaceChildren(icon(job.auto ? 'repeat' : 'lock'), 'Auto');
     e.hum.className = `hum${f.hum ? '' : ' t0'}`;
@@ -310,6 +311,7 @@ export class BattleView {
     this.timing.mode = 'off';
     this.timing.hold = false;
     this.timing.auto = null;
+    delete this.el.dataset.strike;
     this.scene.dim(false);
     j.done(won, j.fight);
   }
@@ -383,6 +385,7 @@ export class BattleView {
     if (!f.canUse(u, i)) return;
     const r = this.moveBtns[i].el.getBoundingClientRect(), c = this.timing.cv.getBoundingClientRect();
     this.timing.strikeAt = [r.left + r.width / 2 - c.left, 0];
+    this.el.dataset.strike = '1';
     const targets = f.targetsOf(u, i, t), mv = f.moveOf(u, i);
     const n = f.begin(u, i, t);
     this.told({ k: 'use', u, i });
@@ -413,6 +416,7 @@ export class BattleView {
     this.scene.grand = false;
     this.timing.mode = 'off';
     this.timing.auto = null;
+    delete this.el.dataset.strike;
     yield 0.18;
   }
   /** The very first ring of an exercise about timing waits for you. */

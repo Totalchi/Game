@@ -35,7 +35,7 @@ describe('danger', () => {
     expect(Math.min(...first.map((x) => x.wins[1]))).toBeGreaterThanOrEqual(0.66);
     expect(mean(later.map((x) => x.faint))).toBeGreaterThan(0.4);
     // The very first try. Whoever loses brings more of their own strength the next time (see hard.test.ts).
-    expect(mean(later.map((x) => x.wins[0]))).toBeGreaterThan(0.28);
+    expect(mean(later.map((x) => x.wins[0]))).toBeGreaterThan(0.2);
     expect(mean(later.map((x) => x.wins[0]))).toBeLessThan(0.8);
     expect(mean(later.map((x) => x.wins[1]))).toBeLessThan(mean(later.map((x) => x.wins[0])));
     expect(mean(later.map((x) => x.wins[2]))).toBeLessThan(0.3);

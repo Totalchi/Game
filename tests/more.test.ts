@@ -90,7 +90,7 @@ describe('Jory’s dice', () => {
   it('cost nothing but the game you earned, and never take anything away', () => {
     const r = seeded(9);
     for (let n = 0; n < 300; n++) {
-      const s = at(7 + (n % 60));
+      const s = at(18 + (n % 60));
       s.dice.left = 1;
       const had = [s.essence, s.timber, s.stone, s.keys, s.insight, Object.keys(s.owned).length];
       let guard = 0;
@@ -101,7 +101,7 @@ describe('Jory’s dice', () => {
     }
   });
   it('are earned by winning, up to a limit', () => {
-    const s = at(10), f = A.startStage(s, calc(s), 1);
+    const s = at(18), f = A.startStage(s, calc(s), 1);
     s.dice.left = 0;
     for (let i = 0; i < DICE_EVERY; i++) A.tally(s, f, true);
     A.tally(s, f, false);
@@ -111,7 +111,7 @@ describe('Jory’s dice', () => {
   });
   it('count pips, and skulls put out lanterns', () => {
     expect([luckOf([1, 1, 1]), luckOf([5, 5, 5]), luckOf([SKULL, SKULL, SKULL]), luckOf([1, 1, 2]), luckOf([5, 5, SKULL])]).toEqual([true, true, false, false, false]);
-    const s = at(10);
+    const s = at(18);
     // What you see is what you get: the pips are the points.
     expect(throwDice(s, faces(1, 5, SKULL))).toMatchObject({ pts: 8, bust: false });
     expect(s.dice.out).toBe(1);

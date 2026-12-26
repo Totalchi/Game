@@ -8,15 +8,15 @@ import { better, type Card, type Letter, type Mark, type Post } from './letters'
  */
 export interface Pen { id: string; who: Who; at: number; seed: number; rule: TwistId; team: string[]; mark: Mark; lines: string[]; after: string }
 export const PENS: readonly Pen[] = [
-  { id: 'rook', who: 'rook', at: 7, seed: 701, rule: 'third', team: ['toastoad', 'forgehog', 'flueling'], mark: { rounds: 6, up: 3, hp: 40 },
-    lines: ['Bram says you’re getting good. Bram says that about soup.', 'So I’ve picked three that hold their shape. There’s a bell in it. Don’t be under it.', 'And I’ve signed this on the outside. That’s not an accident.'],
+  { id: 'rook', who: 'rook', at: 10, seed: 701, rule: 'third', team: ['toastoad', 'forgehog', 'flueling'], mark: { rounds: 6, up: 3, hp: 40 },
+    lines: ['Wren says you’re getting good. Wren says that about soup.', 'So I’ve picked three that hold their shape. There’s a bell in it. Don’t be under it.', 'And I’ve signed this on the outside. That’s not an accident.'],
     after: 'Hm. Your left is still bent. The rest will do.' },
-  { id: 'jory', who: 'jory', at: 12, seed: 1202, rule: 'feint', team: ['wickmouse', 'jitterbug', 'squibble'], mark: { rounds: 5, up: 3, hp: 75 },
-    lines: ['Seven to two that you fall for it. I don’t bet, so that’s only a number.', 'One of the rings is lying to you. It isn’t personal. It’s a ring.'],
-    after: 'I had you down for a loss. That was the joke. No, I’m glad. That part wasn’t the joke.' },
-  { id: 'pim', who: 'pim', at: 18, seed: 1803, rule: 'kin', team: ['acorling', 'otterby', 'fleecloud'], mark: { rounds: 5, up: 3, hp: 60 },
+  { id: 'pim', who: 'pim', at: 15, seed: 1803, rule: 'kin', team: ['acorling', 'otterby', 'fleecloud'], mark: { rounds: 5, up: 3, hp: 60 },
     lines: ['THIS IS A REAL LETTER. I asked who wanted to fight, and these three put up a paw.', 'They don’t like it when one of them has to lie down alone. So they don’t.', 'You can win. But you have to say sorry AFTERWARDS.'],
     after: 'They say it was a very good one. I gave everybody a plaster. There’s one in here for you too.' },
+  { id: 'jory', who: 'jory', at: 20, seed: 1202, rule: 'feint', team: ['wickmouse', 'jitterbug', 'squibble'], mark: { rounds: 5, up: 3, hp: 75 },
+    lines: ['Seven to two that you fall for it. I don’t bet, so that’s only a number.', 'One of the rings is lying to you. It isn’t personal. It’s a ring.'],
+    after: 'I had you down for a loss. That was the joke. No, I’m glad. That part wasn’t the joke.' },
   { id: 'ilse', who: 'ilse', at: 26, seed: 2604, rule: 'mend', team: ['hivebear', 'waxwane', 'rimehare'], mark: { rounds: 5, up: 3, hp: 70 },
     lines: ['You run from one to the next, love, and leave them all half done.', 'Mine get better when you look away. Most things do. So don’t look away.'],
     after: 'That’s how you do it. Now sit down before you fall down.' },

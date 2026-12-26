@@ -46,6 +46,8 @@ function lent(real: State, now: number, best: number, who: Record<string, Partia
   s.folk = Object.fromEntries(['wren', 'rook', 'jory', 'bram', 'ilse', 'pim', 'quill', 'hale'].map((k) => [k, { n: 1, from: 1e6, on: true }]));
   s.lvl = 6; s.xp = 20; s.essence = 900; s.timber = 420; s.stone = 360; s.keys = 1;
   s.stats = { ...s.stats, wins: 60, perfects: 210, parries: 120, reactions: 90, breaks: 45, pulls: 14, sieges: 2, trips: 2, built: 12, bound: 2 };
+  // Whoever can teach you something is there already, whatever the stage.
+  s.homes = { wren: 1, rook: 2, pim: 2, jory: 1, bram: 1, quill: 1, ...(best >= 14 ? { ilse: 1 } : {}) };
   Object.assign(s, more);
   if (more.goal === undefined) { s.goal = 14; while (goalAt(s.goal).have(s) >= goalAt(s.goal).need) s.goal++; }
   return s;
@@ -181,17 +183,18 @@ export const COURSE: readonly Chapter[] = [
   },
   {
     id: 'folk', name: 'The people by the fire', icon: 'users', text: 'What everybody does for you, favours and hearts', learned: 'They all lost something, and they all help. Walk past now and then. Somebody always has something to say.',
-    build: (r, n) => lent(r, n, 17, TRIO, ['ashling', 'drippet', 'thornhide'], [[HEARTH, 'hearth', 4], [WELL, 'well', 3], [5, 'garden', 2], [FREE, 'grove', 3], [13, 'quarry', 2]], { folk: { wren: { n: 1, from: 80, on: true }, rook: { n: 1, from: 30, on: true }, jory: { n: 1, from: 0, on: false }, bram: { n: 1, from: 1, on: true }, ilse: { n: 1, from: 0, on: false }, pim: { n: 0, from: 0, on: true }, quill: { n: 0, from: 2, on: true } } }),
+    build: (r, n) => lent(r, n, 17, TRIO, ['ashling', 'drippet', 'thornhide'], [[HEARTH, 'hearth', 4], [WELL, 'well', 3], [5, 'garden', 2], [FREE, 'grove', 3], [13, 'quarry', 2]], { folk: { wren: { n: 1, from: 80, on: true }, rook: { n: 1, from: 30, on: true }, jory: { n: 1, from: 0, on: false }, bram: { n: 1, from: 1, on: true }, ilse: { n: 1, from: 0, on: false }, pim: { n: 0, from: 0, on: true }, quill: { n: 0, from: 2, on: true } }, timber: 3000, stone: 2400 }),
     steps: [
       { on: 'home', at: '.byfire .bar', title: 'Why are they here?', text: 'Good question. Everybody by the fire does something for you. Under each name it says what.' },
       { on: 'home', at: '.person1[data-who="rook"]', title: 'Go and see Rook', text: 'Rook is our smith. Tap here, or tap the little figure up in the sanctuary. That works too.', do: '.modal.person' },
       { on: 'sheet', at: '.modal .favour', title: 'Favours and hearts', text: 'People ask you for a favour. Do it, and you get a heart. Every heart makes their help better, for good. Four is the most.' },
       { on: 'home', at: '.person1[data-who="ilse"]', title: 'And this is Ilse', text: 'She knows every plant there is, and she makes something warm of them. Go and say hello.', do: '.modal.person .offers' },
       { on: 'sheet', at: '.modal .offers', title: 'A strong drink', text: 'Good before a hard fight. It costs timber and lasts for a number of fights, one drink at a time. Choose one.', do: (s) => !!s.brew },
-      { on: 'home', at: '.person1[data-who="bram"]', title: 'Bram has a list', text: 'Three small jobs, always, with good pay. You met them behind the little flag.' },
       { on: 'home', at: '.person1[data-who="pim"]', title: 'Pim looks after somebody', text: 'Choose a creature for Pim. It grows closer to you with every fight you win, even when it stays at home.' },
       { on: 'home', at: '.person1[data-who="quill"]', title: 'Quill has a cart', text: 'Keys, charms, pages of a book. You pay with what you find on the road, never with money. What’s on the cart changes.' },
       { on: 'home', at: '.person1[data-who="jory"]', title: 'Jory has dice', text: 'You earn a game by winning fights. You throw for prizes, and you never pay for it.' },
+      { on: 'home', at: '.abodes [data-home="jory"]', title: 'Jory sleeps in a tent', text: 'Everybody starts like that. But nobody tells you much in a tent. Tap it.', do: '.modal.abode' },
+      { on: 'sheet', at: '.modal .btn:not([data-go])', title: 'A door of their own', text: 'This costs timber and stone, and it doesn’t keep your builders busy. A better home opens the next favour. Go on, build it.', do: (s) => !!s.raise },
       { on: 'home', at: '.person1[data-who="wren"]', title: 'And then there’s me', text: 'If you don’t know whom to take along, ask. I’ll pick a team for your next fight. When a name lights up, that person wants to talk.' },
     ],
   },
@@ -205,7 +208,7 @@ export const COURSE: readonly Chapter[] = [
       { on: 'skills', at: '.nodecard', title: 'Learn something', text: 'Down here it says what a skill does, now and after the next rank. Tap Learn, or keep your finger on it.', do: (s, w) => spend(s) >= spend(w) + 3 },
       { on: 'skills', at: '.map .node.stone', title: 'Keystones', text: 'These don’t change a number, they change a rule. They come in pairs, and you can only have one of the two. Read them both first.' },
       { on: 'skills', at: '.map .node[data-id="k9"]', title: 'And one without an end', text: 'The last one of every branch has no limit. So there will always be something left to learn.' },
-      { on: 'skills', at: '.skills > .link', title: 'Starting over', text: 'This gives you all your insight back, for free, as often as you like. So try things. You can’t spoil anything.' },
+      { on: 'skills', at: '.skills .link', title: 'Starting over', text: 'This gives you all your insight back, for free, as often as you like. So try things. You can’t spoil anything.' },
     ],
   },
   {

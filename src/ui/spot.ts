@@ -1,3 +1,5 @@
+import { big, unit } from './dom';
+
 /** Finding something on the screen, and putting light on it with the words next to it. Used by the tours and the lessons. */
 export const find = (at: string): HTMLElement | null => { for (const q of at.split(', ')) { const el = [...document.querySelectorAll<HTMLElement>(q)].find((x) => x.offsetWidth > 0 && x.offsetHeight > 0); if (el) return el; } return null; };
 
@@ -26,8 +28,16 @@ export function put(hole: HTMLElement, card: HTMLElement, at: HTMLElement | null
   const born = performance.now() - Number(hole.dataset.off ?? -1e4) < 900 ? 'transition:none;' : '';
   css(hole, `${born}left:${left}px;top:${top}px;width:${Math.max(0, right - left)}px;height:${bottom - top}px`);
   const below = H - bottom;
-  const y = side ? Math.max(8, (H - c) / 2) : below >= c + 20 ? bottom + 12 : top >= c + 20 ? top - c - 12 : top + bottom > H * 1.1 ? 8 : H - c - 14;
-  css(card, `top:${y}px`);
+  if (big()) {
+    // With room on all sides the words stand right beside what they are about, and never across the whole window.
+    const w = Math.min(460 * unit(), W - 24), gap = 14, high = (v: number): number => Math.min(H - c - 10, Math.max(10, v)), wide = (v: number): number => Math.min(W - w - 10, Math.max(10, v)), tall = bottom - top > H * 0.45;
+    const beside = W - right >= w + gap * 2 ? right + gap : left >= w + gap * 2 ? left - w - gap : -1;
+    const [x, y] = beside >= 0 && (tall || (below < c + 24 && top < c + 24)) ? [beside, high((top + bottom - c) / 2)] : [wide((left + right - w) / 2), below >= c + 24 ? bottom + gap : top >= c + 24 ? top - c - gap : H - c - 14];
+    css(card, `left:${x}px;right:auto;width:${w}px;max-width:none;top:${y}px`);
+  } else {
+    const y = side ? Math.max(8, (H - c) / 2) : below >= c + 20 ? bottom + 12 : top >= c + 20 ? top - c - 12 : top + bottom > H * 1.1 ? 8 : H - c - 14;
+    css(card, `top:${y}px`);
+  }
   if (walls.length) {
     css(walls[0], `left:0;right:0;top:0;height:${top}px`);
     css(walls[1], `left:0;right:0;top:${bottom}px;bottom:0`);

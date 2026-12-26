@@ -1,6 +1,7 @@
 import { EL_NAME, WARDS, type El, type Ward } from '../core/data';
 import type { Grade } from '../core/fight';
 import { HARD } from '../core/hard';
+import { unit } from './dom';
 import { EL_COLOR, EL_DARK, glyphPath } from './theme';
 
 /** Milliseconds around the landing that still count, for a Perfect and for a Good: wide while you learn, then a little tighter in every region. */
@@ -32,6 +33,10 @@ export class Timing {
   private w = 1;
   private h = 1;
   private dpr = 1;
+  /** How big things are drawn on this screen, 1 on a phone. */
+  private u = 1;
+  /** Which key is which ward, for who has keys. */
+  keys: string[] | null = null;
   mode: 'off' | 'strike' | 'ward' = 'off';
   /** Relaxed timing makes the moment that counts this much longer. */
   ease = 1;
@@ -60,6 +65,7 @@ export class Timing {
   }
   resize(): void {
     this.dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.u = unit();
     this.w = this.cv.clientWidth;
     this.h = this.cv.clientHeight;
     const W = Math.round(this.w * this.dpr), H = Math.round(this.h * this.dpr);
@@ -106,9 +112,9 @@ export class Timing {
   private place(el: El): [number, number, number] {
     if (this.mode === 'ward') {
       const col = this.w / 4;
-      return [(Math.max(0, WARDS.indexOf(el as Ward)) + 0.5) * col, this.h * 0.54, Math.min(this.h * 0.25, col * 0.4, 54)];
+      return [(Math.max(0, WARDS.indexOf(el as Ward)) + 0.5) * col, this.h * 0.54, Math.min(this.h * 0.25, col * 0.4, 54 * this.u)];
     }
-    const r = Math.min(this.h * 0.27, 60);
+    const r = Math.min(this.h * 0.27, 60 * this.u);
     return [Math.max(r + 14, Math.min(this.w - r - 14, this.strikeAt[0])), this.h * 0.57, r];
   }
 
@@ -133,12 +139,12 @@ export class Timing {
       const p = m.g === 'perfect';
       g.globalAlpha = 1 - Math.max(0, m.t - 0.5) * 2;
       if (p) { g.strokeStyle = '#fff07a'; g.lineWidth = 11 * (1 - m.t); this.circle(m.x, m.y, m.r + m.t * m.r); }
-      g.font = `800 ${p ? 27 : 19}px "Baloo 2", system-ui, sans-serif`;
+      g.font = `800 ${Math.round((p ? 27 : 19) * this.u)}px "Baloo 2", system-ui, sans-serif`;
       g.textAlign = 'center';
       g.lineJoin = 'round';
       g.lineWidth = 6;
       g.strokeStyle = '#2a1230';
-      const half = g.measureText(m.text).width / 2, x = Math.max(half + 6, Math.min(w - half - 6, m.x)), y = Math.max(24, m.y - m.r - 8 - m.t * 12);
+      const half = g.measureText(m.text).width / 2, x = Math.max(half + 6, Math.min(w - half - 6, m.x)), y = Math.max(24 * this.u, m.y - m.r - 8 - m.t * 12);
       g.strokeText(m.text, x, y);
       g.fillStyle = p ? '#fff07a' : m.g === 'good' ? '#fff' : '#ff9d9d';
       g.fillText(m.text, x, y);
@@ -159,9 +165,9 @@ export class Timing {
     g.restore();
     if (!label) return;
     g.fillStyle = 'rgba(255,246,232,0.8)';
-    g.font = '700 14px "Baloo 2", system-ui, sans-serif';
+    g.font = `700 ${Math.round(14 * this.u)}px "Baloo 2", system-ui, sans-serif`;
     g.textAlign = 'center';
-    g.fillText(EL_NAME[el], x, cy + R + 24);
+    g.fillText(this.keys ? `${this.keys[WARDS.indexOf(el as Ward)]}  ${EL_NAME[el]}` : EL_NAME[el], x, cy + R + 10 + 14 * this.u);
   }
   private ring(c: Cue, now: number): void {
     // The false one goes under the real one, looks exactly the same, and falls apart in a tenth of a second.

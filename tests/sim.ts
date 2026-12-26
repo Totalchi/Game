@@ -9,6 +9,9 @@ import { TRACKS, claimBounty, claimTier, fillBounties } from '../src/core/book';
 import { claimGoal } from '../src/core/goals';
 import { endErrand, errandOf, takeErrand } from '../src/core/folk';
 import { peopleHere } from '../src/core/tale';
+import { lives } from '../src/core/arrive';
+import { homeLv, moveIn, raise, residents, settle } from '../src/core/homes';
+import { eat, newPairs, suppers } from '../src/core/supper';
 import { fresh, type State } from '../src/core/state';
 import { hardHands } from '../src/core/hard';
 
@@ -61,9 +64,11 @@ export function manage(s: State, r: () => number): void {
   for (const x of TRACKS) while (claimTier(s, x.id));
   for (const p of peopleHere(s)) { while (endErrand(s, p.id)); takeErrand(s, p.id); }
   if (!s.brew && /drinks/.test(errandOf(s, 'ilse')?.text ?? '')) A.brew(s, 'root');
-  while (s.dice.on || (s.dice.left > 0 && s.best >= 7)) { if (s.dice.on && (s.dice.pts >= TOP || (s.dice.out === 2 && rungOf(s.dice.pts)))) takePot(s, r); else if (!throwDice(s, r)) break; }
+  while (s.dice.on || (s.dice.left > 0 && lives(s, 'jory'))) { if (s.dice.on && (s.dice.pts >= TOP || (s.dice.out === 2 && rungOf(s.dice.pts)))) takePot(s, r); else if (!throwDice(s, r)) break; }
   for (const x of REGIONS) A.claimSet(s, x.id);
   let st = calc(s);
+  settle(s); moveIn(s);
+  for (const p of newPairs(s)) if (suppers(s)) { const [a, b] = p.split('+') as ['rook', 'pim']; eat(s, a, b); }
   while (s.keys > 0 && !s.run) A.openRift(s, st, r);
   st = calc(s);
   s.base.forEach((_, i) => A.collect(s, st, i));
@@ -90,9 +95,11 @@ export function manage(s: State, r: () => number): void {
     if (w === 'camp') R.answer(s, r() < 0.5 ? 0 : 1);
     if (w === 'trader') R.walkOn(s);
   }
-  if (s.seen.includes('quill')) for (const i of [0, 1]) if (R.stock(s)[i].cost < s[R.stock(s)[i].pay] * 0.5) R.buy(s, st, i);
+  if (lives(s, 'quill')) for (const i of [0, 1]) if (R.stock(s)[i].cost < s[R.stock(s)[i].pay] * 0.5) R.buy(s, st, i);
   st = calc(s);
   if (free().length && s.trips.length < st.tripSlots) A.startTrip(s, st, free()[0], 1);
+  // A home with what is left over: whoever lives worst comes first.
+  for (const w of residents(s).sort((a, b) => homeLv(s, a) - homeLv(s, b))) if (raise(s, calc(s), w)) break;
   for (let k = 0; k < 4; k++) {
     st = calc(s);
     if (A.busyBuilders(s) >= st.builders) break;

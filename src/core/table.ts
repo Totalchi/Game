@@ -1,0 +1,34 @@
+import type { Line, Who } from './data';
+
+/** What two people say to each other the first time they share a bench at supper. One for every pair. */
+const l = (who: Who, text: string): Line => ({ who, text });
+export const TABLE: Readonly<Record<string, Line[]>> = {
+  'rook+pim': [l('pim', 'Can you make a horse?'), l('rook', 'Out of what?'), l('pim', 'Out of horse.'), l('rook', 'I can do you a nail that looks a bit like one.'), l('pim', '…Does it have a name?')],
+  'rook+jory': [l('jory', 'I’ll bet you…'), l('rook', 'No.'), l('jory', 'I was only going to say, I’ll bet you made this spoon.'), l('rook', '…Turn it over.'), l('jory', 'There’s a little mark on it.'), l('rook', 'There’s always a little mark on it.')],
+  'rook+ilse': [l('ilse', 'You’ve burned yourself again.'), l('rook', 'It’s an old one.'), l('ilse', 'It’s still smoking, love.'), l('rook', 'Then it’s nearly an old one.')],
+  'rook+hale': [l('hale', 'This chair does not wobble.'), l('rook', 'No. I fixed it.'), l('hale', 'It has wobbled for eleven years. I had grown used to it.'), l('rook', 'I can put it back.'), l('hale', '…You will not touch the chair.')],
+  'rook+bram': [l('bram', 'It’s about the gate. It doesn’t squeak any more.'), l('rook', 'I know. I fixed it.'), l('bram', 'Only, now I can’t hear people come home.'), l('rook', '…Leave it with me. I’ll break it properly.')],
+  'rook+quill': [l('quill', 'What do you want for that little hinge?'), l('rook', 'Not for sale. It’s holding up the door.'), l('quill', 'And what do you want for the door?'), l('rook', 'Eat your soup.')],
+  'rook+edda': [l('edda', 'Your roof is on crooked.'), l('rook', 'It’s crooked so that the rain runs off.'), l('edda', 'It runs off onto my ladder.'), l('rook', '…I’ll turn the roof.'), l('edda', 'I could move the ladder.'), l('rook', 'I’ll turn the roof.')],
+  'pim+jory': [l('pim', 'If I throw a six, can I stay up?'), l('jory', 'And if you don’t?'), l('pim', 'Then I throw again.'), l('jory', 'That’s exactly how it started with me. …Go on. One throw, and then bed.'), l('pim', 'It’s a SIX!'), l('jory', 'It’s a four. But it’s a very good four.')],
+  'pim+ilse': [l('ilse', 'Eat the green bits as well.'), l('pim', 'They’re looking at me.'), l('ilse', 'That’s parsley, love. It hasn’t got any eyes.'), l('pim', 'That’s what it WANTS you to think.')],
+  'pim+hale': [l('pim', 'Are you a hundred?'), l('hale', 'Not yet.'), l('pim', 'When?'), l('hale', 'On a Tuesday, I should think. I will let you know.'), l('pim', 'I’ll make a cake. With a hundred candles. We’ll have to start early.')],
+  'pim+bram': [l('pim', 'Halt! What’s the password?'), l('bram', 'Nobody’s told me about a password.'), l('pim', 'It’s “please”.'), l('bram', '…That’s a good one, that is. That’s going on the list.')],
+  'pim+quill': [l('pim', 'Is that your real face?'), l('quill', 'It’s a mask.'), l('pim', 'And what’s under it?'), l('quill', 'Another mask.'), l('pim', 'And under THAT?'), l('quill', '…You’re alarmingly good at this. Have a biscuit.')],
+  'pim+edda': [l('pim', 'Can I light one?'), l('edda', 'No.'), l('pim', 'Can I hold the ladder?'), l('edda', 'No.'), l('pim', 'Can I stand NEAR the ladder?'), l('edda', '…You can stand near it.')],
+  'jory+ilse': [l('ilse', 'You don’t sleep.'), l('jory', 'I do. In little bits.'), l('ilse', 'Drink this.'), l('jory', 'What are the odds that it tastes of feet?'), l('ilse', 'I don’t gamble, love. It tastes of feet.')],
+  'jory+hale': [l('hale', 'You are counting.'), l('jory', 'Old habit. Cards, mostly. And you?'), l('hale', 'Beats.'), l('jory', 'Did you ever lose count?'), l('hale', 'Once.'), l('jory', '…Aye. Once will do it.')],
+  'jory+bram': [l('bram', 'I’ve put you down for the late watch. Thursday.'), l('jory', 'Me? On a watch?'), l('bram', 'That’s what I’ve written.'), l('jory', 'Are you sure that you want to write that down?'), l('bram', 'It’s in ink.')],
+  'jory+quill': [l('quill', 'I’d give you a good price for those dice.'), l('jory', 'They’re not worth anything.'), l('quill', 'I can see what they’re worth. I’m asking what they cost.'), l('jory', '…A boat. And a brother.'), l('quill', 'Then I can’t afford them. Put them away.')],
+  'jory+edda': [l('jory', 'Heads, I carry your ladder. Tails, I carry your ladder.'), l('edda', 'And what do I win?'), l('jory', 'Somebody to complain to.'), l('edda', '…Take the heavy end.')],
+  'ilse+hale': [l('hale', 'You did not hear a word that I said.'), l('ilse', 'No, love. I was watching your face. It said something else.'), l('hale', 'And what did it say?'), l('ilse', 'That you’d like some more soup.'), l('hale', '…It is a very indiscreet face.')],
+  'ilse+bram': [l('ilse', 'You’ve got a cold.'), l('bram', 'Can’t have. It’s not on the list.'), l('ilse', 'Give me the list.'), l('bram', '…That says “cold”, that does. You’ve written “cold”.'), l('ilse', 'And underneath?'), l('bram', '“Bed.”')],
+  'ilse+quill': [l('quill', 'This tea of yours. Is it medicinal?'), l('ilse', 'It’s tea.'), l('quill', 'I could sell it as medicinal.'), l('ilse', 'Sit down, drink it, and then tell me that it didn’t help.'), l('quill', '…It’s medicinal.')],
+  'ilse+edda': [l('edda', 'I’m not ill.'), l('ilse', 'Nobody said that you were.'), l('edda', 'Then what’s the blanket for?'), l('ilse', 'It’s for the chair. The chair was cold.'), l('edda', '…Well. As long as it’s for the chair.')],
+  'hale+bram': [l('bram', 'Permission to sit, Warden?'), l('hale', 'I am retired.'), l('bram', 'Permission to sit, retired Warden?'), l('hale', 'It is a bench, Captain. It is for sitting on.'), l('bram', 'I like to ask. It makes it nicer, once I’m down.')],
+  'hale+quill': [l('hale', 'You have written down one egg.'), l('quill', 'You had one egg.'), l('hale', 'I had two.'), l('quill', 'Did you? I must have miscounted.'), l('hale', '…That was kind of you.'), l('quill', 'Keep your voice down. I’ve a name to lose.')],
+  'hale+edda': [l('edda', 'You used to walk past my lamps. Every single night.'), l('hale', 'I did. I never once looked up.'), l('edda', 'No.'), l('hale', 'They are very good lamps.'), l('edda', '…They’re all right.')],
+  'bram+quill': [l('bram', 'Anything to declare?'), l('quill', 'Forty spoons, a clock with no hands, and some regrets.'), l('bram', 'How many regrets?'), l('quill', 'Those aren’t for sale.'), l('bram', 'Then it’s spoons and a clock. In you come.')],
+  'bram+edda': [l('bram', 'It’s about the lamp over my gate.'), l('edda', 'What about it?'), l('bram', 'It’s always lit before I get there. I’m never early enough to say thank you.'), l('edda', 'No. I make sure of that.')],
+  'quill+edda': [l('edda', 'This oil is thin.'), l('quill', 'That oil is free.'), l('edda', 'That’ll be why.'), l('quill', '…I’ll bring the other one round.'), l('edda', 'The good one?'), l('quill', 'There’s only ever been the one good one. It’s yours.')],
+};

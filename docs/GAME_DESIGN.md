@@ -183,21 +183,24 @@ Every boss gives back a memory of the old days (`src/core/olddays.ts`). You live
 
 People gather around the campfire at the bottom of the sanctuary. They have a name, a tool and something to do with their hands. The list "By the fire" says in one line what each of them does for you. A yellow mark is something new to say, a white one a favour to ask, a green one a favour that is done. Talks live in `src/core/tale.ts`, favours in `src/core/folk.ts`.
 
-| Who | Arrives | What they do |
-|---|---|---|
-| Wren | Stage 1, until stage 30 | Teaches. Afterwards the journal is on the bench |
-| Rook | Stage 6 | Recasts three spare charm copies into one of the next rarity |
-| Bram | Stage 8 | Hands out three short tasks |
-| Pim | First stray, or stage 12 | Looks after one creature, so it grows closer without fighting |
-| Quill | First trader met, or stage 16 | Sells for essence, timber and stone. Never for money |
-| Ilse | Stage 14 | Brews something for 10 fights, paid in timber |
-| Sister Hale | Stage 20 | Picks a team for your next fight, and tells the story again |
-| Jory | Stage 7 | Dice |
-| Mourne, or a lantern | After the ending | Takes a turn holding the beat, or writes letters |
-| Tam | Stage 87 | Holds the lamp: building takes 10% less time |
-| Edda | Stage 66 | Lights a lamp for every star you earn, and tells whose it was. There is no reward for it |
+They come one or two in every chapter (`src/core/arrive.ts`), so everybody has a moment of their own. Before, seven people stood there at the end of the first chapter, and nobody could tell them apart. Under the list you read who is on the road, without a name: *Somebody with a hammer*. Whoever lives in an older save stays.
 
-Everyone with a trade asks four favours, one after the other. Each gives a heart, a small present and a lasting bonus:
+| Who | Arrives after stage | What they do |
+|---|---|---|
+| Wren | 1, until stage 30 | Teaches. Afterwards the journal is on the bench |
+| Rook | 9 | Recasts three spare charm copies into one of the next rarity |
+| Pim | 12 | Looks after one creature, so it grows closer without fighting |
+| Jory | 18 | Dice |
+| Ilse | 23 | Brews something for 10 fights, paid in timber |
+| Sister Hale | 31 | Picks a team for your next fight, and tells the story again |
+| Bram | 37 | Hands out three short tasks |
+| Quill | 45 | Sells for essence, timber and stone. Never for money |
+| Mourne, or a lantern | 60, the ending | Takes a turn holding the beat, or writes letters |
+| Edda | 66 | Lights a lamp for every star you earn, and tells whose it was. There is no reward for it |
+| Tam | 87 | Holds the lamp: building takes 10% less time |
+| Maud, Fray, Lull, Ott | 99, 102, 105, 108 | They were on the other side. Now they need a tent |
+
+Everyone with a trade asks four favours, one after the other. The second needs a hut, the third a cottage, the fourth a house (see “Homes”). Each gives a heart, a small present and a lasting bonus:
 
 | Who | Every heart |
 |---|---|
@@ -306,6 +309,16 @@ Twenty plots that open with the Hearth. The Hearth also sets the highest level f
   - Both pay the same: two rift keys, essence, timber and stone. More Perfects give up to double essence, as Resonance does in a fight.
 - **Expeditions:** creatures travel for hours and bring back goods, keys and charms.
 
+### Homes
+
+Everybody starts in a tent (`src/core/homes.ts`). You build them a hut, a cottage, a house, and a house with a garden, one home at a time, next to the ordinary buildings. The Hearth decides how far you can go, and every home of the same kind makes the next one 15% dearer. When a home is finished somebody has something to say about it, and they open up: that is what the later favours wait for. A garden counts as two hearts.
+
+All homes together are a number, *comfort*, and that makes the village grow: a clothes line, a bench, lanterns, flower beds, a paved path, a pump, a market stall, a pole with ribbons, a clock, and in the end a name on the road. Each step can be seen on the map and gives something small for good. With an hour a day somebody has three or four of the ten steps after a week.
+
+### Supper
+
+Every ten wins you decide who sits next to whom (`src/core/supper.ts`). There are 28 pairs of eight people, and each pair has one conversation that you hear nowhere else (`src/core/table.ts`). A new pair gives insight and at 3, 8, 15 and 28 pairs keys and something for good. A pair that has already talked gives essence. The pot holds three suppers, so staying away costs nothing.
+
 ## Long-term
 
 - 60 story stages in six regions, then the same road at night, without end.
@@ -341,7 +354,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 
 ## Without a connection
 
-- After one visit with a connection the game opens without one (about 1 MB, `tools/offline/worker.js`). Voices and music are about 50 MB, a lot on mobile data, so the game asks once per device whether they may come along, at a quiet moment after stage 2. The answer can be changed under Settings, *Without a connection*. It used to be only there, and the first player who took the game on a plane heard nobody speak. Whoever plays without them hears once why it is silent. Beatstiary offers only the music.
+- After one visit with a connection the game opens without one (about 1 MB, `tools/offline/worker.js`). Voices and music are about 65 MB, a lot on mobile data, so the game asks once per device whether they may come along, at a quiet moment after stage 2. The answer can be changed under Settings, *Without a connection*. It used to be only there, and the first player who took the game on a plane heard nobody speak. Whoever plays without them hears once why it is silent. Beatstiary offers only the music.
 - With a connection the newest page always wins. Without one, or when nothing answers within three seconds, the kept version opens.
 - A build is kept whole or not at all: every file is checked against its sum, so a half-published version is never kept. Voices travel in twelve parts, and only a part that changed is fetched again.
 - What needs a connection: sending something to the makers, the bell, and handing over a letter. A letter can be written and copied without one.
@@ -356,11 +369,20 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 
 ## Sound
 
-- Seventeen melodies, written out in `tools/music/score.py`. All of them grow from the same three notes and a rest: the heartbeat that is one beat short. After the ending the home song gets its fourth beat. The flute in it is Wren's: after stage 30 there is a hole where it was. Each of the four last endings has its own version of home.
-- Every place has a calm version and a version for fights that are equally long, so one flows into the other.
-- 28 voices, made with an open speech model. `tools/voice/print.ts` lists every spoken line, `tools/voice/master.py` finishes the recordings. A test fails when a line has no recording, or a recording has no line.
+- Thirty-seven pieces, written out in `tools/music/score.py`. The old ones grow from the same three notes and a rest: the heartbeat that is one beat short. After the ending the home song gets its fourth beat. The flute in it is Wren's: after stage 30 there is a hole where it was. Each of the four last endings has its own version of home.
+- **No loop for hours.** `src/ui/tunes.ts` decides what plays. Every place has a list. A fight never opens like the last one there and begins in another part of the piece, a boss has three pieces to choose from, and on the map a tune is followed by a few seconds of nothing and then by another one. In a simulated hour of play somebody hears 15 to 17 different pieces, and the most common one a fifth of the time. Before, it was four pieces, and one of them for 70% of the hour.
+- **Under a conversation** lies a piece that suits it: warm, heavy, hopeful or plain. `tools/music/beds.ts` works that out from the direction of the voices, so music and voice always mean the same thing. It writes `src/core/beds.ts`.
+- 28 voices, made with an open speech model that runs on our own computer. Every line has **direction** in `tools/voice/direct.json`, as an actor would get it: a mood per sentence, and the words that matter. `tools/voice/direct.py` turns that into pace, pitch, pauses and loudness per part of a sentence, `tools/voice/speak.mjs` records it, and `tools/voice/master.py` finishes it. A test fails when a line has no recording, or a recording has no line. `tools/voice/README.md` tells how to add one.
 - Whatever a sound tells is also on the screen (`Line.note`), so the story works without sound.
 - Songs and lines are loaded when they are needed, not at the start.
+
+## On a phone and on a pc
+
+The phone comes first, and its layout does not change for the pc. From 960 px wide and 521 px high the game gets a layout of its own (the end of `src/ui/style.css`):
+
+- **Size.** Everything is written in px and shipped in rem (a small plugin in `vite.config.ts`). A phone has 16 px to the rem, so nothing moves there. On a pc the rem grows with the window, so text and buttons are as large on a wide screen as somebody a metre away from it needs.
+- **Room.** The tabs stand on the left, every page has two columns side by side, the sanctuary fills its whole half with woods around it, a fight is as wide as the window with the moves in one row, and long sheets lie open like a book.
+- **Keys.** 1 to 5 for the tabs, Enter to fight, A S D F for the moves and for the wards, E to end a turn, Escape to close. They are printed on the buttons.
 
 ## Structure
 
@@ -377,8 +399,9 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `src/core/acts.ts`, `papers.ts`, `src/ui/below.ts` | The five acts: scenes, choices, endings, papers; the stair and the last question |
 | `src/ui/reader.ts`, `src/core/voice.ts`, `tools/voice` | Talking, reading and listening; which recording belongs to a line; how the voices are made |
 | `src/core/olddays.ts`, `vows.ts`, `lessons.ts`, `course.ts` | Memories, keepsakes and lamps; vows; exercises and tours; the full tutorial |
-| `src/ui/audio.ts`, `tools/music` | Music, effects and voices; the score of every song |
+| `src/ui/audio.ts`, `tunes.ts`, `src/core/beds.ts`, `tools/music` | Music, effects and voices; which piece plays when; the score of every song |
 | `src/core/folk.ts`, `advice.ts` | What people do, their favours and hearts; which team Hale would send |
+| `src/core/arrive.ts`, `homes.ts`, `supper.ts`, `table.ts`, `warm.ts`, `src/ui/village.ts`, `homeart.ts` | When people come; homes and the village; suppers and what is said there; how it is drawn |
 | `src/core/tale.ts`, `book.ts` | People, talks, memories, the hidden lesson; tracks, bounties, trophies |
 | `src/core/ways.ts`, `roadside.ts` | Splits in the road |
 | `src/core/weekly.ts` | The Long Watch |

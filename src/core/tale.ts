@@ -3,10 +3,9 @@ import { ACT_TALKS } from './acts';
 import type { Line, Mods, Who } from './data';
 import { hearthOf, levelOf } from './calc';
 import type { State } from './state';
-import { BRAM_AT } from './book';
-import { LAMP_AT } from './olddays';
+import { ARRIVE, lives } from './arrive';
 /** From here on the man in the blue coat holds a lamp by the fire. */
-export const TAM_AT = 87;
+export const TAM_AT = ARRIVE.tam;
 
 /** Everything people say by the fire, what creatures remember, and how the first night ends. */
 const l = (who: Who, text: string): Line => ({ who, text });
@@ -23,22 +22,22 @@ const told = (s: State, k: string): boolean => s.seen.includes(k);
 export const PEOPLE: readonly Person[] = [
   { id: 'wren', job: 'Your teacher', here: (s) => s.best >= 1 && s.best < 30, idle: ['Sit. The road will still be there in a minute.', 'I used to run up that hill. Now I look at it and we understand each other.', 'Listen first. Then hit it.'] },
   { id: 'journal', job: 'Left on the bench', here: (s) => s.best >= 30, idle: ['The pages smell of smoke and peppermint.', '“If you are reading this for the third time, go outside.”', 'A pressed leaf falls out. Nothing is written about it.', 'You can see exactly where a page is missing. It would open for someone who listens to old stories.'] },
-  { id: 'rook', job: 'Smith', here: (s) => s.best >= 6, idle: ['If it’s bent, bring it. If it’s broken, bring it faster.', 'I don’t name my hammers. That one’s called Judith.', 'Good steel sings. Bad steel also sings, but you won’t like the song.'] },
-  { id: 'pim', job: 'Looks after creatures', here: (s) => s.stats.bound >= 1 || s.best >= 12, idle: ['Do Wraiths get hiccups?', 'I’m not small. Everything here is just really tall.', 'I drew you! That’s your arm. That’s also your arm.'] },
-  { id: 'bram', job: 'Captain of the gate', here: (s) => s.best >= BRAM_AT, idle: ['Gate’s shut. Gate’s open. That’s the whole job, and I love it.', 'I’ve a list. I’ve always a list.', 'You’re late. Or I’m early. Either way, one of us is standing in the rain.'] },
-  { id: 'hale', job: 'Warden, retired', here: (s) => s.best >= 20, idle: ['You look tired. That was not an insult.', 'I still count the beats. Old habit.', 'The fire is good tonight.'] },
-  { id: 'ilse', job: 'Herbalist', here: (s) => s.best >= 14, idle: ['Speak up, or stand on my good side.', 'Drink it hot. If you can taste it, it isn’t working.', 'The mint is winning again. I admire it.'] },
-  { id: 'quill', job: 'Trader', here: (s) => s.seen.includes('quill') || s.best >= 16, idle: ['Everything on this cart has a story. Some of them are true.', 'I don’t haggle. I sigh. It works better.', 'If it’s broken, it’s antique. If it’s whole, it’s suspicious.'] },
-  { id: 'tam', job: 'Pim’s father', here: (s) => s.best >= TAM_AT, idle: ['Evening. Don’t mind me. I’m only holding the lamp.', 'They ask me what they were like when they were small. I say: this size. Exactly this size.', 'The patch? Pim sewed it. It’s the best bit of the coat.'] },
-  { id: 'edda', job: 'Lamplighter', here: (s) => s.best > LAMP_AT, idle: ['Mind the ladder.', 'You’ve oil on your chin. Good.', 'Sit down, if you’re going to hover.', 'People think that lamps are for seeing by. They’re for being seen by.'] },
+  { id: 'rook', job: 'Smith', here: (s) => lives(s, 'rook'), idle: ['If it’s bent, bring it. If it’s broken, bring it faster.', 'I don’t name my hammers. That one’s called Judith.', 'Good steel sings. Bad steel also sings, but you won’t like the song.'] },
+  { id: 'pim', job: 'Looks after creatures', here: (s) => lives(s, 'pim'), idle: ['Do Wraiths get hiccups?', 'I’m not small. Everything here is just really tall.', 'I drew you! That’s your arm. That’s also your arm.'] },
+  { id: 'bram', job: 'Captain of the gate', here: (s) => lives(s, 'bram'), idle: ['Gate’s shut. Gate’s open. That’s the whole job, and I love it.', 'I’ve a list. I’ve always a list.', 'You’re late. Or I’m early. Either way, one of us is standing in the rain.'] },
+  { id: 'hale', job: 'Warden, retired', here: (s) => lives(s, 'hale'), idle: ['You look tired. That was not an insult.', 'I still count the beats. Old habit.', 'The fire is good tonight.'] },
+  { id: 'ilse', job: 'Herbalist', here: (s) => lives(s, 'ilse'), idle: ['Speak up, or stand on my good side.', 'Drink it hot. If you can taste it, it isn’t working.', 'The mint is winning again. I admire it.'] },
+  { id: 'quill', job: 'Trader', here: (s) => lives(s, 'quill'), idle: ['Everything on this cart has a story. Some of them are true.', 'I don’t haggle. I sigh. It works better.', 'If it’s broken, it’s antique. If it’s whole, it’s suspicious.'] },
+  { id: 'tam', job: 'Pim’s father', here: (s) => lives(s, 'tam'), idle: ['Evening. Don’t mind me. I’m only holding the lamp.', 'They ask me what they were like when they were small. I say: this size. Exactly this size.', 'The patch? Pim sewed it. It’s the best bit of the coat.'] },
+  { id: 'edda', job: 'Lamplighter', here: (s) => lives(s, 'edda'), idle: ['Mind the ladder.', 'You’ve oil on your chin. Good.', 'Sit down, if you’re going to hover.', 'People think that lamps are for seeing by. They’re for being seen by.'] },
   { id: 'mourne', job: 'Learning to sleep', here: (s) => s.ending === 1, idle: ['Quiet is different when somebody else is in it.', 'Your fire is crooked. Leave it.', 'I slept for an hour. It was enormous.'] },
   { id: 'lantern', job: 'Mourne left it here', here: (s) => s.ending === 2, idle: ['It burns low and steady.', 'Someone has wiped the glass. Nobody admits to it.', 'If you stand close, it almost hums.'] },
-  { id: 'jory', job: 'Used to be lucky', here: (s) => s.best >= 7, idle: ['Three dice, three lanterns. The rest is nerves.', 'I don’t take stakes. I know what’s at the end of that road, I’ve got a house there.', 'The dice don’t remember the last throw. I do, but I’m working on it.', 'Stopping is also a move. Took me thirty years to learn that one.'] },
-  // They came to supper with a good plan each, and stayed for the washing-up.
-  { id: 'maud', job: 'Provost of Low Tarry', here: (s) => told(s, 's99'), idle: ['Have you eaten? That’s not what I asked.', 'I’m only waiting for the dough.', 'You’ve got a draught here, love. …No, leave it.'] },
-  { id: 'lull', job: 'Sits with people', here: (s) => told(s, 's99'), idle: ['I don’t want to be in the…', 'I’ve brought my own sandwiches. I always do.', 'It’s a B flat, that gate. I’ve been trying not to mention it.'] },
-  { id: 'fray', job: 'Not staying', here: (s) => told(s, 's99'), idle: ['I’m off tomorrow. Probably tomorrow.', 'Who put a peg up for my coat? I didn’t ask for a peg.', 'I’m not leaning on the gate. It’s leaning on me.'] },
-  { id: 'ott', job: 'Archivist', here: (s) => told(s, 's99'), idle: ['I have labelled the biscuits. You will thank me.', 'I am not writing anything down. I am resting the pen on the paper.', 'There are nine spoons. I have them down as eleven. It is a strange feeling.'] },
+  { id: 'jory', job: 'Used to be lucky', here: (s) => lives(s, 'jory'), idle: ['Three dice, three lanterns. The rest is nerves.', 'I don’t take stakes. I know what’s at the end of that road, I’ve got a house there.', 'The dice don’t remember the last throw. I do, but I’m working on it.', 'Stopping is also a move. Took me thirty years to learn that one.'] },
+  // They came to supper with a good plan each. One stayed for the washing-up, and the others came back for it, one by one.
+  { id: 'maud', job: 'Provost of Low Tarry', here: (s) => told(s, 's99') && lives(s, 'maud'), idle: ['Have you eaten? That’s not what I asked.', 'I’m only waiting for the dough.', 'You’ve got a draught here, love. …No, leave it.'] },
+  { id: 'lull', job: 'Sits with people', here: (s) => told(s, 's99') && lives(s, 'lull'), idle: ['I don’t want to be in the…', 'I’ve brought my own sandwiches. I always do.', 'It’s a B flat, that gate. I’ve been trying not to mention it.'] },
+  { id: 'fray', job: 'Not staying', here: (s) => told(s, 's99') && lives(s, 'fray'), idle: ['I’m off tomorrow. Probably tomorrow.', 'Who put a peg up for my coat? I didn’t ask for a peg.', 'I’m not leaning on the gate. It’s leaning on me.'] },
+  { id: 'ott', job: 'Archivist', here: (s) => told(s, 's99') && lives(s, 'ott'), idle: ['I have labelled the biscuits. You will thank me.', 'I am not writing anything down. I am resting the pen on the paper.', 'There are nine spoons. I have them down as eleven. It is a strange feeling.'] },
   { id: 'averil', job: 'Up for some air', here: (s) => s.last > 2, idle: ['Is there something this hand could do? It isn’t used to being open.', 'I’d forgotten about birds.', 'Is it always this loud? …Leave it on.'] },
   { id: 'wick', job: 'Six and three hundred', here: (s) => s.last === 4, idle: ['I can hop all the way to five.', 'I’ve got a snail. You can’t hold it. It’s busy.', 'Knock knock. …You have to say WHO.'] },
 ];
@@ -83,13 +82,13 @@ export const TALKS: readonly Talk[] = [
   t('j6', 'journal', pageOpen, [l('journal', 'Something is stuck in the binding that was not there before. A torn page, folded very small.'), l('journal', '“If you’re reading this you’ve listened to a lot of old stories. Good. Come and find me where the road stops. Bring everyone.”')]),
   t('j7', 'journal', (s) => s.echo, [l('journal', 'On the inside of the cover, in fresh ink: “Good.”')]),
   // Jory
-  t('o1', 'jory', (s) => s.best >= 7, [l('jory', 'Sit, sit. I’m Jory. Three dice, no stakes.'), l('you', 'No stakes?'), l('jory', 'I used to play for stakes. I had a boat, once. And a brother who’d speak to me.'), l('jory', 'Now I play for the sound they make. Win fights and you earn a game. You can’t lose anything you walked in with. House rule.')]),
+  t('o1', 'jory', () => true, [l('jory', 'Sit, sit. I’m Jory. Three dice, no stakes.'), l('you', 'No stakes?'), l('jory', 'I used to play for stakes. I had a boat, once. And a brother who’d speak to me.'), l('jory', 'Now I play for the sound they make. Win fights and you earn a game. You can’t lose anything you walked in with. House rule.')]),
   t('o2', 'jory', (s) => s.best >= 17, [l('you', 'Do you always stop at the right moment?'), l('jory', 'Never have. The trick is to be all right with it afterwards.')]),
   t('o3', 'jory', (s) => s.best >= 28, [l('jory', 'I wrote my brother. Told him about the fire, and the frog that makes toast.'), l('you', 'Did he write back?'), l('jory', 'It’s a long road for a letter. I’m not putting money on it. That’s a joke. That’s the whole joke.')]),
   t('o4', 'jory', (s) => s.best >= 43, [l('jory', 'He wrote back. One line: “Do you still have the dice?”'), l('you', 'What will you say?'), l('jory', 'That I do. And that nobody pays to throw them any more.')], { insight: 1 }),
   t('o5', 'jory', (s) => s.best >= 58, [l('jory', 'My brother’s coming when the road’s open. So. You’d best go and open the road.'), l('jory', 'No pressure. I’m told I’m terrible at odds. But I like yours.')], { keys: 1 }),
   // Rook
-  t('r1', 'rook', (s) => s.best >= 6, [l('rook', 'You the Warden? I’m Rook. Your gate squeaks, so I fixed it, so now I live here.'), l('you', 'Is that how it works?'), l('rook', 'Always has. Bring me spare charms and I’ll recast them. Three old ones make one better one.')]),
+  t('r1', 'rook', () => true, [l('rook', 'You the Warden? I’m Rook. Your gate squeaks, so I fixed it, so now I live here.'), l('you', 'Is that how it works?'), l('rook', 'Always has. Bring me spare charms and I’ll recast them. Three old ones make one better one.')]),
   t('r2', 'rook', (s) => levelOf(s, 'forge') > 0, [l('rook', 'A forge. A real one. Give me a moment, I’ve got something in my eye.'), l('you', 'Smoke?'), l('rook', 'Obviously smoke.')], { insight: 1 }),
   t('r3', 'rook', (s) => s.stats.sieges >= 1, [l('rook', 'They came through the south side. I hit one with an anvil.'), l('you', 'With a hammer?'), l('rook', 'I know what I said.')]),
   t('r4', 'rook', (s) => s.stats.losses >= 5, [l('rook', 'You keep coming back dented. Good. Things that never dent just snap one day.')]),
@@ -98,7 +97,7 @@ export const TALKS: readonly Talk[] = [
   t('r7', 'rook', (s) => hearthOf(s) >= 6, [l('rook', 'You know what this place was when I came? One fire and a bad gate.'), l('rook', 'Yesterday I heard someone laugh over by the well, and I didn’t know who it was. That’s a village, that is.')], { keys: 1 }),
   t('r8', 'rook', (s) => s.ending > 0, [l('rook', 'So it’s done. Funny. I’d planned to be dead by now, and I’ve gone and ordered more iron.')]),
   // Pim
-  t('p1', 'pim', (s) => s.stats.bound >= 1 || s.best >= 12, [l('pim', 'Hi! I’m Pim. I followed your creature. It smelled like rain.'), l('you', 'Where are your people?'), l('pim', 'We were walking and then it was only me walking.'), l('pim', 'I can look after one of yours. They tell me things when you’re not there.')]),
+  t('p1', 'pim', () => true, [l('pim', 'Hi! I’m Pim. I followed your creature. It smelled like rain.'), l('you', 'Where are your people?'), l('pim', 'We were walking and then it was only me walking.'), l('pim', 'I can look after one of yours. They tell me things when you’re not there.')]),
   t('p2', 'pim', (s) => Object.keys(s.owned).length >= 6, [l('pim', 'I gave them all numbers so nobody gets lost. Then I gave them names because the numbers were rude.')]),
   t('p3', 'pim', (s) => s.stats.losses >= 3, [l('pim', 'You fell down a lot today.'), l('you', 'Only a little.'), l('pim', 'I put a plaster on your sword.')], { insight: 1 }),
   t('p4', 'pim', (s) => Object.values(s.owned).some((o) => o.shiny), [l('pim', 'That one is GOLD. Is it rich? Can it buy a horse?'), l('you', 'I don’t think it wants a horse.'), l('pim', 'Everyone wants a horse.')]),
@@ -109,10 +108,10 @@ export const TALKS: readonly Talk[] = [
   t('p7', 'pim', (s) => s.best >= 50, [l('pim', 'If you see a blue coat out there, a tall one, with a patch on the elbow…'), l('pim', '…it doesn’t matter. It’s probably a common sort of coat.')]),
   t('p8', 'pim', (s) => s.ending > 0, [l('pim', 'It’s really loud today. The knocking. It sounds happy.'), l('pim', 'I’m staying, by the way. I told Rook. Rook had to go and look at some smoke.')]),
   // Tam
-  t('t1', 'tam', (s) => s.best >= TAM_AT, [l('tam', 'You’re the Warden. I’m Tam. I believe you’ve been feeding my child.'), l('you', 'Mostly biscuits.'), l('tam', 'I held on to that hand for two days in the crowd at the gate. Then there was a cart. …I’ve been on every road since.'), l('tam', 'I’d like to be of use, if that’s all right. I’m good at standing still with a light.')]),
+  t('t1', 'tam', () => true, [l('tam', 'You’re the Warden. I’m Tam. I believe you’ve been feeding my child.'), l('you', 'Mostly biscuits.'), l('tam', 'I held on to that hand for two days in the crowd at the gate. Then there was a cart. …I’ve been on every road since.'), l('tam', 'I’d like to be of use, if that’s all right. I’m good at standing still with a light.')]),
   t('t2', 'tam', (s) => s.best >= 104, [l('tam', 'Pim asked me what I did wrong, that we lost each other. I said I didn’t know. They said, “Good, then it wasn’t anything.”')], { insight: 1 }),
   // Hale
-  t('h1', 'hale', (s) => s.best >= 20, [l('hale', 'I am only here for the fire. I will be gone by morning.'), l('you', 'You brought a chair.'), l('hale', '…It is a small chair.')]),
+  t('h1', 'hale', () => true, [l('hale', 'I am only here for the fire. I will be gone by morning.'), l('you', 'You brought a chair.'), l('hale', '…It is a small chair.')]),
   t('h2', 'hale', (s) => s.best >= 26, [l('hale', 'Wren held it alone for years. I left because I could not watch that.'), l('hale', 'I told myself it was principle.')]),
   t('h3', 'hale', (s) => s.stats.sieges >= 3, [l('hale', 'I stood at your gate last night. I had forgotten what it is to stand in front of something.'), l('you', 'And?'), l('hale', 'My back hurts. I will be there tomorrow.')], { insight: 1 }),
   t('h4', 'hale', (s) => s.best >= 32, [l('hale', 'You buried Wren under the hill with the view.'), l('hale', 'I shouted that hill’s name at Wren once. We had a fight about who had to climb it. I cannot remember who won.')]),
@@ -121,7 +120,7 @@ export const TALKS: readonly Talk[] = [
   t('h7', 'hale', (s) => s.ending === 1, [l('hale', 'She took the chair. My chair.'), l('you', 'Do you want it back?'), l('hale', 'Don’t you dare.')]),
   t('h8', 'hale', (s) => s.ending === 2, [l('hale', 'I counted all night, in case it stopped. It did not stop.'), l('hale', 'I think I may have retired.')]),
   // Bram
-  t('b1', 'bram', (s) => s.best >= 8, [l('bram', 'Captain Bram, of the gate. There was no captain. There was hardly a gate. I saw an opening.'), l('you', 'Is that a joke?'), l('bram', 'It’s a gate, so yes. Now, I’ve three jobs that need doing. I always have three.')]),
+  t('b1', 'bram', () => true, [l('bram', 'Captain Bram, of the gate. There was no captain. There was hardly a gate. I saw an opening.'), l('you', 'Is that a joke?'), l('bram', 'It’s a gate, so yes. Now, I’ve three jobs that need doing. I always have three.')]),
   t('b2', 'bram', (s) => s.stats.bounties >= 3, [l('bram', 'Three done. Good. You know what happens when you finish a list?'), l('you', 'You rest?'), l('bram', 'You get a new list. It’s wonderful.')], { insight: 1 }),
   t('b3', 'bram', (s) => s.stats.sieges >= 2, [l('bram', 'I had a gate before this one. Bigger. It held for nine days.'), l('bram', 'On the tenth I opened it myself, so people could get out. Best thing a gate can do, sometimes.')]),
   t('b4', 'bram', (s) => s.best >= 28, [l('bram', 'I asked Wren once how you guard something that can’t be won. Wren said, “In shifts.”')]),
@@ -135,14 +134,14 @@ export const TALKS: readonly Talk[] = [
   t('q5', 'quill', (s) => s.best >= 45, [l('quill', 'I came through the Pale Pyre last week. They keep a book there with everyone’s name in it.'), l('quill', 'I looked up mine. It says “owes”.')], { keys: 1 }),
   t('q6', 'quill', (s) => s.best >= 51, [l('quill', 'Tall man, blue coat, patch on the elbow. Passed him on the Span, going the other way. Asking after a child.'), l('you', 'Did you tell him about this place?'), l('quill', 'I gave him a map. Gave. Don’t spread it around.')]),
   // Ilse
-  t('i1', 'ilse', (s) => s.best >= 14, [l('ilse', 'You’ve a garden going to waste. I’m Ilse. I’ll brew you something for the road, if you bring firewood.'), l('you', 'Can you hear the Knell from here?'), l('ilse', 'Never heard it in my life. Born with one bad ear and one stubborn one.')]),
+  t('i1', 'ilse', () => true, [l('ilse', 'You’ve a garden going to waste. I’m Ilse. I’ll brew you something for the road, if you bring firewood.'), l('you', 'Can you hear the Knell from here?'), l('ilse', 'Never heard it in my life. Born with one bad ear and one stubborn one.')]),
   t('i2', 'ilse', (s) => s.best >= 21, [l('ilse', 'Everybody talks about the sound. I feel it in dough. In a cat. In the bark of a birch in March.'), l('ilse', 'It was never only a sound, love. That’s just the part you lot notice.')], { insight: 1 }),
   t('i3', 'ilse', (s) => s.stats.losses >= 8, [l('ilse', 'Show me your hands. Hm. Those are the hands of someone who won’t be told.'), l('ilse', 'Good. Hold still.')]),
   t('i4', 'ilse', (s) => s.best >= 31, [l('ilse', 'I sat with Wren at the end, while you were out. We didn’t say much.'), l('ilse', 'Asked me if I was sorry I never heard it. I said no. Asked if I’d listen now anyway. So I put my hand on that old chest and I did.')]),
   t('i5', 'ilse', (s) => s.best >= 38, [l('ilse', 'Pim’s been in, for a plaster. It was for a sword.'), l('ilse', 'Third one this week. I’ve started cutting them in the right shape.')]),
   t('i6', 'ilse', (s) => s.ending > 0, [l('ilse', 'My cat sat up last night, all at once, and purred at nothing. So I knew you’d done it.')], { keys: 1 }),
   // Edda
-  t('e1', 'edda', (s) => s.best > LAMP_AT, [l('edda', 'I’m only here for the oil.'), l('you', 'There’s a chair.'), l('edda', 'I’ve seen the chair.'), l('pim', 'It’s Hale’s. She won’t mind. She will mind, but quietly.'), l('edda', '…Ten minutes.')]),
+  t('e1', 'edda', () => true, [l('edda', 'I’m only here for the oil.'), l('you', 'There’s a chair.'), l('edda', 'I’ve seen the chair.'), l('pim', 'It’s Hale’s. She won’t mind. She will mind, but quietly.'), l('edda', '…Ten minutes.')]),
   t('e5', 'edda', (s) => s.old.includes('ferry'), [l('you', 'I looked for him. That night. I went to the swings.'), l('edda', '…Somebody told me that they would look. I thought it was only one of those things that people say.'), l('you', 'I found the ladder. I looked until it was light.'), l('edda', 'Stop.'), l('edda', '…No. Go on. Was it dark there, by the swings?'), l('you', 'No. The whole sky was lit up.'), l('edda', 'Good. He would have hated it to be dark.')], { insight: 2 }),
   t('e2', 'edda', (s) => stars(s) >= 160, [l('edda', 'You can see them from the hill, did you know? I had never been up there to look. In thirty years. I was always underneath.'), l('you', 'What does it look like?'), l('edda', 'Like a town where somebody’s in.')], { insight: 1 }),
   t('e3', 'edda', (s) => s.best >= 79, [l('edda', 'Hale tells me that she told the council there was nothing to worry about.'), l('edda', 'I told her that I had said the very same thing to Osk. We did the washing-up after that. It took a long time. We only had the four plates.')]),

@@ -1,9 +1,14 @@
 """From raw speech to what the game plays: silence trimmed, pitch and room per person, one loudness for everyone, then a small mp3.
-   python3 -I master.py lines.json cast.json rawdir outdir [report.json]"""
+   python3 -I master.py jobs.json cast.json rawdir outdir [report.json]
+A whisper stays softer than a cheer: jobs.json (from jobs.py) knows the mood of every sentence."""
 import json, os, subprocess, sys, wave
 import numpy as np
 lines, cast, raw, out = json.load(open(sys.argv[1])), json.load(open(sys.argv[2])), sys.argv[3], sys.argv[4]
 SR, rep = 24000, []
+# How much louder or softer than plain speech, in dB, after everybody has been made equally loud.
+GAIN = dict(whisper=-3.5, tender=-2, sad=-2, tired=-2, broken=-1.5, afraid=-1, grave=-.5, proud=.3, stern=.5, joy=.5, thrill=1, angry=1.5)
+def feel(l):
+    m = str(l.get('mood', 'plain')).split('+'); return 10 ** (sum(GAIN.get(x, 0) for x in m) / len(m) / 20)
 os.makedirs(out, exist_ok=True)
 
 def smooth(x, n):
@@ -33,7 +38,7 @@ for l in lines:
         x = np.frombuffer(p.stdout, np.float32).copy()
     env = smooth(np.abs(x), 240); on = np.where(env > max(0.004, env.max() * 0.03))[0]
     if len(on): x = x[max(0, on[0] - 900):on[-1] + 2600]
-    room = c.get('room', 0)
+    room = c.get('room', 0.1)
     if room:
         # A handful of early reflections and a short dark tail.
         t = int(0.55 * SR); rng = np.random.default_rng(7); ir = rng.standard_normal(t) * np.exp(-np.arange(t) / (0.11 * SR)); ir = np.convolve(ir, np.ones(9) / 9, 'same'); ir /= np.sqrt((ir ** 2).sum())
@@ -41,7 +46,7 @@ for l in lines:
         wet = np.fft.irfft(np.fft.rfft(x, n) * np.fft.rfft(ir, n), n)[:len(x) + int(0.4 * SR)]
         x = np.concatenate([x, np.zeros(int(0.4 * SR), np.float32)]) + wet.astype(np.float32) * 0.42 * room
     env = smooth(x ** 2, 1200); loud = np.sqrt(env[env > env.max() * 0.05].mean() + 1e-9)
-    x = np.tanh(x * (0.13 / loud) / 0.85) * 0.85
+    x = np.tanh(x * (0.13 * feel(l) / loud) / 0.85) * 0.85
     n = min(len(x) // 2, 240); x[:n] *= np.linspace(0, 1, n); n = min(len(x) // 2, 1200); x[-n:] *= np.linspace(1, 0, n)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-codec:a', 'libmp3lame', '-b:a', '32k', '-id3v2_version', '0', '-write_xing', '1', dst], input=x.astype(np.float32).tobytes(), check=True)
     rep.append({'id': l['id'], 'who': l['who'], 'sec': round(len(x) / SR, 2), 'f0': round(f0(x)), 'peak': round(float(np.abs(x).max()), 2)})

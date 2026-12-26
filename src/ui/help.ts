@@ -7,7 +7,7 @@ import { h, icon, sprite, toast, toggle } from './dom';
 import { lawBox, twistBox } from './battle';
 import { LETTERS_AT } from '../core/letters';
 import { HARD, MOONS_PER_KEY, TWISTS } from '../core/hard';
-import { DICE_AT } from '../core/dice';
+import { lives } from '../core/arrive';
 import { portrait } from './portraits';
 import { wheel } from './panels';
 import { aside, find, put, show } from './spot';
@@ -115,10 +115,11 @@ export function handbook(app: App): void {
     ['What roles build up', (Object.keys(FLOW) as (keyof typeof FLOW)[]).map((k) => entry(`${k}: ${FLOW[k].name}`, FLOW[k].text, 'zap'))],
     ['Laws of bosses you have met', (Object.keys(LAW) as Law[]).filter((k) => s.seen.includes('l' + k)).map(lawBox)],
     ['Rules of the road', s.best < HARD.from - 1 ? [] : [entry('A rule for every stage', `From stage ${HARD.from} on every stage has a rule of its own. The first time, only as much of your strength counts as fits the place. Once you have won, all of it does, and Auto may fight there.`, 'swords'), entry('Moons', `The first win leaves a moon on that stage. Every ${MOONS_PER_KEY} moons bring a rift key, and 12 a set of regalia.`, 'moon'), entry('Calm', 'No rules and wider rings, for whoever wants a quiet day. It pays less and leaves no moons. You find it with the magnifying glass next to Fight.', 'leaf'), ...TWISTS.filter((x) => s.seen.includes('w' + x.id)).map((x) => twistBox(x.id))]],
-    ['Jory’s dice', s.best < DICE_AT ? [] : [entry('A game', `Winning fights earns one. Throw three dice and add up the points. Stop whenever you like and take the prize you have reached.`, 'dices'), entry('A skull', 'It gives no points and puts out one of three lanterns. When the last one goes out, the pot is gone. That is all you can ever lose.', 'skull'), entry('Three the same', 'Straight to the top prize.', 'trophy')]],
+    ['Jory’s dice', !lives(s, 'jory') ? [] : [entry('A game', `Winning fights earns one. Throw three dice and add up the points. Stop whenever you like and take the prize you have reached.`, 'dices'), entry('A skull', 'It gives no points and puts out one of three lanterns. When the last one goes out, the pot is gone. That is all you can ever lose.', 'skull'), entry('Three the same', 'Straight to the top prize.', 'trophy')]],
     ['Letters', s.best < LETTERS_AT ? [] : [entry('A letter', `Three of your creatures and a rule, as a link. A friend fights them with three of their own, whenever it suits them. You have to beat them yourself before the letter can go out.`, 'mail'), entry('An even fight', 'You bring your own three, just as they are. The other three are made about as strong as yours, for you and for your friend alike. So a level or a charm more wins nothing here.', 'swords'), entry('Who did better', 'Fewer rounds comes first, then how many are still standing, then health. Only your best try counts, and losing costs nothing.', 'trophy')]],
     ['Buildings', (Object.keys(BUILD) as BuildId[]).map((k) => entry(BUILD[k].name, BUILD[k].text, 'house'))],
     ['People by the fire', folk.map((k) => entry(WHO[k], `${FOLK[k]!.use}.`, 'heart'))],
+    ['Homes and supper', !lives(s, 'rook') ? [] : [entry('A home', 'Everybody starts in a tent. A hut opens their second favour, a cottage the third and a house the fourth. A garden makes their help count as two hearts more.', 'house'), entry('The village', 'Every home counts for its level. Together they bring a clothes line, a bench, lanterns and more, and each of those helps you for good.', 'users'), entry('Supper', 'Ready after ten wins. Choose two people to sit together. Every new pair gives 1 insight, and more pairs make your team stronger.', 'soup')]],
     ['Rarity', RARITIES.map((r) => entry(RARITY[r].name, r === 'common' || r === 'rare' ? 'From places you have reached.' : 'From anywhere, if you are lucky.', undefined, RARITY[r].color))],
   ];
   const box = h('input', { type: 'search', placeholder: 'Search, for example: guard', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false' });

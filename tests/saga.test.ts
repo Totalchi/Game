@@ -1,3 +1,4 @@
+import { HOUSES } from '../src/core/homes';
 import { describe, expect, it } from 'vitest';
 import * as A from '../src/core/actions';
 import { SP, STAR_COST, type Line, type Who } from '../src/core/data';
@@ -105,6 +106,7 @@ describe('what the people by the fire do', () => {
   });
   it.each(who.filter((w) => FOLK[w]!.errands.length))('lets %s ask, thank and help more, four times', (w) => {
     const s = at(110, 1);
+    if (HOUSES.includes(w)) s.homes[w] = 4;
     for (let i = 0; i < HEARTS; i++) {
       expect(newsOf(s, w) === 'ask' || newsOf(s, w) === 'talk').toBe(true);
       expect(endErrand(s, w)).toBeNull();
