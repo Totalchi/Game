@@ -22,7 +22,7 @@ A turn-based creature RPG for phone and desktop. You choose who does what, and y
 - **Come back for:** splits in the road, bounties, a second night after stage 60, and a new Long Watch every week.
 - **Keyboard:** `1` to `4` for moves, `Tab` for the target, `E` to end the turn, `1` to `4` or `A S D F` for wards.
 
-On iPhone, choose Share, then Add to Home Screen to play full screen.
+On iPhone, choose Share, then Add to Home Screen to play full screen. After one visit the game opens without a connection; under Settings you can take voices and music along as well.
 
 ## Development
 

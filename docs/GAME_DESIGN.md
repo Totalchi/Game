@@ -336,6 +336,14 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 - A spare copy from the start of the last visit is used when the save is damaged. When the browser refuses to save, the player is told after the first win.
 - Safari may clear a site that was not opened for a week, but not one on the home screen. The game offers that once, when there is something to come back for. On an iPhone the home screen has its own storage, so the game is copied first and pasted there.
 
+## Without a connection
+
+- After one visit with a connection the game opens without one (about 1 MB, `tools/offline/worker.js`). Voices and music come along when a player asks for them under Settings, *Without a connection* (about 50 MB), because that is a lot for a phone on mobile data. Beatstiary offers only the music.
+- With a connection the newest page always wins. Without one, or when nothing answers within three seconds, the kept version opens.
+- A build is kept whole or not at all: every file is checked against its sum, so a half-published version is never kept. Voices travel in twelve parts, and only a part that changed is fetched again.
+- What needs a connection: sending something to the makers, the bell, and handing over a letter. A letter can be written and copied without one.
+- Safari and the home screen each keep their own files, so it has to be done where you play. Tested in Chromium with the server switched off, not on a real iPhone.
+
 ## Promises
 
 - Rift odds are shown in the game. Legendary or better is guaranteed within a fixed number of rifts.
@@ -377,6 +385,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 | `server/`, `src/owner/`, `src/core/stats.ts` | The server, the page for the makers, the sums |
 | `src/core/journey.ts`, `src/ui/report.ts`, `tools/journey.ts` | The diary: where people stop, how they tell it, the overview |
 | `src/ui/keep.ts` | Home screen, moving a game, warning when nothing is saved |
+| `src/ui/offline.ts`, `tools/offline` | Playing without a connection: the row in Settings, the worker, the list of files |
 | `src/ui/battle.ts`, `scene.ts`, `timing.ts` | Battle flow, drawing, rings |
 | `src/ui/yard.ts`, `home.ts` | Sanctuary drawing and actions |
 | `src/ui/fireside.ts`, `portraits.ts`, `wayside.ts`, `ledger.ts`, `watch.ts` | Campfire, splits, goals, weekly challenge |

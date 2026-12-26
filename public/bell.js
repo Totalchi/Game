@@ -1,4 +1,4 @@
-/* Rings when the bowl at the gate is empty. It does nothing else: it keeps no files and does not touch the game. */
+/* Rings when the bowl at the gate is empty. It does nothing else. In the published game sw.js brings it along. */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('push', (e) => {
   let n = {};

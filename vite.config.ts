@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
+import { offline } from './tools/offline/plugin';
 
 /**
  * The server of the game, if there is one (see server/). Its address is in server/address.txt.
@@ -29,5 +30,5 @@ export default defineConfig({
   base: './',
   define: { __SERVER__: JSON.stringify(server) },
   build: { target: 'es2020', rollupOptions: { input: ['index.html', 'night.html', 'owner.html'] } },
-  plugins: [csp],
+  plugins: [csp, offline()],
 });

@@ -5,6 +5,7 @@ import { SP, SPECIES } from '../core/data';
 import { fmt } from '../core/num';
 import { Sound } from '../ui/audio';
 import { still } from '../ui/creatures';
+import { kitRow, settle } from '../ui/offline';
 import { clearToasts, h, icon, sprite, toast } from '../ui/dom';
 import * as N from './core';
 import * as Q from './keep';
@@ -149,7 +150,7 @@ class Night implements Host, P.Desk {
       h('h2', {}, 'Settings'), h('div', { class: 'ng-mini' }, ...this.switches(() => this.options())),
       h('p', { class: 'ng-sub' }, 'Relaxed timing gives you half as much time again for every ward. It costs nothing.'),
       s.seen.includes('basics') ? h('button', { class: 'ng-link', onclick: () => { s.seen = s.seen.filter((k) => k !== 'basics'); this.begin(); } }, 'Show me again how it works') : null,
-      h('a', { class: 'ng-link', href: './' }, 'To the big game, Wardbound'), this.back(),
+      kitRow('music', { button: 'ng-chip', text: 'ng-sub' }), h('a', { class: 'ng-link', href: './' }, 'To the big game, Wardbound'), this.back(),
     ]);
   }
   /** The same night for everybody, a new one every day. Missing a day costs nothing. */
@@ -301,3 +302,4 @@ const start = (): void => {
   if (import.meta.env.DEV) Object.assign(window, { night, core: N });
 };
 Promise.race([document.fonts.load('800 16px "Baloo 2"'), new Promise((r) => setTimeout(r, 900))]).then(start, start);
+settle();

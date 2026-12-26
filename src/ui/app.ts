@@ -38,6 +38,7 @@ import { guests as siegeGuests } from '../night/siege';
 import { PRIZE, prizes, siegeSheet, staySheet } from './hold';
 import { robeSheet } from './wardrobe';
 import { openLink, postman } from './letters';
+import { kitRow } from './offline';
 import { apple, bringSheet, canHome, hold, homeSheet, installed, offerHome, unsafeSheet } from './keep';
 import { reportSheet } from './report';
 import { askCount, forgetAll, linkRows, syncBell, tellDiary, wantsCount } from './link';
@@ -657,11 +658,12 @@ export class App {
       wipe.setAttribute('disabled', '');
       void Promise.race([forgetAll(), new Promise((r) => setTimeout(r, 4000))]).then(() => this.replace(fresh(Date.now())));
     });
-    const st = s.stats;
+    const st = s.stats, kit = kitRow('all', { button: 'btn ghost', text: 'facts' });
     this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), h('button', { class: 'btn ghost', onclick: () => howto(this) }, icon('circle-help'), 'How to play'),
       h('h3', {}, 'Sound'), slide('Music', 'music', () => undefined), slide('Effects', 'sfx', () => this.snd.good()), slide('Voices', 'voice', () => this.snd.say('wren', LESSONS[2].learned)), row('Read stories aloud', 'voice'), row('Go on by itself', 'read'), h('p', { class: 'facts' }, 'No sound on an iPhone? Look at the silent switch on the side.'),
       h('h3', {}, 'Playing'), sizes, row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'),
       h('p', { class: 'facts' }, `${fmt(st.wins)} fights won. ${fmt(st.perfects)} Perfects. ${fmt(st.reactions)} reactions. ${fmt(st.breaks)} breaks. Furthest stage ${s.best}. ${dur(st.play)} played.`),
+      ...(kit ? [h('h3', {}, 'Without a connection'), kit] : []),
       h('h3', {}, 'Keep your game safe'), this.unsafe ? h('p', { class: 'bad' }, 'Your browser is not saving this game. Copy your code before you go.') : null, canHome() ? h('button', { class: 'btn ghost', onclick: () => homeSheet(this) }, icon('house'), 'Put it on my home screen') : null, h('p', { class: 'facts' }, 'With this code you can also play on another device. It is a copy of your whole game.'), code,
       h('div', { class: 'two' },
         h('button', { class: 'btn ghost', onclick: () => { code.value = encode(s); code.select(); navigator.clipboard?.writeText(code.value).then(() => toast('Save code copied'), () => toast('Select the code and copy it')); } }, 'Copy my code'),

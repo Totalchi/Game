@@ -1,6 +1,7 @@
 import { bellIn, device, diary, diaryCode, freshLink, mayAsk, newId, readLink, type Link } from '../core/link';
 import { h, icon, toast, toggle } from './dom';
 import { apple, installed } from './keep';
+import { WORKER } from './offline';
 import type { App } from './app';
 
 /** The only file of the game that talks to the server. Without a server in the build all of it is off. */
@@ -61,7 +62,7 @@ const allowed = (): NotificationPermission => ('Notification' in window ? Notifi
 export const bellOn = (): boolean => able() && link.bell && allowed() === 'granted';
 const b64 = (b: ArrayBuffer | null | undefined): string => (b ? btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '');
 async function sub(make: boolean): Promise<PushSubscription | null> {
-  const reg = await nav.serviceWorker!.register('./bell.js', { scope: './' }), old = await reg.pushManager.getSubscription();
+  const reg = await nav.serviceWorker!.register(WORKER, { scope: './', updateViaCache: 'none' }), old = await reg.pushManager.getSubscription();
   if (!make) return old;
   const key = String((await ask('/key', {}))?.key ?? '');
   if (old && (!key || b64(old.options.applicationServerKey) === key)) return old;
