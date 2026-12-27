@@ -16,21 +16,22 @@ import type { Who } from '../core/data';
 import { big } from './dom';
 import { hex, mix, type RGB } from './pixel';
 
-const TW = 41, TH = 37, PAD = 5;
-const VW = COLS * TW + PAD * 2;
+export const TW = 41, TH = 37, PAD = 5;
+export const VW = COLS * TW + PAD * 2;
 /** What people are called around the fire: short enough to fit under their boots. */
-const CALL: Partial<Record<Who, string>> = { wren: 'Wren', journal: 'Journal', rook: 'Rook', pim: 'Pim', bram: 'Bram', hale: 'Hale', ilse: 'Ilse', quill: 'Quill', tam: 'Tam', mourne: 'Mourne', lantern: 'Lantern', jory: 'Jory', edda: 'Edda', maud: 'Maud', lull: 'Lull', fray: 'Fray', ott: 'Ott', averil: 'Averil', wick: 'Wick' };
+export const CALL: Partial<Record<Who, string>> = { wren: 'Wren', journal: 'Journal', rook: 'Rook', pim: 'Pim', bram: 'Bram', hale: 'Hale', ilse: 'Ilse', quill: 'Quill', tam: 'Tam', mourne: 'Mourne', lantern: 'Lantern', jory: 'Jory', edda: 'Edda', maud: 'Maud', lull: 'Lull', fray: 'Fray', ott: 'Ott', averil: 'Averil', wick: 'Wick' };
 /** Four stand in front by the fire, the others in two rows behind it. */
 const FRONT = [57, 117, 27, 147], BACK = [72, 102, 42, 132, 12, 162], FAR = [87, 62, 112, 37, 137, 12, 162];
 const PLACES = [...FRONT.map((x) => [x, 12]), ...BACK.map((x) => [x, 49]), ...FAR.map((x) => [x, 86])] as const;
 /** The street between the plots and the fire: seven homes in front, the others peeping out from behind. */
-const SLOTS = [3, 2, 4, 1, 5, 0, 6, 2.5, 3.5, 1.5, 4.5, 0.5, 5.5], KERB = 13;
+const SLOTS = [3, 2, 4, 1, 5, 0, 6, 2.5, 3.5, 1.5, 4.5, 0.5, 5.5];
+export const KERB = 13;
 const slotX = (k: number): number => 15 + SLOTS[k] * HOME_W;
-const street = (n: number): number => (n ? HOME_H + KERB + (n > 7 ? 15 : 0) : 0);
+export const street = (n: number): number => (n ? HOME_H + KERB + (n > 7 ? 15 : 0) : 0);
 /** Where the things of the village stand, between the front doors. */
 const STANDS: Record<string, number> = { sign: 9, line: 28, bench: 52, pump: 76, clock: 99, stall: 124, pole: 147 };
-const roams = (who: Who): number => (who === 'pim' ? 9 : who === 'bram' ? 5 : 0);
-const camp = (n: number): number => (n > FRONT.length + BACK.length ? 126 : n > FRONT.length ? 90 : 54);
+export const roams = (who: Who): number => (who === 'pim' ? 9 : who === 'bram' ? 5 : 0);
+export const camp = (n: number): number => (n > FRONT.length + BACK.length ? 126 : n > FRONT.length ? 90 : 54);
 const FONT = '"Baloo 2", system-ui, sans-serif';
 const css = (c: RGB): string => `rgb(${c.map(Math.round).join(',')})`;
 
@@ -38,33 +39,33 @@ interface Pop { x: number; y: number; t: number; text: string; color: string }
 
 /** The sanctuary seen from above: a grid of plots where creatures walk and work. */
 export class Yard {
-  private g: CanvasRenderingContext2D;
-  private low = document.createElement('canvas');
-  private lg = this.low.getContext('2d', { alpha: false })!;
-  private z = 2;
-  private dpr = 1;
-  private t = 0;
-  private rows: [number, number] = [1, 3];
+  protected g: CanvasRenderingContext2D;
+  protected low = document.createElement('canvas');
+  protected lg = this.low.getContext('2d', { alpha: false })!;
+  protected z = 2;
+  protected dpr = 1;
+  protected t = 0;
+  protected rows: [number, number] = [1, 3];
   /** Room above the plots: higher once there are trophies to show. */
-  private top = 32;
+  protected top = 32;
   /** Room below the plots for the fire and everyone around it. */
-  private bottom = 54;
-  private camp = 54;
+  protected bottom = 54;
+  protected camp = 54;
   /** The drawing itself, in its own pixels. On a wide screen the village lies beside the plots instead of below them, with land all around. */
-  private W = VW;
-  private wide = false;
+  protected W = VW;
+  protected wide = false;
   /** Where the plots and the village start from the left, and the lowest line of the village. */
-  private fx = 0;
-  private ox = 0;
-  private base = 0;
+  protected fx = 0;
+  protected ox = 0;
+  protected base = 0;
   /** How far the plots lie below the top edge, and whether there are trophies above them. */
-  private lift = 0;
-  private shown = false;
-  private paved = false;
-  private ground: HTMLCanvasElement | null = null;
-  private key = '';
-  private pops: Pop[] = [];
-  private bits: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = [];
+  protected lift = 0;
+  protected shown = false;
+  protected paved = false;
+  protected ground: HTMLCanvasElement | null = null;
+  protected key = '';
+  protected pops: Pop[] = [];
+  protected bits: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = [];
   /** Tile that is selected, and what the player is trying to place (shows the bonus of every free tile). */
   sel = -1;
   placing: BuildId | null = null;
@@ -144,10 +145,10 @@ export class Yard {
     const vh = this.low.height;
     return [(this.fx + PAD + (i % COLS) * TW) / this.W, (this.top + (Math.floor(i / COLS) - this.rows[0]) * TH) / vh, TW / this.W, TH / vh];
   }
-  private at(i: number): [number, number] {
+  protected at(i: number): [number, number] {
     return [this.fx + PAD + (i % COLS) * TW + TW / 2, this.top + (Math.floor(i / COLS) - this.rows[0]) * TH + TH - 7];
   }
-  private paint(s: State, vh: number): void {
+  protected paint(s: State, vh: number): void {
     const c = document.createElement('canvas');
     c.width = this.W;
     c.height = vh;
@@ -189,7 +190,7 @@ export class Yard {
     this.ground = c;
   }
   /** On a wide screen the land goes on around the sanctuary: trees and bushes wherever nothing else is. */
-  private woods(g: CanvasRenderingContext2D, vh: number, r: () => number): void {
+  protected woods(g: CanvasRenderingContext2D, vh: number, r: () => number): void {
     const { W, fx, ox, base } = this, kerb = base - this.camp - KERB, bottom = this.top + (this.rows[1] - this.rows[0] + 1) * TH;
     const busy = [[fx - 2, this.lift - 6, fx + VW + 2, bottom + 6], [ox - 4, base - this.bottom - 12, ox + VW + 4, base + 8], ...(this.wide && this.bottom > this.camp ? [[fx + VW, kerb - 2, W, kerb + 14]] : [])];
     const spots: [number, number, number][] = [], free = (x: number, y: number, hw: number, up: number, low = 3): boolean => !busy.some(([a, b, c, d]) => x + hw > a && x - hw < c && y + low > b && y - up < d);
@@ -223,7 +224,7 @@ export class Yard {
     }
   }
   /** The way past the front doors: trodden at first, then paved. */
-  private pave(g: CanvasRenderingContext2D, s: State, r: () => number): void {
+  protected pave(g: CanvasRenderingContext2D, s: State, r: () => number): void {
     if (this.bottom === this.camp) return;
     const y0 = this.base - this.camp - KERB + 2, y1 = y0 + 9, from = this.wide ? this.fx + VW - 3 : 0, till = big() ? this.W : VW, ox = this.ox;
     for (let x = from; x < till; x++) for (let y = y0; y < y1; y++) { const e = y === y0 || y === y1 - 1; if (r() < (e ? 0.55 : 0.97)) { g.fillStyle = r() < 0.3 ? '#c8a470' : '#b8925f'; g.fillRect(x, y, 1, 1); } }
@@ -231,7 +232,7 @@ export class Yard {
     if (hasStep(s, 'beds')) for (let k = 0; k < 7; k++) for (const q of [-9, -7, 7, 9]) { const x = ox + 15 + k * HOME_W + q; g.fillStyle = '#3f8a44'; g.fillRect(x, y0 - 2, 1, 3); g.fillStyle = ['#ff7f8e', '#ffd34f', '#fff5e4', '#c79bff'][(k + q + 9) % 4]; g.fillRect(x - 1, y0 - 4, 2, 2); }
   }
   /** Everybody's home, what is being built on it, and what the village has got so far. */
-  private town(s: State, vh: number, things: { y: number; draw: () => void }[]): void {
+  protected town(s: State, vh: number, things: { y: number; draw: () => void }[]): void {
     const lg = this.lg, t = this.t, homes = this.homes(s);
     for (const q of homes) {
       const x = Math.round(q.x * this.W), y = Math.round(q.y * vh), site = s.raise?.who === q.who;
@@ -329,7 +330,7 @@ export class Yard {
     g.globalAlpha = 1;
   }
   /** Small things nobody explains: how far the hopscotch goes, and whether there is a kite in the tree. */
-  private traces(s: State): void {
+  protected traces(s: State): void {
     const g = this.lg, n = s.last === 4 ? 5 : s.ending ? 4 : s.best >= 13 ? 3 : 0, x0 = this.ox + VW - 11 - n * 7, y = this.base - 5;
     for (let k = 0; k < n; k++) {
       // Harmony keeps its lines dead straight. After the silence the last one is only just there.
@@ -352,9 +353,9 @@ export class Yard {
       for (let k = 1; k < 5; k++) g.fillRect(kx + Math.sin(this.t * 2 + k) * 1.6, ky + 7 + k * 3, 1, 1);
     }
   }
-  private phase = (who: Who): number => this.t * (who === 'pim' ? 1.9 : 0.7);
+  protected phase = (who: Who): number => this.t * (who === 'pim' ? 1.9 : 0.7);
   /** What everyone is busy with, right beside them. */
-  private work(who: Who, x: number, y: number, dir: number): void {
+  protected work(who: Who, x: number, y: number, dir: number): void {
     const g = this.lg, t = this.t, img = tool(who);
     if (!img) return;
     const px = x + dir * 11, hit = (t * 0.9) % 1;
@@ -371,7 +372,7 @@ export class Yard {
   /** The line the trophies stand on, and the bowl at the gate, in shares of the drawing. */
   get trophyY(): number { return (this.lift + 38) / this.low.height; }
   get bowl(): [number, number] { return [(this.ox + 10) / this.W, (this.base - 5) / this.low.height]; }
-  private trophy(i: number, n: number): void {
+  protected trophy(i: number, n: number): void {
     const g = this.lg, x = Math.round(this.trophyX(i) * this.W), y = this.lift + 37, gold = n > 1;
     g.fillStyle = 'rgba(20,8,30,.3)'; g.beginPath(); g.ellipse(x, y + 1, 10, 2.5, 0, 0, 6.3); g.fill();
     g.fillStyle = '#24132b'; g.fillRect(x - 9, y - 8, 18, 9); g.fillStyle = gold ? '#e0a22e' : '#8e879c'; g.fillRect(x - 8, y - 7, 16, 7); g.fillStyle = gold ? '#ffe08a' : '#c4bfd0'; g.fillRect(x - 8, y - 7, 16, 2);
@@ -379,7 +380,7 @@ export class Yard {
     const img = still(REGIONS[i].boss.species, 2, gold ? 'gild' : 'wild', 0.3);
     g.drawImage(img, x - Math.round(img.width / 2), y - 7 - img.height + Math.round(FOOT * 0.3));
   }
-  private fire(x: number, y: number): void {
+  protected fire(x: number, y: number): void {
     const g = this.lg, f = Math.floor(this.t * 9), wob = [0, 1, 0, -1][f % 4];
     g.globalAlpha = 0.16 + 0.05 * Math.sin(this.t * 6); g.fillStyle = '#ffc25a'; g.beginPath(); g.ellipse(x, y - 4, 30, 15, 0, 0, 6.3); g.fill(); g.globalAlpha = 1;
     g.fillStyle = '#24132b'; g.fillRect(x - 9, y - 3, 18, 5); g.fillStyle = '#7a4a2c'; g.fillRect(x - 8, y - 2, 16, 3); g.fillStyle = '#a5683c'; g.fillRect(x - 8, y - 2, 6, 1); g.fillRect(x + 2, y - 2, 5, 1);
@@ -389,7 +390,7 @@ export class Yard {
     }
     for (let k = 0; k < 3; k++) { const a = (this.t * 0.7 + k / 3) % 1; g.fillStyle = a < 0.6 ? '#ffd34f' : '#ff8a2a'; g.fillRect(Math.round(x + Math.sin(a * 7 + k * 2) * 4), Math.round(y - 16 - a * 16), 1, 1); }
   }
-  private walker(id: string, form: number, skin: Skin, x: number, y: number, right: boolean, size: number, k: number): void {
+  protected walker(id: string, form: number, skin: Skin, x: number, y: number, right: boolean, size: number, k: number): void {
     const g = this.lg, img = frameAt(id, Math.min(1, form), skin, size, Math.floor(this.t * 5) + k);
     g.fillStyle = 'rgba(20,8,30,.3)';
     g.beginPath(); g.ellipse(x, y, 6, 1.8, 0, 0, 6.3); g.fill();
@@ -399,7 +400,7 @@ export class Yard {
     g.drawImage(img, -Math.round(img.width / 2), -img.height);
     g.restore();
   }
-  private text(v: string, x: number, y: number, size: number, color: string): void {
+  protected text(v: string, x: number, y: number, size: number, color: string): void {
     const g = this.g;
     g.font = `800 ${size}px ${FONT}`;
     g.textAlign = 'center';
@@ -411,7 +412,7 @@ export class Yard {
     g.fillStyle = color;
     g.fillText(v, x, y);
   }
-  private overlay(s: State, st: Stats, inRow: (i: number) => boolean): void {
+  protected overlay(s: State, st: Stats, inRow: (i: number) => boolean): void {
     const g = this.g, open = landCount(s), t = this.t;
     for (const p of this.spots(s)) {
       const x = p.x * this.W + Math.sin(this.phase(p.who)) * roams(p.who), y = p.y * this.low.height;
@@ -467,7 +468,7 @@ export class Yard {
     });
   }
   /** Yellow: something to hear. White: someone wants to ask you. Green: a favour is done. */
-  private news(x: number, y: number, kind: News): void {
+  protected news(x: number, y: number, kind: News): void {
     const g = this.g, b = Math.sin(this.t * 5 + x) * 1.2;
     g.fillStyle = '#24132b'; g.beginPath(); g.arc(x, y + b, 6, 0, 6.3); g.fill();
     g.fillStyle = { talk: '#ffe14f', ask: '#fff5e4', done: '#6fdc82' }[kind]; g.beginPath(); g.arc(x, y + b, 5, 0, 6.3); g.fill(); g.beginPath(); g.moveTo(x - 2, y + b + 4); g.lineTo(x + 2, y + b + 4); g.lineTo(x, y + b + 7.5); g.fill();
@@ -476,7 +477,7 @@ export class Yard {
     else if (kind === 'ask') { g.font = `800 8px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + b + 0.6); }
     else { g.strokeStyle = '#24132b'; g.lineWidth = 1.7; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 2.3, y + b + 0.2); g.lineTo(x - 0.6, y + b + 2); g.lineTo(x + 2.5, y + b - 1.8); g.stroke(); }
   }
-  private tag(v: string, x: number, y: number): void {
+  protected tag(v: string, x: number, y: number): void {
     const g = this.g;
     g.fillStyle = '#24132b'; g.beginPath(); g.arc(x, y, 5, 0, 6.3); g.fill();
     g.fillStyle = '#fff5e4'; g.font = `800 6.6px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(v, x, y + 0.4);

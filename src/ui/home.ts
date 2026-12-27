@@ -6,7 +6,7 @@ import { h, icon, setText, sprite, toast, toggle } from './dom';
 import { building, tierOf } from './world';
 import { Yard } from './yard';
 import { face, glyph, lootRow, modText, type Panel } from './panels';
-import { WHO } from '../core/data';
+import { WHO, type Who } from '../core/data';
 import { peopleHere } from '../core/tale';
 import { newsOf, waiting } from '../core/folk';
 import { TROPHIES } from '../core/book';
@@ -20,15 +20,27 @@ import type { App } from './app';
 const GOODS = { essence: 'essence', timber: 'timber', stone: 'stone' } as const;
 const plus = (v: number): string => `${v >= 0 ? '+' : '−'}${pct(Math.abs(Math.round(v * 100) / 100))}`;
 
+/** How a big screen lays out this page: a land of its own that fills the window, and the rest in a book beside it. */
+export interface Plan {
+  yard(cv: HTMLCanvasElement, tap: (i: number) => void): Yard;
+  /** What comes up when you point at somebody, or at a home. */
+  tip(who: Who, home: boolean): HTMLElement;
+  /** What the card shows below its first lines while no plot is picked. */
+  idle(live: (() => void)[], pick: (i: number) => void): HTMLElement[];
+  picked(): void;
+  lay(parts: Record<'land' | 'builders' | 'all' | 'card' | 'fire' | 'town' | 'homes' | 'trips', HTMLElement>): Node[];
+}
 /** The sanctuary: a grid to build on, and one card that tells you everything about the plot you tapped. */
-export function homePanel(app: App): Panel & { frame(dt: number): void } {
-  const el = h('div', { class: 'pane home' }), town = villagePane(app);
+export function homePanel(app: App, plan?: Plan): Panel & { frame(dt: number): void } {
+  const homes = plan ? h('div', { class: 'village' }) : undefined, el = h('div', { class: 'pane home' }), town = villagePane(app, homes);
   const cv = h('canvas', { class: 'yard', 'aria-label': 'Your sanctuary' });
   const builders = h('span', { class: 'chipline' }), all = h('button', { class: 'btn', onclick: () => collectAll() }, 'Collect all');
   const card = h('div', { class: 'plotcard' }), trips = h('div', { class: 'tripbox' }), folk = h('div', { class: 'folk' }), fire = h('div', { class: 'byfire' });
-  el.append(h('div', { class: 'yardbox' }, h('div', { class: 'ground' }, cv, folk)), h('div', { class: 'col' }, h('div', { class: 'bar' }, builders, all), card, fire, town.el, trips));
-  const yard = new Yard(cv, (i) => tap(i));
-  const drawFolk = (): void => folk.replaceChildren(...yard.spots(app.s).map((p) => h('button', { style: `left:${p.x * 100}%;top:${p.y * 100}%`, 'aria-label': `Talk to ${WHO[p.who]}${p.news ? ', something new' : ''}`, onclick: () => visit(app, p.who) })), ...(app.s.best >= 10 ? TROPHIES.map((x, i) => h('button', { class: 'tro', style: `left:${yard.trophyX(i) * 100}%;--y:${yard.trophyY * 100}%`, 'aria-label': `Trophy: ${x.name}`, onclick: () => trophySheet(app, i) })) : []), ...yard.homes(app.s).map((q) => h('button', { class: `hutbtn ${q.back ? 'back' : ''}`, 'data-home': q.who, style: `left:${q.x * 100}%;top:${q.y * 100}%`, 'aria-label': `The home of ${WHO[q.who]}`, onclick: () => abode(app, q.who) })), ...(gateOpen(app.s) && !app.practising ? [h('button', { class: 'bowl', style: `--x:${yard.bowl[0] * 100}%;--y:${yard.bowl[1] * 100}%`, 'aria-label': 'The bowl at the gate', onclick: () => { app.snd.tap(); app.atGate(); } })] : []), ...(app.practising ? app.s.base.map((_, i) => { const [x, y, w, t] = yard.plot(i).map((v) => v * 100); return h('i', { class: 'mark', 'data-i': i, style: `left:${x}%;top:${y}%;width:${w}%;height:${t}%` }); }) : []));
+  const land = h('div', { class: 'yardbox' }, h('div', { class: 'ground' }, cv, folk));
+  if (plan) el.append(...plan.lay({ land, builders, all, card, fire, town: town.el, homes: homes!, trips }));
+  else el.append(land, h('div', { class: 'col' }, h('div', { class: 'bar' }, builders, all), card, fire, town.el, trips));
+  const yard = plan ? plan.yard(cv, (i) => tap(i)) : new Yard(cv, (i) => tap(i));
+  const drawFolk = (): void => folk.replaceChildren(...yard.spots(app.s).map((p) => h('button', { style: `left:${p.x * 100}%;top:${p.y * 100}%`, 'aria-label': `Talk to ${WHO[p.who]}${p.news ? ', something new' : ''}`, onclick: () => visit(app, p.who) }, plan ? plan.tip(p.who, false) : null)), ...(app.s.best >= 10 && !plan ? TROPHIES.map((x, i) => h('button', { class: 'tro', style: `left:${yard.trophyX(i) * 100}%;--y:${yard.trophyY * 100}%`, 'aria-label': `Trophy: ${x.name}`, onclick: () => trophySheet(app, i) })) : []), ...yard.homes(app.s).map((q) => h('button', { class: `hutbtn ${q.back ? 'back' : ''}`, 'data-home': q.who, style: `left:${q.x * 100}%;top:${q.y * 100}%`, 'aria-label': `The home of ${WHO[q.who]}`, onclick: () => abode(app, q.who) }, plan ? plan.tip(q.who, true) : null)), ...(gateOpen(app.s) && !app.practising ? [h('button', { class: 'bowl', style: `--x:${yard.bowl[0] * 100}%;--y:${yard.bowl[1] * 100}%`, 'aria-label': 'The bowl at the gate', onclick: () => { app.snd.tap(); app.atGate(); } })] : []), ...(app.practising ? app.s.base.map((_, i) => { const [x, y, w, t] = yard.plot(i).map((v) => v * 100); return h('i', { class: 'mark', 'data-i': i, style: `left:${x}%;top:${y}%;width:${w}%;height:${t}%` }); }) : []));
   let sig = '', live: (() => void)[] = [];
 
   function collectAll(): void {
@@ -51,6 +63,7 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     const c = A.collect(s, app.st, i);
     if (c) { app.snd.buy(); yard.pop(i, `+${fmt(c.v)}`, '#ffe39a'); app.refresh(); } else app.snd.tap();
     yard.sel = i;
+    plan?.picked();
     show();
   }
   /** During the first goals the right plot is already open when you arrive. */
@@ -106,7 +119,8 @@ export function homePanel(app: App): Panel & { frame(dt: number): void } {
     const s = app.s, busy = s.base.filter((p) => p && p.left > 0);
     card.replaceChildren(h('h2', {}, busy.length ? 'Under construction' : 'Your sanctuary'),
       ...busy.map((p) => { const t = h('b', {}); live.push(() => setText(t, dur(p!.left))); return h('div', { class: 'line' }, h('span', {}, `${BUILD[p!.b].name}, level ${p!.lv + 1}`), t); }),
-      h('p', { class: 'note' }, busy.length ? `Every fight you win saves ${dur(A.hurrySecs(s))} of building time.` : 'Tap an empty plot to build, or a building to raise it. What stands next to what matters: green dots help, red dots hurt.'));
+      h('p', { class: 'note' }, busy.length ? `Every fight you win saves ${dur(A.hurrySecs(s))} of building time.` : 'Tap an empty plot to build, or a building to raise it. What stands next to what matters: green dots help, red dots hurt.'),
+      ...(plan ? plan.idle(live, (i) => { app.snd.tap(); yard.sel = i; show(); }) : []));
   }
   function options(i: number): void {
     const s = app.s, hl = hearthOf(s);

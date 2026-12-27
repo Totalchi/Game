@@ -6,9 +6,9 @@ import './tale.css';
 import './pages.css';
 import type { Wide } from '../wide';
 import { deepPanel, skillsPanel } from '../panels';
-import { homePanel } from '../home';
 import { beastsPanel, type Roost } from './beasts';
 import { Field, Rings } from './fight';
+import { homelyPanel, type Haven } from './homely';
 import { pixicon } from './icons';
 import { nightCamp } from './night';
 import { roadPanel } from './road';
@@ -17,7 +17,7 @@ import { dotOf, dress } from './skin';
 import { trim } from './trim';
 import { hang } from './window';
 
-let roost: Roost | null = null;
+let roost: Roost | null = null, haven: Haven | null = null;
 export const kit: Wide = {
   dress,
   picture: pixicon,
@@ -28,6 +28,6 @@ export const kit: Wide = {
   film: () => { const q = Math.min(3, window.devicePixelRatio || 1), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q), z = dotOf(w, h); return [Math.ceil(w / z), Math.ceil(h / z), z / q]; },
   scene: (cv, top, foot) => new Field(cv, top, foot),
   timing: (cv) => new Rings(cv),
-  seek: (at) => roost?.seek(at),
-  panels: (app) => ({ road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: homePanel(app), skills: skillsPanel(app), deep: deepPanel(app) }),
+  seek: (at) => { roost?.seek(at); haven?.seek(at); },
+  panels: (app) => ({ road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: skillsPanel(app), deep: deepPanel(app) }),
 };

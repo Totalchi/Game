@@ -44,7 +44,7 @@ export function lookOf(id: string): { look: Look; leaf: [string, string]; stone:
 }
 
 /** Smooth noise on a grid, the same for the same seed. */
-function field(seed: number): (x: number, y: number) => number {
+export function field(seed: number): (x: number, y: number) => number {
   const r = seeded(seed), N = 64, g = Array.from({ length: N * N }, () => r()), at = (x: number, y: number): number => g[(((y % N) + N) % N) * N + (((x % N) + N) % N)];
   return (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return (at(a, b) * (1 - s) + at(a + 1, b) * s) * (1 - t) + (at(a, b + 1) * (1 - s) + at(a + 1, b + 1) * s) * t; };
 }
