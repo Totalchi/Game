@@ -62,7 +62,7 @@ function walk(app: App, stops: Stop[], done?: () => void, first = false, open?: 
     toggle(back, 'none', i === 0 || (!!more && i === stops.length - 1));
     if (more) toggle(moreBtn, 'none', i < stops.length - 1);
     next.textContent = i === stops.length - 1 ? 'Got it' : 'Next';
-    show(find(x.at), card);
+    show(x.at, card);
     app.snd.say('wren', x.text);
   };
   const keys = (ev: KeyboardEvent): void => {

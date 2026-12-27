@@ -28,9 +28,9 @@ export class Field extends Scene {
   protected zoom(w: number, h: number): number { const k = dotOf(w, h); this.slim = !big() && !lying(); return this.slim ? Math.max(1, Math.min(k, Math.floor((h - this.foot() * this.dpr) / 118))) : k; }
   private stood = -1;
   resize(): void {
-    // On a small screen the boards decide how much is left to look at.
-    const foot = Math.round(this.foot());
-    if (foot !== this.stood) { this.stood = foot; if (!big()) this.cv.width = 0; }
+    // On a small screen the boards above and below decide how much is left to look at.
+    const now = Math.round(this.foot()) * 1e4 + Math.round(this.top());
+    if (now !== this.stood) { this.stood = now; if (!big()) this.cv.width = 0; }
     super.resize();
     const b = Math.max(6, Math.round((this.foot() * this.dpr) / this.z));
     if (b === this.under && this.place) return;

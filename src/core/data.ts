@@ -203,9 +203,9 @@ export const TRAIT: Record<Trait, { name: string; icon: string; text: string; co
   plated: { name: 'Plated', icon: 'shield', text: 'Light moves do a third. Hit it hard.', color: '#c3cbe0' },
   nimble: { name: 'Nimble', icon: 'wind', text: 'Heavy moves do a third. Use light ones.', color: '#a9f0d8' },
   volatile: { name: 'Volatile', icon: 'bomb', text: 'Blows up the other Wraiths when it falls.', color: '#ffb05c' },
-  spiked: { name: 'Spiked', icon: 'triangle-alert', text: 'Hurts whoever hits it, unless a strike is Perfect.', color: '#ff9d95' },
+  spiked: { name: 'Spiked', icon: 'triangle-alert', text: 'Hurts whoever hits it without a Perfect.', color: '#ff9d95' },
   veiled: { name: 'Veiled', icon: 'eye-off', text: 'Takes a third until a reaction tears its veil.', color: '#d3a8ff' },
-  vengeful: { name: 'Vengeful', icon: 'angry', text: 'Hits 60% harder for every Wraith that falls.', color: '#ff7b72' },
+  vengeful: { name: 'Vengeful', icon: 'angry', text: 'Hits 60% harder for every fallen Wraith.', color: '#ff7b72' },
   leader: { name: 'Leader', icon: 'crown', text: 'The others hit 50% harder while it stands.', color: '#ffd86b' },
 };
 /** Traits join the pool one region at a time. */
@@ -216,11 +216,11 @@ export type Intent = 'hit' | 'heavy' | 'sweep' | 'flurry' | 'charge' | 'nova' | 
 /** `pierce` is what goes through even a Perfect ward. Those blows ask for a choice: break it first, or decide who stands there. */
 export const INTENT: Record<Intent, { name: string; pow: number; hits: number; all: boolean; text: string; pierce?: number }> = {
   hit: { name: 'Attack', pow: 1, hits: 1, all: false, text: 'An attack' },
-  heavy: { name: 'Heavy blow', pow: 1.75, hits: 1, all: false, pierce: 0.35, text: 'A hard blow. A third goes through even a Perfect' },
+  heavy: { name: 'Heavy blow', pow: 1.75, hits: 1, all: false, pierce: 0.35, text: 'A hard blow. A Perfect stops two thirds' },
   sweep: { name: 'Sweep', pow: 0.7, hits: 1, all: true, text: 'Hits your whole team' },
   flurry: { name: 'Flurry', pow: 0.45, hits: 3, all: false, text: 'Three quick hits' },
   charge: { name: 'Gathering power', pow: 0, hits: 0, all: false, text: 'Break its guard to stop the Nova' },
-  nova: { name: 'Nova', pow: 1.7, hits: 1, all: true, pierce: 0.35, text: 'A huge blast. A third goes through even a Perfect' },
+  nova: { name: 'Nova', pow: 1.7, hits: 1, all: true, pierce: 0.35, text: 'A huge blast. A Perfect stops two thirds' },
   mend: { name: 'Mend', pow: 0, hits: 0, all: false, text: 'Heals the most wounded Wraith' },
   wall: { name: 'Wall', pow: 0, hits: 0, all: true, text: 'Shields every Wraith' },
   hex: { name: 'Hex', pow: 0.6, hits: 1, all: false, text: 'Attacks and weakens' },

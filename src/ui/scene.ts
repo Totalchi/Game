@@ -73,7 +73,7 @@ export class Scene {
   chosen = 0;
   attacker = 0;
 
-  constructor(protected cv: HTMLCanvasElement, private top: () => number) {
+  constructor(protected cv: HTMLCanvasElement, protected top: () => number) {
     this.g = cv.getContext('2d', { alpha: false })!;
     this.low = document.createElement('canvas');
     this.lg = this.low.getContext('2d', { alpha: false })!;

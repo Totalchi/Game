@@ -61,7 +61,7 @@ export function chapter(app: App, id: string): void {
     toggle(back, 'none', !!p.do || i === 0 || !!x.steps[i - 1].do || (x.steps[i - 1].on === 'sheet') !== (p.on === 'sheet'));
     toggle(help, 'none', !p.do); toggle(next, 'none', !!p.do); toggle(el, 'try', !!p.do); toggle(el, 'yes', false);
     next.textContent = i === x.steps.length - 1 ? 'Got it' : 'Next';
-    show(find(p.at), card);
+    show(p.at, card);
     app.snd.say('wren', p.text);
     card.focus({ preventScroll: true });
   }
@@ -75,7 +75,7 @@ export function chapter(app: App, id: string): void {
   const frame = (): void => {
     raf = requestAnimationFrame(frame);
     const now = performance.now(), p = x.steps[i], at = find(p.at);
-    if (at && !seen) { seen = now; show(at, card); }
+    if (at && !seen) { seen = now; show(p.at, card); }
     if (!met || at) put(hole, card, at, walls);
     // Something is still happening, like a rift that opens: let people watch it.
     toggle(el, 'wait', !at && (!!met || now - start < LATE));

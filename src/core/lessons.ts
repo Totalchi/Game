@@ -188,13 +188,13 @@ export const TOURS: Record<TourId, Stop[]> = {
     { at: '.modal .wear .charm', title: 'Its charm', text: 'This is where it wears a charm. Tap it to choose one of yours. Once your Ward Forge is level five, there is room for two.' },
   ],
   battle: [
-    { at: '.bstage', title: 'The Wraiths', text: 'Tap one to aim at it. Under its health are the signs it fears and the diamonds of its guard. The bubble shows its next attack.' },
+    { at: '.bstage, .bscene', title: 'The Wraiths', text: 'Tap one to aim at it. Under its health are the signs it fears and the diamonds of its guard. The bubble shows its next attack.' },
     { at: '.bhint', title: 'What is coming', text: 'This line says what the one you aim at will do next, and which of your creatures will take the blow.' },
     { at: '.heroes', title: 'Your creatures', text: 'Green is health, yellow is spirit. The small lights are what it has built up. A tick means that it has acted this round.' },
     { at: '.focus', title: 'Focus', text: 'Moves cost these blue dots. You get one for every creature, every round. A Perfect block can give you one more.' },
     { at: '.moves', title: 'Four moves', text: 'Light, heavy, trick and ultimate. The number is the damage it will do. The coloured words say what else will happen.' },
     { at: '.endturn', title: 'End turn', text: 'You don’t have to use everybody. Whoever waits steps in front, and takes less than half.' },
-    { at: '.btop .bchip.auto, .btop', title: 'Auto and Fast', text: 'Auto can only fight for you where you have already won by hand. Fast makes everything quicker, except the rings.' },
+    { at: '.btop .fast, .btop', title: 'Auto and Fast', text: 'Auto can only fight for you where you have already won by hand. Fast makes everything quicker, except the rings.' },
   ],
 };
 /** Whether a screen still has to introduce itself. */

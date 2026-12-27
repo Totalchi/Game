@@ -47,13 +47,14 @@ const FX_TEXT: Record<Fx[0], (v: number) => string> = {
 /** A rule of a stage on Hard, in full. */
 export const twistBox = (q: TwistId): HTMLElement => h('div', { class: 'lawbox twist' }, icon(TWIST[q].icon), h('b', {}, TWIST[q].name), h('p', {}, TWIST[q].text), h('p', { class: 'how' }, TWIST[q].answer));
 export const lawBox = (q: Law): HTMLElement => h('div', { class: 'lawbox' }, icon(LAW[q].icon), h('b', {}, LAW[q].name), h('p', {}, LAW[q].text), h('p', { class: 'how' }, LAW[q].answer));
-export const moveText = (m: Move): string => [m.pow ? `${m.hits > 1 ? `${m.hits} hits, ` : ''}${m.aim === 'foes' ? 'all foes' : ''}`.replace(/, $/, '') : m.aim === 'team' ? 'whole team' : m.aim === 'self' ? 'itself' : 'one ally', ...m.fx.map(([k, v]) => FX_TEXT[k](v))].filter(Boolean).join(', ');
+export const moveText = (m: Move): string => [m.pow ? `${m.hits > 1 ? `${m.hits} hits, ` : ''}${m.aim === 'foes' ? 'all foes' : ''}`.replace(/, $/, '') : ({ team: 'whole team', self: 'itself', ally: 'one ally', foe: 'one foe', foes: 'all foes' } as const)[m.aim], ...m.fx.map(([k, v]) => FX_TEXT[k](v))].filter(Boolean).join(', ');
 
 /** Order on screen: the ultimate stands last. */
 const ORDER = [0, 1, 3, 2];
 /** Where the false ring goes: on any of the other three signs. */
 const other = (w: Ward): Ward => { const x = WARDS.filter((q) => q !== w); return x[Math.floor(Math.random() * x.length)]; };
 export const KIND = ['Light', 'Heavy', 'Ultimate', 'Trick'];
+interface MoveBtn { el: HTMLElement; name: HTMLElement; cost: HTMLElement; dmg: HTMLElement; note: HTMLElement; tags: HTMLElement }
 /** The battle screen. A small script (a generator) walks through the fight; every pause in it is a yield. */
 export class BattleView {
   readonly el: HTMLElement;
@@ -65,7 +66,7 @@ export class BattleView {
   private want: Want | null = null;
   private e: Record<string, HTMLElement> = {};
   private heroCards: { u: Unit; el: HTMLElement; hp: HTMLElement; num: HTMLElement; sp: HTMLElement; tag: HTMLElement; flow: HTMLElement; mark: HTMLElement }[] = [];
-  private moveBtns: { el: HTMLElement; name: HTMLElement; cost: HTMLElement; dmg: HTMLElement; note: HTMLElement; tags: HTMLElement }[] = [];
+  private moveBtns: MoveBtn[] = [];
   private sel = 0;
   private target = 0;
   private busy = false;
@@ -82,7 +83,7 @@ export class BattleView {
     e.title = h('b', {});
     e.waves = h('span', { class: 'waves' });
     e.auto = h('button', { class: 'bchip', onclick: () => this.opt('auto') }, icon('repeat'), 'Auto');
-    e.fast = h('button', { class: 'bchip', onclick: () => this.opt('fast') }, icon('chevrons-right'), 'Fast');
+    e.fast = h('button', { class: 'bchip fast', onclick: () => this.opt('fast') }, icon('chevrons-right'), 'Fast');
     e.banner = h('div', { class: 'banner' });
     e.humFill = h('i', {});
     e.humPay = h('b', {});
@@ -123,7 +124,7 @@ export class BattleView {
     panel);
     const kit = gear(), roof = (): number => Math.max(e.auto.getBoundingClientRect().bottom || 48, lying() ? e.drill.getBoundingClientRect().bottom : 0) - cv.getBoundingClientRect().top;
     // What a foe is about to do takes one line, and with a trait it may take two.
-    const lines = (): number => (lying() ? 26 : this.job?.fight.waves.some((w) => w.some((x) => x.trait || x.next)) ? 48 : 32);
+    const lines = (): number => (this.traits ? 48 : lying() ? 26 : 32);
     this.scene = kit?.scene(cv, roof, () => cv.getBoundingClientRect().bottom - (big() || lying() ? Math.min(((lying() && e.law.offsetHeight && e.law) || e.heroes).getBoundingClientRect().top, e.moves.getBoundingClientRect().top - unit() * lines()) : Math.min(panel.getBoundingClientRect().top, e.drill.offsetHeight ? e.drill.getBoundingClientRect().top : 1e4) - e.hum.offsetHeight)) ?? new Scene(cv, roof);
     this.timing = kit?.timing(pad) ?? new Timing(pad);
     this.timing.seats = () => { const r = e.moves.getBoundingClientRect(); return [0.5, 1.5, 2.5, 3.5].map((k) => [r.left + (r.width * k) / 4, r.top + r.height / 2]); };
@@ -140,14 +141,30 @@ export class BattleView {
     const ro = new ResizeObserver(() => this.measure());
     ro.observe(cv);
     ro.observe(pad);
+    // On a phone the boards say how much of the field is left.
+    ro.observe(panel);
+    ro.observe(e.drill);
     window.addEventListener('keydown', (ev) => this.key(ev));
   }
   get active(): boolean {
     return this.job !== null;
   }
+  /** Whether anybody in this fight has a trait, or gets one. */
+  private get traits(): boolean { return !!this.job?.fight.waves.some((w) => w.some((x) => x.trait || x.next)); }
   private measure(): void {
     this.scene.resize();
     this.timing.resize();
+  }
+  /** What a move does, under its number. A phone gives a long line two rows, and if that is not enough the kind of move goes: its place says that too. */
+  private about(b: MoveBtn, kind: string, what: string): void {
+    const n = b.note, up = (t: string): string => t.slice(0, 1).toUpperCase() + t.slice(1), all = up([kind, what].filter(Boolean).join(', ')), key = `${all}${innerWidth}${b.tags.children.length > 1}`;
+    if (n.dataset.v === key) return;
+    n.dataset.v = key;
+    setText(n, all);
+    toggle(b.el, 'long', false);
+    if (big() || n.scrollWidth <= n.clientWidth) return;
+    toggle(b.el, 'long', true);
+    if (what && n.scrollHeight > n.clientHeight + 2) setText(n, up(what));
   }
   /** Auto is playing right now. */
   private get auto(): boolean {
@@ -223,6 +240,7 @@ export class BattleView {
     toggle(e.law, 'none', !f.judge);
     toggle(e.twists, 'none', !f.hard);
     toggle(this.el, 'nightfall', f.hard);
+    toggle(this.el, 'hastraits', this.traits);
     e.twists.replaceChildren(...f.twists.map((q, i) => h('button', { class: 'twistchip', 'aria-label': `${TWIST[q].name}, a rule of this stage`, onclick: () => this.rules() }, icon(TWIST[q].icon), h('span', {}, h('b', {}, TWIST[q].name), h('small', {})), i ? null : h('kbd', { 'aria-hidden': 'true' }, 'T'))));
     this.murmured = this.hushIn = this.clock = this.tune = 0; e.aside.classList.remove('on');
     this.heroCards = f.heroes.map((u, i) => {
@@ -233,7 +251,6 @@ export class BattleView {
     });
     e.heroes.replaceChildren(...this.heroCards.map((c) => c.el));
     this.coach('');
-    this.measure();
     this.scene.shakeOn = this.app.shakeOn;
     this.timing.ease = this.app.s.opts.relax ? 1.7 : 1;
     this.timing.span = windows(job.drill ? 1 : job.stage, job.region, f.hard);
@@ -247,6 +264,7 @@ export class BattleView {
     toggle(this.el, 'indrill', !!job.drill);
     this.passed = false;
     this.step = -1;
+    this.measure();
     this.scene.start(f, job.land);
     this.target = f.up[0]?.uid ?? 0;
     this.flow = this.script();
@@ -706,7 +724,6 @@ export class BattleView {
       const p = t && !t.hero && m.pow ? f.preview(u, i, t) : null;
       setText(b.dmg, p ? fmt(Math.max(1, p.dmg)) : m.pow ? '' : m.aim === 'foe' ? 'Stop' : 'Support');
       const surge = f.surge(u, i);
-      setText(b.note, i === 3 && u.cool > 0 ? `Trick, ready in ${u.cool} round${u.cool > 1 ? 's' : ''}` : i === 2 && u.lv < ULTIMATE_LEVEL ? `Opens at level ${ULTIMATE_LEVEL}` : [i === 1 && !m.pow ? '' : KIND[i], moveText(m)].filter(Boolean).join(', '));
       // The number says how much it matters: a tile on a phone has room for the two that matter most.
       const all: [string, string, number][] = [], bent = lawTag(f, u, i, t?.hero ? null : t ?? null);
       if (bent) all.push([bent.text, bent.good ? '#9ff0c8' : '#ff9d95', 0]);
@@ -722,6 +739,9 @@ export class BattleView {
       const most = big() ? 9 : [...all].sort((a, b) => a[2] - b[2])[1]?.[2] ?? 9, tags = all.filter((x) => x[2] <= most);
       const key = tags.map((x) => x[0]).join();
       if (b.tags.dataset.v !== key) { b.tags.dataset.v = key; b.tags.replaceChildren(...tags.map(([a, c]) => h('em', { style: `background:${c}` }, a))); }
+      if (i === 3 && u.cool > 0) this.about(b, KIND[i], `ready in ${u.cool} round${u.cool > 1 ? 's' : ''}`);
+      else if (i === 2 && u.lv < ULTIMATE_LEVEL) this.about(b, '', `opens at level ${ULTIMATE_LEVEL}`);
+      else this.about(b, i === 1 && !m.pow ? '' : KIND[i], moveText(m));
     });
     if (mine && t) {
       const it = t.intent;
