@@ -9,7 +9,7 @@ import { clamp, dur, fmt } from '../core/num';
 import { still } from './creatures';
 import { lives } from '../core/arrive';
 import { diceLine, diceSheet } from './dice';
-import { big, h, icon, setText, sprite, toast, toggle } from './dom';
+import { h, icon, setText, sprite, toast, toggle } from './dom';
 import { glyph, type Panel } from './panels';
 import { TILE, land } from './world';
 import { forkCard, helpers } from './wayside';
@@ -33,9 +33,31 @@ import type { App } from './app';
 const SPOT: [number, number][] = [[13, 84], [33, 90], [53, 82], [73, 88], [87, 70], [68, 60], [46, 64], [25, 56], [38, 38], [70, 37]];
 
 /** One thing beside the road: a button under the map, or a line behind More when there are many. */
-interface Aside { cls: string; icon: string; name: string; title: string; sub: string; hot: boolean; act: () => void }
+export interface Aside { cls: string; icon: string; name: string; title: string; sub: string; hot: boolean; act: () => void }
 /** How many fit in the row under the map. */
 const ROOM = 5;
+
+/** Somebody or something at the gate wants an answer. */
+const waiting = (app: App): boolean => A.siegeReady(app.s) || app.s.stay.length > 0 || app.s.robe === 1;
+/** The road calls you. */
+export const roadBadge = (app: App): number => (app.s.fork || emptyBowl(app.s) || app.s.patrol >= app.st.hours * 3600 - 1 || waiting(app) ? 1 : 0);
+/** Everything there is besides the stages, always in the same order, and only what is open by now. */
+export function asides(app: App): Aside[] {
+  const s = app.s, st = app.st, own = !app.practising, r = A.patrolRate(s, st), hrs = s.patrol / 3600, full = s.patrol >= st.hours * 3600 - 1, timed = A.siegeTimed(s), out: (Aside | null)[] = [];
+  out.push({ cls: 'patrol adv', icon: 'gift', name: 'Chest', title: 'Patrol chest', sub: !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence so far`, hot: s.patrol >= 600, act: () => app.claimPatrol() });
+  if (A.siegeOpen(s) && (timed || own)) out.push({ cls: 'siege', icon: 'castle', name: timed ? 'Siege' : 'Your gate', title: timed ? 'Siege' : 'Your gate', sub: s.robe === 1 ? 'Your prize!' : s.stay.length ? 'Who may stay?' : A.siegeReady(s) ? (timed ? 'At the gate!' : 'Wraiths outside!') : timed ? `In ${dur(A.SIEGE_EVERY - s.siege)}` : 'Quiet for now', hot: waiting(app), act: () => app.siege() });
+  if (gateOpen(s) && own) { const x = gateLine(app); out.push({ cls: 'gatebtn', icon: 'paw-print', name: 'Guest', title: x.title, sub: x.sub, hot: gateCalls(s), act: () => { app.snd.tap(); app.atGate(); } }); }
+  if (lives(s, 'jory')) out.push({ cls: 'dicebtn', icon: 'dices', name: 'Dice', title: 'Jory’s dice', sub: diceLine(app), hot: s.dice.left > 0 || s.dice.on, act: () => diceSheet(app) });
+  if (lettersOpen(app) && own) out.push({ cls: 'mail', icon: 'mail', name: 'Letters', title: 'Letters', sub: postLine(app), hot: post(app) > 0, act: () => { app.snd.tap(); letterbox(app); } });
+  if (s.best >= WATCH_AT) { sync(s, Date.now()); out.push({ cls: 'watch', icon: 'moon', name: 'Watch', title: 'The Long Watch', sub: s.week.got >= 3 ? `Best this week: ${s.week.best} waves` : s.week.best ? `This week ${s.week.best} waves, next prize at ${PRIZES[s.week.got].at}` : 'A new weekly challenge with borrowed creatures', hot: false, act: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }); }
+  const ch = chapterLine(s), down = stairLine(s);
+  if (down) out.push({ cls: 'stairbtn', icon: 'bell', name: 'Below', title: down.title, sub: down.sub, hot: !s.last, act: () => app.below() });
+  out.push({ cls: 'talebtn adv', icon: 'book-open', name: 'Story', title: ch.title, sub: ch.sub, hot: false, act: () => storybook(app) });
+  const les = nextLesson(s), part = nextChapter(s);
+  if ((les || part) && s.best && s.best <= 14 && own) out.push({ cls: 'yardbtn', icon: 'graduation-cap', name: 'Practise', title: 'Practise with Wren', sub: les ? `${les.name}: about a minute, and nobody can fall` : `${part!.name}: a minute or two, in a practice game`, hot: false, act: () => { if (les) app.practise(les.id); else chapter(app, part!.id); } });
+  if (s.log.test && s.best && own) out.push({ cls: 'tellbtn', icon: 'message-square', name: 'Tell us', title: 'Tell how it goes', sub: 'You are testing this game. Send what you found', hot: false, act: () => reportSheet(app) });
+  return out.filter((x): x is Aside => !!x);
+}
 
 /** The road on one page: a picture per region with its ten stages, what else there is to do, and the stage you picked. */
 export function roadPanel(app: App): Panel {
@@ -45,38 +67,18 @@ export function roadPanel(app: App): Panel {
   const strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' }), dock = h('div', { class: 'extras' }), card = h('div', { class: 'stagecard' });
   el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes, strays, fork, aid), dock, card);
   let page = 0, sel = 1, sig = '', row = '';
-  const waiting = (): boolean => A.siegeReady(app.s) || app.s.stay.length > 0 || app.s.robe === 1;
   const lead = (): number => app.s.best + 1;
   const signature = (): string => JSON.stringify([app.s.vow, app.s.calm, app.s.tries, app.s.best, app.s.seen.length, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
 
-  /** Everything there is besides the stages, always in the same order, and only what is open by now. */
-  function asides(): Aside[] {
-    const s = app.s, st = app.st, own = !app.practising, r = A.patrolRate(s, st), hrs = s.patrol / 3600, full = s.patrol >= st.hours * 3600 - 1, timed = A.siegeTimed(s), out: (Aside | null)[] = [];
-    out.push({ cls: 'patrol adv', icon: 'gift', name: 'Chest', title: 'Patrol chest', sub: !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence so far`, hot: s.patrol >= 600, act: () => app.claimPatrol() });
-    if (A.siegeOpen(s) && (timed || own)) out.push({ cls: 'siege', icon: 'castle', name: timed ? 'Siege' : 'Your gate', title: timed ? 'Siege' : 'Your gate', sub: s.robe === 1 ? 'Your prize!' : s.stay.length ? 'Who may stay?' : A.siegeReady(s) ? (timed ? 'At the gate!' : 'Wraiths outside!') : timed ? `In ${dur(A.SIEGE_EVERY - s.siege)}` : 'Quiet for now', hot: waiting(), act: () => app.siege() });
-    if (gateOpen(s) && own) { const x = gateLine(app); out.push({ cls: 'gatebtn', icon: 'paw-print', name: 'Guest', title: x.title, sub: x.sub, hot: gateCalls(s), act: () => { app.snd.tap(); app.atGate(); } }); }
-    if (lives(s, 'jory')) out.push({ cls: 'dicebtn', icon: 'dices', name: 'Dice', title: 'Jory’s dice', sub: diceLine(app), hot: s.dice.left > 0 || s.dice.on, act: () => diceSheet(app) });
-    if (lettersOpen(app) && own) out.push({ cls: 'mail', icon: 'mail', name: 'Letters', title: 'Letters', sub: postLine(app), hot: post(app) > 0, act: () => { app.snd.tap(); letterbox(app); } });
-    if (s.best >= WATCH_AT) { sync(s, Date.now()); out.push({ cls: 'watch', icon: 'moon', name: 'Watch', title: 'The Long Watch', sub: s.week.got >= 3 ? `Best this week: ${s.week.best} waves` : s.week.best ? `This week ${s.week.best} waves, next prize at ${PRIZES[s.week.got].at}` : 'A new weekly challenge with borrowed creatures', hot: false, act: () => { app.snd.tap(); if (app.s.run) { toast('Return from the Descent first'); return; } watchSheet(app); } }); }
-    const ch = chapterLine(s), down = stairLine(s);
-    if (down) out.push({ cls: 'stairbtn', icon: 'bell', name: 'Below', title: down.title, sub: down.sub, hot: !s.last, act: () => app.below() });
-    out.push({ cls: 'talebtn adv', icon: 'book-open', name: 'Story', title: ch.title, sub: ch.sub, hot: false, act: () => storybook(app) });
-    const les = nextLesson(s), part = nextChapter(s);
-    if ((les || part) && s.best && s.best <= 14 && own) out.push({ cls: 'yardbtn', icon: 'graduation-cap', name: 'Practise', title: 'Practise with Wren', sub: les ? `${les.name}: about a minute, and nobody can fall` : `${part!.name}: a minute or two, in a practice game`, hot: false, act: () => { if (les) app.practise(les.id); else chapter(app, part!.id); } });
-    if (s.log.test && s.best && own) out.push({ cls: 'tellbtn', icon: 'message-square', name: 'Tell us', title: 'Tell how it goes', sub: 'You are testing this game. Send what you found', hot: false, act: () => reportSheet(app) });
-    return out.filter((x): x is Aside => !!x);
-  }
   const line = (x: Aside): HTMLElement => h('button', { class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, onclick: () => { app.closeModal(); x.act(); } }, icon(x.icon), h('span', {}, h('b', {}, x.title), h('small', {}, x.sub)));
   function more(from: number): void {
     app.snd.tap();
-    app.openModal(app.sheet('besides', h('h2', {}, 'Beside the road'), ...asides().slice(from).map(line), h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
+    app.openModal(app.sheet('besides', h('h2', {}, 'Beside the road'), ...asides(app).slice(from).map(line), h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
   }
   function docked(): void {
-    const all = asides(), fits = all.length <= ROOM, k = fits ? all.length : ROOM - 1, wide = big(), now = JSON.stringify([wide, all.map((x) => [x.cls, x.title, x.sub, x.hot])]);
+    const all = asides(app), fits = all.length <= ROOM, k = fits ? all.length : ROOM - 1, now = JSON.stringify(all.map((x) => [x.cls, x.title, x.sub, x.hot]));
     if (now === row) return;
     row = now;
-    toggle(dock, 'lines', wide);
-    if (wide) return dock.replaceChildren(...(all.length ? [h('h3', {}, 'Beside the road')] : []), ...all.map((x) => h('button', { class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, onclick: x.act }, icon(x.icon), h('span', {}, h('b', {}, x.title), h('small', {}, x.sub)))));
     const rest = all.slice(k), n = rest.filter((x) => x.hot).length, key = (cls: string, ic: string, text: string, label: string, hot: boolean, act: () => void): HTMLElement => h('button', { class: `chest ${cls} ${hot ? 'can' : ''}`, 'aria-label': label, onclick: act }, icon(ic), h('span', {}, text), hot ? h('em', {}) : null);
     dock.replaceChildren(...all.slice(0, k).map((x) => key(x.cls, x.icon, x.name, `${x.title}. ${x.sub}`, x.hot, x.act)), ...(fits ? [] : [key('morebtn', 'layers', 'More', `More beside the road${n ? `, ${n} waiting` : ''}`, n > 0, () => more(k))]));
   }
@@ -149,11 +151,11 @@ export function roadPanel(app: App): Panel {
     if (signature() !== sig) return draw();
     docked();
   }
-  return { el, show, update, badge: () => (app.s.fork || emptyBowl(app.s) || app.s.patrol >= app.st.hours * 3600 - 1 || waiting() ? 1 : 0) };
+  return { el, show, update, badge: () => roadBadge(app) };
 }
 
 /** What there is to know about a stage before you fight it. */
-function about(app: App, n: number): { title: string; waves: number; wins: string; odds: string; cls: string; twists: TwistId[]; foes: ReturnType<typeof stageWaves>[number] } {
+export function about(app: App, n: number): { title: string; waves: number; wins: string; odds: string; cls: string; twists: TwistId[]; foes: ReturnType<typeof stageWaves>[number] } {
   const s = app.s, kind = kindOf(n), waves = stageWaves(n), hard = A.onHard(s, n), twists = hard ? twistsOf(n) : [], [ph, gh] = hard ? hardHands(s.hand[0], s.hand[1], twists) : s.hand;
   // Fight it a few times behind the scenes with the timing this player really has, so the estimate is honest.
   let won = 0;

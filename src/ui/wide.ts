@@ -1,0 +1,28 @@
+import type { App } from './app';
+import type { Panel } from './panels';
+import type { Where } from '../core/goals';
+
+/**
+ * Everything that only a big screen needs: its frames, its drawings and its pages. It is loaded when there is a big screen,
+ * so a phone never downloads any of it, and nothing in here can change what a phone shows.
+ */
+/** The parts of the frame that a big screen adds something to. */
+export interface Parts { top: HTMLElement; aims: HTMLElement; nav: HTMLElement }
+export interface Trim { update(): void }
+export interface Wide {
+  /** Works out the sizes for this window. Again after every change of the window. */
+  dress(): void;
+  /** A drawing instead of a line icon. */
+  picture(name: string): HTMLCanvasElement | null;
+  panels(app: App): Record<Where, Panel>;
+  trim(app: App, parts: Parts): Trim;
+}
+let kit: Wide | null = null;
+/** A window on a pc or a tablet on its side, where the pages lie next to each other. The same line as in pc.css. */
+export const big = (): boolean => matchMedia('(min-width: 960px) and (min-height: 521px)').matches;
+export const wide = (): Wide | null => (kit && big() ? kit : null);
+/** Fetches it if this screen needs it and it is not here yet. Without it the game still works, as on a phone. */
+export async function widen(): Promise<boolean> {
+  if (!big() || kit) return false;
+  try { kit = (await import('./pc/index')).kit; kit.dress(); return true; } catch { return false; }
+}

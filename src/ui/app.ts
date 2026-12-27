@@ -22,7 +22,7 @@ import { claimGoal, goalAt, goalOf, guided, type Where } from '../core/goals';
 import { debrief, type Fight } from '../core/fight';
 import { decode, encode, fresh, sanitize, type State } from '../core/state';
 import { clamp, dur, fmt } from '../core/num';
-import { big, clearToasts, h, icon, setText, sprite, toast, toggle } from './dom';
+import { clearToasts, h, icon, setText, sprite, toast, toggle } from './dom';
 import { still } from './creatures';
 import { portrait } from './portraits';
 import { Sound } from './audio';
@@ -48,11 +48,13 @@ import * as T from './tunes';
 import { settle } from '../core/homes';
 import { lives } from '../core/arrive';
 import { newcomer } from './village';
+import { big, wide, widen, type Trim } from './wide';
 import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, type Panel } from './panels';
 
 const KEY = 'wardbound.v6', SPARE = 'wardbound.spare';
 const OLD_KEYS = ['wardbound.v5', 'wardbound.save.v4'];
 export type Tab = Where;
+const TABS: [Tab, string, string][] = [['road', 'map', 'Road'], ['creatures', 'paw-print', 'Creatures'], ['home', 'house', 'Sanctuary'], ['skills', 'sparkles', 'Skills'], ['deep', 'arrow-down-to-line', 'Descent']];
 
 export class App {
   s: State;
@@ -63,7 +65,8 @@ export class App {
   shakeOn = true;
   private regalia: string[] | null = null;
   private panels!: Record<Tab, Panel>;
-  private yardFrame: (dt: number) => void = () => undefined;
+  /** What a big screen adds to the frame around the pages. */
+  private trim: Trim | null = null;
   private e: Record<string, HTMLElement> = {};
   private nav: Partial<Record<Tab, HTMLElement>> = {};
   private last = performance.now();
@@ -158,8 +161,10 @@ export class App {
   }
 
   // ------------------------------------------------------------ layout
-  private build(): void {
+  /** Puts the frame and the pages in place: for this size of screen, and again when the window becomes another kind of screen. */
+  private lay(): void {
     const e = this.e;
+    this.nav = {};
     const good = (k: string, ic: HTMLElement): HTMLElement => h('button', { class: `good-${k}`, 'aria-label': k[0].toUpperCase() + k.slice(1), onclick: () => { this.snd.tap(); toast(GOOD_TEXT[k]); } }, ic, (e[k] = h('b', {})));
     const top = h('header', { class: 'top' }, h('div', { class: 'goods' }, good('essence', h('span', { class: 'gem sm' })), good('timber', icon('tree-pine', 'timber')), good('stone', icon('mountain', 'stone'))),
       h('button', { class: 'chip', 'aria-label': 'Rift keys', onclick: () => this.go('creatures') }, icon('key'), (e.keys = h('b', {}))),
@@ -172,8 +177,7 @@ export class App {
     e.goal = h('button', { class: 'goal', onclick: () => this.claim() }, h('span', { class: 'gtext' }, e.goalText, e.goalWhy, h('span', { class: 'gbar' }, e.goalBar)), e.goalWin);
     e.panel = h('section', { class: 'panel' });
     const nav = h('nav', { class: 'nav' }, h('div', { class: 'brand', 'aria-hidden': 'true' }, sprite(portrait('wren')), h('b', {}, 'Wardbound')));
-    const tabs: [Tab, string, string][] = [['road', 'map', 'Road'], ['creatures', 'paw-print', 'Creatures'], ['home', 'house', 'Sanctuary'], ['skills', 'sparkles', 'Skills'], ['deep', 'arrow-down-to-line', 'Descent']];
-    for (const [i, [t, ic, name]] of tabs.entries()) {
+    for (const [i, [t, ic, name]] of TABS.entries()) {
       const btn = h('button', { onclick: () => this.go(t) }, icon(ic, 'on'), icon('lock', 'off'), h('span', {}, name), h('em', {}), h('kbd', { 'aria-hidden': 'true' }, String(i + 1)));
       this.nav[t] = btn;
       nav.append(btn);
@@ -181,22 +185,29 @@ export class App {
     this.battle = new BattleView(this);
     e.jobs = h('em', {});
     const aims = h('div', { class: 'aims' }, e.goal, (e.all = h('button', { class: 'chip sq all', 'aria-label': 'All goals', onclick: () => { this.snd.tap(); ledger(this); } }, icon('flag'), e.jobs)));
-    this.root.append(top, aims, e.panel, nav, this.battle.el);
-    const home = homePanel(this);
-    this.yardFrame = home.frame;
-    this.panels = { road: roadPanel(this), creatures: creaturesPanel(this), home, skills: skillsPanel(this), deep: deepPanel(this) };
+    this.root.replaceChildren(top, aims, e.panel, nav, this.battle.el);
+    const kit = wide();
+    this.panels = kit?.panels(this) ?? { road: roadPanel(this), creatures: creaturesPanel(this), home: homePanel(this), skills: skillsPanel(this), deep: deepPanel(this) };
+    this.trim = kit?.trim(this, { top, aims, nav }) ?? null;
+  }
+  private build(): void {
+    const e = this.e;
+    this.lay();
     this.go('road', true);
-    let width = window.innerWidth, wide = big();
+    let width = window.innerWidth, was = big();
+    // From a phone's page to a pc's, or back. Not in the middle of a fight: then as soon as it is over.
+    const turn = async (): Promise<void> => { await widen(); if (this.battle.active) { window.setTimeout(turn, 1000); return; } was = big(); this.lay(); this.go(this.tab, true); };
     window.addEventListener('resize', () => {
+      wide()?.dress();
+      if (big() !== was) { was = big(); void turn(); return; }
       // On a phone the height changes all the time, whenever the bars of the browser come and go.
-      const same = window.innerWidth === width && !big();
-      if (same || (this.tab !== 'home' && big() === wide)) return;
-      width = window.innerWidth; wide = big();
+      if ((window.innerWidth === width && !big()) || (this.tab !== 'home' && !big())) return;
+      width = window.innerWidth;
       this.panels[this.tab].show();
     });
     window.addEventListener('keydown', (ev) => {
       if (this.modal || this.blocked || this.battle.active || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
-      const t = tabs[Number(ev.key) - 1]?.[0];
+      const t = TABS[Number(ev.key) - 1]?.[0];
       if (t && t !== this.tab) this.go(t);
       else if ((ev.key === 'Enter' || ev.key === ' ') && this.tab === 'road' && !(ev.target instanceof HTMLButtonElement)) { ev.preventDefault(); (e.panel.querySelector('.sgo .btn') as HTMLElement | null)?.click(); }
     });
@@ -761,7 +772,7 @@ export class App {
     if (!had && emptyBowl(this.s) && !this.busy) { this.snd.good(); toast('Somebody has been at the bowl', 'gold'); }
     if (this.battle.active) this.battle.frame(dt, gap);
     else if (!this.busy) {
-      if (this.tab === 'home') this.yardFrame(dt);
+      this.panels[this.tab].frame?.(dt);
       for (const k of ['essence', 'timber', 'stone'] as const) {
         const to = this.s[k];
         this.shown[k] += (to - this.shown[k]) * Math.min(1, dt * 9);
@@ -838,6 +849,7 @@ export class App {
       toggle(n, 'dot', dot > 0);
     }
     this.panels[this.tab].update();
+    this.trim?.update();
     guide(this, this.blocked);
     toggle(e.help, 'dot', newCourse(s) && !needsWhere(s));
     if (this.real) return;

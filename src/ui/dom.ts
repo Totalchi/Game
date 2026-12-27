@@ -1,3 +1,6 @@
+import { big, wide } from './wide';
+
+export { big };
 const raw = import.meta.glob(
   '/node_modules/lucide-static/icons/{ghost,soup,mail,mail-open,pen-line,send,repeat-2,bell-ring,weight,heart-pulse,moon-star,drum,share,bed,gem,target,calendar-days,download,square-plus,clipboard-copy,smile,message-square,circle-help,bell,scroll-text,badge-check,volume-2,volume-x,play,pause,chevron-left,graduation-cap,cup-soda,cloud-lightning,hand,cookie,music,link,life-buoy,lamp,headphones,a-large-small,search,shirt,dices,wand-sparkles,heart,leaf,copy,signpost,shuffle,sunrise,rotate-ccw,message-circle-more,wind,bomb,triangle-alert,eye-off,angry,crown,hammer,map,gift,flask-round,chevrons-right,tree-pine,mountain,move,footprints,castle,clock,telescope,arrow-down-to-line,sword,crosshair,flame,skull,timer,users,shield,audio-waveform,waves,repeat,coins,house,tag,moon,hourglass,paw-print,book-open,key,star,sparkles,heart-handshake,flag,infinity,settings,lock,swords,trophy,zap,chevron-right,arrow-up,check,plus,x,layers}.svg',
   { query: '?raw', import: 'default', eager: true },
@@ -5,8 +8,6 @@ const raw = import.meta.glob(
 const ICONS: Record<string, string> = {};
 for (const k of Object.keys(raw)) ICONS[k.split('/').pop()!.replace('.svg', '')] = raw[k].replace(/<!--.*?-->/s, '').replace(/<svg[^>]*>/, (m) => m.replace(/\s(width|height|class)="[^"]*"/g, '')).trim();
 
-/** A window on a pc or a tablet on its side, where the pages lie next to each other. The same line as in style.css. */
-export const big = (): boolean => matchMedia('(min-width: 960px) and (min-height: 521px)').matches;
 /** A mouse and keys, so it helps to say which key does what. */
 export const keyed = (): boolean => matchMedia('(hover: hover) and (pointer: fine)').matches;
 /** How much bigger everything is drawn than on a phone. */
@@ -29,7 +30,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
 }
 /** Icons come from our own bundle, never from data, so parsing them as markup is safe. */
 export function icon(name: string, cls = ''): HTMLElement {
-  const s = h('span', { class: `ic ${cls}`, 'aria-hidden': 'true' });
+  const s = h('span', { class: `ic ${cls}`, 'aria-hidden': 'true' }), pic = wide()?.picture(name);
+  if (pic) { const c = h('canvas', { width: pic.width, height: pic.height }); c.getContext('2d')!.drawImage(pic, 0, 0); s.classList.add('drawn'); s.append(c); return s; }
   const doc = new DOMParser().parseFromString(ICONS[name] ?? '', 'image/svg+xml');
   s.append(document.importNode(doc.documentElement, true));
   return s;
@@ -92,9 +94,11 @@ function bounds(c: HTMLCanvasElement): [number, number, number, number] {
   return r;
 }
 export function sprite(src: HTMLCanvasElement, cls = ''): HTMLCanvasElement {
-  const [x, y, w, hh] = bounds(src);
-  const c = h('canvas', { class: `spr ${cls}`, width: w, height: hh });
-  c.getContext('2d')!.drawImage(src, x, y, w, hh, 0, 0, w, hh);
+  // On a big screen three times as many dots, so that it stays sharp at every size the page gives it.
+  const [x, y, w, hh] = bounds(src), k = wide() ? 3 : 1;
+  const c = h('canvas', { class: `spr ${cls}`, width: w * k, height: hh * k }), g = c.getContext('2d')!;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(src, x, y, w, hh, 0, 0, w * k, hh * k);
   return c;
 }
 

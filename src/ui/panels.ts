@@ -31,6 +31,8 @@ export interface Panel {
   update(): void;
   /** Forgets what was chosen on this screen, for when another game takes its place. */
   reset?(): void;
+  /** What moves on this screen, once per picture. */
+  frame?(dt: number): void;
   /** How many useful things are waiting here. */
   badge(): number;
 }

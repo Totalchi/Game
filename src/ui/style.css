@@ -368,49 +368,5 @@ b { font-weight: 800; } small { font-size: 13px; color: var(--soft); } em { font
 @media (max-width: 374px) { .table8 { gap: 6px; } .table8 .spr { width: 46px; height: 46px; } .abodes { grid-template-columns: repeat(3, 1fr); } }
 .abode .two, .supper .two, .comes .two { width: 100%; }
 @media (max-height: 520px) { .hut.big { width: 58px; height: 72px; } .grow2 { padding: 4px 8px; } .abode .card, .supper .card { gap: 7px; } .abode > .card > .hut.big { padding: 2px 30px; } .stepbig { width: 74px; height: 74px; } .stepbig .hut { width: 58px; height: 58px; } .comes .spr { width: 74px !important; height: 74px !important; } .supper .two { position: sticky; bottom: -2px; background: linear-gradient(transparent, var(--ink2) 18%); padding: 6px 0; } .table8 { grid-template-columns: repeat(8, 1fr); } .table8 .spr { width: 36px; height: 36px; } .table8 b { font-size: 13px; } }
-
-/* On a pc: a window, not a big phone. The root grows with the window (sizes are shipped in rem, see vite.config.ts), the tabs stand on the left, and every page uses the width it has. */
-@media (min-width: 960px) and (min-height: 521px) {
-  html { font-size: clamp(16px, min(1.16vw, 2.12vh), 44px); scrollbar-color: var(--line) transparent; }
-  #app { max-width: 1800px; grid-template: auto minmax(0, 1fr) / 190px minmax(0, 1fr) minmax(300px, 400px); }
-  .nav { grid-area: 1 / 1 / 3 / 2; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; padding: 14px 10px; background: linear-gradient(#3a2443, #2b1833); }
-  .brand { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 9px; align-items: center; padding: 0 4px 14px; } .brand .spr { width: 46px; height: 46px; border-radius: 14px; background: var(--ink3); object-position: 50% 100%; } .nav .brand b { font-size: 20px; color: var(--paper); letter-spacing: -.01em; }
-  .nav button { height: 50px; padding: 0 12px; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-content: center; justify-items: start; gap: 11px; } .nav button > span:not(.ic) { font-size: 16px; } .nav .sel { box-shadow: inset 4px 0 0 var(--gold); }
-  .nav em, .nav .dot em { position: static; } .nav button:not(.dot) em { display: none; }
-  .top { grid-area: 1 / 2; padding: 14px 8px 12px 18px; gap: 8px; } .goods, .chip { height: 46px; } .chip.sq { width: 46px; } .aims { grid-area: 1 / 3; margin: 14px 18px 12px 0; } .goal { min-height: 46px; }
-  .panel { grid-area: 2 / 2 / 3 / 4; overflow: hidden; }
-  .pane { height: 100%; padding: 0 18px 18px; gap: 18px; } .col { display: grid; align-content: start; gap: 11px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; border-radius: 20px; scrollbar-width: thin; padding-right: 2px; } .pane .col > .bar:first-child { margin-top: 0; }
-  .toasts { left: 190px; }
-
-  .pane.road { padding: 0 18px 18px; gap: 14px 18px; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(320px, 400px); } .pane.road .region { grid-area: 1 / 1 / 3 / 2; margin: 0; border-radius: 22px; } .pane.road .stagecard { grid-area: 1 / 2; padding: 14px; gap: 11px; } .pane.road .sgo .btn { min-height: 58px; font-size: 21px; }
-  .rhead { inset: 14px 16px auto; } .rhead b { font-size: 26px; } .stop { width: 58px; height: 58px; margin: -29px; font-size: 21px; } .stop.boss { width: 74px; height: 74px; margin: -37px; } .nodes path { stroke-width: 5; }
-  .extras.lines { grid-area: 2 / 2; display: grid; grid-auto-flow: row; grid-auto-columns: auto; align-content: start; gap: 8px; overflow-y: auto; scrollbar-width: thin; } .extras.lines h3 { color: var(--soft); padding: 2px 4px 0; }
-  .extras.lines .chest { grid-template-columns: 30px minmax(0, 1fr); gap: 12px; justify-items: start; align-items: center; min-height: 58px; padding: 8px 16px; text-align: left; } .extras.lines .chest .ic { width: 28px; height: 28px; } .extras.lines .chest > span:not(.ic) { font-size: 16px; line-height: 1.2; white-space: normal; } .extras.lines small { display: block; font-size: 14px; font-weight: 500; }
-
-  .pane.beasts { grid-template-columns: minmax(330px, 400px) minmax(0, 1fr); } .beasts .list { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); } .beasts .charms { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-
-  .pane.home { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); padding-top: 0; } .yardbox { margin: 0; border-radius: 22px; align-items: center; min-height: 0; } .folk button { width: calc(20 * var(--m)); height: calc(36 * var(--m)); min-width: 0; } .folk .hutbtn { width: calc(23 * var(--m)); height: calc(30 * var(--m)); min-width: 0; } .folk .hutbtn.back { height: calc(16 * var(--m)); }
-  .folk .tro { top: var(--y); width: calc(26 * var(--m)); min-width: 0; transform: translate(-50%, -100%); } .folk .bowl { left: var(--x); top: var(--y); bottom: auto; width: calc(20 * var(--m)); height: calc(18 * var(--m)); min-width: 0; transform: translate(-50%, -80%); }
-
-  .pane.skills { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(340px, 430px); align-items: stretch; } .skills .map { height: 100%; } .node { width: 74px; height: 74px; margin: -43px 0 0 -37px; } .node > span { width: 60px; height: 60px; } .node > span .ic, .node > span .glyph { width: 32px; height: 32px; } .node > span .glyph svg { width: 32px; } .node small { font-size: 15px; }
-  .skills > .map { order: 0; } .skills .nodecard { position: static; order: 0; box-shadow: none; } .skills .col > .link { order: 0; }
-  .every { display: grid; gap: 5px; } .every button { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 11px; align-items: center; min-height: 46px; padding: 5px 13px 5px 7px; border-radius: 13px; background: var(--ink2); text-align: left; line-height: 1.15; opacity: .62; } .every .ic { width: 34px; height: 34px; padding: 7px; border-radius: 10px; background: var(--ink3); } .every b, .every small { display: block; } .every em { font-weight: 800; color: var(--soft); } .every .have { opacity: 1; } .every .have .ic { background: var(--d); } .every .sel { box-shadow: inset 0 0 0 2px #fff; opacity: 1; }
-
-  .pane.deep { grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); } .deep .well { margin: 0; border-radius: 22px; padding-top: 44px; align-content: start; background: radial-gradient(ellipse at 50% 112%, #ffb3d1 0, #ff6fae 9%, #b0408a 24%, #6b2a72 44%, #3a1d47 74%, #2b1833); } .deep .well h2 { font-size: 40px; } .deep .well p { font-size: 22px; } .deep .col { align-content: center; gap: 16px; font-size: 17px; } .deep .btn.wide { min-height: 62px; font-size: 21px; }
-
-  .battle { grid-template-rows: minmax(0, 1fr) auto; } .bpanel { width: min(100%, 1240px); padding: 10px 18px 14px; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 7px 16px; align-items: center; } .bpanel > * { grid-column: 2; }
-  .bpanel > .heroes { grid-column: 1; grid-row: 1 / span 5; grid-auto-flow: row; grid-auto-rows: 1fr; align-self: stretch; gap: 7px; } .hero { height: auto; min-height: 58px; grid-template-columns: 56px minmax(0, 1fr); padding: 5px 14px 5px 6px; gap: 10px; } .hero.sel { transform: translateX(5px); } .hpic .spr { width: 56px; height: 50px; } .hinfo b { font-size: 16px; } .hinfo small { font-size: 14px; }
-  .bpanel .moves { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .move { min-height: 88px; padding: 9px 13px; } .mtop b { font-size: 17px; } .mdmg { font-size: 24px; } .move small { font-size: 13px; padding-right: 22px; } .bhint { font-size: 15px; height: 40px; } .lawbar, .twistchip { font-size: 15px; }
-  .cmdrow { height: 48px; } .endturn { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: 12px; align-items: center; min-width: 170px; padding: 0 14px; } .endturn b, .endturn small { grid-column: 1; } .endturn kbd { grid-area: 1 / 2 / 3 / 3; } .battle[data-strike] .bhint { opacity: 0; } .timing { left: -36px; width: calc(100% + 72px); bottom: -14px; height: calc(100% + 140px); }
-  .btop { inset: 14px 16px auto; } .coach, .baside { max-width: 680px; margin-inline: auto; } .coach { font-size: 18px; top: 14px; max-width: min(680px, 56vw); } .banner { font-size: 60px; }
-
-  .modal { padding: 28px; } .card { width: min(100%, 460px); scrollbar-width: thin; } .talk .say { width: min(100%, 760px); } .results .card { width: min(100%, 520px); }
-  /* What is long on a phone lies open like a book here. */
-  .lore, .settings, .ledger { overflow-y: auto; align-items: safe center; scrollbar-width: thin; } .lore .card, .settings .card, .ledger .card { display: block; width: min(100%, 940px); max-height: none; overflow: visible; columns: 2; column-gap: 26px; padding: 28px 28px 16px; }
-  .lore .card > *, .settings .card > *, .ledger .card > * { break-inside: avoid; margin: 0 0 12px; width: 100%; } .lore .card > h2, .settings .card > h2, .lore .card > .link { width: auto; } .settings .card > h2, .ledger .card > h2 { column-span: all; } .ledger .card > h3:last-of-type { break-before: column; }
-  .film { width: min(76vw, 118vh, 1100px); } .vision:not(.chapter) .film { width: min(80vw, 124vh, 1200px); } .vision .under { width: min(80vw, 720px); }
-}
-@media (min-width: 960px) and (min-height: 521px) and (hover: hover) and (pointer: fine) {
-  kbd { display: inline-grid; place-items: center; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 6px; background: rgba(20, 8, 26, .38); color: inherit; font: 700 12.5px/1 inherit; font-family: inherit; opacity: .75; } .move kbd { position: absolute; right: 9px; bottom: 9px; } .nav .dot kbd { display: none; }
-  button { transition: filter .12s; } button:hover { filter: brightness(1.13); } .nav button:hover:not(.sel) { background: rgba(255, 245, 228, .07); } .stop.open:hover { transform: scale(1.09); } .folk button:hover { background: rgba(255, 245, 228, .16); }
-}
+/* What the root measures on a big screen. Everything else for it is in pc/pc.css, which a phone never loads. */
+@media (min-width: 960px) and (min-height: 521px) { html { font-size: clamp(16px, min(1.16vw, 2.12vh), 44px); } }
