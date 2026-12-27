@@ -60,6 +60,8 @@ export abstract class Stage {
   protected abstract readonly jolt: number;
   /** Behind the title nothing is written, or it would run through the words. */
   mute = false;
+  /** Where the middle of the paths lies behind the title of a phone on its side: between the two columns, as a part of the width. */
+  mid = 0.44;
   /** It is over: no paths, no wards, no numbers, only the place and who is left. */
   peace = false;
   /** Drawn pixels per screen pixel, at most. A slow phone gets fewer. */

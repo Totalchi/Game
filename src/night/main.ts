@@ -140,7 +140,8 @@ class Night implements Host, P.Desk {
         tile('settings', 'Settings', s.relax ? 'Relaxed' : 'Normal', () => this.options())) : h('div', { class: 'ng-mini' }, ...this.switches(() => this.title())),
       s.runs ? null : h('div', { class: 'links' }, h('a', { class: 'ng-link', href: './' }, 'To the big game, Wardbound')),
     ];
-    // The night stays in sight: between the two, or above both on a phone held upright.
+    // The night stays in sight: between the two, or above both on a phone held upright. Whoever is new has hardly anything on the right.
+    this.play.stage.mid = s.runs ? 0.44 : 0.59;
     this.play.show('ng-title', [h('div', { class: 'start' }, ...start), h('div', { class: 'menu' }, ...menu)]);
   }
   private switches(again: () => void): HTMLElement[] {

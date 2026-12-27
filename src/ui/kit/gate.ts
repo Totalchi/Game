@@ -75,7 +75,7 @@ export class Rampart extends Stage {
     // The page says in its own pixels how far the board at the top comes down, and how much it covers below.
     const dots = (v: number): number => Math.ceil((v * dpr) / Z), [above, , , aside] = this.hem.map(dots);
     this.roof = dots(this.roof); this.floor = dots(this.floor);
-    const key = `${w}|${h}|${dpr}|${Z}|${this.roof}|${this.floor}|${above}|${aside}|${this.mute}`;
+    const key = `${w}|${h}|${dpr}|${Z}|${this.roof}|${this.floor}|${above}|${aside}|${this.mute}|${this.mid}`;
     if (key === this.size) return;
     this.size = key;
     this.Z = Z; this.ratio = dpr / Z;
@@ -83,8 +83,8 @@ export class Rampart extends Stage {
     this.w = this.low.width = Math.ceil(cv.width / Z); this.h = this.low.height = Math.ceil(cv.height / Z);
     this.z = 1; this.dpr = 1;
     const tall = (this.tall = this.h > this.w), thumbs = !this.mute && matchMedia('(pointer: coarse)').matches, all = this.name.join(''), under = this.mute && !!all;
-    // Behind the title of a phone on its side the night lies between two columns, and the right one is the wider of the two.
-    this.cx = Math.round(this.w * (under && !tall && !big() ? 0.44 : 0.5));
+    // Behind the title of a phone on its side the night lies between two columns.
+    this.cx = Math.round(this.w * (under && !tall && !big() ? this.mid : 0.5));
     // For thumbs the wards hang further apart: each in the middle of the part of the screen that belongs to it.
     this.col = Math.round(tall ? clamp(this.w * 0.225, 36, 84) : thumbs ? clamp(this.w * 0.19, 46, 84) : clamp(this.w * 0.092, 38, 46)); this.path = Math.min(this.col, 48); this.R = MEDAL >> 1;
     // The page starts below the name, wherever that ends in this window. Upright it is one line, as wide as the screen.
