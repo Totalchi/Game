@@ -8,6 +8,7 @@ import * as A from '../core/actions';
 import { HUM, deepWaves, humTier, movesOf, type Fight } from '../core/fight';
 import { dur, fmt, pct } from '../core/num';
 import { h, hold, icon, setText, sprite, toast, toggle } from './dom';
+import { wide } from './wide';
 import { still } from './creatures';
 import { EL_COLOR, EL_DARK, GLYPH } from './theme';
 import { KIND, lawBox, moveText } from './battle';
@@ -39,7 +40,8 @@ export interface Panel {
 
 const NS = 'http://www.w3.org/2000/svg';
 export function glyph(el: El): HTMLElement {
-  const s = h('span', { class: 'glyph', title: EL_NAME[el], style: `--c:${EL_COLOR[el]};--d:${EL_DARK[el]}` });
+  const s = h('span', { class: 'glyph', title: EL_NAME[el], style: `--c:${EL_COLOR[el]};--d:${EL_DARK[el]}` }), own = wide()?.sign(el);
+  if (own) { s.classList.add('drawn'); s.append(sprite(own)); return s; }
   const v = document.createElementNS(NS, 'svg');
   v.setAttribute('viewBox', '0 0 24 24');
   const p = document.createElementNS(NS, 'path');

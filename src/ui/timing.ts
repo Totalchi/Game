@@ -14,27 +14,27 @@ export function windows(stage: number, region: number, hard = false): [number, n
 const IDLE_MS = 330;
 
 /** Something that looks like a ring and is not one: it fades at `out`, and from then on you can still make it. */
-interface Decoy { el: Ward; out: number }
+export interface Decoy { el: Ward; out: number }
 /** A false ring is gone by half way, and never later than this before the real one lands. */
 export const FEINT_MS = 330;
-interface Cue { el: El; born: number; land: number; done: (g: Grade) => void; ward: boolean; decoy: Decoy | null }
-interface Mark { x: number; y: number; r: number; t: number; g: Grade; text: string }
+export interface Cue { el: El; born: number; land: number; done: (g: Grade) => void; ward: boolean; decoy: Decoy | null }
+export interface Mark { x: number; y: number; r: number; t: number; g: Grade; text: string }
 
 /**
  * Everything about when you tap. A ring closes on a button and meets its edge at the moment to press:
  * on the move you just chose when you attack, on one of the four wards when you defend.
  */
 export class Timing {
-  private g: CanvasRenderingContext2D;
-  private cue: Cue | null = null;
-  private marks: Mark[] = [];
-  private press = 0;
-  private pressed: Ward | null = null;
-  private w = 1;
-  private h = 1;
-  private dpr = 1;
+  protected g: CanvasRenderingContext2D;
+  protected cue: Cue | null = null;
+  protected marks: Mark[] = [];
+  protected press = 0;
+  protected pressed: Ward | null = null;
+  protected w = 1;
+  protected h = 1;
+  protected dpr = 1;
   /** How big things are drawn on this screen, 1 on a phone. */
-  private u = 1;
+  protected u = 1;
   /** Which key is which ward, for who has keys. */
   keys: string[] | null = null;
   mode: 'off' | 'strike' | 'ward' = 'off';
@@ -52,6 +52,11 @@ export class Timing {
   /** When set, an ignored cue is played like this instead of as a miss. */
   auto: (() => Grade) | null = null;
   strikeAt: [number, number] = [0, 0];
+  /** Whether a ring may close anywhere in the window, or only on the buttons. */
+  readonly free: boolean = false;
+  /** Where the four signs belong. Only asked for when they may stand anywhere. */
+  seats: () => [number, number][] = () => [];
+  settle(): void { /* they always stand in the same row */ }
   onTap: () => void = () => undefined;
 
   constructor(readonly cv: HTMLCanvasElement) {
@@ -60,9 +65,11 @@ export class Timing {
       e.preventDefault();
       if (this.mode === 'off') return;
       const r = cv.getBoundingClientRect();
-      this.tap(this.mode === 'ward' ? WARDS[Math.max(0, Math.min(3, Math.floor(((e.clientX - r.left) / r.width) * 4)))] : null);
+      this.tap(this.mode === 'ward' ? this.wardAt(e.clientX - r.left, e.clientY - r.top) : null);
     });
   }
+  /** Which sign lies under this point. */
+  protected wardAt(x: number, _y: number): Ward { return WARDS[Math.max(0, Math.min(3, Math.floor((x / this.w) * 4)))]; }
   resize(): void {
     this.dpr = Math.min(3, window.devicePixelRatio || 1);
     this.u = unit();
@@ -109,7 +116,7 @@ export class Timing {
     this.marks.push({ x, y, r, t: 0, g, text: text || (g === 'perfect' ? 'PERFECT' : g === 'good' ? 'Good' : 'Miss') });
     c.done(g);
   }
-  private place(el: El): [number, number, number] {
+  protected place(el: El): [number, number, number] {
     if (this.mode === 'ward') {
       const col = this.w / 4;
       return [(Math.max(0, WARDS.indexOf(el as Ward)) + 0.5) * col, this.h * 0.54, Math.min(this.h * 0.25, col * 0.4, 54 * this.u)];
@@ -119,7 +126,7 @@ export class Timing {
   }
 
   frame(dt: number, gap: number): void {
-    const g = this.g, { w, h } = this;
+    const { w, h } = this;
     if (w < 10 || h < 10) return;
     const now = performance.now(), c = this.cue;
     if (c && gap > 0.25) { c.land += gap * 1000; c.born += gap * 1000; if (c.decoy) c.decoy.out += gap * 1000; }
@@ -128,11 +135,15 @@ export class Timing {
       else if (now > c.land + (this.auto ? 0 : this.lag + this.span[1] * this.ease)) this.finish(this.auto ? this.auto() : 'miss', null);
     }
     this.press = Math.max(0, this.press - dt * 7);
+    this.paint(dt, now);
+  }
+  protected paint(dt: number, now: number): void {
+    const g = this.g, { w, h } = this, c = this.cue;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     if (this.mode === 'ward') for (const el of WARDS) this.button(el, this.pressed === el ? this.press : 0, true);
     else if (this.mode === 'strike' && c) this.button(c.el, this.press, false);
-    if (this.cue) this.ring(this.cue, now);
+    if (c) this.ring(c, now);
     for (const m of this.marks) {
       m.t += dt * 1.9;
       if (m.t >= 1) continue;

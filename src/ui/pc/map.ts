@@ -5,7 +5,7 @@ import { seeded } from '../world';
  * The land from above, for a big screen: a road that winds past ten stops, with woods, water and ruins around it.
  * Painted once per region and size, in its own pixels. Everything on it finds its own place, so it fits any window.
  */
-interface Look {
+export interface Look {
   /** Ground: deep, plain, pale. */
   land: [string, string, string];
   /** Road: rim, bed, light. */
@@ -20,7 +20,7 @@ interface Look {
   props: [Prop, number][];
   mote: string;
 }
-type Prop = 'tree' | 'pine' | 'bare' | 'palm' | 'cap' | 'bush' | 'rock' | 'ruin' | 'shard' | 'candle' | 'spire' | 'stump' | 'pillar' | 'reed';
+export type Prop = 'tree' | 'pine' | 'bare' | 'palm' | 'cap' | 'bush' | 'rock' | 'ruin' | 'shard' | 'candle' | 'spire' | 'stump' | 'pillar' | 'reed';
 
 const LOOKS: Record<string, Look> = {
   cinder: { land: ['#8f4844', '#b8674e', '#d68f62'], road: ['#7a3a3c', '#e0aa78', '#f4cf9a'], low: ['#c4391f', '#ff7a26', '#ffd45c', '#4a1f30'], drop: 4, wet: 0.2, bloom: ['#ffd45c', '#ff8a34'], props: [['tree', 5], ['bare', 3], ['ruin', 2], ['rock', 2], ['bush', 3], ['stump', 1]], mote: '#ffb45c' },
@@ -28,15 +28,17 @@ const LOOKS: Record<string, Look> = {
   rot: { land: ['#557f3e', '#7da54b', '#a4c561'], road: ['#5a6a34', '#c4a569', '#e3cc90'], low: ['#2f6a5a', '#4c927a', '#a5d79a', '#4a3a2c'], drop: 3, wet: 0.24, bloom: ['#fff3b0', '#ff9fc0'], props: [['tree', 6], ['cap', 4], ['bush', 3], ['rock', 1], ['stump', 1], ['reed', 1]], mote: '#e8ff9a' },
   span: { land: ['#8d88c8', '#b3aedf', '#d9d3f3'], road: ['#756fae', '#f0ddc6', '#fff4e2'], low: ['#6f8fe0', '#a3bdf4', '#f2f5ff', '#5d5796'], drop: 13, wet: 0.34, bloom: ['#ffffff', '#ffd6ea'], props: [['pine', 5], ['rock', 2], ['pillar', 2], ['bush', 2], ['shard', 1]], mote: '#ffffff' },
   pyre: { land: ['#b0928a', '#d2b9a8', '#ecdccb'], road: ['#8a6a68', '#8f7274', '#b39892'], low: ['#6a5460', '#857080', '#c7b6b8', '#54404c'], drop: 7, wet: 0.2, bloom: ['#fff2c0', '#ffffff'], props: [['bare', 4], ['candle', 4], ['spire', 3], ['rock', 2], ['ruin', 1], ['bush', 1]], mote: '#ffffff' },
+  home: { land: ['#567f48', '#7ba653', '#a6c767'], road: ['#6b6a3c', '#d6b078', '#eed59c'], low: ['#2f6a7a', '#4a93a0', '#a5dcd0', '#5a4632'], drop: 3, wet: 0.1, bloom: ['#fff3b0', '#ff9f8a'], props: [['tree', 5], ['pine', 3], ['bush', 3], ['rock', 1], ['stump', 2]], mote: '#ffe08a' },
+  below: { land: ['#2d2752', '#40376b', '#5a4f8a'], road: ['#241f45', '#75689f', '#9c8fc0'], low: ['#0a0818', '#17132f', '#ffd98a', '#3d3364'], drop: 9, wet: 0.26, bloom: ['#ffd98a', '#fff0c0'], props: [['pillar', 5], ['ruin', 3], ['rock', 2], ['candle', 3], ['shard', 1]], mote: '#ffd98a' },
   hollow: { land: ['#33174a', '#4f2562', '#763a7c'], road: ['#28103a', '#a678a8', '#d3a8cc'], low: ['#0e0518', '#1f0a2e', '#ff5f8a', '#5c2a60'], drop: 11, wet: 0.3, bloom: ['#ff8fb4', '#ffd0e4'], props: [['shard', 5], ['bare', 4], ['spire', 1], ['rock', 2], ['ruin', 1], ['bush', 2]], mote: '#ff8fb4' },
 };
-const LEAF: Record<string, [string, string]> = { cinder: ['#d9572f', '#f6a544'], reach: ['#2f9c80', '#8fd98a'], rot: ['#3f8045', '#9ccb58'], span: ['#a77fd6', '#f0c8f4'], pyre: ['#d8b06a', '#fff0c4'], hollow: ['#b93a80', '#ff9cc0'] };
-const STONE: Record<string, string> = { cinder: '#a3808a', reach: '#c9d0c2', rot: '#8f9a86', span: '#9a94c6', pyre: '#8c727c', hollow: '#6a3f7c' };
+const LEAF: Record<string, [string, string]> = { cinder: ['#d9572f', '#f6a544'], reach: ['#2f9c80', '#8fd98a'], rot: ['#3f8045', '#9ccb58'], span: ['#a77fd6', '#f0c8f4'], pyre: ['#d8b06a', '#fff0c4'], hollow: ['#b93a80', '#ff9cc0'], home: ['#4a7f4c', '#a7cb61'], below: ['#7d6ab0', '#c9b6ff'] };
+const STONE: Record<string, string> = { cinder: '#a3808a', reach: '#c9d0c2', rot: '#8f9a86', span: '#9a94c6', pyre: '#8c727c', hollow: '#6a3f7c', home: '#9a9388', below: '#7f76a2' };
 
 /** The same land by moonlight. */
 const moonlit = (c: string, k = 0.62, dark = 0.62): string => { const q = hex(c), l = (q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15) / 255; return css(mix(q, [30 + 110 * l, 56 + 140 * l, 120 + 130 * l], k).map((v) => v * dark) as RGB); };
-const css = (c: RGB): string => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
-function lookOf(id: string): { look: Look; leaf: [string, string]; stone: string; night: boolean } {
+export const css = (c: RGB): string => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
+export function lookOf(id: string): { look: Look; leaf: [string, string]; stone: string; night: boolean } {
   const base = id.replace(/2$/, ''), a = LOOKS[base] ?? LOOKS.rot, night = id !== base, n = (c: string): string => (night ? moonlit(c) : c), three = <T extends string[]>(q: T): T => q.map(n) as T;
   return { night, leaf: three(LEAF[base] ?? LEAF.rot), stone: n(STONE[base] ?? STONE.rot), look: { ...a, land: three(a.land), road: three(a.road), low: [n(a.low[0]), n(a.low[1]), night ? moonlit(a.low[2], 0.4, 0.95) : a.low[2], n(a.low[3])], bloom: a.bloom.map((c) => (night ? moonlit(c, 0.4, 0.9) : c)) } };
 }
@@ -49,14 +51,14 @@ function field(seed: number): (x: number, y: number) => number {
 
 // ---------------------------------------------------------------- things that stand on the land
 const props = new Map<string, HTMLCanvasElement>();
-/** One of a few drawings of the same kind of thing. Its feet are in the middle of the lowest line. */
-function thing(id: string, kind: Prop, v: number): HTMLCanvasElement {
-  const key = `${id}${kind}${v}`;
+/** One of a few drawings of the same kind of thing, drawn larger for what stands close by. Its feet are at 24, 57 times the size. */
+export function thing(id: string, kind: Prop, v: number, z = 1): HTMLCanvasElement {
+  const key = `${id}${kind}${v}@${z}`;
   let c = props.get(key);
   if (c) return c;
   const { leaf, stone, look, night } = lookOf(id), trunk = night ? '#3a3350' : id.startsWith('span') ? '#8a7fb0' : id.startsWith('hollow') ? '#33203f' : id.startsWith('pyre') ? '#c9b8ac' : id.startsWith('cinder') ? '#5a3238' : '#7a4c30';
-  const p = new Pix(48, 60, [trunk, leaf[0], leaf[1], stone, look.land[0], night ? '#ffe9a8' : '#ffd45c', '#f4ead8', '#d8503f', look.low[2]].map(ramp)), r = seeded(v * 77 + kind.length * 13 + 5);
-  p.view(24, 57, 1);
+  const p = new Pix(Math.ceil(48 * z), Math.ceil(60 * z), [trunk, leaf[0], leaf[1], stone, look.land[0], night ? '#ffe9a8' : '#ffd45c', '#f4ead8', '#d8503f', look.low[2]].map(ramp)), r = seeded(v * 77 + kind.length * 13 + 5);
+  p.view(24 * z, 57 * z, z);
   const s = 0.86 + r() * 0.3, lean = (r() - 0.5) * 3;
   switch (kind) {
     case 'tree': {
@@ -82,7 +84,7 @@ function thing(id: string, kind: Prop, v: number): HTMLCanvasElement {
   props.set(key, c);
   return c;
 }
-const HALF: Record<Prop, number> = { tree: 13, pine: 11, bare: 9, palm: 11, cap: 11, bush: 9, rock: 10, ruin: 14, shard: 11, candle: 8, spire: 9, stump: 8, pillar: 6, reed: 7 };
+export const HALF: Record<Prop, number> = { tree: 13, pine: 11, bare: 9, palm: 11, cap: 11, bush: 9, rock: 10, ruin: 14, shard: 11, candle: 8, spire: 9, stump: 8, pillar: 6, reed: 7 };
 
 // ---------------------------------------------------------------- the road
 export interface Field { w: number; h: number; left: number; right: number; top: number; bottom: number; /** Where the things beside the road stand: left, top, right, bottom. */ camp: [number, number, number, number] }

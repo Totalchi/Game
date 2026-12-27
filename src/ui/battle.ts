@@ -7,10 +7,11 @@ import type { Happening, Lesson } from '../core/lessons';
 import { LAW, lawLine, lawMark, lawTag, type Law } from '../core/laws';
 import { fmt } from '../core/num';
 import { still } from './creatures';
-import { h, icon, keyed, setText, sprite, toggle } from './dom';
+import { h, icon, keyed, setText, sprite, toggle, unit } from './dom';
 import { Scene } from './scene';
 import { EL_COLOR, EL_DARK } from './theme';
 import { Timing, windows } from './timing';
+import { wide } from './wide';
 import { glyph } from './panels';
 import { portrait } from './portraits';
 import { ASIDES, TUNES, TUNE_SECS } from '../core/acts';
@@ -117,8 +118,11 @@ export class BattleView {
     this.el = h('div', { class: 'battle' }, h('section', { class: 'bstage' }, cv,
       h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.aside, e.banner, e.hum, e.bind, e.coach), e.drill,
     h('section', { class: 'bpanel' }, e.law, e.twists, e.hint, e.heroes, e.cmd));
-    this.scene = new Scene(cv, () => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top);
-    this.timing = new Timing(pad);
+    const kit = wide(), roof = (): number => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top;
+    this.scene = kit?.scene(cv, roof, () => cv.getBoundingClientRect().bottom - Math.min(e.heroes.getBoundingClientRect().top, e.moves.getBoundingClientRect().top - unit() * 32)) ?? new Scene(cv, roof);
+    this.timing = kit?.timing(pad) ?? new Timing(pad);
+    this.timing.seats = () => { const r = e.moves.getBoundingClientRect(); return [0.5, 1.5, 2.5, 3.5].map((k) => [r.left + (r.width * k) / 4, r.top + r.height / 2]); };
+    if (kit) cv.addEventListener('pointermove', (ev) => { const u = this.job && ev.pointerType === 'mouse' ? this.scene.pick(ev.clientX, ev.clientY) : null; this.scene.hover = u && !u.acted ? u.uid : 0; cv.style.cursor = u ? 'pointer' : ''; });
     this.timing.onTap = () => app.snd.unlock();
     this.timing.onOff = (ms) => { if (!app.s.opts.relax) late(app.s, ms); this.timing.lag = app.s.hand[2]; };
     cv.addEventListener('pointerdown', (ev) => {
@@ -275,6 +279,7 @@ export class BattleView {
     const f = this.job!.fight, need = f.bindNeed(u), got: Grade[] = [];
     this.timing.mode = 'strike';
     this.timing.strikeAt = [this.timing.cv.clientWidth / 2, 0];
+    this.ringOn(u);
     this.refresh();
     this.scene.dim(true);
     this.app.snd.surge();
@@ -402,6 +407,7 @@ export class BattleView {
       this.timing.hold = lesson || this.waits('strike');
       if (lesson) this.coach('Now tap again, right when the ring lands on the circle.');
       this.timing.auto = this.auto ? () => (Math.random() < 0.6 ? 'good' : 'miss') : null;
+      this.ringOn(aim);
       this.timing.start(u.el, ms, (x) => { g = x; });
       // Lunge a little before the ring lands, so the hit and the tap meet.
       yield Math.max(0.05, ms / 1000 - 0.14);
@@ -418,6 +424,11 @@ export class BattleView {
     this.timing.auto = null;
     delete this.el.dataset.strike;
     yield 0.18;
+  }
+  /** With a whole window to use, the ring closes on whoever it is meant for. */
+  private ringOn(u: Unit): void {
+    const at = this.timing.free ? this.scene.where(u.uid) : null, c = this.timing.cv.getBoundingClientRect();
+    if (at) this.timing.strikeAt = [at[0] - c.left, at[1] - c.top];
   }
   /** The very first ring of an exercise about timing waits for you. */
   private waits(id: string): boolean {
@@ -464,6 +475,7 @@ export class BattleView {
     const f = this.job!.fight, o = this.app.s.opts;
     this.busy = true;
     this.timing.mode = 'ward';
+    this.timing.settle();
     this.refresh();
     yield 0.35;
     while (f.phase === 'enemy') {
@@ -619,6 +631,7 @@ export class BattleView {
     toggle(e.fast, 'on', this.app.s.opts.fast);
     for (const c of this.heroCards) {
       toggle(c.el, 'sel', mine && c.u === u);
+      c.el.dataset.el = c.u.el;
       toggle(c.el, 'acted', c.u.acted && f.phase === 'player');
       toggle(c.el, 'down', c.u.hp <= 0);
       toggle(c.el, 'guarding', f.phase !== 'won' && !c.u.acted && c.u.hp > 0 && f.up.some((x) => f.guardOf(x) === c.u));
@@ -651,6 +664,7 @@ export class BattleView {
     toggle(e.bind, 'on', !!y);
     if (y) { setText(e.bindName, `Bind ${y.name}`); setText(e.bindNote, `${f.bindNeed(y)} points, ${y.tries} ${y.tries > 1 ? 'tries' : 'try'} left`); }
     toggle(e.end, 'hot', mine && !f.canAct);
+    if (u) e.cmd.dataset.el = u.el;
     if (u) u.moves.forEach((m, i) => {
       const b = this.moveBtns[i], can = mine && f.canUse(u, i);
       toggle(b.el, 'can', can);
@@ -738,6 +752,7 @@ export class BattleView {
     }
     if (!this.job) return;
     toggle(this.e.cmd, 'live', this.timing.mode !== 'off');
+    toggle(this.el, 'warding', this.timing.mode === 'ward');
     this.scene.frame(dt * (this.app.s.opts.fast ? 1.4 : 1));
     this.murmur(dt);
     if (!this.app.blocked) this.timing.frame(dt, gap);

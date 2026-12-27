@@ -1,6 +1,9 @@
 import type { App } from './app';
 import type { Panel } from './panels';
 import type { Where } from '../core/goals';
+import type { El } from '../core/data';
+import type { Scene } from './scene';
+import type { Timing } from './timing';
 
 /**
  * Everything that only a big screen needs: its frames, its drawings and its pages. It is loaded when there is a big screen,
@@ -14,6 +17,11 @@ export interface Wide {
   dress(): void;
   /** A drawing instead of a line icon. */
   picture(name: string): HTMLCanvasElement | null;
+  /** The sign of an element. */
+  sign(el: El): HTMLCanvasElement;
+  /** The fight, over the whole window. It asks how far the buttons on top come down, and how high the boards below reach. */
+  scene(cv: HTMLCanvasElement, top: () => number, foot: () => number): Scene;
+  timing(cv: HTMLCanvasElement): Timing;
   panels(app: App): Record<Where, Panel>;
   trim(app: App, parts: Parts): Trim;
 }

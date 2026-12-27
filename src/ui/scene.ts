@@ -8,12 +8,12 @@ import { FLAIR, drawBit, drawBlow, drawCut, drift, fling, type Bit } from './reg
 import { TILE, land } from './world';
 import { EL_COLOR, glyphPath } from './theme';
 
-interface Num { x: number; y: number; vx: number; t: number; text: string; size: number; color: string; life: number }
+export interface Num { x: number; y: number; vx: number; t: number; text: string; size: number; color: string; life: number }
 interface Blow { x: number; y: number; floor: number; t: number; id: RegaliaId; k: number }
 interface Ring { x: number; y: number; t: number; color: string; r: number }
 interface Slash { x: number; y: number; t: number; color: string; a: number; big: boolean }
 /** A creature on stage. The rules decide what happens at once; an actor shows it over time. */
-interface Actor {
+export interface Actor {
   u: Unit;
   x: number;
   y: number;
@@ -38,42 +38,42 @@ const SIZE = [1, 1.18, 1.5];
 
 /** Draws a battle. Backdrop and sprites go to a small canvas that is scaled up in whole steps; bars, light and numbers go on top at full resolution. */
 export class Scene {
-  private g: CanvasRenderingContext2D;
-  private low: HTMLCanvasElement;
-  private lg: CanvasRenderingContext2D;
-  private W = 180;
-  private H = 180;
-  private z = 4;
-  private dpr = 1;
-  private t = 0;
-  private scroll = 0;
-  private walk = 0;
-  private actors: Actor[] = [];
-  private nums: Num[] = [];
-  private bits: Bit[] = [];
-  private rings: Ring[] = [];
-  private slashes: Slash[] = [];
-  private blows: Blow[] = [];
+  protected g: CanvasRenderingContext2D;
+  protected low: HTMLCanvasElement;
+  protected lg: CanvasRenderingContext2D;
+  protected W = 180;
+  protected H = 180;
+  protected z = 4;
+  protected dpr = 1;
+  protected t = 0;
+  protected scroll = 0;
+  protected walk = 0;
+  protected actors: Actor[] = [];
+  protected nums: Num[] = [];
+  protected bits: Bit[] = [];
+  protected rings: Ring[] = [];
+  protected slashes: Slash[] = [];
+  protected blows: Blow[] = [];
   private readonly glows = new Map<string, HTMLCanvasElement>();
-  private cut: { u: Unit; id: RegaliaId; t: number } | null = null;
+  protected cut: { u: Unit; id: RegaliaId; t: number } | null = null;
   /** True while an ultimate lands: regalia strike bigger then. */
   grand = false;
-  private shake = 0;
+  protected shake = 0;
   private freeze = 0;
-  private white = 0;
+  protected white = 0;
   /** How far the water of the Sunken King has come in, 0 to 1. */
   private water = 0;
   private dark = 0;
   private darkTo = 0;
-  private id = 'cinder';
-  private f: Fight | null = null;
+  protected id = 'cinder';
+  protected f: Fight | null = null;
   shakeOn = true;
   /** uid of the foe the player aims at, and of the creature about to act. */
   target = 0;
   chosen = 0;
   attacker = 0;
 
-  constructor(private cv: HTMLCanvasElement, private top: () => number) {
+  constructor(protected cv: HTMLCanvasElement, private top: () => number) {
     this.g = cv.getContext('2d', { alpha: false })!;
     this.low = document.createElement('canvas');
     this.lg = this.low.getContext('2d', { alpha: false })!;
@@ -84,7 +84,7 @@ export class Scene {
     if (this.cv.width === w && this.cv.height === h) return;
     this.cv.width = w;
     this.cv.height = h;
-    this.z = Math.max(1, Math.floor(Math.min(w / 150, h / 126)));
+    this.z = this.zoom(w, h);
     this.W = Math.ceil(w / this.z);
     this.H = Math.ceil(h / this.z);
     this.roof = (this.top() * this.dpr) / this.z + 7;
@@ -92,6 +92,8 @@ export class Scene {
     this.low.height = this.H;
     for (const a of this.actors) { this.fit(a); [a.x, a.y] = this.spot(a.u); }
   }
+  /** How many real pixels one drawn pixel takes. */
+  protected zoom(w: number, h: number): number { return Math.max(1, Math.floor(Math.min(w / 150, h / 126))); }
   start(f: Fight, landId: string): void {
     this.f = f;
     this.id = landId;
@@ -107,31 +109,32 @@ export class Scene {
     for (const h of f.heroes) this.enter(h, 0);
   }
   /** Lowest line covered by the buttons on top, in scene pixels. */
-  private roof = 24;
-  private get horizon(): number {
+  protected roof = 24;
+  protected get horizon(): number {
     return Math.round(this.H * 0.37);
   }
   /** Two rows on each side: the ones in front stand close to the middle, the ones behind them further out. */
-  private get rows(): [front: number, back: number] {
+  protected get rows(): [front: number, back: number] {
     const front = Math.min(44, this.W * 0.125);
     return [front, Math.min(this.W / 2 - 20, front + Math.max(32, Math.min(56, this.W * 0.225)))];
   }
-  private get floor(): [far: number, near: number] { return [this.horizon + 15, this.H - 17]; }
-  private spot(u: Unit): [number, number] {
+  protected get floor(): [far: number, near: number] { return [this.horizon + 15, this.H - 17]; }
+  protected spot(u: Unit): [number, number] {
     const f = this.f!, list = u.hero ? f.heroes : f.foes, [front, back] = this.rows, [lo, hi] = this.floor;
     const n = list.length, i = Math.max(0, list.indexOf(u));
     const q = n === 1 ? 0.62 : n === 2 ? [0.12, 0.92][i] : i / (n - 1), out = n === 1 ? (front + back) / 2 + 4 : n === 2 ? [back - 4, front + 8][i] : i % 2 ? front : back;
     return [Math.round(this.W / 2 + (u.hero ? -1 : 1) * out), Math.round(Math.min(hi, Math.max(lo + (hi - lo) * q, this.roof + this.span(u)[1] + (u.hero ? 4 : 13))))];
   }
   /** How big somebody may be, so that nobody stands in front of anybody else: whatever level, shape or clothes. */
-  private span(u: Unit): [size: number, tall: number, wide: number] {
+  protected span(u: Unit): [size: number, tall: number, wide: number] {
     const n = (u.hero ? this.f!.heroes : this.f!.foes).length, [w, h] = bodyOf(u.sp, u.form, u.skin), [front, back] = this.rows, [lo, hi] = this.floor;
     const wide = n > 1 ? back - front + 10 : this.W * 0.42, high = n > 2 ? (hi - lo) * 0.74 : n > 1 ? (hi - lo) * 0.9 : this.H * 0.6, want = u.hero ? (n > 2 ? 0.88 : 1) : SIZE[u.rank];
     // Whoever has grown further still stands out a little.
     const size = Math.round(Math.min(want, (wide * (0.94 + 0.05 * u.form)) / w, (high * (0.92 + 0.05 * u.form)) / h) * 50) / 50;
     return [size, h * size, w * size];
   }
-  private fit(a: Actor): void { [a.size, a.tall, a.wide] = this.span(a.u); }
+  protected body(u: Unit): [number, number] { return bodyOf(u.sp, u.form, u.skin); }
+  protected fit(a: Actor): void { [a.size, a.tall, a.wide] = this.span(a.u); }
   private enter(u: Unit, from: number): Actor {
     const [x, y] = this.spot(u);
     const a: Actor = { u, x: x + from, y, hp: u.hp, trail: u.hp, hit: 0, kick: 0, lunge: 0, toX: 0, toY: 0, hop: Math.random() * 4, dead: u.hp > 0 ? 0 : 1, size: 1, tall: 40, wide: 30 };
@@ -139,7 +142,7 @@ export class Scene {
     this.actors.push(a);
     return a;
   }
-  private of(uid: number): Actor | undefined {
+  protected of(uid: number): Actor | undefined {
     return this.actors.find((a) => a.u.uid === uid);
   }
   /** The unit under a finger, with a generous margin. */
@@ -154,9 +157,18 @@ export class Scene {
     }
     return best;
   }
+  /** Where the middle of somebody is on the screen. */
+  where(uid: number): [number, number] | null {
+    const a = this.of(uid), r = this.cv.getBoundingClientRect(), k = this.z / this.dpr;
+    return a ? [r.left + a.x * k, r.top + (a.y - a.tall * 0.48) * k] : null;
+  }
   stop(s: number): void {
     this.freeze = Math.max(this.freeze, s);
   }
+  /** Whether whoever is about to act stands in a light. */
+  protected readonly halo: boolean = true;
+  /** Whoever the mouse is on. */
+  hover = 0;
   dim(on: boolean): void {
     this.darkTo = on ? 1 : 0;
   }
@@ -356,21 +368,27 @@ export class Scene {
     this.scroll += this.walk * dt * 90;
     this.actors.sort((a, b) => a.y - b.y);
     this.draw();
-    const g = this.g, z = this.z, sh = this.shakeOn ? this.shake : 0;
+    const z = this.z, sh = this.shakeOn ? this.shake : 0;
+    this.show(dt, Math.round((Math.random() - 0.5) * sh * z * 0.6), Math.round((Math.random() - 0.5) * sh * z * 0.6));
+  }
+  /** Puts the small picture on the screen, with the light, the bars and the numbers over it. */
+  protected show(dt: number, ox: number, oy: number): void {
+    const g = this.g, z = this.z;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
-    const ox = Math.round((Math.random() - 0.5) * sh * z * 0.6), oy = Math.round((Math.random() - 0.5) * sh * z * 0.6);
     g.drawImage(this.low, ox, oy, this.W * z, this.H * z);
     g.setTransform(z, 0, 0, z, ox, oy);
     this.light();
     this.plates();
-    this.effects(dt);
+    this.flashes(dt);
+    this.numbers(dt);
+    this.cutIn(dt);
     if (this.white > 0 && this.shakeOn) { g.globalAlpha = Math.min(0.6, this.white); g.fillStyle = '#fff'; g.fillRect(-9, -9, this.W + 18, this.H + 18); g.globalAlpha = 1; }
   }
 
-  private draw(): void {
+  /** The land behind them, and the ground they stand on. */
+  protected backdrop(): void {
     const l = land(this.id), g = this.lg, W = this.W, gy = this.horizon, top = gy - 100;
-    g.imageSmoothingEnabled = false;
     g.fillStyle = l.theme.sky[0];
     g.fillRect(0, 0, W, Math.max(0, top) + 1);
     const sw = Math.max(W, 230);
@@ -379,6 +397,15 @@ export class Scene {
     // The ground is stretched away from the horizon so three rows of fighters have room to stand.
     const room = this.H - gy;
     for (let q = Math.floor(-(this.scroll % TILE)); q < W; q += TILE) g.drawImage(l.ground, 0, 0, TILE, 60, q, gy, TILE, Math.max(60, Math.round(room * 1.25)));
+  }
+  /** On the ground under somebody. */
+  protected feet(_a: Actor, _x: number, _y: number): void { /* nothing on a small screen */ }
+  /** What stands between them and you. */
+  protected close(): void { /* nothing on a small screen */ }
+  protected draw(): void {
+    const g = this.lg, W = this.W, gy = this.horizon;
+    g.imageSmoothingEnabled = false;
+    this.backdrop();
     if (this.dark > 0.02) { g.fillStyle = `rgba(18,6,28,${this.dark * 0.62})`; g.fillRect(0, 0, W, this.H); }
     const fr = Math.floor(this.t * 5.2);
     for (const a of this.actors) {
@@ -392,6 +419,7 @@ export class Scene {
       g.beginPath();
       g.ellipse(x, y, 13 * a.size, 3.4 * a.size, 0, 0, 6.3);
       g.fill();
+      this.feet(a, x, y);
       g.save();
       g.translate(x, y + FOOT - walkHop);
       if (!u.hero) g.scale(-1, 1);
@@ -402,6 +430,7 @@ export class Scene {
       } else g.drawImage(img, -Math.round(img.width / 2), -img.height);
       g.restore();
     }
+    this.close();
     if (this.water > 0.02) {
       // In front of everyone, in steps of whole pixels like the rest of the picture.
       const y = Math.round(this.H - this.water * (this.H - gy) * 0.62);
@@ -432,7 +461,7 @@ export class Scene {
     if (law === 'regrow' && !f.sealed && this.bits.length < 200 && Math.random() < 0.1) this.bits.push({ x: b.x + (Math.random() - 0.5) * 50, y: b.y - Math.random() * 12, vx: 0, vy: -16, t: 0, life: 1, size: 2, color: '#8fe08a', g: 0 });
   }
   /** Rings and threads on the ground, under the health bars. */
-  private lawLines(): void {
+  protected lawLines(): void {
     const f = this.f!, law = f.law, b = f.judge && this.of(f.judge.uid);
     if (!law || !b) return;
     const g = this.g, ring = (a: Actor, c: string, k = 1): void => { g.strokeStyle = c; g.lineWidth = 1.6; g.beginPath(); g.ellipse(a.x, a.y, 20 * a.size * k, 6 * a.size * k, 0, 0, 6.3); g.stroke(); };
@@ -448,7 +477,7 @@ export class Scene {
       for (let i = -3; i <= 3; i++) { const x = b.x + i * 9, h = 7 + (i % 2 ? 3 : 0) + Math.sin(this.t * 6 + i); g.beginPath(); g.moveTo(x - 2.4, b.y + 1); g.lineTo(x, b.y + 1 - h); g.lineTo(x + 2.4, b.y + 1); g.fill(); }
     }
   }
-  private light(): void {
+  protected light(): void {
     const g = this.g, th = land(this.id).theme;
     g.globalCompositeOperation = 'lighter';
     if (th.sun) this.glow(th.sun.x * this.W, this.horizon - 100 + th.sun.y, 74, th.sky[3], 0.24);
@@ -456,7 +485,7 @@ export class Scene {
       if (a.dead) continue;
       if (a.u.stray) { this.glow(a.x, a.y - 18, 40 + 4 * Math.sin(this.t * 4), '#7df0d0', a.u.broken ? 0.75 : 0.42); if (Math.random() < 0.12) this.bits.push({ x: a.x + (Math.random() - 0.5) * 26, y: a.y - Math.random() * 34, vx: 0, vy: -14, t: 0, life: 0.8, size: 1.6, color: '#c9fff0', g: 0 }); }
       if (isRegalia(a.u.skin)) { this.glow(a.x, a.y - 18, 34, FLAIR[a.u.skin].glow, 0.3); if (this.bits.length < 200 && Math.random() < 0.07) this.bits.push(drift(a.u.skin, a.x, a.y, a.size)); }
-      if (a.u.uid === this.chosen) this.glow(a.x, a.y - 14, 34, '#ffe9a0', 0.4 + 0.1 * Math.sin(this.t * 6));
+      if (a.u.uid === this.chosen && this.halo) this.glow(a.x, a.y - 14, 34, '#ffe9a0', 0.4 + 0.1 * Math.sin(this.t * 6));
       if (a.u.hero && a.u.spirit >= 100) this.glow(a.x, a.y - 18, 30, EL_COLOR[a.u.el], 0.5 + 0.2 * Math.sin(this.t * 9));
       if (a.u.intent === 'nova') this.glow(a.x, a.y - 24, 54 + 6 * Math.sin(this.t * 12), '#ff5a7a', 0.6);
       if (a.u.uid === this.attacker) this.glow(a.x, a.y - 20, 40, '#ff8a8a', 0.55);
@@ -512,7 +541,7 @@ export class Scene {
   }
 
   /** Health, guard, weaknesses and what each Wraith is about to do. */
-  private plates(): void {
+  protected plates(): void {
     const g = this.g, f = this.f!;
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
@@ -590,11 +619,11 @@ export class Scene {
     }
   }
   /** Whether somebody else of the same side, or the bars at its feet, is already there. */
-  private taken(a: Actor, x0: number, x1: number, y0: number, y1: number): boolean {
+  protected taken(a: Actor, x0: number, x1: number, y0: number, y1: number): boolean {
     return this.actors.some((b) => b !== a && b.u.hero === a.u.hero && !b.dead && b.u.hp > 0 && b.y < a.y && y0 < b.y + (b.u.hero ? 8 : 13) && y1 > b.y - b.tall * 0.8 && x0 < b.x + Math.max(17, b.wide * 0.4) && x1 > b.x - Math.max(17, b.wide * 0.4));
   }
   /** In a crowd only the one you look at says in words what it will do. The others show the sign and how hard it hits. */
-  private intent(a: Actor, y: number, full: boolean): void {
+  protected intent(a: Actor, y: number, full: boolean): void {
     const g = this.g, u = a.u;
     g.font = `800 6.4px ${FONT}`;
     g.textAlign = 'left';
@@ -617,7 +646,8 @@ export class Scene {
     g.fillText(text, px + 4 + wards.length * 8.4, y + 0.5 + bob);
   }
 
-  private effects(dt: number): void {
+  /** Blows, cuts, rings and sparks. */
+  protected flashes(dt: number): void {
     const g = this.g;
     for (const b of this.blows) { b.t += dt * 1.7; if (b.t < 1) drawBlow(g, b.id, b.t, b.x, b.y, b.floor, b.k); }
     this.blows = this.blows.filter((b) => b.t < 1);
@@ -653,6 +683,10 @@ export class Scene {
       drawBit(g, p);
     }
     this.bits = this.bits.filter((p) => p.t < p.life);
+    g.globalAlpha = 1;
+  }
+  protected numbers(dt: number): void {
+    const g = this.g;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
@@ -673,6 +707,9 @@ export class Scene {
     }
     this.nums = this.nums.filter((n) => n.t < n.life);
     g.globalAlpha = 1;
+  }
+  protected cutIn(dt: number): void {
+    const g = this.g;
     if (this.cut) { this.cut.t += dt / 1.05; if (this.cut.t >= 1) this.cut = null; else drawCut(g, this.cut.id, frameAt(this.cut.u.sp, this.cut.u.form, this.cut.id, 1, Math.floor(this.t * 5.2)), this.cut.t, this.W, this.H); }
   }
 }

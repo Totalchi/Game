@@ -1,3 +1,4 @@
+import type { El } from '../../core/data';
 import { big } from '../wide';
 import { hex, mix, type RGB } from '../pixel';
 import { pixicon } from './icons';
@@ -14,6 +15,8 @@ export const TONE = {
   ember: '#dc5038', ember1: '#ff9a72', ember2: '#9c2c30', ember3: '#5f1c2a',
   stone: '#8f8794', stone1: '#bdb5bd', stone2: '#655c6e', stone3: '#443c50',
 } as const;
+/** Light, plain, shade and deep of every sign. */
+export const SIGN: Record<El, [string, string, string, string]> = { ember: ['#ffab7a', '#ef5a38', '#b4371f', '#6d1f22'], tide: ['#8fdcff', '#2f9fdc', '#17699f', '#143c63'], bloom: ['#b6ea84', '#58ab48', '#2f7a38', '#1f4c30'], storm: ['#fff0a0', '#fbbb2c', '#bf7a10', '#6f420c'], hollow: ['#ffb4d6', '#e35f9f', '#9c3069', '#561c42'] };
 type Tone = keyof typeof TONE;
 type Px = Tone | RGB | null;
 
@@ -57,7 +60,8 @@ const BOX = {
   gold: { w: 20, h: 20, cut: 2, c: 6 }, leaf: { w: 20, h: 20, cut: 2, c: 6 }, wood: { w: 20, h: 20, cut: 2, c: 6 }, ember: { w: 20, h: 20, cut: 2, c: 6 }, off: { w: 20, h: 20, cut: 2, c: 6 }, pale: { w: 20, h: 20, cut: 2, c: 6 },
   cell: { w: 22, h: 22, cut: 2, c: 5 }, cellon: { w: 22, h: 22, cut: 2, c: 5 }, strap: { w: 40, h: 14, cut: 1, c: 6 },
   tag: { w: 16, h: 13, cut: 1, c: 4 }, tip: { w: 20, h: 20, cut: 2, c: 5 }, post: { w: 44, h: 44, cut: 1, c: 11 },
-  bar: { w: 14, h: 9, cut: 1, c: 3 }, ribbon: { w: 44, h: 22, cut: 0, c: 0 }, pick: { w: 24, h: 24, cut: 2, c: 8 }, night: { w: 28, h: 28, cut: 2, c: 7 },
+  bar: { w: 14, h: 9, cut: 1, c: 3 }, ribbon: { w: 44, h: 22, cut: 0, c: 0 }, pick: { w: 24, h: 24, cut: 2, c: 8 }, night: { w: 28, h: 28, cut: 2, c: 7 }, moff: { w: 26, h: 30, cut: 2, c: 7 },
+  mEmber: { w: 26, h: 30, cut: 2, c: 7 }, mTide: { w: 26, h: 30, cut: 2, c: 7 }, mBloom: { w: 26, h: 30, cut: 2, c: 7 }, mStorm: { w: 26, h: 30, cut: 2, c: 7 }, mHollow: { w: 26, h: 30, cut: 2, c: 7 },
 } satisfies Record<string, Box>;
 type Kind = keyof typeof BOX;
 
@@ -168,6 +172,17 @@ const DRAW: Record<Kind, (x: number, y: number, b: Box) => Px> = {
     if (d === 0) return 'ink'; if (d === 1) return lit(x, y, w, H) ? 'oak4' : 'oak2'; if (d === 2) return 'ink';
     return mix(hex('#33203a'), hex('#2a1a2e'), y / H) as RGB;
   },
+  moff: (x, y, { w, h: H, cut }) => { const d = depth(x, y, w, H, cut); return d < 0 ? null : d === 0 ? 'ink' : y >= H - 4 ? (y === H - 4 ? 'oak1' : 'oak0') : d === 1 ? (lit(x, y, w, H) ? 'oak2' : 'oak1') : mix(hex('#553542'), hex('#432a38'), y / H) as RGB; },
+  mEmber: (x, y, b) => tile('ember')(x, y, b), mTide: (x, y, b) => tile('tide')(x, y, b), mBloom: (x, y, b) => tile('bloom')(x, y, b), mStorm: (x, y, b) => tile('storm')(x, y, b), mHollow: (x, y, b) => tile('hollow')(x, y, b),
+};
+/** What a creature can do, in the colour of its element: a glazed tile in an oak rim. */
+const tile = (el: El) => (x: number, y: number, { w, h: H, cut }: Box): Px => {
+  const d = depth(x, y, w, H, cut), [a, b, c, e] = SIGN[el].map(hex);
+  if (d < 0) return null;
+  if (d === 0) return 'ink';
+  if (y >= H - 4) return y === H - 4 ? c : e;
+  if (d === 1) return y < 3 ? a : x < w / 2 ? mix(a, b, 0.5) as RGB : c;
+  return y === H - 5 ? c : mix(b, c, Math.min(1, 0.3 + (y / H) * 0.75)) as RGB;
 };
 /** A button: light on top, a lip below that disappears when you press it. */
 function knob(x: number, y: number, { w, h: H, cut }: Box, a: Tone, b: Tone, c: Tone, e: Tone): Px {
@@ -197,7 +212,12 @@ const stars = (n: number) => (x: number, y: number): Px => {
   return on(X, Y) ? (Y < 1 || STAR[Y - 1]?.[X % 7] !== '#' ? 'lamp1' : 'lamp') : on(X - 1, Y) || on(X + 1, Y) || on(X, Y - 1) || on(X, Y + 1) ? 'ink' : null;
 };
 
-const PRESS: Kind[] = ['gold', 'leaf', 'wood', 'ember', 'pale', 'off'];
+/** Focus: a drop of light in a brass ring, or an empty ring. */
+const gem = (on: boolean) => (x: number, y: number): Px => { const d = Math.hypot(x - 5, y - 5); return d > 5.5 ? null : d > 4.6 ? 'ink' : d > 3.5 ? (y < 5 ? 'lamp1' : 'lamp2') : on ? hex(d < 1.6 && x < 6 && y < 5 ? '#ffffff' : y < 4 ? '#bfeaff' : y < 7 ? '#5fc0f4' : '#2a86c8') : hex(y < 4 ? '#22131f' : '#3d2430'); };
+/** The rounds of a stage: done, now, still to come. */
+const pip = (a: Tone, b: Tone) => (x: number, y: number): Px => { const d = Math.abs(x - 4) + Math.abs(y - 4); return d > 4 ? null : d === 4 ? 'ink' : y < 4 ? a : b; };
+
+const PRESS: Kind[] = ['gold', 'leaf', 'wood', 'ember', 'pale', 'off', 'mEmber', 'mTide', 'mBloom', 'mStorm', 'mHollow'];
 export const frameOf = (kind: Kind, pressed = false): string => {
   const key = `${kind}${pressed}${K}`;
   let v = cache.get(key);
@@ -217,9 +237,9 @@ export function dress(): void {
   for (const kind of Object.keys(BOX) as Kind[]) vars.push(`--f-${kind}:${frameOf(kind)}`);
   for (const kind of PRESS) vars.push(`--p-${kind}:${frameOf(kind, true)}`);
   for (const k of Object.keys(DISC)) vars.push(`--s-${k}:${shot(DW, DH, disc(k))}`);
+  vars.push(`--s-focus:${shot(11, 11, gem(true))}`, `--s-nofocus:${shot(11, 11, gem(false))}`, `--s-pip0:${shot(9, 9, pip('oak1', 'oak0'))}`, `--s-pip1:${shot(9, 9, pip('ember1', 'ember'))}`, `--s-pip2:${shot(9, 9, pip('lamp1', 'lamp'))}`);
   for (const n of [1, 2, 3]) vars.push(`--s-stars${n}:${shot(n * 7, 6, stars(n))}`);
-  const gem = pixicon('essence')!;
-  vars.push(`--i-gem:url(${gem.toDataURL()})`);
+  vars.push(`--i-gem:url(${pixicon('essence')!.toDataURL()})`);
   // Drawings are eighteen dots wide. Small ones between the words, larger ones beside them, and the ones on the belt.
   const icon = (want: number): number => (18 * Math.max(1, Math.round((want * rem * dpr) / 18))) / dpr;
   vars.push(`--i1:${icon(1.2)}px`, `--i2:${icon(2.2)}px`, `--i3:${18 * PX}px`);
