@@ -8,6 +8,7 @@ import { LAW, lawLine, lawMark, lawTag, type Law } from '../core/laws';
 import { fmt } from '../core/num';
 import { still } from './creatures';
 import { big, h, icon, keyed, said, setText, sprite, toggle, unit } from './dom';
+import { figure, finger, first, learn, letter } from './keyboard';
 import { Scene } from './scene';
 import { EL_COLOR, EL_DARK } from './theme';
 import { Timing, windows } from './timing';
@@ -99,18 +100,19 @@ export class BattleView {
     e.lawName = h('b', {});
     e.lawText = h('span', {});
     e.lawIcon = h('span', { class: 'lawicon' });
-    e.law = h('button', { class: 'lawbar', 'aria-label': 'The law of this boss', onclick: () => this.explain() }, e.lawIcon, h('span', {}, e.lawName, e.lawText));
+    e.law = h('button', { class: 'lawbar', 'aria-label': 'The law of this boss', onclick: () => this.explain() }, e.lawIcon, h('span', {}, e.lawName, e.lawText), h('kbd', { 'aria-hidden': 'true' }, 'R'));
     e.twists = h('div', { class: 'twistbar' });
     e.heroes = h('div', { class: 'heroes' });
     e.moves = h('div', { class: 'moves' });
     e.pips = h('div', { class: 'focus', 'aria-label': 'Focus' });
-    e.flask = h('button', { class: 'flask', 'aria-label': 'Healing flask', onclick: () => this.ask({ k: 'flask' }) }, icon('flask-round'), h('b', {}));
+    e.flask = h('button', { class: 'flask', 'aria-label': 'Healing flask', onclick: () => this.ask({ k: 'flask' }) }, icon('flask-round'), h('b', {}), h('kbd', { 'aria-hidden': 'true' }, 'H'));
     e.endSub = h('small', {});
     e.end = h('button', { class: 'endturn', onclick: () => this.ask({ k: 'end' }) }, h('b', {}, 'End turn'), e.endSub, h('kbd', { 'aria-hidden': 'true' }, 'E'));
     const pad = h('canvas', { class: 'timing', 'aria-label': said('Tap when the ring lands') });
     for (const i of ORDER) {
-      const name = h('b', {}), cost = h('span', { class: 'mcost' }), dmg = h('span', { class: 'mdmg' }), note = h('small', {}), tags = h('span', { class: 'mtags' });
-      const el = h('button', { class: `move m${i}`, onclick: () => this.ask({ k: 'move', i }) }, h('span', { class: 'mtop' }, name, cost), dmg, note, tags, h('kbd', { 'aria-hidden': 'true' }, 'ASDF'[ORDER.indexOf(i)]));
+      const name = h('b', {}), cost = h('span', { class: 'mcost' }), dmg = h('span', { class: 'mdmg' }), note = h('small', {}), tags = h('span', { class: 'mtags' }), cap = h('kbd', { 'aria-hidden': 'true' }, 'ASDF'[ORDER.indexOf(i)]);
+      e.first ??= cap;
+      const el = h('button', { class: `move m${i}`, onclick: () => this.ask({ k: 'move', i }) }, h('span', { class: 'mtop' }, name, cost), dmg, note, tags, cap);
       this.moveBtns[i] = { el, name, cost, dmg, note, tags };
       e.moves.append(el);
     }
@@ -167,21 +169,44 @@ export class BattleView {
     this.app.confirm('Leave this fight?', this.job.title === 'Siege' ? 'The Wraiths come back in an hour and a half.' : this.job.title === 'At the gate' ? 'They wait for you, so you can try again right away.' : this.app.s.run && this.job.title.startsWith('Floor') ? 'Your Descent ends here and you keep what you earned.' : 'You keep nothing from it, but lose nothing either.', 'Leave', () => this.finish(false));
   }
   private key(ev: KeyboardEvent): void {
-    if (!this.job || ev.repeat || this.app.blocked) return;
-    const k = ev.key.toLowerCase(), i = ['1', '2', '3', '4'].indexOf(k) >= 0 ? Number(k) - 1 : ['a', 's', 'd', 'f'].indexOf(k);
+    // Together with Ctrl, Alt or Cmd a key belongs to the browser.
+    if (!this.job || ev.repeat || this.app.blocked || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (learn(ev)) this.caps();
+    const k = letter(ev), n = figure(ev), i = n > 0 && n < 5 ? n - 1 : finger(ev);
     this.app.snd.unlock();
     if (this.timing.mode === 'ward' && i >= 0) this.timing.tap((['ember', 'tide', 'bloom', 'storm'] as const)[i]);
     else if (this.timing.mode === 'strike' && (k === ' ' || i >= 0)) this.timing.tap(null);
     else if (i >= 0) this.ask({ k: 'move', i: ORDER[i] });
     else if (k === 'e') this.ask({ k: 'end' });
     else if (k === 'b') this.ask({ k: 'bind' });
+    else if (k === 'h' && this.job.fight.flasks > 0) this.ask({ k: 'flask' });
+    else if (k === 'r') this.explain();
+    else if (k === 't') this.rules();
     else if (k === 'escape') this.leave();
-    else if (k === 'tab') {
-      const up = this.job.fight.up;
-      this.target = up[(up.findIndex((u) => u.uid === this.target) + 1) % up.length]?.uid ?? 0;
-      this.refresh();
-    } else return;
+    else if (k === 'tab' || k === 'arrowright' || k === 'arrowleft') this.foeBeside(k === 'arrowleft' || (k === 'tab' && ev.shiftKey) ? -1 : 1);
+    else if (k === 'arrowdown' || k === 'arrowup') this.ownBeside(k === 'arrowup' ? -1 : 1);
+    else return;
     ev.preventDefault();
+  }
+  /** What is printed on the first key under the left hand differs from keyboard to keyboard. */
+  private caps(): void {
+    setText(this.e.first, first());
+    this.timing.keys = keyed() ? [first(), 'S', 'D', 'F'] : null;
+  }
+  /** The next Wraith to aim at, from left to right as they stand. */
+  private foeBeside(d: number): void {
+    const x = (u: Unit): number => this.scene.where(u.uid)?.[0] ?? 0, up = this.job!.fight.up.slice().sort((a, b) => x(a) - x(b)), i = up.findIndex((u) => u.uid === this.target);
+    this.target = up[(i + d + up.length) % up.length]?.uid ?? 0;
+    this.refresh();
+  }
+  /** The next creature of yours that has not acted yet. */
+  private ownBeside(d: number): void {
+    const all = this.job!.fight.heroes, n = all.length;
+    if (this.busy) return;
+    for (let k = 1; k < n; k++) {
+      const i = (this.sel + d * k + n * k) % n;
+      if (all[i].hp > 0 && !all[i].acted) { this.sel = i; this.app.snd.tap(); this.refresh(); return; }
+    }
   }
 
   start(job: Job): void {
@@ -195,7 +220,7 @@ export class BattleView {
     toggle(e.law, 'none', !f.judge);
     toggle(e.twists, 'none', !f.hard);
     toggle(this.el, 'nightfall', f.hard);
-    e.twists.replaceChildren(...f.twists.map((q) => h('button', { class: 'twistchip', 'aria-label': `${TWIST[q].name}, a rule of this stage`, onclick: () => this.rules() }, icon(TWIST[q].icon), h('span', {}, h('b', {}, TWIST[q].name), h('small', {})))));
+    e.twists.replaceChildren(...f.twists.map((q, i) => h('button', { class: 'twistchip', 'aria-label': `${TWIST[q].name}, a rule of this stage`, onclick: () => this.rules() }, icon(TWIST[q].icon), h('span', {}, h('b', {}, TWIST[q].name), h('small', {})), i ? null : h('kbd', { 'aria-hidden': 'true' }, 'T'))));
     this.murmured = this.hushIn = this.clock = this.tune = 0; e.aside.classList.remove('on');
     this.heroCards = f.heroes.map((u, i) => {
       const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {}), guard = h('span', { class: 'gmark' }, icon('shield')), mark = h('span', { class: 'lmark' }), flow = h('span', { class: 'flow', title: FLOW[SP[u.sp].role].name }, ...Array.from({ length: FLOW_MAX }, () => h('i', {})));
@@ -210,7 +235,7 @@ export class BattleView {
     this.timing.ease = this.app.s.opts.relax ? 1.7 : 1;
     this.timing.span = windows(job.drill ? 1 : job.stage, job.region, f.hard);
     this.timing.lag = this.app.s.hand[2];
-    this.timing.keys = keyed() ? ['A', 'S', 'D', 'F'] : null;
+    this.caps();
     toggle(e.auto, 'locked', !job.auto);
     e.auto.replaceChildren(icon(job.auto ? 'repeat' : 'lock'), 'Auto');
     e.hum.className = `hum${f.hum ? '' : ' t0'}`;

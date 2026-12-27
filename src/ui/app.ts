@@ -42,6 +42,7 @@ import { PRIZE, prizes, siegeSheet, staySheet } from './hold';
 import { robeSheet } from './wardrobe';
 import { openLink, postman } from './letters';
 import { asksKit, kitQuestion, kitRow } from './offline';
+import { figure } from './keyboard';
 import { apple, bringSheet, canHome, hold, homeSheet, installed, offerHome, unsafeSheet } from './keep';
 import { reportSheet } from './report';
 import { askCount, forgetAll, linkRows, syncBell, tellDiary, wantsCount } from './link';
@@ -208,7 +209,7 @@ export class App {
     });
     window.addEventListener('keydown', (ev) => {
       if (this.modal || this.blocked || this.battle.active || ev.defaultPrevented || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
-      const t = TABS[Number(ev.key) - 1]?.[0];
+      const t = TABS[figure(ev) - 1]?.[0];
       if (t && t !== this.tab) this.go(t);
       else if (ev.key === 'Escape') { ev.preventDefault(); this.settings(); }
       else if ((ev.key === 'Enter' || ev.key === ' ') && this.tab === 'road' && !(ev.target instanceof HTMLButtonElement)) { ev.preventDefault(); (e.panel.querySelector('.sgo .btn') as HTMLElement | null)?.click(); }

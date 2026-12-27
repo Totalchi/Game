@@ -5,7 +5,7 @@ import { atDesk, DESK, desk } from '../src/core/desk';
 import { LESSONS, LOOK, TOURS, WHERE } from '../src/core/lessons';
 
 const lines = (): string[] => [...LESSONS, LOOK].flatMap((x) => [x.text, x.learned, ...x.steps.map((s) => s.say)]).concat([...Object.values(TOURS), [WHERE]].flatMap((t) => t.map((s) => s.text)), COURSE.flatMap((x) => [x.learned, ...x.steps.map((s) => s.text)])).filter(Boolean);
-const phone = lines();
+const phone = lines(), longest = Math.max(...phone.map((x) => x.length));
 
 describe('the lessons on a pc', () => {
   it('turns a tap into a click, and leaves other words alone', () => {
@@ -19,7 +19,8 @@ describe('the lessons on a pc', () => {
       const mouse = desk(t), touch = desk(t, false);
       expect(mouse, mouse).not.toMatch(/\b(tap|taps|tapping|finger|thumb)\b/i);
       expect(touch, touch).not.toMatch(/\b(click|clicks|space bar)\b/i);
-      expect(mouse.length, mouse).toBeLessThan(155);
+      // The card was made for the longest line a phone shows, so nothing may be longer than that.
+      expect(mouse.length, mouse).toBeLessThanOrEqual(longest);
       expect(desk(mouse)).toBe(mouse);
     }
   });

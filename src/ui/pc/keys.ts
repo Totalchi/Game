@@ -1,4 +1,5 @@
 import type { App } from '../app';
+import { figure } from '../keyboard';
 
 /** With the arrow keys from button to button in a window, as in any game on a pc. The pages themselves know their own arrows. */
 type Dir = [number, number];
@@ -30,7 +31,8 @@ export function steer(app: App): void {
     const m = document.querySelector<HTMLElement>('body > .modal'), d = DIR[ev.key];
     if (!m || app.practising || document.querySelector('.tour') || m.classList.contains('thegate') || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const at = document.activeElement as HTMLElement, go = m.querySelector<HTMLElement>('[data-go]'), ask = [...m.querySelectorAll<HTMLElement>('.replies button')];
-    if (ask.length && !ev.repeat && ask[Number(ev.key) - 1]) { ev.preventDefault(); ask[Number(ev.key) - 1].click(); return; }
+    const said = ask[figure(ev) - 1];
+    if (said && !ev.repeat) { ev.preventDefault(); said.click(); return; }
     // In a box to type in, the arrows belong to the letters. A slider keeps left and right.
     if (!d || at.matches('textarea, input[type="text"]') || (at.matches('input') && d[0])) return;
     ev.preventDefault();
