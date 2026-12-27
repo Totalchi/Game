@@ -2,7 +2,7 @@ import { RARITY, SP, WARDS, type Role, type Ward } from '../core/data';
 import type { Grade } from '../core/fight';
 import { SCORE, type Sound } from '../ui/audio';
 import { still, type Skin } from '../ui/creatures';
-import { h, icon, keyed, setText, sprite, toggle, said } from '../ui/dom';
+import { big, h, icon, keyed, setText, sprite, toggle, said } from '../ui/dom';
 import { EL_COLOR } from '../ui/theme';
 import * as N from './core';
 import { Stage, gilded, type Live } from './stage';
@@ -69,6 +69,8 @@ export class Play {
   private ending = 0;
   private wide = 1;
   private hush = 0;
+  /** The window that was measured last, and the part of the title that hangs on the gate. */
+  private window = ''; private deck: HTMLElement | null = null; private foot = 0;
   private after: (() => void) | null = null;
   private stop = new AbortController();
   gained = new Map<N.Unit, { from: number }>();
@@ -92,7 +94,7 @@ export class Play {
     this.stage.keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
     this.stage.skin = (u) => host.skin?.(u) ?? 'own';
     this.run = run;
-    this.cv.addEventListener('pointerdown', (e) => { e.preventDefault(); host.snd.unlock(); this.tap(this.stage.laneOf(e.clientX, e.pointerType !== 'mouse'), e.timeStamp, e.pointerId); }, on);
+    this.cv.addEventListener('pointerdown', (e) => { e.preventDefault(); host.snd.unlock(); this.tap(this.stage.laneOf(e.clientX), e.timeStamp, e.pointerId); }, on);
     // Keeping a finger down must not open the magnifying glass of the phone.
     this.cv.addEventListener('touchstart', (e) => e.preventDefault(), { ...on, passive: false });
     for (const k of ['pointerup', 'pointercancel'] as const) window.addEventListener(k, (e) => this.release(e.pointerId), on);
@@ -335,8 +337,13 @@ export class Play {
     // Smooth matters more than sharp here: when a second of play goes too slowly, we draw a little less.
     if (gap < 200) { this.slow += (gap - this.slow) * 0.03; if (this.slow > 24 && this.stage.sharp > 1.5) { this.stage.sharp -= 0.5; this.slow = 16; } }
     const r = this.run, st = this.stage, now = performance.now();
-    const top = this.bars.firstElementChild as HTMLElement;
-    st.roof = this.demo ? Math.min(150, innerHeight * 0.12) : top.offsetHeight + 4; st.floor = this.demo ? 40 : st.keys ? 78 : 62; st.mute = this.demo;
+    const top = this.bars.firstElementChild as HTMLElement, small = !big(), key = `${innerWidth}|${innerHeight}`;
+    // What the phone keeps for itself: a notch, and the bar you swipe with.
+    if (key !== this.window) { this.window = key; const css = getComputedStyle(this.sheet); st.hem = ['--sat', '--sar', '--sab', '--sal'].map((k) => parseFloat(css.getPropertyValue(k)) || 0); }
+    st.mute = this.demo; st.roof = this.demo ? Math.min(150, innerHeight * 0.12) : top.offsetHeight + (small ? top.offsetTop + 2 : 4);
+    // Upright, the buttons of the title hang on the gate itself, below the wards.
+    if (this.demo && this.deck?.isConnected) this.foot = small && innerHeight > innerWidth ? innerHeight - this.deck.getBoundingClientRect().top : 0;
+    st.floor = !small ? 0 : this.demo ? this.foot : st.hem[2];
     st.resize(); st.ms = this.ms; st.bare = !!N.ruleOf(r).bare && this.mode === 'wave';
     if (this.mode !== 'end') st.scenery(...this.host.scene(r));
     // The page was away for a moment without telling us: do as after a pause.
@@ -409,6 +416,7 @@ export class Play {
     this.sheet.className = `ng-sheet ${cls}`;
     toggle(this.bars, 'away', true); toggle(this.bubble, 'away', true); this.word.className = 'ng-word';
     this.sheet.replaceChildren(h('div', { class: 'ng-in' }, ...kids));
+    this.deck = this.sheet.querySelector('.start') ?? this.deck;
     this.sheet.scrollTop = 0;
   }
   hide(): void { this.sheet.className = 'ng-sheet none'; toggle(this.bars, 'away', false); toggle(this.bubble, 'away', false); this.sheet.replaceChildren(); (document.activeElement as HTMLElement | null)?.blur?.(); }

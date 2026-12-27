@@ -1,5 +1,5 @@
 /* Everything of Beatstiary that both games show. All names start with ng-, so that it can live inside Wardbound. */
-.ng { --ink: #150b26; --ink2: #25163c; --ink3: #38254f; --line: #5b4376; --paper: #fff5e4; --soft: #d3c3dc; --gold: #ffc23d; --gold-d: #a8650a; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); background: var(--ink); color: var(--paper); font: 500 15px/1.3 'Baloo 2', system-ui, sans-serif; }
+.ng { --ink: #150b26; --ink2: #25163c; --ink3: #38254f; --line: #5b4376; --paper: #fff5e4; --soft: #d3c3dc; --gold: #ffc23d; --gold-d: #a8650a; --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); background: var(--ink); color: var(--paper); font: 500 15px/1.3 'Baloo 2', system-ui, sans-serif; }
 .ng small { font-size: 13px; color: inherit; } .ng em, .ng u { font-style: normal; text-decoration: none; } .ng .ic { flex: none; } .ng h2 { font-size: 26px; line-height: 1.08; font-weight: 800; text-align: center; text-wrap: balance; }
 .ng-cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 
@@ -34,14 +34,7 @@
 .ng-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .ng-stats span { display: grid; justify-items: center; padding: 7px 2px; border-radius: 13px; background: var(--ink2); text-align: center; line-height: 1.1; } .ng-stats b { font-size: 21px; } .ng-stats small { color: var(--soft); }
 .ng-sheet.ng-stop .ng-have { display: grid; gap: 6px; } .ng-sheet.ng-stop .ng-have span:not(.ic) { display: grid; grid-template-columns: auto auto 1fr; gap: 7px; align-items: baseline; } .ng-sheet.ng-stop .ng-have small { color: var(--soft); }
 .ng-sheet.ng-done { background: rgba(16, 8, 30, .62); } .ng-sheet.ng-won { background: linear-gradient(rgba(30, 22, 70, .12), rgba(30, 14, 50, .5) 45%, rgba(30, 14, 50, .3)); } .ng-sheet.ng-won h2 { font-size: 46px; } .ng-sheet.ng-won h2, .ng-sheet.ng-won .ng-sub, .ng-sheet.ng-won .ng-parade b { color: #fff; text-shadow: 0 2px 0 #2a1144, 0 0 14px #2a1144; }
-@media (min-width: 760px) and (min-height: 600px) { .ng-sheet.ng-pickone .ng-in { width: min(100%, 880px); gap: 16px; } .ng-opts { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; } .ng-charm { flex-direction: column; text-align: center; padding: 22px 16px; gap: 10px; } .ng-charm .ng-tx { justify-items: center; } .ng-kin { grid-template-columns: repeat(4, 1fr); } }
-@media (max-height: 480px) { .ng-sheet.ng-pickone .ng-in, .ng-sheet.ng-done .ng-in { width: min(100%, 760px); gap: 9px; } .ng-opts { grid-auto-flow: column; grid-auto-columns: 1fr; } .ng-kin { grid-template-columns: repeat(4, 1fr); } .ng-bubble { top: calc(var(--sat) + 54px); } .ng-word { top: 26%; } }
 @media (prefers-reduced-motion: reduce) { .ng-in { animation: none; } .ng-lamp i.low { animation: none; } }
-@media (max-height: 620px) { .ng-sheet.ng-roads .ng-kin, .ng-sheet.ng-roads .ng-sub { display: none; } .ng-sheet { padding-top: calc(var(--sat) + 8px); } .ng-who { grid-template-columns: 40px 1fr auto; } .ng-pic { width: 40px; height: 34px; } .ng-pic .spr { width: 31px; height: 27px; } }
-@media (max-height: 480px) { .ng-parade .spr { width: 36px; height: 32px; } .ng-parade .ng-hero .spr { width: 50px; height: 44px; } .ng-stats span { padding: 3px 2px; } .ng-big { min-height: 50px; font-size: 21px; } }
-@media (min-width: 1100px) and (min-height: 760px) { .ng-in, .ng-bubble { zoom: 1.15; } }
 .ng-stats.ng-three { grid-template-columns: repeat(3, 1fr); }
-@media (max-height: 480px) { .ng-charm em { top: 3px; right: 9px; font-size: 11px; } .ng-charm.r1 .ng-tx, .ng-charm.r2 .ng-tx { padding-top: 8px; } }
 .ng-again { justify-self: center; }
 .ng-drain { display: grid; gap: 4px; } .ng-drain > small { text-align: center; color: var(--soft); } .ng-drain > span { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 6px 13px; border-radius: 12px; background: var(--ink2); line-height: 1.15; } .ng-drain .ic { color: #ffaab4; } .ng-drain b { font-size: 17px; color: #ffaab4; }
-@media (max-height: 620px) { .ng-drain > span { padding: 3px 11px; } }

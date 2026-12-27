@@ -78,8 +78,8 @@ export class Stage {
   /** Milliseconds per beat, and whether rings close on the wards tonight. */
   ms = 500; bare = false;
   topY = 170; wardY = 500; R = 34; col = 74; cx = 0; wide = false;
-  /** Room that the bars at the top and bottom take. */
-  roof = 90; floor = 76;
+  /** Room that the bars at the top and bottom take, and what the phone itself keeps at its edges: above, right, below, left. */
+  roof = 90; floor = 76; hem: readonly number[] = [0, 0, 0, 0];
   boss: { sp: string; name: string; big: boolean } | null = null;
 
   constructor(protected cv: HTMLCanvasElement) { this.g = cv.getContext('2d', { alpha: false })!; }
@@ -107,10 +107,8 @@ export class Stage {
     const near = this.col, far = this.col * (this.wide ? 0.42 : 0.46);
     return [this.cx + (lane - 1.5) * lerp(far, near, p), lerp(this.topY, this.wardY, p)];
   }
-  /** The nearest path for a mouse, a quarter of the screen for a thumb. */
-  laneOf(x: number, touch: boolean): number {
-    return touch ? Math.max(0, Math.min(3, Math.floor((x / this.w) * 4))) : Math.max(0, Math.min(3, Math.round((x - this.cx) / this.col + 1.5)));
-  }
+  /** The nearest path. */
+  laneOf(x: number): number { return Math.max(0, Math.min(3, Math.round((x - this.cx) / this.col + 1.5))); }
   protected seatAt(i: number): [number, number] {
     const side = i % 2 ? 1 : -1, k = i >> 1;
     if (this.wide) {

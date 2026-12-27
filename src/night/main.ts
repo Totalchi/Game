@@ -42,8 +42,8 @@ class Night implements Host, P.Desk {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.snd.pause(); else if (!this.play.paused) this.snd.unlock(); });
     this.levels(); this.dress();
     this.title();
-    // A window that became a big one, or stopped being one, gets the other picture. In the middle of a night that waits until the title.
-    window.addEventListener('resize', () => { basic()?.dress(); if (big() !== this.large && this.play.demo) location.reload(); });
+    // A window that became a big one, or stopped being one, gets other drawings. In the middle of a night that waits until the title.
+    window.addEventListener('resize', () => { basic()?.dress(); if (big() !== this.large && this.play.demo) this.title(); });
   }
   private levels(): void { this.snd.levels({ music: this.s.sound ? 0.8 : 0, sfx: this.s.sound ? 0.75 : 0, voice: 0 }); }
   save(): void { K.store(this.s); }
@@ -117,7 +117,7 @@ class Night implements Host, P.Desk {
     return r;
   }
   title(): void {
-    if (big() !== this.large) { location.reload(); return; }
+    this.large = big();
     this.play.watch(this.attract());
     this.snd.song('home2');
     const s = this.s, w = this.want, lv = Q.levelOf(s.earned), go = (f: () => void) => (): void => { this.snd.tap(); f(); };
@@ -140,8 +140,8 @@ class Night implements Host, P.Desk {
         tile('settings', 'Settings', s.relax ? 'Relaxed' : 'Normal', () => this.options())) : h('div', { class: 'ng-mini' }, ...this.switches(() => this.title())),
       s.runs ? null : h('div', { class: 'links' }, h('a', { class: 'ng-link', href: './' }, 'To the big game, Wardbound')),
     ];
-    // On a big screen the night stays in sight between the two.
-    this.play.show('ng-title', this.large ? [h('div', { class: 'start' }, ...start), h('div', { class: 'menu' }, ...menu)] : [...start, ...menu]);
+    // The night stays in sight: between the two, or above both on a phone held upright.
+    this.play.show('ng-title', [h('div', { class: 'start' }, ...start), h('div', { class: 'menu' }, ...menu)]);
   }
   private switches(again: () => void): HTMLElement[] {
     const s = this.s;
@@ -197,15 +197,16 @@ class Night implements Host, P.Desk {
     // Whoever has never seen the gate learns the wards first, in the night itself. Every other kind is practised beforehand.
     const x = N.NIGHTS[rule - 1], fresh: Topic[] = x.kinds.filter((k) => !this.knows(k)), basics = !this.knows('basics'), go = (): void => this.go(as, day, night);
     if (rule === 1 && (as || !s.omens[0] || basics)) return go();
-    const card = (): void => this.play.show('ng-rule', [
-      h('span', { class: 'moon' }, icon(x.icon)), h('p', { class: 'ng-sub' }, as === 'today' ? 'Tonight, the same for everybody' : `Night ${night} of ${N.NIGHTS.length}`), h('h2', {}, x.name), h('p', { class: 'hook' }, x.text),
+    const card = (): void => this.play.show('ng-rule', [...P.halves([
+      h('span', { class: 'moon' }, icon(x.icon)), h('p', { class: 'ng-sub' }, as === 'today' ? 'Tonight, the same for everybody' : `Night ${night} of ${N.NIGHTS.length}`), h('h2', {}, x.name)], [
+      h('p', { class: 'hook' }, x.text),
       as ? null : P.omens(this, night, card),
       h('button', { class: 'ng-big', onclick: () => {
         this.snd.tap(); this.play.hide();
         if (!fresh.length) return go();
         this.play.begin(N.begin(1));
         this.play.lesson(go, basics ? ['basics', ...fresh] : fresh);
-      } }, icon('play'), fresh.length ? 'Show me' : 'Begin'),
+      } }, icon('play'), fresh.length ? 'Show me' : 'Begin')]),
       this.back(),
     ]);
     this.play.begin(N.begin(1, night, s.friend, rule)); this.play.hud(false);

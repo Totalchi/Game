@@ -1,7 +1,7 @@
 import { RARITY, SP, SPECIES } from '../core/data';
 import type { Sound } from '../ui/audio';
 import { still } from '../ui/creatures';
-import { h, icon, said, sprite, toast } from '../ui/dom';
+import { big, h, icon, said, sprite, toast } from '../ui/dom';
 import { EL_COLOR } from '../ui/theme';
 import * as Q from './keep';
 import { ROLE, type Play } from './play';
@@ -12,10 +12,13 @@ export interface Desk { s: Save; snd: Sound; play: Play; save(): void; title(): 
 
 export const back = (d: Desk, to: () => void = () => d.title(), text = 'Back'): HTMLElement => h('button', { class: 'ng-link', onclick: () => { d.snd.tap(); to(); } }, text);
 export const purse = (d: Desk): HTMLElement => h('p', { class: 'purse' }, icon('sparkles'), h('b', {}, String(d.s.sparks)), d.s.sparks === 1 ? 'spark' : 'sparks');
-/** Where somebody was on a long page. On a big screen only the list scrolls, on a phone the whole sheet. */
-const place = (d: Desk): (() => void) => { const el = d.play.sheet, a = el.scrollTop, b = el.querySelector('.rows')?.scrollTop ?? 0; return () => { el.scrollTop = a; const list = el.querySelector('.rows'); if (list && b) list.scrollTop = b; }; };
+/** Where somebody was on a long page: the window stays where it is, the lists in it scroll. */
+const place = (d: Desk): (() => void) => { const all = (): Element[] => [d.play.sheet, ...d.play.sheet.querySelectorAll('.rows, .both, .both > *')], was = all().map((x) => x.scrollTop); return () => all().forEach((x, i) => { if (was[i]) x.scrollTop = was[i]; }); };
 const pips = (n: number, of: number, cls = ''): HTMLElement => h('span', { class: `pips ${cls}`, 'aria-hidden': 'true' }, ...Array.from({ length: of }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
 const stars = (n: number): HTMLElement => h('span', { class: 'stars', 'aria-label': `${n} of 3 stars` }, ...[1, 2, 3].map((i) => icon('star', i <= n ? 'on' : '')));
+type Kid = HTMLElement | null;
+/** Two halves of a page: on a phone they follow each other, and lie side by side when it is on its side. A big screen lays out every part itself. */
+export const halves = (a: Kid[], b: Kid[]): Kid[] => (big() ? [...a, ...b] : [h('div', { class: 'both' }, h('div', {}, ...a), h('div', {}, ...b))]);
 export const canBuy = (s: Save): boolean => Q.UPS.some((u) => { const p = Q.priceOf(s.house, u.id); return p !== null && p <= s.sparks; });
 
 /** Your level and how far the next one is. `was`: where the bar began before this night. */
@@ -45,8 +48,10 @@ export function gatehouse(d: Desk): void {
 
 // ------------------------------------------------------------ the songbook
 export function songbook(d: Desk, part = 0): void {
-  const s = d.s, lv = Q.levelOf(s.earned), stay = place(d), same = d.play.sheet.classList.contains('songs');
+  const s = d.s, lv = Q.levelOf(s.earned), stay = place(d), same = d.play.sheet.classList.contains('songs'), wide = big();
   s.shown = lv; d.save();
+  // On a phone the small print waits at the end of the list, so that the songs get the room.
+  const print = h('p', { class: 'ng-sub' }, `Stars: ${Q.STARS.map((v) => `${v * 100}%`).join(', ')} Perfect in one wave of ${Q.STAR_OF} or more. Every star is worth ${Q.STAR_PAY} sparks. Bosses bring a song of their own.`);
   d.play.show('ng-book songs', [
     h('h2', {}, 'The songbook'), h('p', { class: 'ng-sub' }, 'The creatures move to the song. Choose one for every part of the night.'),
     h('div', { class: 'parts', role: 'tablist' }, ...Q.PARTS.map((name, i) => h('button', { class: i === part ? 'on' : '', role: 'tab', 'aria-selected': String(i === part), onclick: () => { d.snd.tap(); songbook(d, i); d.snd.song(Q.SONG[d.s.set[i]].file); } }, h('small', {}, name), h('b', {}, Q.SONG[s.set[i]].name)))),
@@ -56,8 +61,8 @@ export function songbook(d: Desk, part = 0): void {
         h('span', { class: 'num' }, open ? icon(on ? 'check' : 'music') : icon('lock')),
         h('span', { class: 'ng-tx' }, h('b', {}, x.name), h('small', {}, open ? x.text : `Keeper level ${x.level}. ${x.text}`), h('small', { class: 'gives' }, `${x.bpm} beats a minute${pay ? `, ${pay}% more sparks` : ''}`)),
         open ? stars(s.stars[x.id] ?? 0) : null);
-    })),
-    h('p', { class: 'ng-sub' }, `Stars: ${Q.STARS.map((v) => `${v * 100}%`).join(', ')} Perfect in one wave of ${Q.STAR_OF} or more. Every star is worth ${Q.STAR_PAY} sparks. Bosses bring a song of their own.`),
+    }), wide ? null : print),
+    wide ? print : null,
     back(d, () => { d.snd.song('home2'); d.title(); }),
   ]);
   if (same) stay();
@@ -84,12 +89,13 @@ export function creature(d: Desk, id: string): void {
     if (first) { if (s.second === id) s.second = s.friend; s.friend = id; } else { if (s.friend === id) s.friend = s.second; s.second = id; }
     d.save(); d.snd.buy(); creature(d, id);
   };
-  d.play.show('ng-book one', [
+  d.play.show('ng-book one', [...halves([
     h('div', { class: 'shown', style: `--c:${EL_COLOR[x.el]}` }, ...[0, 1, 2].map((f) => sprite(still(id, f, friend ? 'own' : f ? 'own' : 'wild'), friend || !f ? '' : 'dark'))),
-    h('h2', {}, x.name), h('p', { class: 'ng-sub', style: `color:${RARITY[x.rarity].color}` }, RARITY[x.rarity].name), h('p', { class: 'ng-sub' }, icon(ROLE[x.role].icon), ` ${x.role}: ${ROLE[x.role].text}.`), h('p', { class: 'lore' }, x.lore),
+    h('h2', {}, x.name), h('p', { class: 'ng-sub', style: `color:${RARITY[x.rarity].color}` }, RARITY[x.rarity].name), h('p', { class: 'ng-sub' }, icon(ROLE[x.role].icon), ` ${x.role}: ${ROLE[x.role].text}.`)], [
+    h('p', { class: 'lore' }, x.lore),
     h('div', { class: 'know' }, h('span', { class: 'cap' }, h('b', {}, Q.RANK[k]), pips(k, 4)), h('span', { class: 'bar' }, h('i', { style: `--from:0;--to:${(next ? (n - was) / (next - was) : 1).toFixed(3)}` })), h('small', {}, next ? `${n} won over. ${Q.RANK[k + 1]} at ${next}${Q.brings(k + 1) > Q.brings(k) ? ', and then it brings one more of its kind when it stands beside you' : ''}.` : `${n} won over. It would go through fire for you, and brings two more of its kind.`)),
     friend ? h('div', { class: 'ng-mini' }, h('button', { class: `ng-chip${s.friend === id ? ' lit' : ''}`, 'aria-pressed': String(s.friend === id), onclick: () => choose(true) }, icon('heart'), s.friend === id ? 'Your first friend' : 'Make it my first friend'), s.house.bench ? h('button', { class: `ng-chip${s.second === id ? ' lit' : ''}`, 'aria-pressed': String(s.second === id), onclick: () => choose(false) }, icon('users'), s.second === id ? 'Your second friend' : 'Make it my second') : null)
-      : h('p', { class: 'ng-sub' }, 'Bring it to its last form in one night, and it can stand beside you from the start.'),
+      : h('p', { class: 'ng-sub' }, 'Bring it to its last form in one night, and it can stand beside you from the start.')]),
     back(d, () => bestiary(d), 'Back to the Beatstiary'),
   ]);
 }
@@ -99,14 +105,15 @@ export function levels(d: Desk): void {
   const s = d.s, lv = Q.levelOf(s.earned), stay = place(d), same = d.play.sheet.classList.contains('track');
   s.shown = lv; d.save();
   const chips = <T extends { id: string; name: string; level: number; color?: string }>(all: readonly T[], on: string, pick: (id: T['id']) => void): HTMLElement => h('div', { class: 'ng-mini' }, ...all.map((x) => h('button', { class: `ng-chip${x.id === on ? ' lit' : ''}`, 'data-pick': x.id, disabled: x.level > lv, 'aria-pressed': String(x.id === on), onclick: () => { pick(x.id); d.save(); d.dress(); levels(d); d.snd.perfect(8); } }, x.level > lv ? icon('lock') : x.color ? h('i', { class: 'dot', style: `background:${x.color}` }) : icon('music'), x.level > lv ? `Level ${x.level}` : x.name)));
-  d.play.show('ng-book track', [
+  const mine = [
     levelBar(s), h('p', { class: 'ng-sub' }, `You have earned ${s.earned} sparks in all. Level ${lv + 1} is at ${Q.needFor(lv + 1)}. Spending them does not cost you levels.`),
     h('h3', {}, 'What a Perfect sounds like'), chips(Q.DRUMS, s.drum, (id) => { s.drum = id; }),
     h('h3', {}, 'The colour of your light'), chips(Q.LAMPS, s.lamp, (id) => { s.lamp = id; }),
+  ], brings = [
     h('h3', {}, 'What every level brings'),
     h('div', { class: 'rows' }, ...Q.GIFTS.map((g) => h('div', { class: `row${g.level <= lv ? ' got' : ''}` }, h('span', { class: 'num' }, String(g.level)), h('span', { class: 'ng-tx' }, h('b', {}, g.name), h('small', {}, g.kind === 'song' ? Q.SONG[g.id as Q.SongId].text : g.kind === 'drum' ? 'A new sound for your Perfects.' : 'A new colour for your light.')), icon({ song: 'music', drum: 'drum', lamp: 'lamp' }[g.kind])))),
-    back(d),
-  ]);
+  ];
+  d.play.show('ng-book track', [...halves(mine, brings), back(d)]);
   if (same) stay();
 }
 

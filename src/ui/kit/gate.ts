@@ -5,19 +5,21 @@ import { GROW, growAt, type Note, type Run } from '../../night/core';
 import { SKY, Stage, gilded, type Live, type Seat } from '../../night/stage';
 import { FOOT, bodyOf, flash, frameAt, still } from '../creatures';
 import { unit } from '../dom';
+import { big } from '../gear';
 import { flame } from '../flame';
 import { hex, mix, type RGB } from '../pixel';
 import { land, seeded } from '../world';
 import { arena, bayer } from './arena';
-import { EDGE as RIM, letter, type Metal } from './letters';
+import { EDGE as RIM, LETTER, letter, type Metal } from './letters';
 import { css, lookOf, moonlit, thing, type Prop } from './map';
 import { chip, medal, MEDAL } from './signs';
 import { K, PX, SIGN, TONE } from './skin';
 
 /**
- * The gate on a big screen. The rules, the clock and the hands are those of the phone (see src/night/stage.ts);
- * the picture is another one: the land of the road by night, and in front of it a wall with an oak gate on which the four wards hang.
+ * The gate. The clock and the hands are in src/night (play.ts, stage.ts); this is the picture: the land of the road by night,
+ * and in front of it a wall with an oak gate on which the four wards hang.
  * All of it is painted in the dots of the boards around it, and blown up in one go. Only words are written afterwards, on top.
+ * A phone held upright has no room beside the gate: there the gate is as wide as the screen, and your side stands along the paths, where these grow narrow.
  */
 const BOLD = '"Ward Bold", "Ward", system-ui, sans-serif';
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -28,6 +30,8 @@ const NEAR = [0.48, 0.58, 0.68, 0.78, 0.88], FAR = 0.44, SLOW = 0.4;
 const SEAT: readonly (readonly [number, number])[] = [[0.27, 1], [0.76, 0.84], [0.3, 0.6], [0.8, 0.46], [0.32, 0.26]];
 /** Under a title they stay low, clear of the words above them. Whoever finds no seat there is not shown. */
 const FRONT: typeof SEAT = [[0.27, 1], [0.8, 0.97], [0.53, 0.8]];
+/** On an upright phone: how close by the rows at the edge of the screen stand, in a night and under the title. */
+const EDGES = [0.7, 0.49, 0.28, 0.08, 0.86], PEEP = [0.62, 0.16];
 /** The colour of the hours: dusk, evening, midnight, before dawn, dawn, day. By night the land is blue already, so none of them may be yellow: that would only make it grey. */
 const HOUR: readonly (readonly [number, string])[] = [[0, '#f6bdf0'], [0.22, '#dcbcff'], [0.5, '#b0c4ff'], [0.82, '#cbc4ff'], [1, '#ffcdee'], [1.2, '#ffffff']];
 /** When the sun is only just gone, or almost there, the land still has its own colours. */
@@ -60,39 +64,51 @@ export class Rampart extends Stage {
   private beatNow = 0; private onWay = 1500;
   private glowed: HTMLCanvasElement[] = []; private darkened: HTMLCanvasElement[] = []; private lanes: HTMLCanvasElement[] = []; private mist: HTMLCanvasElement | null = null;
   private lampAt = ''; private hour = 0;
+  /** Held upright, how wide one path is at the gate, and where the name begins. */
+  private tall = false; private path = 38; private brow = 0;
   protected readonly jolt: number = 5;
 
   constructor(cv: HTMLCanvasElement) { super(cv); this.top = this.g; this.g = this.lg; }
 
   resize(): void {
     const cv = this.cv, w = Math.max(1, cv.clientWidth), h = Math.max(1, cv.clientHeight), dpr = Math.min(this.sharp, window.devicePixelRatio || 1), Z = Math.max(1, Math.round((K / (window.devicePixelRatio || 1)) * dpr));
-    // The page says in its own pixels how far the board at the top comes down.
-    this.roof = Math.ceil((this.roof * dpr) / Z);
-    const key = `${w}|${h}|${dpr}|${Z}|${this.roof}|${this.mute}`;
+    // The page says in its own pixels how far the board at the top comes down, and how much it covers below.
+    const dots = (v: number): number => Math.ceil((v * dpr) / Z), [above, , , aside] = this.hem.map(dots);
+    this.roof = dots(this.roof); this.floor = dots(this.floor);
+    const key = `${w}|${h}|${dpr}|${Z}|${this.roof}|${this.floor}|${above}|${aside}|${this.mute}`;
     if (key === this.size) return;
     this.size = key;
     this.Z = Z; this.ratio = dpr / Z;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     this.w = this.low.width = Math.ceil(cv.width / Z); this.h = this.low.height = Math.ceil(cv.height / Z);
     this.wide = true; this.z = 1; this.dpr = 1;
-    this.cx = Math.round(this.w / 2); this.col = Math.round(clamp(this.w * 0.092, 38, 46)); this.R = MEDAL >> 1;
-    this.wardY = this.h - (this.mute ? 30 : 43);
-    this.topY = Math.round(Math.min(this.roof + clamp(this.h * 0.24, 42, 64), this.wardY - 70));
+    const tall = (this.tall = this.h > this.w), thumbs = !this.mute && matchMedia('(pointer: coarse)').matches, all = this.name.join(''), under = this.mute && !!all;
+    // Behind the title of a phone on its side the night lies between two columns, and the right one is the wider of the two.
+    this.cx = Math.round(this.w * (under && !tall && !big() ? 0.44 : 0.5));
+    // For thumbs the wards hang further apart: each in the middle of the part of the screen that belongs to it.
+    this.col = Math.round(tall ? clamp(this.w * 0.225, 36, 84) : thumbs ? clamp(this.w * 0.19, 46, 84) : clamp(this.w * 0.092, 38, 46)); this.path = Math.min(this.col, 48); this.R = MEDAL >> 1;
+    // The page starts below the name, wherever that ends in this window. Upright it is one line, as wide as the screen.
+    if (all) {
+      this.brass = []; this.brow = above;
+      this.high = tall ? clamp((this.w - 14 - all.length * 2) / [...all].reduce((q, ch) => q + LETTER[ch].w, 0), 0.8, 1.6) : clamp(this.h / 190, 1, 1.4);
+      const low = above + 13 + (tall ? 1 : this.name.length) * (Math.round(24 * this.high) + 4);
+      this.cv.parentElement?.style.setProperty('--below', `${(low * Z) / dpr}px`);
+      if (under && tall) this.roof = low + 6;
+    }
+    this.wardY = this.h - this.floor - (!this.mute ? 43 : tall ? this.R + 5 : 30);
+    this.topY = Math.round(Math.min(this.roof + (big() ? clamp(this.h * 0.24, 42, 64) : clamp(this.h * 0.18, 32, 58)), this.wardY - 70));
     this.sky = -1; this.lampAt = ''; this.mist = null;
-    // The page starts below the name, wherever that ends in this window.
-    if (this.name.length) { this.brass = []; this.high = clamp(this.h / 190, 1, 1.4); this.cv.parentElement?.style.setProperty('--below', `${((13 + this.name.length * (Math.round(24 * this.high) + 4)) * Z) / dpr}px`); }
     for (const s of this.seats) [s.x, s.y] = this.seatAt(this.seats.indexOf(s));
   }
   at(lane: number, p: number): [number, number] { return [Math.round(this.cx + (lane - 1.5) * this.col * lerp(FAR, 1, p)), lerp(this.topY, this.wardY, p)]; }
-  laneOf(x: number, touch: boolean): number {
-    const X = x * this.ratio;
-    return touch ? Math.floor(clamp(X / this.w, 0, 0.999) * 4) : Math.round(clamp((X - this.cx) / this.col + 1.5, 0, 3));
-  }
+  /** Whoever touches a ward means that ward, and everything above, below and beside it belongs to it as well. */
+  laneOf(x: number): number { return Math.round(clamp((x * this.ratio - this.cx) / this.col + 1.5, 0, 3)); }
   /** A low window has room for one row less under its title. */
   private get front(): typeof SEAT { return this.h < 215 ? FRONT.slice(0, 2) : FRONT; }
   /** Half the width of all four paths together, seen that far away. */
-  private edge(p: number): number { return this.col * 2 * lerp(FAR, 1, p); }
+  private edge(p: number): number { return (this.col * 1.5 + this.path / 2) * lerp(FAR, 1, p); }
   protected seatAt(i: number): [number, number] {
+    if (this.tall) { const row = this.name.length && this.mute ? PEEP : EDGES, b = row[(i >> 1) % row.length]; return [Math.round(this.cx + (i % 2 ? 1 : -1) * (this.w / 2 - 14)), Math.round(lerp(this.topY, this.wardY, b))]; }
     const row = this.name.length && this.mute ? this.front : SEAT, [a, b] = row[(i >> 1) % row.length], out = this.edge(b) + 7, room = this.w / 2 - out - 6;
     return [Math.round(this.cx + (i % 2 ? 1 : -1) * (out + Math.max(20, room * a))), Math.round(lerp(this.topY, this.wardY, b))];
   }
@@ -167,14 +183,14 @@ export class Rampart extends Stage {
   private roads(g: CanvasRenderingContext2D, id: string, r: () => number, hue: RGB): void {
     const { look, night } = lookOf(id), T = Math.round(this.topY), B = Math.round(this.wardY) + 4, dark = hex(night ? '#0c0a26' : '#3a1c30'), bed = night ? hex(look.road[1]) : mix(hex(look.road[1]), hex('#7f86a8'), 0.8), rim = mix(hex(look.road[0]), dark, 0.35), im = g.getImageData(0, 0, this.w, this.h), W = this.w;
     const put = (x: number, y: number, c: RGB): void => { if (x < 0 || x >= W || y < 0 || y >= this.h) return; const i = (y * W + x) * 4; im.data[i] = c[0]; im.data[i + 1] = c[1]; im.data[i + 2] = c[2]; };
-    const deep = (y: number): number => 11 / lerp(FAR, 1, (y - T) / (this.wardY - T)), noise = Array.from({ length: 997 }, () => r()), rnd = (a: number, b: number, c: number): number => noise[(a * 37 + b * 101 + c * 311 + 9970) % 997];
+    const spot = this.col > 48 ? Math.round(this.edge(0)) + 12 : 52, deep = (y: number): number => 11 / lerp(FAR, 1, (y - T) / (this.wardY - T)), noise = Array.from({ length: 997 }, () => r()), rnd = (a: number, b: number, c: number): number => noise[(a * 37 + b * 101 + c * 311 + 9970) % 997];
     // Where whoever leads them stands, all of them begin.
-    for (let y = -9; y <= 6; y++) for (let x = -56; x <= 56; x++) { const d = (x / 52) ** 2 + (y / 8.4) ** 2 + (rnd(x + 60, y + 20, 3) - 0.5) * 0.08; if (d > 1) continue; const o = (Math.floor((y + 9) / 3) % 2) * 4; put(this.cx + x, T + y - 1, d > 0.86 ? rim : (y + 9) % 3 === 0 || (x + 60 + o) % 8 === 0 ? mix(bed, dark, 0.58) : mix(bed, dark, 0.3 + rnd(Math.floor((x + 60 + o) / 8), Math.floor((y + 9) / 3), 5) * 0.16)); }
+    for (let y = -9; y <= 6; y++) for (let x = -spot - 4; x <= spot + 4; x++) { const d = (x / spot) ** 2 + (y / 8.4) ** 2 + (rnd(x + 60, y + 20, 3) - 0.5) * 0.08; if (d > 1) continue; const o = (Math.floor((y + 9) / 3) % 2) * 4; put(this.cx + x, T + y - 1, d > 0.86 ? rim : (y + 9) % 3 === 0 || (x + 60 + o) % 8 === 0 ? mix(bed, dark, 0.58) : mix(bed, dark, 0.3 + rnd(Math.floor((x + 60 + o) / 8), Math.floor((y + 9) / 3), 5) * 0.16)); }
     for (let n = 0; n < 4; n++) {
       const tone = hex(SIGN[WARDS[n]][1]), low = hex(SIGN[WARDS[n]][3]);
       let row = -99, stones = 0;
       for (let y = T; y <= B; y++) {
-        const p = (y - T) / (this.wardY - T), s = lerp(FAR, 1, p), v = deep(y), now = Math.floor(v), joint = Math.floor(deep(y + 1)) !== now || Math.floor(deep(y - 1)) !== now && s > 0.7 && false, x0 = this.cx + (n - 1.5) * this.col * s, half = this.col * s * 0.5 - (s > 0.75 ? 2 : 1);
+        const p = (y - T) / (this.wardY - T), s = lerp(FAR, 1, p), v = deep(y), now = Math.floor(v), joint = Math.floor(deep(y + 1)) !== now || Math.floor(deep(y - 1)) !== now && s > 0.7 && false, x0 = this.cx + (n - 1.5) * this.col * s, half = this.path * s * 0.5 - (s > 0.75 ? 2 : 1);
         if (now !== row) { row = now; stones = 2 + (now & 1); }
         for (let x = -Math.round(half); x <= Math.round(half); x++) {
           const u = (x + half) / (half * 2) * stones, i = Math.floor(u), ragged = Math.abs(x) > half - 1 && rnd(now + 50, x > 0 ? 1 : 0, n) < 0.45;
@@ -191,7 +207,7 @@ export class Rampart extends Stage {
   }
   /** What they come for: a stone wall, two towers with fire on them, and between those the gate with the four wards. */
   private wall(g: CanvasRenderingContext2D, day: boolean, r: () => number): void {
-    const W = this.w, H = this.h, n = (c: string): string => (day ? c : moonlit(c, 0.4, 0.74)), [s0, s1, s2, s3] = ['#c5bcc6', '#9b92a2', '#6f667a', '#473f55'].map(n), ink = '#1c1226', top = Math.round(this.wardY) + 6, L = this.cx - this.col * 2 - 5, R = this.cx + this.col * 2 + 5;
+    const W = this.w, H = this.h, n = (c: string): string => (day ? c : moonlit(c, 0.4, 0.74)), [s0, s1, s2, s3] = ['#c5bcc6', '#9b92a2', '#6f667a', '#473f55'].map(n), ink = '#1c1226', top = Math.round(this.wardY) + 6, out = Math.min(Math.round(this.edge(1)) + 5, this.cx - 9), L = this.cx - out, R = this.cx + out;
     const box = (x: number, y: number, w: number, h: number, c: string): void => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
     /** Blocks of stone, each lit from above. */
     const stone = (x0: number, y0: number, x1: number, y1: number, seed: number): void => {
@@ -223,7 +239,7 @@ export class Rampart extends Stage {
     for (const x of [L - 20, R]) { const y = Math.round(this.wardY) - 20; box(x - 1, y, 22, H, ink); stone(x, y, x + 20, H, x === R ? 4 : 9); box(x, y, 1, H, s1); box(x + 19, y, 1, H, s3); box(x - 3, y - 4, 26, 6, ink); box(x - 2, y - 3, 24, 4, s2); box(x - 2, y - 3, 24, 1, s0); for (const q of [-3, 7, 17]) { box(x + q - 0, y - 10, 7, 7, ink); box(x + q + 1, y - 9, 5, 6, s2); box(x + q + 1, y - 9, 5, 1, s0); } box(x + 8, y + 9, 4, 9, ink); box(x + 9, y + 8, 2, 11, ink); box(x + 9, y + 10, 2, 7, day ? '#4a3a52' : '#ffb84a'); }
   }
   /** Where the fires on the towers burn. */
-  private fires(): [number, number][] { const y = Math.round(this.wardY) - 31; return [[this.cx - this.col * 2 - 15, y], [this.cx + this.col * 2 + 15, y]]; }
+  private fires(): [number, number][] { const y = Math.round(this.wardY) - 31, out = Math.min(Math.round(this.edge(1)) + 15, this.cx - 4); return [[this.cx - out, y], [this.cx + out, y]]; }
 
   // ------------------------------------------------------------ light
   /** The less light you have left, the closer the dark comes. One step is worked out per picture, so nobody notices. */
@@ -257,7 +273,7 @@ export class Rampart extends Stage {
     for (let b = first; b < first + 1 / per; b++) {
       const p = 1 - (b - this.beatNow) * per; if (p < 0.02 || p > 1) continue;
       const s = lerp(FAR, 1, p), y = Math.round(lerp(this.topY, this.wardY, p)); g.fillStyle = `rgba(255,236,196,${0.1 + p * 0.16})`;
-      for (let n = 0; n < 4; n++) { const half = Math.round(this.col * s * 0.5 - 2); g.fillRect(Math.round(this.cx + (n - 1.5) * this.col * s) - half, y, half * 2 + 1, p > 0.6 ? 2 : 1); }
+      for (let n = 0; n < 4; n++) { const half = Math.round(this.path * s * 0.5 - 2); g.fillRect(Math.round(this.cx + (n - 1.5) * this.col * s) - half, y, half * 2 + 1, p > 0.6 ? 2 : 1); }
     }
   }
   /** Light along one path, strongest at its ward. */
@@ -265,7 +281,7 @@ export class Rampart extends Stage {
     const key = `${this.size}`, had = this.lanes[n];
     if (had && had.dataset.of === key) return had;
     const [c, g] = page(this.w, this.h), [a] = SIGN[WARDS[n]], T = Math.round(this.topY), B = Math.round(this.wardY); c.dataset.of = key; g.fillStyle = a;
-    for (let y = T; y < B; y++) { const p = (y - T) / (B - T), s = lerp(FAR, 1, p), half = Math.round(this.col * s * 0.5 - 2), x0 = Math.round(this.cx + (n - 1.5) * this.col * s); for (let x = -half; x <= half; x++) if (p * p > bayer(x + 60, y)) g.fillRect(x0 + x, y, 1, 1); }
+    for (let y = T; y < B; y++) { const p = (y - T) / (B - T), s = lerp(FAR, 1, p), half = Math.round(this.path * s * 0.5 - 2), x0 = Math.round(this.cx + (n - 1.5) * this.col * s); for (let x = -half; x <= half; x++) if (p * p > bayer(x + 60, y)) g.fillRect(x0 + x, y, 1, 1); }
     return (this.lanes[n] = c);
   }
 
@@ -285,9 +301,9 @@ export class Rampart extends Stage {
     const all = this.name.join('');
     if (!this.brass.length) this.brass = [MOON, ...WARDS.map(cast4)].map((m) => [...all].map((ch) => letter(ch, this.high, m)));
     const n = ((Math.floor(beat) % all.length) + all.length) % all.length, f = beat - Math.floor(beat), up = this.shakeOn ? Math.round(Math.sin(Math.min(1, f * 1.7) * Math.PI) * 6) : 0, lit = f < 0.62;
-    let i = 0, y = 10;
-    for (const line of this.name) {
-      let x = 9;
+    let i = 0, y = 10 + this.brow;
+    for (const line of this.tall ? [all] : this.name) {
+      let x = this.tall ? Math.round((this.w - [...line].reduce((q, _, j) => q + this.brass[0][j].width - RIM * 2 + 2, -2)) / 2) - RIM : 9 + Math.max(0, Math.ceil(this.hem[3] * this.ratio) - 4);
       for (const _ of line) { const on = i === n, im = this.brass[on && lit ? 1 + (Math.floor(beat) & 3) : 0][i++]; void _; this.lg.drawImage(im, x, y - (on ? up : 0)); x += im.width - RIM * 2 + 2; }
       y += Math.round(24 * this.high) + 4;
     }
@@ -346,7 +362,7 @@ export class Rampart extends Stage {
     if (p1 <= p0) return;
     const [a, b, c] = SIGN[el], y0 = Math.round(lerp(this.topY, this.wardY, p0)), y1 = Math.round(lerp(this.topY, this.wardY, p1)), run = Math.floor(this.t * 14);
     for (let y = y0; y <= y1; y++) {
-      const s = lerp(FAR, 1, (y - this.topY) / (this.wardY - this.topY)), x = Math.round(this.cx + (lane - 1.5) * this.col * s), half = Math.max(2, Math.round(this.col * s * 0.17));
+      const s = lerp(FAR, 1, (y - this.topY) / (this.wardY - this.topY)), x = Math.round(this.cx + (lane - 1.5) * this.col * s), half = Math.max(2, Math.round(this.path * s * 0.17));
       g.fillStyle = TONE.ink; g.fillRect(x - half - 1, y, half * 2 + 3, 1);
       g.fillStyle = y === y0 || y === y1 ? TONE.ink : (y - (held ? run : 0) + 999) % 8 < 4 ? (held ? '#ffffff' : a) : held ? a : b; g.fillRect(x - half, y, half * 2 + 1, 1);
       g.fillStyle = c; g.fillRect(x + half, y, 1, 1);
@@ -393,7 +409,7 @@ export class Rampart extends Stage {
       if (!s.shown) continue;
       const u = s.u, form = Math.min(2, s.lv), skin = this.skin(u), gold = (im: HTMLCanvasElement): HTMLCanvasElement => (s.lv > 2 && !u.own ? gilded(im, s.lv) : im), left = s.x < this.cx, hop = Math.round(Math.abs(Math.sin((beat + (left ? 0 : 0.5)) * Math.PI)) * 2 + s.kick * 6), k = this.sizeOf(s), [bw] = bodyOf(u.sp, form, skin);
       // Copies stand behind it: you should be able to see how many you have.
-      const crowd = u.own ? 0 : Math.min(6, Math.floor(s.shown / 2));
+      const crowd = u.own ? 0 : this.tall ? Math.min(2, Math.floor(s.shown / 4)) : Math.min(6, Math.floor(s.shown / 2));
       for (let i = crowd - 1; i >= 0; i--) { const row = i >> 1, dx = (i % 2 ? 1 : -1) * (bw * k * 0.36 + 5 + row * 8), dy = -(4 + row * 5), im = gold(still(u.sp, Math.max(0, form - 1), skin, 0.5)); this.shadow(s.x + dx, s.y + dy, 8); this.put(im, s.x + dx, s.y + dy - Math.round(Math.abs(Math.sin((beat + i * 0.3) * Math.PI)) * 2)); }
       const im = gold(frameAt(u.sp, form, skin, k, Math.floor(this.t * 5 + (left ? 0 : 2))));
       this.shadow(s.x, s.y, bw * k * 0.4);
@@ -404,7 +420,7 @@ export class Rampart extends Stage {
     // Names lie on top of everybody, or somebody's ear would be in one.
     if (!this.peace && !this.mute) for (const s of this.seats) if (s.shown) this.tag(g, s);
   }
-  private sizeOf(s: Seat): number { const [w, h] = bodyOf(s.u.sp, Math.min(2, s.lv), this.skin(s.u)); return Math.round(Math.min(0.92, 50 / w, 46 / h) * 20) / 20; }
+  private sizeOf(s: Seat): number { const [w, h] = bodyOf(s.u.sp, Math.min(2, s.lv), this.skin(s.u)); return Math.round((this.tall ? Math.min(0.8, 34 / w, 34 / h) : Math.min(0.92, 50 / w, 46 / h)) * 20) / 20; }
   /** A slip of dark wood on the ground in front of a group. */
   private tag(g: CanvasRenderingContext2D, s: Seat): void {
     const u = s.u, txt = u.own ?? `×${s.shown}`, el = SP[u.sp].el, o = this.top;

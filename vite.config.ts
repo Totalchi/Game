@@ -29,9 +29,9 @@ const csp: Plugin = {
  * Sizes are written in px, and shipped in rem. On a phone the root is exactly 16 px, so nothing changes there;
  * on a big screen the root grows with the window (see "On a pc" in style.css) and everything grows with it, in every browser alike.
  * And the kinds of screen have a name: @wide is where big() in src/ui/gear.ts says yes, @small is everything else, @lying a phone on its side,
- * and @broad wherever two things fit side by side: @wide and @lying together.
+ * @broad wherever two things fit side by side: @wide and @lying together, and @upright the rest: everything below each other.
  */
-const SCREEN: Record<string, string> = { wide: '(min-width: 960px) and (min-height: 521px)', small: '(max-width: 959.98px), (max-height: 520.98px)', lying: '(orientation: landscape) and (max-height: 520.98px)', broad: '(min-width: 960px) and (min-height: 521px), (orientation: landscape) and (max-height: 520.98px)' };
+const SCREEN: Record<string, string> = { wide: '(min-width: 960px) and (min-height: 521px)', small: '(max-width: 959.98px), (max-height: 520.98px)', lying: '(orientation: landscape) and (max-height: 520.98px)', broad: '(min-width: 960px) and (min-height: 521px), (orientation: landscape) and (max-height: 520.98px)', upright: '(max-width: 959.98px) and (min-height: 521px), (orientation: portrait) and (max-height: 520.98px)' };
 const rem = {
   postcssPlugin: 'rem',
   AtRule(r: { name: string; params: string }): void {
