@@ -1,8 +1,4 @@
-import '@fontsource/jersey-10/latin-400.css';
-import '@fontsource/jersey-20/latin-400.css';
-import './base.css';
-import './gate.css';
-import type { Basics } from '../wide';
+import type { Basics } from '../gear';
 import { Rampart } from './gate';
 import { pixicon } from './icons';
 import { chip } from './signs';

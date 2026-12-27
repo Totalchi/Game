@@ -6,9 +6,10 @@ import { LAW } from '../../core/laws';
 import { clamp } from '../../core/num';
 import { frameAt, still, FOOT } from '../creatures';
 import { h, icon, setText, sprite, toast, toggle } from '../dom';
+import { big, lying } from '../gear';
 import type { Panel } from '../panels';
 import { silhouette } from '../pixel';
-import { about, asides, roadBadge, stageSheet, type Aside } from '../road';
+import { about, asides, besides, roadBadge, stageSheet, type Aside } from '../road';
 import { forkCard, helpers } from '../wayside';
 import { TILE, land, seeded } from '../world';
 import type { App } from '../app';
@@ -18,6 +19,8 @@ import { PX } from './skin';
 
 /** How large somebody is on the map, against how large they are in a fight. */
 const SMALL = 0.52, LAIR = 0.86;
+/** How many things beside the road stand in one row on a phone. */
+const ROW = 5;
 /** A picture whose dots are as large as all the others: made as large as it is, and shown that many times larger. */
 export function art(src: HTMLCanvasElement, cls = ''): HTMLCanvasElement {
   const c = h('canvas', { class: `art ${cls}`, width: src.width, height: src.height, style: `width:${src.width * PX}px;height:${src.height * PX}px` });
@@ -27,7 +30,7 @@ export function art(src: HTMLCanvasElement, cls = ''): HTMLCanvasElement {
 const shade = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 const dark = (src: HTMLCanvasElement): HTMLCanvasElement => { let c = shade.get(src); if (!c) shade.set(src, (c = silhouette(src, '#2a1430'))); return c; };
 
-/** The road on a big screen: the land itself, with everything on it where it stands. */
+/** The road: the land itself, with everything on it where it stands. */
 export function roadPanel(app: App): Panel {
   const cv = h('canvas', { class: 'regioncv', 'aria-hidden': 'true' }), g = cv.getContext('2d')!, nodes = h('div', { class: 'nodes' }), camp = h('div', { class: 'extras camp' }), strays = h('div', { class: 'strays' }), aid = h('p', { class: 'aid' }), signs = h('div', { class: 'extras signs' }), card = h('div', { class: 'stagecard' });
   const name = h('b', {}), sub = h('small', {}), back = h('button', { class: 'step', 'aria-label': 'Previous region', onclick: () => turn(-1) }, icon('chevron-right', 'flip')), next = h('button', { class: 'step', 'aria-label': 'Next region', onclick: () => turn(1) }, icon('chevron-right'));
@@ -59,6 +62,7 @@ export function roadPanel(app: App): Panel {
 
   /** Fits the land into this window: the free part is what the boards, the belt and the notice leave over. */
   function lay(): void {
+    if (!big()) return fold();
     const box = el.getBoundingClientRect(), edge = (q: string, k: 'bottom' | 'top' | 'left' | 'right'): number => document.querySelector(q)?.getBoundingClientRect()[k] ?? 0;
     W = Math.max(200, Math.ceil(box.width / PX)); H = Math.max(140, Math.ceil(box.height / PX));
     const hud = Math.round(edge('.top', 'bottom') / PX), belt = H - Math.round((edge('.nav', 'top') || box.height) / PX), right = Math.round((edge('.stagecard', 'left') || box.width) / PX) - 24, left = 22, bottom = H - belt - 15;
@@ -67,13 +71,27 @@ export function roadPanel(app: App): Panel {
     head.style.left = `${fits ? (gap[0] + gap[1]) / 2 : (left + (right - left) * 0.68 + 21) * PX}px`; head.style.top = fits ? '' : `${(hud + 3) * PX}px`;
     const lair = left + (right - left) * 0.36, f: Field = { w: W, h: H, left, right, top, bottom, camp: [Math.round(lair + 28), hud + (fits ? 10 : 24), right + 14, Math.round(top + (bottom - top) * 0.56 - 25)] };
     const reg = REGIONS[regionOf(first)], night = nightOf(first);
-    m = overworld(reg.id + (night % 2 ? '2' : ''), f);
+    spread(f, reg.id + (night % 2 ? '2' : ''));
+    el.style.setProperty('--hud', `${edge('.top', 'bottom')}px`);
+  }
+  /** On a phone: the ribbon under the note, the road below it, then what stands beside it, and the notice at the bottom. On its side the notice moves to the right. */
+  function fold(): void {
+    const box = el.getBoundingClientRect(), at = (q: string): DOMRect => (document.querySelector(q) ?? el).getBoundingClientRect(), d = (v: number): number => Math.round(v / PX), flat = lying(), note = at('.aims'), post = at('.stagecard'), belt = at('.nav');
+    W = Math.ceil(box.width / PX); H = Math.ceil(box.height / PX);
+    const hud = d(note.bottom - box.top), x0 = flat ? d(belt.right) : 0, x1 = flat ? d(post.left) : W, foot = flat ? H : d(post.top - box.top), row = CAMP_H + 13;
+    // The name of the region hangs at the left, so the lair has the right-hand corner to itself.
+    head.style.left = `${(x0 + 2) * PX}px`; head.style.top = `${(hud + 2) * PX}px`;
+    const f: Field = { w: W, h: H, left: x0 + 15, right: x1 - 15, top: hud + (flat ? 34 : 45), bottom: foot - row - 13, camp: [x0 + 3, foot - row, x1 - 3, foot], tall: true }, reg = REGIONS[regionOf(first)];
+    spread(f, reg.id + (nightOf(first) % 2 ? '2' : ''));
+    el.style.setProperty('--hud', `${note.bottom - box.top}px`);
+  }
+  function spread(f: Field, id: string): void {
+    m = overworld(id, f);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     cv.style.width = `${W * PX}px`; cv.style.height = `${H * PX}px`;
     near = m.stops.map(([x, y]) => { let k = 0, best = 1e9; m!.line.forEach(([a, b], i) => { const d = (a - x) ** 2 + (b - y) ** 2; if (d < best) { best = d; k = i; } }); return k; });
     const r = seeded(first * 17 + 3);
     motes = Array.from({ length: Math.round((W * H) / 2600) }, () => ({ x: r() * W, y: r() * H, v: 2 + r() * 5, p: r() * 6.3 }));
-    el.style.setProperty('--hud', `${edge('.top', 'bottom')}px`);
   }
   function show(): void {
     sel = lead();
@@ -116,6 +134,12 @@ export function roadPanel(app: App): Panel {
   function stage(): void {
     const s = app.s, x = about(app, sel), kind = kindOf(sel), have = s.stars[sel - 1] ?? 0, stray = s.strays.find((q) => q.st === sel), open = (): void => { app.snd.tap(); stageSheet(app, sel, () => draw()); };
     const rules = [...(kind === 'boss' ? [LAW[bossOf(sel).law]] : []), ...x.twists.map((q) => TWIST[q])], star = (k: number, text: string): HTMLElement => h('span', { class: have & k ? 'on' : '' }, icon('star'), text);
+    // On a phone it says no more than you can take in at a glance. The rest is one tap away.
+    if (!big()) return card.replaceChildren(
+      h('button', { class: 'schead', 'aria-label': `About stage ${sel}`, onclick: open }, scenery(sel, x.foes.slice(0, 3)), h('span', { class: 'stitle' }, h('b', {}, x.title), h('small', {}, x.wins ? `First win: ${x.wins}` : x.waves > 1 ? `${x.waves} waves` : '1 wave')), h('span', { class: `odds ${x.cls}` }, x.odds)),
+      h('div', { class: 'srow' }, h('button', { class: 'rules', onclick: open }, ...(stray ? [icon('paw-print'), h('span', {}, `${SP[stray.sp].name} waits here`)] : rules.length > 2 ? [...rules.map((q) => icon(q.icon)), h('span', {}, `${rules.length} rules`)] : rules.length ? rules.flatMap((q) => [icon(q.icon), h('span', {}, q.name)]) : s.calm && sel >= HARD.from ? [icon('leaf'), h('span', {}, 'Calm')] : [h('span', {}, 'No special rule')])),
+        h('div', { class: 'goals3', role: 'img', 'aria-label': `${A.countStars(have)} of 3 stars` }, ...[1, 2, 4].map((k) => h('span', { class: have & k ? 'on' : '' }, icon('star'))))),
+      h('div', { class: 'sgo' }, h('button', { class: 'btn can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), sel > s.best ? 'Fight' : 'Fight again'), h('button', { class: 'btn ghost aboutbtn', 'aria-label': 'More about this stage', onclick: open }, icon('search'))));
     card.replaceChildren(
       h('button', { class: 'schead', 'aria-label': `About stage ${sel}`, onclick: open }, scenery(sel, x.foes.slice(0, 3)), h('span', { class: `odds ${x.cls}` }, x.odds), h('span', { class: 'stitle' }, h('b', {}, x.title), h('small', {}, [x.waves > 1 ? `${x.waves} waves` : '1 wave', x.wins ? `first win: ${x.wins}` : ''].filter(Boolean).join(', ')))),
       h('div', { class: 'sbody' }, ...(stray ? [h('p', { class: 'srule' }, icon('paw-print'), h('span', {}, h('b', {}, `${stray.shiny ? 'A Gilded ' : ''}${SP[stray.sp].name}`), h('small', {}, 'It still has its colour. Break it, and bind it.')))] : []),
@@ -126,14 +150,14 @@ export function roadPanel(app: App): Panel {
   }
   /** Who waits there, in the light of the place. */
   function scenery(n: number, foes: ReturnType<typeof about>['foes']): HTMLCanvasElement {
-    const high = innerHeight < PX * 205 ? 33 : 44, up = 44 - high, c = h('canvas', { class: 'art spic', width: 88, height: high, style: `width:${88 * PX}px;height:${high * PX}px` }), q = c.getContext('2d')!, l = land(REGIONS[regionOf(n)].id + (nightOf(n) % 2 ? '2' : ''));
+    const small = !big(), high = small ? 25 : innerHeight < PX * 205 ? 33 : 44, wide = small ? 50 : 88, up = 44 - high, c = h('canvas', { class: 'art spic', width: wide, height: high, style: `width:${wide * PX}px;height:${high * PX}px` }), q = c.getContext('2d')!, l = land(REGIONS[regionOf(n)].id + (nightOf(n) % 2 ? '2' : ''));
     q.imageSmoothingEnabled = false;
-    q.translate(0, -up);
+    q.translate((wide - 88) / 2, -up);
     q.drawImage(l.sky, 0, 0, l.sky.width, l.sky.height, -40, -78, 200, l.sky.height);
     l.layers.forEach((x, k) => q.drawImage(x, -60 - ((n * 23) % 90) - k * 26, -84));
     q.drawImage(l.ground, (n * 13) % (TILE - 88), 0, 88, 44, 0, 30, 88, 44);
-    const at = foes.length === 1 ? [44] : foes.length === 2 ? [28, 60] : [44, 20, 68];
-    foes.map((f, i) => ({ img: still(f.sp, f.rank, f.night ? 'night' : 'wild', f.rank === 2 ? 0.74 : 0.56), x: at[i], y: i ? 39 : 41 })).reverse().forEach(({ img, x, y }) => { q.fillStyle = 'rgba(20,8,30,.34)'; q.beginPath(); q.ellipse(x, y, 11, 2.6, 0, 0, 6.3); q.fill(); q.save(); q.translate(x, y + FOOT); q.scale(-1, 1); q.drawImage(img, -Math.round(img.width / 2), -img.height); q.restore(); });
+    const at = foes.length === 1 ? [44] : foes.length === 2 ? (small ? [34, 55] : [28, 60]) : small ? [44, 30, 58] : [44, 20, 68];
+    foes.map((f, i) => ({ img: still(f.sp, f.rank, f.night ? 'night' : 'wild', (f.rank === 2 ? 0.74 : 0.56) * (small ? 0.74 : 1)), x: at[i], y: i ? 39 : 41 })).reverse().forEach(({ img, x, y }) => { q.fillStyle = 'rgba(20,8,30,.34)'; q.beginPath(); q.ellipse(x, y, 11, 2.6, 0, 0, 6.3); q.fill(); q.save(); q.translate(x, y + FOOT); q.scale(-1, 1); q.drawImage(img, -Math.round(img.width / 2), -img.height); q.restore(); });
     return c;
   }
 
@@ -142,15 +166,23 @@ export function roadPanel(app: App): Panel {
     const post = forkCard(app, () => draw())[0], all: Aside[] = [...(post ? [{ cls: 'post', icon: 'signpost', name: post.textContent ?? '', title: post.textContent ?? '', sub: 'You can take one of the two', hot: true, act: () => post.click() }] : []), ...asides(app)], now = JSON.stringify(all.map((x) => [x.cls, x.title, x.sub, x.hot]));
     if (now === row || !m) return;
     row = now;
-    const [x0, y0, x1, y1] = m.camp, most = Math.max(1, Math.floor((x1 - x0) / CAMP_W)), deep = Math.max(1, Math.floor((y1 - y0 + 22) / (CAMP_H + 10))), big = all.slice(0, most * deep), rows = Math.min(deep, Math.max(big.length > 4 ? 2 : 1, Math.ceil(big.length / most)));
-    const cols = Math.min(most, Math.ceil(big.length / rows)), dx = Math.min(CAMP_W + 13, (x1 - x0) / cols), dy = Math.min(CAMP_H + 11, (y1 - y0 - CAMP_H - 4) / Math.max(1, rows - 1)), r = seeded(first), from = x0 + (x1 - x0 - dx * cols) / 2, low = y0 + CAMP_H + (y1 - y0 - (rows - 1) * dy - CAMP_H - 6) / 2;
+    if (!big()) return beneath(all);
+    const [x0, y0, x1, y1] = m.camp, most = Math.max(1, Math.floor((x1 - x0) / CAMP_W)), deep = Math.max(1, Math.floor((y1 - y0 + 22) / (CAMP_H + 10))), shown = all.slice(0, most * deep), rows = Math.min(deep, Math.max(shown.length > 4 ? 2 : 1, Math.ceil(shown.length / most)));
+    const cols = Math.min(most, Math.ceil(shown.length / rows)), dx = Math.min(CAMP_W + 13, (x1 - x0) / cols), dy = Math.min(CAMP_H + 11, (y1 - y0 - CAMP_H - 4) / Math.max(1, rows - 1)), r = seeded(first), from = x0 + (x1 - x0 - dx * cols) / 2, low = y0 + CAMP_H + (y1 - y0 - (rows - 1) * dy - CAMP_H - 6) / 2;
     const tip = (x: Aside): HTMLElement => h('span', { class: 'tip' }, h('b', {}, x.title), h('small', {}, x.sub)), base = (x: Aside): Record<string, unknown> => ({ class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, 'aria-label': `${x.title}. ${x.sub}`, onclick: x.act }), mark = (x: Aside): HTMLElement | null => (x.hot ? h('em', {}, '!') : null);
-    camp.replaceChildren(...big.map((x, i) => {
-      const k = Math.floor(i / cols), on = Math.min(cols, big.length - k * cols), X = Math.round(from + (cols - on) * dx / 2 + dx * (i % cols + 0.5) + (r() - 0.5) * 3), Y = Math.round(low + k * dy + (r() - 0.5) * 3);
+    camp.replaceChildren(...shown.map((x, i) => {
+      const k = Math.floor(i / cols), on = Math.min(cols, shown.length - k * cols), X = Math.round(from + (cols - on) * dx / 2 + dx * (i % cols + 0.5) + (r() - 0.5) * 3), Y = Math.round(low + k * dy + (r() - 0.5) * 3);
       return h('button', { ...base(x), style: `left:${X * PX}px;top:${Y * PX}px` }, art(campArt(x.cls.split(' ')[0], x.hot)), h('span', { class: 'tag' }, x.name), mark(x), tip(x));
     }));
     // In a low window not everything has a place of its own: the rest becomes signs at the side.
     signs.replaceChildren(...all.slice(most * deep).map((x) => h('button', base(x), icon(x.icon), h('span', { class: 'tag' }, x.name), mark(x), tip(x))));
+  }
+  /** On a phone they stand in one row along the bottom of the land, and the last one is for whatever is left. */
+  function beneath(all: Aside[]): void {
+    const [x0, y0, x1] = m!.camp, fits = all.length <= ROW, on = fits ? all : all.slice(0, ROW - 1), rest = all.slice(on.length), n = rest.filter((x) => x.hot).length, dx = Math.min(CAMP_W + 8, (x1 - x0) / (on.length + (fits ? 0 : 1))), from = (x0 + x1 - dx * (on.length + (fits ? 0 : 1))) / 2;
+    const put = (i: number, cls: string, label: string, name: string, hot: boolean, act: () => void): HTMLElement => h('button', { class: `chest ${cls} ${hot ? 'can' : ''}`, 'aria-label': label, onclick: act, style: `left:${Math.round(from + dx * (i + 0.5)) * PX}px;top:${(y0 + CAMP_H) * PX}px;width:${Math.round(dx) * PX}px` }, art(campArt(cls.split(' ')[0], hot)), h('span', { class: 'tag' }, name), hot ? h('em', {}, '!') : null);
+    camp.replaceChildren(...on.map((x, i) => put(i, x.cls, `${x.title}. ${x.sub}`, x.cls === 'post' ? 'Choose' : x.name, x.hot, x.act)), ...(fits ? [] : [put(on.length, 'morebtn', `More beside the road${n ? `, ${n} waiting` : ''}`, 'More', n > 0, () => besides(app, rest))]));
+    signs.replaceChildren();
   }
   function update(): void {
     if (signature() !== sig) return draw();
@@ -163,7 +195,7 @@ export function roadPanel(app: App): Panel {
     g.imageSmoothingEnabled = false;
     g.drawImage(m.cv, 0, 0);
     for (let i = 0; i < m.low.length; i += 11) { const [x, y] = m.low[(i + Math.floor(t * 1.4 + i * 0.7) * 5) % m.low.length], q = (t * 0.8 + i * 0.37) % 1; if (q < 0.3) { g.fillStyle = m.glint; g.fillRect(x, y, q < 0.1 || q > 0.2 ? 2 : 4, 1); } }
-    const s = app.s, night = nightOf(first), all: { x: number; y: number; img: HTMLCanvasElement; flip: boolean; w: number }[] = [], add = (x: number, y: number, img: HTMLCanvasElement, f: boolean, w: number): void => { all.push({ x: Math.round(x), y: Math.round(y), img, flip: f, w }); };
+    const s = app.s, small = !big(), night = nightOf(first), all: { x: number; y: number; img: HTMLCanvasElement; flip: boolean; w: number }[] = [], add = (x: number, y: number, img: HTMLCanvasElement, f: boolean, w: number): void => { all.push({ x: Math.round(x), y: Math.round(y), img, flip: f, w }); };
     m.stops.forEach(([x, y], i) => {
       const st = first + i, kind = kindOf(st), n = Math.floor(t * 3 + i) % 4, stray = s.strays.find((q) => q.st === st);
       if (kind === 'boss') { const b = bossOf(st), img = frameAt(b.species, 2, night ? 'night' : 'wild', LAIR, st <= lead() ? n : 0); add(x, y - 8, st <= lead() ? img : dark(still(b.species, 2, night ? 'night' : 'wild', LAIR)), false, 17); }
@@ -172,7 +204,7 @@ export function roadPanel(app: App): Panel {
     });
     const go = Math.abs(goal - pos) > 0.5;
     s.team.forEach((id, k) => {
-      const o = s.owned[id], at = clamp(pos - k * 10, 0, m!.line.length - 1), [x, y] = m!.line[Math.floor(at)], img = frameAt(id, formOf(o.lv), skinOf(o), SMALL, Math.floor(t * (go ? 8 : 3) + k) % 4);
+      const o = s.owned[id], at = clamp(pos - k * (small ? 7 : 10), 0, m!.line.length - 1), [x, y] = m!.line[Math.floor(at)], img = frameAt(id, formOf(o.lv), skinOf(o), SMALL, Math.floor(t * (go ? 8 : 3) + k) % 4);
       add(x, y + 3 + (k % 2 ? 2 : -1) - (go ? Math.abs(Math.sin(t * 11 + k)) * 2.4 : 0), img, flip, 9);
     });
     all.sort((a, b) => a.y - b.y);

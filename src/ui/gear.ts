@@ -7,8 +7,8 @@ import type { Timing } from './timing';
 import type { Stage } from '../night/stage';
 
 /**
- * Everything that only a big screen needs: its frames, its drawings and its pages. It is loaded when there is a big screen,
- * so a phone never waits for it or runs it, and nothing in here can change what a phone shows.
+ * What the game is made of on every screen: its frames, its drawings and its pages. All of it is in kit/, which hands it over
+ * when the game starts (furnish), so the rest of the game can ask for it here without knowing how it is made.
  */
 /** The parts of the frame that a big screen adds something to. */
 export interface Parts { top: HTMLElement; aims: HTMLElement; nav: HTMLElement }
@@ -17,14 +17,14 @@ export interface Trim { update(): void }
 export interface Basics {
   /** Works out the sizes for this window. Again after every change of the window. */
   dress(): void;
-  /** A drawing instead of a line icon. */
+  /** The drawing with this name, if there is one. */
   picture(name: string): HTMLCanvasElement | null;
   /** The sign of an element. */
   sign(el: El): HTMLCanvasElement;
   /** The field at the gate, where they come down four paths. */
   gate(cv: HTMLCanvasElement): Stage;
 }
-export interface Wide extends Basics {
+export interface Gear extends Basics {
   /** The fight, over the whole window. It asks how far the buttons on top come down, and how high the boards below reach. */
   scene(cv: HTMLCanvasElement, top: () => number, foot: () => number): Scene;
   timing(cv: HTMLCanvasElement): Timing;
@@ -37,17 +37,15 @@ export interface Wide extends Basics {
   panels(app: App): Record<Where, Panel>;
   /** Brings up whatever a tour is about to point at, when it is on another page of a book. Nothing means the first page. */
   seek(at: string): void;
-  trim(app: App, parts: Parts): Trim;
+  /** What a big screen adds to the frame around the pages. */
+  trim(app: App, parts: Parts): Trim | null;
 }
-let kit: Wide | null = null, base: Basics | null = null;
-/** A window on a pc or a tablet on its side, where the pages lie next to each other. The same line as in pc.css. */
+let all: Gear | null = null, base: Basics | null = null;
+/** A window on a pc or a tablet on its side, where the pages lie next to each other. The same line as @wide in the style sheets. */
 export const big = (): boolean => matchMedia('(min-width: 960px) and (min-height: 521px)').matches;
-export const wide = (): Wide | null => (kit && big() ? kit : null);
-export const basic = (): Basics | null => (base && big() ? base : null);
-/** The small game brings its own part of it. */
-export const furnish = (b: Basics): void => { base = b; b.dress(); };
-/** Fetches it if this screen needs it and it is not here yet. Without it the game still works, as on a phone. */
-export async function widen(): Promise<boolean> {
-  if (!big() || kit) return false;
-  try { kit = (await import('./pc/index')).kit; furnish(kit); return true; } catch { return false; }
-}
+/** A phone on its side: hardly any height, so everything goes next to each other. */
+export const lying = (): boolean => !big() && matchMedia('(orientation: landscape) and (max-height: 520.98px)').matches;
+export const gear = (): Gear => all!;
+export const basic = (): Basics | null => base;
+/** Before anything is drawn. The small game brings its own part of it. */
+export const furnish = (b: Basics | Gear): void => { base = b; if ('panels' in b) all = b; b.dress(); };

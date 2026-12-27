@@ -12,7 +12,7 @@ import { lives } from '../core/arrive';
 import { portrait } from './portraits';
 import { wheel } from './panels';
 import { aside, find, put, show } from './spot';
-import { wide } from './wide';
+import { gear } from './gear';
 import { chapters, COURSE, nextChapter } from '../core/course';
 import { fullSheet } from './course';
 import type { App } from './app';
@@ -30,7 +30,7 @@ export function tour(app: App, id: TourId, done?: () => void, first = false): vo
   const rest = (): Stop[] => TOURS[id].filter((x) => !x.now && find(x.at));
   // Looking for everything has turned the pages of the book, so back to the first.
   const more = first && rest().length > 0;
-  wide()?.seek('');
+  gear()?.seek('');
   walk(app, stops, done, first, undefined, more ? () => walk(app, rest(), done) : undefined);
 }
 /** Points at the question mark, once, so that everybody knows where to find the tutorial again. */

@@ -8,7 +8,7 @@ import { still, type Skin } from './creatures';
 import { h, icon, sprite } from './dom';
 import { boundSheet, face } from './panels';
 import { robeSheet } from './wardrobe';
-import { wide } from './wide';
+import { gear } from './gear';
 import { EL_COLOR } from './theme';
 import type { App } from './app';
 
@@ -79,7 +79,7 @@ function hold(app: App): void {
       h('button', { class: wait ? 'ng-link' : 'ng-big', onclick: leave }, wait ? 'Back' : 'Go on')]);
   };
   app.openModal(el);
-  play = new Play(el, host, G.openGate(s, st), app.shakeOn, wide()?.gate);
+  play = new Play(el, host, G.openGate(s, st), app.shakeOn, gear()?.gate);
   const r = play.run, go = (): void => play!.start(r.roads[0]);
   snd.surge();
   play.begin(r);

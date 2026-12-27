@@ -5,7 +5,7 @@ import { paperAt } from '../core/papers';
 import { asked, chapterNo, found, goBelow, knock } from './below';
 import { OLD, OLD_DAYS } from '../core/olddays';
 import { LESSONS, LESSON_OF, LOOK, needsWhere, newTour, type Lesson, type TourId } from '../core/lessons';
-import { chapterCard, chapterLine, landOf, nameSheet, reelFor, storybook, vision } from './story';
+import { chapterCard, chapterLine, nameSheet, reelFor, storybook, vision } from './story';
 import { SIZES, sizeText, talk } from './reader';
 import { keepsake } from './olddays';
 import { calmRow, moonRow, sayRules, setCalm } from './hard';
@@ -28,8 +28,6 @@ import { still } from './creatures';
 import { portrait } from './portraits';
 import { Sound } from './audio';
 import { BattleView } from './battle';
-import { homePanel } from './home';
-import { roadPanel } from './road';
 import { claimable, fillBounties } from '../core/book';
 import { ledger } from './ledger';
 import { askEnding, quote } from './fireside';
@@ -50,8 +48,8 @@ import * as T from './tunes';
 import { settle } from '../core/homes';
 import { lives } from '../core/arrive';
 import { newcomer } from './village';
-import { big, wide, widen, type Trim } from './wide';
-import { boundSheet, creaturesPanel, deepPanel, pathSheet, face, lootRow, skillsPanel, spoilsRow, type Panel } from './panels';
+import { big, gear, type Trim } from './gear';
+import { boundSheet, pathSheet, face, lootRow, spoilsRow, type Panel } from './panels';
 
 const KEY = 'wardbound.v6', SPARE = 'wardbound.spare';
 const OLD_KEYS = ['wardbound.v5', 'wardbound.save.v4'];
@@ -188,9 +186,8 @@ export class App {
     e.jobs = h('em', {});
     const aims = h('div', { class: 'aims' }, e.goal, (e.all = h('button', { class: 'chip sq all', 'aria-label': 'All goals', onclick: () => { this.snd.tap(); ledger(this); } }, icon('flag'), e.jobs)));
     this.root.replaceChildren(top, aims, e.panel, nav, this.battle.el);
-    const kit = wide();
-    this.panels = kit?.panels(this) ?? { road: roadPanel(this), creatures: creaturesPanel(this), home: homePanel(this), skills: skillsPanel(this), deep: deepPanel(this) };
-    this.trim = kit?.trim(this, { top, aims, nav }) ?? null;
+    this.panels = gear().panels(this);
+    this.trim = gear().trim(this, { top, aims, nav });
   }
   private build(): void {
     const e = this.e;
@@ -198,12 +195,12 @@ export class App {
     this.go('road', true);
     let width = window.innerWidth, was = big();
     // From a phone's page to a pc's, or back. Not in the middle of a fight: then as soon as it is over.
-    const turn = async (): Promise<void> => { await widen(); if (this.battle.active) { window.setTimeout(turn, 1000); return; } was = big(); this.lay(); this.go(this.tab, true); };
+    const turn = (): void => { if (this.battle.active) { window.setTimeout(turn, 1000); return; } was = big(); this.lay(); this.go(this.tab, true); };
     window.addEventListener('resize', () => {
-      wide()?.dress();
-      if (big() !== was) { was = big(); void turn(); return; }
-      // On a phone the height changes all the time, whenever the bars of the browser come and go.
-      if ((window.innerWidth === width && !big()) || (this.tab !== 'home' && !big())) return;
+      gear().dress();
+      if (big() !== was) { was = big(); turn(); return; }
+      // On a phone the height changes whenever the bars of the browser come and go. Then a page only fits itself in again, and stays where it was.
+      if (window.innerWidth === width && !big()) { this.panels[this.tab].update(); return; }
       width = window.innerWidth;
       this.panels[this.tab].show();
     });
@@ -614,7 +611,7 @@ export class App {
     this.modal = el;
     this.calm = 0;
     if (same) el.classList.add('still');
-    wide()?.hang(el);
+    gear().hang(el);
     document.body.append(el);
     const card = el.querySelector('.card');
     if (same && card) card.scrollTop = old;
@@ -742,7 +739,7 @@ export class App {
   /** The first thing you see. It also gives the browser the tap it wants before there may be sound. */
   private title(): void {
     const s = this.s, c = chapterNow(s), last = s.best ? `${chapterNo(c)}: ${CHAPTERS[c].name}` : 'A light in the dark, and somebody to hold it';
-    this.openModal(h('div', { class: `modal titlescreen${s.best ? ' again' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Wardbound', onclick: () => { this.snd.unlock(); this.snd.good(); this.closeModal(); } }, wide()?.camp(this) ?? reelFor({ land: landOf(c), text: '' }),
+    this.openModal(h('div', { class: `modal titlescreen${s.best ? ' again' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Wardbound', onclick: () => { this.snd.unlock(); this.snd.good(); this.closeModal(); } }, gear().camp(this),
       h('div', { class: 'parade' }, ...s.team.map((id) => face(this, id))), h('div', { class: 'logo' }, h('h1', {}, 'Wardbound'), h('p', {}, last)), h('button', { class: 'btn start', 'data-go': true }, s.best ? 'Continue' : 'Begin'), h('small', {}, 'Best with sound')));
   }
   /** Which music belongs here and now. */

@@ -1,5 +1,5 @@
 import { clicks } from '../core/click';
-import { basic, big } from './wide';
+import { basic, big } from './gear';
 
 export { big };
 const raw = import.meta.glob(

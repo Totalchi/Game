@@ -2,20 +2,17 @@ import { lawBox, twistBox } from './battle';
 import { PRIZES, WATCH_AT, sync } from '../core/weekly';
 import { letterbox, lettersOpen, post, postLine } from './letters';
 import { watchSheet } from './watch';
-import { bossOf, PER_REGION, RARITY, REGIONS, SP, TRAIT, type Trait, kindOf, nightOf, regionOf, stepOf } from '../core/data';
+import { bossOf, SP, TRAIT, type Trait, kindOf, stepOf } from '../core/data';
 import * as A from '../core/actions';
 import { rehearse, seeded, stageWaves } from '../core/fight';
-import { clamp, dur, fmt } from '../core/num';
+import { dur, fmt } from '../core/num';
 import { still } from './creatures';
 import { lives } from '../core/arrive';
 import { diceLine, diceSheet } from './dice';
-import { h, icon, setText, sprite, toast, toggle } from './dom';
-import { glyph, type Panel } from './panels';
-import { TILE, land } from './world';
-import { forkCard, helpers } from './wayside';
+import { h, icon, sprite, toast } from './dom';
+import { glyph } from './panels';
 import { VOW_AT } from '../core/vows';
-import { HARD, hardHands, TWIST, twistsOf, type TwistId } from '../core/hard';
-import { LAW } from '../core/laws';
+import { HARD, hardHands, twistsOf, type TwistId } from '../core/hard';
 import { calmRow, hardNotes } from './hard';
 import { vowRow } from './vows';
 import { nextLesson } from '../core/lessons';
@@ -29,13 +26,8 @@ import { gateLine } from './gate';
 import { reportSheet } from './report';
 import type { App } from './app';
 
-/** Where the ten stages stand on the picture, in percent. */
-const SPOT: [number, number][] = [[13, 84], [33, 90], [53, 82], [73, 88], [87, 70], [68, 60], [46, 64], [25, 56], [38, 38], [70, 37]];
-
-/** One thing beside the road: a button under the map, or a line behind More when there are many. */
+/** One thing beside the road: something that stands there, or a line behind More when there are many. */
 export interface Aside { cls: string; icon: string; name: string; title: string; sub: string; hot: boolean; act: () => void }
-/** How many fit in the row under the map. */
-const ROOM = 5;
 
 /** Somebody or something at the gate wants an answer. */
 const waiting = (app: App): boolean => A.siegeReady(app.s) || app.s.stay.length > 0 || app.s.robe === 1;
@@ -59,99 +51,12 @@ export function asides(app: App): Aside[] {
   return out.filter((x): x is Aside => !!x);
 }
 
-/** The road on one page: a picture per region with its ten stages, what else there is to do, and the stage you picked. */
-export function roadPanel(app: App): Panel {
-  const el = h('div', { class: 'pane road' });
-  const cv = h('canvas', { class: 'regioncv', 'aria-hidden': 'true' }), nodes = h('div', { class: 'nodes' });
-  const name = h('b', {}), sub = h('small', {}), back = h('button', { class: 'step', 'aria-label': 'Previous region', onclick: () => turn(-1) }, icon('chevron-right', 'flip')), next = h('button', { class: 'step', 'aria-label': 'Next region', onclick: () => turn(1) }, icon('chevron-right'));
-  const strays = h('div', { class: 'strays' }), fork = h('div', { class: 'forkbox' }), aid = h('p', { class: 'aid' }), dock = h('div', { class: 'extras' }), card = h('div', { class: 'stagecard' });
-  el.append(h('div', { class: 'region' }, cv, h('div', { class: 'rhead' }, back, h('div', {}, name, sub), next), nodes, strays, fork, aid), dock, card);
-  let page = 0, sel = 1, sig = '', row = '';
-  const lead = (): number => app.s.best + 1;
-  const signature = (): string => JSON.stringify([app.s.vow, app.s.calm, app.s.tries, app.s.best, app.s.seen.length, app.s.fork, app.s.bless, app.s.strays, app.s.stars.length, page, sel, app.s.team, app.s.team.map((id) => app.s.owned[id].lv), app.s.team.map((id) => app.s.owned[id].charms), app.s.run === null]);
-
-  const line = (x: Aside): HTMLElement => h('button', { class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, onclick: () => { app.closeModal(); x.act(); } }, icon(x.icon), h('span', {}, h('b', {}, x.title), h('small', {}, x.sub)));
-  function more(from: number): void {
-    app.snd.tap();
-    app.openModal(app.sheet('besides', h('h2', {}, 'Beside the road'), ...asides(app).slice(from).map(line), h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
-  }
-  function docked(): void {
-    const all = asides(app), fits = all.length <= ROOM, k = fits ? all.length : ROOM - 1, now = JSON.stringify(all.map((x) => [x.cls, x.title, x.sub, x.hot]));
-    if (now === row) return;
-    row = now;
-    const rest = all.slice(k), n = rest.filter((x) => x.hot).length, key = (cls: string, ic: string, text: string, label: string, hot: boolean, act: () => void): HTMLElement => h('button', { class: `chest ${cls} ${hot ? 'can' : ''}`, 'aria-label': label, onclick: act }, icon(ic), h('span', {}, text), hot ? h('em', {}) : null);
-    dock.replaceChildren(...all.slice(0, k).map((x) => key(x.cls, x.icon, x.name, `${x.title}. ${x.sub}`, x.hot, x.act)), ...(fits ? [] : [key('morebtn', 'layers', 'More', `More beside the road${n ? `, ${n} waiting` : ''}`, n > 0, () => more(k))]));
-  }
-
-  function turn(d: number): void {
-    const to = clamp(page + d, 0, Math.floor((lead() - 1) / PER_REGION));
-    if (to === page) return;
-    page = to;
-    sel = Math.min(lead(), page * PER_REGION + (d > 0 ? 1 : PER_REGION));
-    app.snd.tap();
-    draw();
-  }
-  function show(): void {
-    sel = lead();
-    page = Math.floor((sel - 1) / PER_REGION);
-    draw();
-  }
-  const pick = (st: number): void => { page = Math.floor((st - 1) / PER_REGION); sel = st; app.snd.tap(); draw(); };
-  function draw(): void {
-    const s = app.s, first = page * PER_REGION + 1, reg = REGIONS[regionOf(first)], night = nightOf(first);
-    sig = signature();
-    paint(reg.id + (night % 2 ? '2' : ''));
-    setText(name, reg.name);
-    const got = Array.from({ length: PER_REGION }, (_, i) => A.countStars(s.stars[first - 1 + i])).reduce((a, x) => a + x, 0);
-    setText(sub, `${night ? `Night ${night + 1}, ` : ''}${got} of ${PER_REGION * 3} stars`);
-    toggle(back, 'hide', page === 0);
-    toggle(next, 'hide', page >= Math.floor((lead() - 1) / PER_REGION));
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 100 100');
-    svg.setAttribute('preserveAspectRatio', 'none');
-    SPOT.slice(1).forEach(([x, y], i) => {
-      const [px, py] = SPOT[i], p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      p.setAttribute('d', `M${px} ${py} L${x} ${y}`);
-      p.setAttribute('vector-effect', 'non-scaling-stroke');
-      if (first + i + 1 <= lead()) p.setAttribute('class', 'lit');
-      svg.append(p);
-    });
-    nodes.replaceChildren(svg, ...SPOT.map(([x, y], i) => {
-      const st = first + i, kind = kindOf(st), open = st <= lead(), c = A.countStars(s.stars[st - 1]);
-      return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''}`, style: `left:${x}%;top:${y}%`, 'aria-label': `Stage ${st}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } pick(st); } },
-        kind === 'boss' ? sprite(still(bossOf(st).species, 2, night ? 'night' : 'wild')) : h('b', {}, String(st)), c ? h('small', {}, '★'.repeat(c)) : null, A.strayAt(s, st) ? h('i', { class: 'paw' }, icon('paw-print')) : null);
-    }));
-    toggle(strays, 'none', !s.strays.length);
-    strays.replaceChildren(...s.strays.map((x) => h('button', { class: x.st === sel ? 'on' : '', style: `--c:${RARITY[SP[x.sp].rarity].color}`, 'aria-label': `${x.shiny ? 'Gilded ' : ''}${SP[x.sp].name}, a stray at stage ${x.st}`, onclick: () => pick(x.st) }, sprite(still(x.sp, 0, x.shiny ? 'gild' : 'own')), h('small', {}, String(x.st)))));
-    fork.replaceChildren(...forkCard(app, draw));
-    toggle(fork, 'none', !s.fork);
-    setText(aid, helpers(app));
-    toggle(aid, 'none', !s.bless);
-    stage();
-    update();
-  }
-  /** What the picked stage is, short enough to take in at a glance. Everything else is one tap away. */
-  function stage(): void {
-    const s = app.s, x = about(app, sel), kind = kindOf(sel), have = s.stars[sel - 1] ?? 0, stray = s.strays.find((q) => q.st === sel), open = (): void => { app.snd.tap(); stageSheet(app, sel, draw); };
-    const rules = [...(kind === 'boss' ? [LAW[bossOf(sel).law]] : []), ...x.twists.map((q) => TWIST[q])];
-    card.replaceChildren(
-      h('button', { class: 'schead', 'aria-label': `About stage ${sel}`, onclick: open }, h('span', { class: 'pals' }, ...x.foes.slice(0, 3).map((f) => sprite(still(f.sp, f.rank, f.night ? 'night' : 'wild')))), h('span', { class: 'stitle' }, h('b', {}, x.title), h('small', {}, x.wins ? `First win: ${x.wins}` : x.waves > 1 ? `${x.waves} waves` : '1 wave')), h('span', { class: `odds ${x.cls}` }, x.odds)),
-      h('div', { class: 'srow' }, h('button', { class: 'rules', onclick: open }, ...(stray ? [icon('paw-print'), h('span', {}, `${SP[stray.sp].name} waits here`)] : rules.length > 2 ? [...rules.map((q) => icon(q.icon)), h('span', {}, `${rules.length} rules`)] : rules.length ? rules.flatMap((q) => [icon(q.icon), h('span', {}, q.name)]) : s.calm && sel >= HARD.from ? [icon('leaf'), h('span', {}, 'Calm')] : [h('span', {}, 'No special rule')])),
-        h('div', { class: 'goals3', role: 'img', 'aria-label': `${A.countStars(have)} of 3 stars` }, ...[1, 2, 4].map((k) => h('span', { class: have & k ? 'on' : '' }, icon('star'))))),
-      h('div', { class: 'sgo' }, h('button', { class: 'btn can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), sel > s.best ? 'Fight' : 'Fight again'), h('button', { class: 'btn ghost aboutbtn', 'aria-label': 'More about this stage', onclick: open }, icon('search'))));
-  }
-  function paint(id: string): void {
-    const l = land(id), W = 180, H = 150, g = ((cv.width = W), (cv.height = H), cv.getContext('2d')!), top = -28;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(l.sky, 0, 0, l.sky.width, l.sky.height, -20, top, 230, l.sky.height);
-    l.layers.forEach((c, k) => g.drawImage(c, -40 - k * 30, top));
-    g.drawImage(l.ground, 0, 0, TILE, 60, 0, 72, TILE, 82);
-  }
-  function update(): void {
-    if (signature() !== sig) return draw();
-    docked();
-  }
-  return { el, show, update, badge: () => roadBadge(app) };
+/** What has no place of its own in the row on a phone. */
+export function besides(app: App, rest: readonly Aside[]): void {
+  app.snd.tap();
+  app.openModal(app.sheet('besides', h('h2', {}, 'Beside the road'),
+    ...rest.map((x) => h('button', { class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, onclick: () => { app.closeModal(); x.act(); } }, icon(x.icon), h('span', {}, h('b', {}, x.title), h('small', {}, x.sub)))),
+    h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
 }
 
 /** What there is to know about a stage before you fight it. */

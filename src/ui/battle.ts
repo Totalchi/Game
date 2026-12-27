@@ -12,7 +12,7 @@ import { figure, finger, first, learn, letter } from './keyboard';
 import { Scene } from './scene';
 import { EL_COLOR, EL_DARK } from './theme';
 import { Timing, windows } from './timing';
-import { wide } from './wide';
+import { gear } from './gear';
 import { glyph } from './panels';
 import { portrait } from './portraits';
 import { ASIDES, TUNES, TUNE_SECS } from '../core/acts';
@@ -120,7 +120,7 @@ export class BattleView {
     this.el = h('div', { class: 'battle' }, h('section', { class: 'bstage' }, cv,
       h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.aside, e.banner, e.hum, e.bind, e.coach), e.drill,
     h('section', { class: 'bpanel' }, e.law, e.twists, e.hint, e.heroes, e.cmd));
-    const kit = wide(), roof = (): number => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top;
+    const kit = gear(), roof = (): number => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top;
     // What a foe is about to do takes one line, and with a trait it may take two.
     const lines = (): number => (this.job?.fight.waves.some((w) => w.some((x) => x.trait || x.next)) ? 48 : 32);
     this.scene = kit?.scene(cv, roof, () => cv.getBoundingClientRect().bottom - Math.min(e.heroes.getBoundingClientRect().top, e.moves.getBoundingClientRect().top - unit() * lines())) ?? new Scene(cv, roof);

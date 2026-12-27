@@ -1,4 +1,3 @@
-import './play.css';
 import { RARITY, SP, WARDS, type Role, type Ward } from '../core/data';
 import type { Grade } from '../core/fight';
 import { SCORE, type Sound } from '../ui/audio';

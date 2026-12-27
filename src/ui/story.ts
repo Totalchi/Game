@@ -10,7 +10,7 @@ import { lampPage, oldPage } from './olddays';
 import { big, h, icon, setText, toast, toggle } from './dom';
 import { Pix, ramp, silhouette } from './pixel';
 import { figure } from './portraits';
-import { wide } from './wide';
+import { gear } from './gear';
 import { TILE, land } from './world';
 import type { App } from './app';
 
@@ -130,7 +130,7 @@ function paint(g: CanvasRenderingContext2D, f: Frame, t: number, RW = W, RH = H)
 /** A moving picture that stops by itself when it leaves the screen. */
 function reel(first: Frame, whole = false): { cv: HTMLCanvasElement; show: (f: Frame) => void } {
   // On a big screen a film fills the window.
-  const room = whole ? wide()?.film() ?? null : null, [w, hgt] = room ?? [W, H];
+  const room = whole ? gear()?.film() ?? null : null, [w, hgt] = room ?? [W, H];
   const cv = h('canvas', { class: room ? 'reel whole' : 'reel', width: w, height: hgt, 'aria-hidden': 'true' }), g = cv.getContext('2d')!;
   if (room) { cv.style.width = `${w * room[2]}px`; cv.style.height = `${hgt * room[2]}px`; }
   let now = first, t = 0, last = 0, seen = false;

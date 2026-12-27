@@ -1,12 +1,8 @@
 import { basics } from './basics';
-import './pc.css';
-import './windows.css';
-import './tale.css';
-import './pages.css';
 import { atDesk } from '../../core/desk';
 import { keyed } from '../dom';
 import { look } from '../keyboard';
-import type { Wide } from '../wide';
+import { big, type Gear } from '../gear';
 import { beastsPanel, type Roost } from './beasts';
 import { Field, Rings } from './fight';
 import { hallPanel } from './hall';
@@ -20,18 +16,16 @@ import { trim } from './trim';
 import { warm } from './warm';
 import { hang } from './window';
 
-// What Wren explains fits a mouse and this layout. Phones never run any of this.
-atDesk(keyed());
-void look();
 let roost: Roost | null = null, haven: Haven | null = null;
-export const kit: Wide = {
+export const kit: Gear = {
   ...basics,
-  trim,
+  trim: (app, parts) => (big() ? trim(app, parts) : null),
   hang,
   camp: nightCamp,
   film: () => { const q = Math.min(3, window.devicePixelRatio || 1), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q), z = dotOf(w, h); return [Math.ceil(w / z), Math.ceil(h / z), z / q]; },
   scene: (cv, top, foot) => new Field(cv, top, foot),
   timing: (cv) => new Rings(cv),
   seek: (at) => { roost?.seek(at); haven?.seek(at); },
-  panels: (app) => (steer(app), warm(app), { road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: shaftPanel(app) }),
+  // What Wren explains fits what you play with, and where everything stands on this screen.
+  panels: (app) => (atDesk(big() ? keyed() : null), void look(), steer(app), warm(app), { road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: shaftPanel(app) }),
 };

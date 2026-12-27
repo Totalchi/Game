@@ -4,7 +4,7 @@ import { fmt } from '../../core/num';
 import { h, setText, sprite, toggle } from '../dom';
 import { portrait } from '../portraits';
 import type { App } from '../app';
-import type { Parts, Trim } from '../wide';
+import type { Parts, Trim } from '../gear';
 
 /** What hangs around the world on a big screen: who you are and what you have at the left, what to do next at the right. */
 export function trim(app: App, { top, aims, nav }: Parts): Trim {

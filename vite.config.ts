@@ -28,9 +28,15 @@ const csp: Plugin = {
 /**
  * Sizes are written in px, and shipped in rem. On a phone the root is exactly 16 px, so nothing changes there;
  * on a big screen the root grows with the window (see "On a pc" in style.css) and everything grows with it, in every browser alike.
+ * And the kinds of screen have a name: @wide is where big() in src/ui/gear.ts says yes, @small is everything else, and @lying a phone on its side.
  */
+const SCREEN: Record<string, string> = { wide: '(min-width: 960px) and (min-height: 521px)', small: '(max-width: 959.98px), (max-height: 520.98px)', lying: '(orientation: landscape) and (max-height: 520.98px)' };
 const rem = {
   postcssPlugin: 'rem',
+  AtRule(r: { name: string; params: string }): void {
+    const q = SCREEN[r.name];
+    if (q) { r.name = 'media'; r.params = q; }
+  },
   Declaration(d: { prop: string; value: string; parent?: { selector?: string } }): void {
     if (d.parent?.selector === 'html' || !/\dpx/.test(d.value)) return;
     d.value = d.value.replace(/(-?(?:\d+\.)?\d+|-?\.\d+)px/g, (_, n: string) => `${Number((Number(n) / 16).toFixed(5))}rem`);

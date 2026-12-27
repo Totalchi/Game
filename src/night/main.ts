@@ -1,19 +1,17 @@
-import '@fontsource/baloo-2/latin-500.css';
-import '@fontsource/baloo-2/latin-700.css';
-import '@fontsource/baloo-2/latin-800.css';
+import './all.css';
 import { SP, SPECIES } from '../core/data';
 import { fmt } from '../core/num';
 import { Sound } from '../ui/audio';
 import { still } from '../ui/creatures';
 import { kitRow, settle } from '../ui/offline';
 import { big, clearToasts, h, icon, sprite, toast } from '../ui/dom';
-import { basic, furnish } from '../ui/wide';
+import { basic, furnish } from '../ui/gear';
 import * as N from './core';
+import { kit } from './kit';
 import * as Q from './keep';
 import * as P from './pages';
 import { Play, drain, type Host, type Topic } from './play';
 import * as K from './save';
-import './style.css';
 
 const NAME = 'Beatstiary', PLACES = ['cinder', 'span2', 'hollow2'] as const;
 const part = (wave: number): number => Math.min(2, Math.floor((wave - 1) / N.BOSS_EVERY));
@@ -310,10 +308,7 @@ const start = (): void => {
   const night = new Night(document.getElementById('app')!);
   if (import.meta.env.DEV) Object.assign(window, { night, core: N });
 };
-/** A big screen has frames and a field of its own. Without them the game still works, as on a phone. */
-const ready = async (): Promise<void> => {
-  if (big()) await import('./pc').then((k) => furnish(k.kit)).catch(() => {});
-  await Promise.race([Promise.all((basic() ? ['20px "Ward"', '20px "Ward Bold"', '20px "Jersey 10"'] : ['800 16px "Baloo 2"']).map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 900))]);
-};
-ready().then(start, start);
+furnish(kit);
+// Some words are drawn, so wait briefly for the letters; never let them hold the game up.
+Promise.race([Promise.all(['20px "Ward"', '20px "Ward Bold"', '20px "Jersey 10"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 900))]).then(start, start);
 settle();

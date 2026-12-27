@@ -1,0 +1,6 @@
+/* Everything Beatstiary wears. The gate itself looks the same here and in Wardbound. */
+@import './play.css';
+@import './style.css';
+@import '../ui/kit/base.css';
+@import '../ui/kit/gate.css';
+@import './kit.css';

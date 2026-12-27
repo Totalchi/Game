@@ -2,7 +2,7 @@ import { hex, mix, Pix, ramp, type Pt, type RGB } from '../pixel';
 import { seeded } from '../world';
 
 /**
- * The land from above, for a big screen: a road that winds past ten stops, with woods, water and ruins around it.
+ * The land from above: a road that winds past ten stops, with woods, water and ruins around it.
  * Painted once per region and size, in its own pixels. Everything on it finds its own place, so it fits any window.
  */
 export interface Look {
@@ -87,13 +87,15 @@ export function thing(id: string, kind: Prop, v: number, z = 1): HTMLCanvasEleme
 export const HALF: Record<Prop, number> = { tree: 13, pine: 11, bare: 9, palm: 11, cap: 11, bush: 9, rock: 10, ruin: 14, shard: 11, candle: 8, spire: 9, stump: 8, pillar: 6, reed: 7 };
 
 // ---------------------------------------------------------------- the road
-export interface Field { w: number; h: number; left: number; right: number; top: number; bottom: number; /** Where the things beside the road stand: left, top, right, bottom. */ camp: [number, number, number, number] }
+export interface Field { w: number; h: number; left: number; right: number; top: number; bottom: number; /** Where the things beside the road stand: left, top, right, bottom. */ camp: [number, number, number, number]; /** A phone held upright. */ tall?: boolean }
 /** Ten stops in shares of the free part of the window: from the lower left up to the lair at the top. */
 const STOPS: Pt[] = [[0.05, 0.9], [0.24, 0.98], [0.43, 0.86], [0.64, 0.97], [0.86, 0.88], [0.95, 0.6], [0.73, 0.56], [0.5, 0.62], [0.28, 0.52], [0.36, 0.17]];
+/** The same on a phone: three bends, one above the other. */
+const TALL: Pt[] = [[0.03, 0.93], [0.33, 1], [0.64, 0.91], [0.95, 0.98], [0.99, 0.6], [0.7, 0.53], [0.4, 0.62], [0.09, 0.56], [0.17, 0.2], [0.82, 0.08]];
 /** The road goes on a little before the first stop and past the last one. */
 export function route(f: Field): { stops: Pt[]; line: Pt[] } {
-  const at = ([x, y]: Pt): Pt => [Math.round(f.left + (f.right - f.left) * x), Math.round(f.top + (f.bottom - f.top) * y)], stops = STOPS.map(at);
-  const [a, b] = [stops[0], stops[9]], P: Pt[] = [[-30, a[1] - 26], [a[0] - 26, a[1] - 14], ...stops.slice(0, 9), at([0.07, 0.4]), at([0.13, 0.2]), [b[0] - 24, b[1] + 6], b], line: Pt[] = [];
+  const at = ([x, y]: Pt): Pt => [Math.round(f.left + (f.right - f.left) * x), Math.round(f.top + (f.bottom - f.top) * y)], stops = (f.tall ? TALL : STOPS).map(at);
+  const [a, b] = [stops[0], stops[9]], P: Pt[] = [[-30, a[1] - 26], [a[0] - 26, a[1] - 14], ...stops.slice(0, 9), ...(f.tall ? [at([0.5, 0.25])] : [at([0.07, 0.4]), at([0.13, 0.2])]), [b[0] - 24, b[1] + 6], b], line: Pt[] = [];
   for (let i = 1; i < P.length - 1; i++) {
     const [p0, p1, p2, p3] = [P[i - 1], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]], n = Math.max(4, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 2));
     for (let k = 0; k < n; k++) { const t = k / n, q = (u: 0 | 1): number => 0.5 * (2 * p1[u] + (p2[u] - p0[u]) * t + (2 * p0[u] - 5 * p1[u] + 4 * p2[u] - p3[u]) * t * t + (3 * p1[u] - p0[u] - 3 * p2[u] + p3[u]) * t ** 3); line.push([q(0), q(1)]); }

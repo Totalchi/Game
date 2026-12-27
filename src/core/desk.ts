@@ -24,10 +24,16 @@ export const DESK: Readonly<Record<string, string>> = {
 /** A big screen you touch keeps its taps, and only gets the lines that say where something stands. */
 export const desk = (text: string, mouse = true): string => { const x = DESK[text]; return x && (mouse || !/click|space bar|its key/i.test(x)) ? x : mouse ? clicks(text) : text; };
 
-/** Changes every line of the lessons at once, so that what you read is also what you hear. */
-export function atDesk(mouse: boolean): void {
-  const at = (text: string): string => desk(text, mouse);
-  for (const x of [...LESSONS, LOOK]) { x.text = at(x.text); x.learned = at(x.learned); for (const s of x.steps) s.say = at(s.say); }
-  for (const t of [...Object.values(TOURS), [WHERE]]) for (const s of t) s.text = at(s.text);
-  for (const x of COURSE) { x.learned = at(x.learned); for (const s of x.steps) s.text = at(s.text); }
+/** Every line of the lessons: where it is written down, and what it says on a phone. */
+let all: { at: object; key: string; text: string }[] | null = null;
+/** Changes all of them at once, so that what you read is also what you hear. Without an answer they say again what they say on a phone. */
+export function atDesk(mouse: boolean | null): void {
+  if (!all) {
+    const list: { at: object; key: string; text: string }[] = [], add = <T extends object>(at: T, ...keys: (keyof T & string)[]): void => { for (const key of keys) list.push({ at, key, text: at[key] as string }); };
+    for (const x of [...LESSONS, LOOK]) { add(x, 'text', 'learned'); for (const s of x.steps) add(s, 'say'); }
+    for (const t of [...Object.values(TOURS), [WHERE]]) for (const s of t) add(s, 'text');
+    for (const x of COURSE) { add(x, 'learned'); for (const s of x.steps) add(s, 'text'); }
+    all = list;
+  }
+  for (const { at, key, text } of all) (at as Record<string, string>)[key] = mouse === null ? text : desk(text, mouse);
 }

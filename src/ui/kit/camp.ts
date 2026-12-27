@@ -1,6 +1,6 @@
 import { Pix, ramp, type Pt } from '../pixel';
 
-/** What stands beside the road on a big screen. Every one of them is a button. */
+/** What stands beside the road. Every one of them is a button. */
 const PAL = ['#8a5532', '#c98a4c', '#ffbe3a', '#a9a3b4', '#d84f3c', '#f2e0b5', '#3b2338', '#5d9a49', '#6fc8ff', '#b79cff'];
 const [W, T, G, S, R, P, D, L, B, V] = PAL.map((_, i) => i);
 const box = (p: Pix, x: number, y: number, w: number, h: number, m: number, o = {}): Pix => p.poly([[x, y], [x, y - h], [x + w, y - h], [x + w, y]] as Pt[], m, o);
@@ -46,6 +46,10 @@ const DRAW: Record<string, (p: Pix, hot: boolean) => void> = {
   },
   tellbtn: (p) => {
     for (const x of [-9, 9]) p.limb(x, 0, x, -22, 3, 3, W); p.poly([[-14, -7], [-14, -23], [14, -23], [14, -7]], W, { d: 1 }); p.poly([[-10, -9], [-10, -21], [-1, -21], [-1, -9]], P, { t: 4 }); p.poly([[2, -12], [2, -20], [11, -20], [11, -12]], P, { t: 3 }); for (const y of [-18, -15, -12]) p.limb(-8, y, -3.4, y, 0.8, 0.8, D, { t: 2, soft: true }); p.dot(5, -17, R, 3, 3); p.dot(-6, -21, R, 3, 2);
+  },
+  morebtn: (p) => {
+    p.limb(6, -8, 15, -13, 2, 1.8, W, { d: 1 }); p.limb(11, 0, 9, -7, 1.8, 1.8, W, { d: -1 }); p.ell(-7, -15, 5, 5.4, P); p.ell(1, -16, 5.6, 6, T); p.limb(1, -21, 1, -23.4, 2.4, 1.6, T, { d: 1 }); p.poly([[-14, -13], [-14, -20], [-9, -22], [-9, -13]], B); p.ell(-7, -13, 6, 2, P, { d: -1 });
+    p.poly([[-15, -14], [9, -14], [7, -5], [-12, -5]], W); p.limb(-14, -11, 8, -11, 1, 1, W, { t: 1, soft: true }); p.limb(-13, -8, 7, -8, 1, 1, W, { t: 1, soft: true }); p.ell(-5, -4, 5.4, 5.4, W, { d: -1 }); p.ell(-5, -4, 3.4, 3.4, D, { t: 1 }); p.limb(-5, -8.6, -5, 0.6, 1.4, 1.4, W, { d: 1 }); p.limb(-9.6, -4, -0.4, -4, 1.4, 1.4, W, { d: 1 }); p.ell(-5, -4, 1.6, 1.6, G);
   },
   post: (p) => {
     p.limb(0, 0, 0, -26, 3.6, 3.4, W); p.poly([[1, -14], [1, -21], [12, -21], [16, -17.5], [12, -14]], T); p.poly([[-1, -20], [-1, -27], [-12, -27], [-16, -23.5], [-12, -20]], T, { d: 1 }); p.limb(3, -17.5, 11, -17.5, 1, 1, D, { t: 2, soft: true }); p.limb(-11, -23.5, -3, -23.5, 1, 1, D, { t: 2, soft: true }); p.ell(-4, -1, 5, 2.4, L); p.ell(5, -1, 4, 2, L);

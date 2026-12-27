@@ -1,10 +1,10 @@
 import type { El } from '../../core/data';
-import { big } from '../wide';
+import { big } from '../gear';
 import { hex, mix, type RGB } from '../pixel';
 import { pixicon } from './icons';
 
 /**
- * What the pc version is made of: oak for everything that stays put, paper for what you read, brass for what you press.
+ * What the game is made of: oak for everything that stays put, paper for what you read, brass for what you press.
  * Every frame is drawn here pixel by pixel, at exactly the size the screen needs, and handed to the stylesheet as a picture.
  */
 export const TONE = {
@@ -20,8 +20,8 @@ export const SIGN: Record<El, [string, string, string, string]> = { ember: ['#ff
 type Tone = keyof typeof TONE;
 type Px = Tone | RGB | null;
 
-/** The world is drawn in larger dots than the boards around it: this many real pixels each, for a window of w by h. */
-export const dotOf = (w: number, h: number): number => Math.max(1, Math.floor(Math.min(w / 256, h / 126)));
+/** The world is drawn in larger dots than the boards around it: this many real pixels each, for a window of w by h. A phone held upright shows a narrow strip of it, and a tall one. */
+export const dotOf = (w: number, h: number): number => Math.max(1, Math.floor(h > w && !big() ? Math.min(w / 180, h / 290) : Math.min(w / 256, h / (big() ? 126 : 118))));
 /** How many real pixels one drawn pixel takes on this screen, and the same in css pixels. */
 export let K = 3;
 export let PX = 3;
@@ -254,14 +254,15 @@ function pointer(rows: string[], x: number, y: number, dpr: number): string {
   const u = `url(${c.toDataURL()})`;
   return `${z === 4 ? `image-set(${u} 2x)` : u} ${x * 2} ${y * 2}`;
 }
-let sheet: HTMLStyleElement | null = null, was = 0;
-/** Work out the sizes for this window, and hand the pictures over. Costs nothing on a phone. */
+let sheet: HTMLStyleElement | null = null, was = 0, large = false;
+/** Work out the sizes for this window, and hand the pictures over. On a phone the dots are finer than the letters ask for: at least 195 of them next to each other, and 330 the long way. */
 export function dress(): void {
-  if (!big()) return;
-  const dpr = window.devicePixelRatio || 1, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, k = Math.max(1, Math.round((rem / 5.25) * dpr));
+  const wide = big(), dpr = window.devicePixelRatio || 1, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, short = Math.min(innerWidth, innerHeight) * dpr, long = Math.max(innerWidth, innerHeight) * dpr;
+  const k = Math.max(1, wide ? Math.round((rem / 5.25) * dpr) : Math.floor(Math.min(short / 195, long / 330)));
   document.documentElement.style.setProperty('--dot', `${dotOf(innerWidth * dpr, innerHeight * dpr) / dpr}px`);
-  if (sheet && k === K && PX === k / dpr && rem === was) return;
+  if (sheet && k === K && PX === k / dpr && rem === was && wide === large) return;
   was = rem;
+  large = wide;
   K = k;
   PX = k / dpr;
   const vars = [`--px:${PX}px`, `--k:${K}`];
@@ -274,10 +275,11 @@ export function dress(): void {
   vars.push(`--i-gem:url(${pixicon('essence')!.toDataURL()})`);
   // Drawings are eighteen dots wide. Small ones between the words, larger ones beside them, and the ones on the belt.
   const icon = (want: number): number => (18 * Math.max(1, Math.round((want * rem * dpr) / 18))) / dpr;
-  vars.push(`--i1:${icon(1.2)}px`, `--i2:${icon(2.2)}px`, `--i3:${18 * PX}px`);
+  vars.push(`--i1:${icon(1.2)}px`, `--i2:${icon(wide ? 2.2 : 1.75)}px`, `--i3:${18 * PX}px`);
   // Letters of the big face are ten dots high. At a whole number of screen pixels per dot they are perfectly sharp.
   const dot = 56 / 3 / dpr, sharp = (want: number): number => Math.max(1, Math.round((want * rem) / dot)) * dot;
-  vars.push(`--t0:${sharp(1.45)}px`, `--t1:${sharp(2.1)}px`, `--t2:${sharp(3.2)}px`, `--t3:${sharp(5)}px`);
+  const [t0, t1, t2, t3] = wide ? [1.45, 2.1, 3.2, 5] : [1.45, 1.8, 2.6, 3.4];
+  vars.push(`--t0:${sharp(t0)}px`, `--t1:${sharp(t1)}px`, `--t2:${sharp(t2)}px`, `--t3:${sharp(t3)}px`);
   sheet ??= document.head.appendChild(document.createElement('style'));
   sheet.textContent = `:root{${vars.join(';')}}`;
 }
