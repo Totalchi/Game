@@ -354,3 +354,30 @@ A player who had been on the road for a while wrote: seven people by the fire af
 **The voices.** All 2181 lines were recorded again, each with its own direction. On 160 lines picked at random the old and the new version were compared: the voice moves 4.2 half tones on average instead of 3.0, over a range of 13.7 instead of 9.7, for every single speaker, and it is silent for 22% of the time instead of 15%. A program that judges the quality of recorded speech finds no difference (3.58 of 5 both times). A recogniser wrote down what it heard in the finished files, and 97% of it matches the script. Lines it could not follow were recorded again, calmer, and the better one was kept. What is left are mostly lines of one or two words.
 
 **What this does not prove.** No person was asked. A computer can measure how far a voice moves and whether the words can be understood, but not whether somebody believes it. The same goes for the music: that it varies is measured, that it is pleasant is not. The pc layout was looked at in Chromium and WebKit at six sizes, not on a real pc.
+
+## The pc version, once more (December 2026)
+
+The first pc version was the phone version with more room: tabs on the left, cards in two columns, the same purple. The same player wrote that it does not look like a good game at all, the colours included, while the phone version is *fantastic* and has to stay as it is. So this was not a matter of polishing.
+
+**What others found, and what was done with it**
+
+| Finding | Where | What was done |
+| --- | --- | --- |
+| When a phone game comes to the pc, its interface is what people complain about: buttons made for thumbs, windows made for a small screen | [Kotaku on The Division Resurgence](https://kotaku.com/the-division-resurgence-steam-pc-port-user-reviews-microtransactions-ui-mixed-negative-2000722990), [KitGuru on Chrono Trigger](https://www.kitguru.net/?p=365386), [MeinMMO on Diablo Immortal](https://mein-mmo.de/en/players-complain-about-the-pc-beta-of-diablo-immortal-the-pc-version-is-a-joke,832726) | Nothing of the phone layout is left on a pc. Every page was laid out again, and everything can be done with a mouse or with the keys alone |
+| An interface that is part of the world keeps you in it | [Unity on interfaces in games](https://unity.com/blog/video-game-ui-ux-basics), [on Moonlighter](https://uxdesign.cc/ux-in-video-games-part-1-moonlighter-17c7fe166c12) | The world fills the window: a painted map, a sanctuary you look down on, banners for the skills, a shaft for the Descent |
+| Pixels of different sizes next to each other look like a mistake | [Mixels](https://yari-pixels.github.io/Articles/mixels.html) | One grid for boards, letters and drawings, in whole dots of the screen |
+| In a fight you look at what they are about to do, then at your moves | [Pixel Twelve on Slay the Spire](https://pixeltwelve.com/guides/slay-the-spire-beginner-guide-combat-screen-cards) | What a foe is about to do stands above its head, your moves lie in one row below, and the team is beside them |
+| 1920 by 1080 is the most common screen, but one in six is 1536 by 864, 1366 by 768 or 1280 by 720 | [StatCounter, July 2026](https://gs.statcounter.com/screen-resolution-stats/desktop/worldwide/) | Designed at 1536 by 730, which is what a browser leaves of such a screen, and checked at seven sizes from 1024 by 768 to 2560 by 1300 |
+
+**What was checked**
+
+| | Result |
+| --- | --- |
+| The phone, against the version that was live: 13 pages, 14 moments of tours, fights and the gate, and 80 windows, at three sizes | The same, except for specks along edges that nobody can see |
+| What a phone downloads before you can play | 433 kB. It was 427 |
+| The whole tutorial and all exercises on a pc, with a mouse and with only the keys | Can be finished |
+| A boss fight on a Belgian keyboard | Can be won. Before, the figures and the first move did nothing |
+| Time to draw one picture at 1920 by 945 | 4 ms at most in a fight and 6 in the sanctuary, of the 16 there are |
+| Contrast of words | At least 4.5. In a few large letters on buttons that are locked or used up it is 3 to 4.4 |
+
+**What this does not prove.** That somebody who plays on a pc likes it. It was looked at in Chromium and in WebKit, the engine of Safari, on a computer without a screen. Not on a real pc.
