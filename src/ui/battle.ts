@@ -707,17 +707,19 @@ export class BattleView {
       setText(b.dmg, p ? fmt(Math.max(1, p.dmg)) : m.pow ? '' : m.aim === 'foe' ? 'Stop' : 'Support');
       const surge = f.surge(u, i);
       setText(b.note, i === 3 && u.cool > 0 ? `Trick, ready in ${u.cool} round${u.cool > 1 ? 's' : ''}` : i === 2 && u.lv < ULTIMATE_LEVEL ? `Opens at level ${ULTIMATE_LEVEL}` : [i === 1 && !m.pow ? '' : KIND[i], moveText(m)].filter(Boolean).join(', '));
-      const tags: [string, string][] = [], bent = lawTag(f, u, i, t?.hero ? null : t ?? null);
-      if (bent) tags.push([bent.text, bent.good ? '#9ff0c8' : '#ff9d95']);
+      // The number says how much it matters: a tile on a phone has room for the two that matter most.
+      const all: [string, string, number][] = [], bent = lawTag(f, u, i, t?.hero ? null : t ?? null);
+      if (bent) all.push([bent.text, bent.good ? '#9ff0c8' : '#ff9d95', 0]);
       const heavy = twistTag(f, u, i);
-      if (heavy) tags.push([heavy, '#ff9d95']);
-      if (p?.half) tags.push(['Resists', '#ff9d95']);
-      else if (p && u.el === t!.el) tags.push(['Same element', '#ff9d95']);
-      if (surge > 1) tags.push([`${FLOW[SP[u.sp].role].name} +${Math.round((surge - 1) * 100)}%`, '#ffffff']);
-      if (p?.react) tags.push([REACTION[p.react].name, REACTION[p.react].color]);
-      if (p?.kills) tags.push(['Finishes', '#ffffff']);
-      else if (p?.breaks) tags.push(['Breaks', '#dfe9ff']);
-      else if (p?.weak) tags.push(['Weak', '#ffe14f']);
+      if (heavy) all.push([heavy, '#ff9d95', 1]);
+      if (p?.half) all.push(['Resists', '#ff9d95', 4]);
+      else if (p && u.el === t!.el) all.push(['Same element', '#ff9d95', 4]);
+      if (surge > 1) all.push([`${FLOW[SP[u.sp].role].name} +${Math.round((surge - 1) * 100)}%`, '#ffffff', 6]);
+      if (p?.react) all.push([REACTION[p.react].name, REACTION[p.react].color, 3]);
+      if (p?.kills) all.push(['Finishes', '#ffffff', 2]);
+      else if (p?.breaks) all.push(['Breaks', '#dfe9ff', 2]);
+      else if (p?.weak) all.push(['Weak', '#ffe14f', 5]);
+      const most = big() ? 9 : [...all].sort((a, b) => a[2] - b[2])[1]?.[2] ?? 9, tags = all.filter((x) => x[2] <= most);
       const key = tags.map((x) => x[0]).join();
       if (b.tags.dataset.v !== key) { b.tags.dataset.v = key; b.tags.replaceChildren(...tags.map(([a, c]) => h('em', { style: `background:${c}` }, a))); }
     });

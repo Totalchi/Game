@@ -52,7 +52,7 @@ export function homelyPanel(app: App): Haven {
   function show1(): void {
     if (big() || yard.sel < 0) return;
     requestAnimationFrame(() => {
-      const f = page.el.getBoundingClientRect(), tall = Math.min(f.height * 0.66, leaf.plot.getBoundingClientRect().bottom - book.querySelector('.tabs')!.getBoundingClientRect().top + 12), hud = page.rest().hud;
+      const f = page.el.getBoundingClientRect(), tall = Math.min(f.height * 0.72, leaf.plot.getBoundingClientRect().bottom - book.querySelector('.tabs')!.getBoundingClientRect().top + 12), hud = page.rest().hud;
       page.lift(tall);
       if (!lying()) land.scrollTo({ top: yard.row(yard.sel) - (hud + (f.bottom - tall - hud) / 2), behavior: app.s.opts.shake ? 'smooth' : 'auto' });
     });

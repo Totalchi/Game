@@ -9,6 +9,8 @@
   .goods { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; height: 40px; padding: 0 2px; border: 0 solid transparent; border-image: var(--f-cell) calc(5 * var(--k)) fill / calc(var(--px) * 5) stretch; }
   .goods > button, .top .chip { height: 40px; min-height: 0; justify-content: center; font-size: 18px; gap: 4px; } .goods .good-essence { min-width: 0; justify-content: center; }
   .top .chip { padding: 0 9px 0 7px; border: 0 solid transparent; border-image: var(--f-cell) calc(5 * var(--k)) fill / calc(var(--px) * 5) stretch; } .top .chip.sq { position: relative; width: 40px; padding: 0; } .top .chip.sq .ic.drawn { width: calc(var(--i1) * 1.34); height: calc(var(--i1) * 1.34); }
+  /* The drawing may be smaller than a finger: what you can touch around it is not. */
+  .goods > button, .top .chip, .rules, .leaf .link, .bowl { position: relative; } .goods > button::after, .top .chip::after, .rules::after, .leaf .link::after { content: ''; position: absolute; inset: -5px 0; } .rules::after, .leaf .link::after { inset: -7px 0; } .bowl::after { content: ''; position: absolute; inset: -14px -8px; } .leaf .btn { min-height: 46px; }
 
   /* What to do next */
   .aims { left: var(--rim); right: var(--rim); top: calc(var(--sat) + 46px + var(--px) * 5); gap: 4px; }
@@ -92,6 +94,8 @@
   .baside { left: var(--rim); right: var(--rim); bottom: 24px; width: auto; max-width: none; font-size: 17px; transform: translateY(6px); } .baside.on { transform: none; }
   .bind, .bind.on { left: 50%; right: auto; bottom: 28px; transform: translateX(-50%); }
 
+  .toasts { top: calc(var(--sat) + var(--px) * 5 + 98px); }
+
   /* Windows: the same sheet with its board, as wide as the phone. A long title makes the board higher and pushes the sheet down; it covers nothing. */
   .modal:has(> .dwin) { padding: calc(var(--sat) + var(--px) * 12) calc(var(--px) * 4) calc(var(--sab) * .7 + var(--px) * 5); }
   .dwin { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); } .modal .dwin > .whead { grid-row: 1; position: relative; left: auto; top: auto; transform: none; justify-self: center; margin: calc(var(--px) * -17) 0 calc(var(--px) * -4); max-width: calc(100% - var(--px) * 26); } .modal .dwin > .card { grid-row: 2; }
@@ -160,6 +164,7 @@
   .bind, .bind.on { left: auto; right: calc(var(--sar) + var(--px) * 3); bottom: calc(var(--px) * 4 + 142px); transform: none; }
 
   /* On its side the name stands at the left with the button below it, and the camp at the right */
+  .toasts { top: calc(var(--sat) + var(--px) * 26); left: calc(var(--sal) + 60px); right: 44vw; }
   /* Windows: two things side by side where there are two */
   .modal:has(> .dwin) { padding-left: calc(var(--sal) + var(--px) * 4); padding-right: calc(var(--sar) + var(--px) * 4); } .lore .card:has(> .col) { column-gap: calc(var(--px) * 8); } .lore .card > .col { grid-column: auto; } .lore .card > .col:nth-of-type(1) { grid-area: 1 / 1; } .lore .card > .col:nth-of-type(2) { grid-area: 2 / 1 / 4 / 2; } .lore .card > .col:nth-of-type(3) { grid-area: 1 / 2 / 3 / 3; } .lore .card > .col.worn { grid-area: 3 / 2; }
   :where(.modal, .leaf) .card.spread > .paper { align-content: start; } .memory .glow { height: 104px; } .settings .col:nth-of-type(3) { grid-column: 1 / -1; }
