@@ -36,7 +36,7 @@ const LEAF: Record<string, [string, string]> = { cinder: ['#d9572f', '#f6a544'],
 const STONE: Record<string, string> = { cinder: '#a3808a', reach: '#c9d0c2', rot: '#8f9a86', span: '#9a94c6', pyre: '#8c727c', hollow: '#6a3f7c', home: '#9a9388', below: '#7f76a2' };
 
 /** The same land by moonlight. */
-const moonlit = (c: string, k = 0.62, dark = 0.62): string => { const q = hex(c), l = (q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15) / 255; return css(mix(q, [30 + 110 * l, 56 + 140 * l, 120 + 130 * l], k).map((v) => v * dark) as RGB); };
+export const moonlit = (c: string, k = 0.62, dark = 0.62): string => { const q = hex(c), l = (q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15) / 255; return css(mix(q, [30 + 110 * l, 56 + 140 * l, 120 + 130 * l], k).map((v) => v * dark) as RGB); };
 export const css = (c: RGB): string => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
 export function lookOf(id: string): { look: Look; leaf: [string, string]; stone: string; night: boolean } {
   const base = id.replace(/2$/, ''), a = LOOKS[base] ?? LOOKS.rot, night = id !== base, n = (c: string): string => (night ? moonlit(c) : c), three = <T extends string[]>(q: T): T => q.map(n) as T;

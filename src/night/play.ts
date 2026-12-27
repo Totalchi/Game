@@ -3,7 +3,7 @@ import { RARITY, SP, WARDS, type Role, type Ward } from '../core/data';
 import type { Grade } from '../core/fight';
 import { SCORE, type Sound } from '../ui/audio';
 import { still, type Skin } from '../ui/creatures';
-import { h, icon, setText, sprite, toggle } from '../ui/dom';
+import { h, icon, setText, sprite, toggle, said } from '../ui/dom';
 import { EL_COLOR } from '../ui/theme';
 import * as N from './core';
 import { Stage, gilded, type Live } from './stage';
@@ -83,11 +83,12 @@ export class Play {
     h('div', { class: 'ng-top' }, h('button', { class: 'ng-sq', 'aria-label': 'Pause', onclick: () => this.pause() }, icon('pause')), h('div', { class: 'ng-mid' }, h('div', { class: 'ng-ln' }, this.wave, this.foe), h('div', { class: 'ng-race' }, icon('swords'), h('div', { class: 'ng-hp' }, this.hp), icon('music'), h('div', { class: 'ng-hp ng-time' }, this.left)), this.pips)),
     h('div', { class: 'ng-low' }, icon('lamp'), h('div', { class: 'ng-lamp' }, this.lamp, this.lampNum), this.streak));
 
-  constructor(root: HTMLElement, private host: Host, run: N.Run, shake: boolean) {
+  /** `draw` makes another picture of the same night, for a big screen. */
+  constructor(root: HTMLElement, private host: Host, run: N.Run, shake: boolean, draw: (cv: HTMLCanvasElement) => Stage = (cv) => new Stage(cv)) {
     root.classList.add('ng');
     root.append(this.cv, this.bars, this.word, this.bubble, this.sheet);
     const on = { signal: this.stop.signal };
-    this.stage = new Stage(this.cv);
+    this.stage = draw(this.cv);
     this.stage.shakeOn = shake;
     this.stage.keys = matchMedia('(hover: hover) and (pointer: fine)').matches;
     this.stage.skin = (u) => host.skin?.(u) ?? 'own';
@@ -318,7 +319,11 @@ export class Play {
     const lane = KEYS[e.code];
     if (e.code === 'Escape' || e.code === 'KeyP') { if (this.paused) this.resume(); else this.pause(); return; }
     if (this.live && !this.paused && lane !== undefined) { e.preventDefault(); this.stage.keys = true; this.tap(lane, e.timeStamp, -10 - lane); return; }
-    if (/^Digit[1-4]$/.test(e.code)) this.sheet.querySelectorAll<HTMLButtonElement>('.ng-pick')[lane]?.click();
+    const picks = [...this.sheet.querySelectorAll<HTMLButtonElement>('.ng-pick')], on = document.activeElement;
+    if (/^Digit[1-4]$/.test(e.code)) picks[lane]?.click();
+    else if (picks.length && /^Arrow/.test(e.code)) { e.preventDefault(); const by = /Left|Up/.test(e.code) ? -1 : 1, i = picks.indexOf(on as HTMLButtonElement); picks[i < 0 ? (by > 0 ? 0 : picks.length - 1) : (i + by + picks.length) % picks.length].focus(); }
+    // Enter does what the large button says, unless you walked to another one.
+    else if (e.code === 'Enter' && !(on instanceof HTMLButtonElement && on.isConnected)) this.sheet.querySelector<HTMLButtonElement>('.ng-big')?.click();
   }
 
   // ------------------------------------------------------------ every frame
@@ -484,7 +489,7 @@ export function drain(r: N.Run, relax: boolean, more: string): { row: HTMLElemen
   const all = ([['swords', 'Leaders left standing', r.byNight, `Every Perfect puts a creature on your side, and they drive the leader off. Two Goods count as one Perfect. ${more}`],
     ['x', `${r.misses} missed`, r.byMiss, relax ? 'Look at the ring, not at the creature: tap when it closes.' : 'Relaxed timing in the settings gives you more time, and costs nothing.'],
     ['signpost', `${r.wrong} on a wrong path`, r.byWrong, 'A tap where nobody is costs light too. Wait until you see who comes.']] as const).filter((x) => x[2] >= 1).sort((a, b) => b[2] - a[2]);
-  return { row: h('div', { class: 'ng-drain' }, h('small', {}, 'Where your light went'), ...all.map(([ic, name, n]) => h('span', {}, icon(ic), h('em', {}, name), h('b', {}, `−${Math.round(n)}`)))), advice: all[0]?.[3] ?? '' };
+  return { row: h('div', { class: 'ng-drain' }, h('small', {}, 'Where your light went'), ...all.map(([ic, name, n]) => h('span', {}, icon(ic), h('em', {}, name), h('b', {}, `−${Math.round(n)}`)))), advice: said(all[0]?.[3] ?? '') };
 }
 /** How you warded, in three numbers that add up. */
 export const hands = (r: N.Run): HTMLElement => h('div', { class: 'ng-stats ng-three' }, ...([['Perfect', r.perfects], ['Good', r.hits - r.perfects], ['Missed', r.misses]] as const).map(([a, b]) => h('span', {}, h('b', {}, String(b)), h('small', {}, a))));

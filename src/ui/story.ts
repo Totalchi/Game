@@ -1,3 +1,4 @@
+import { flame } from './flame';
 import { REGIONS, type Who } from '../core/data';
 import { BELOW, CHAPTERS, NAME_MAX, QUESTIONS, VISION, answered, chapterNow, cleanName, cluesOf, missed, missedOf, partsOf, type Frame, type Prop } from '../core/saga';
 import { papersNear, papersOf } from '../core/papers';
@@ -71,13 +72,7 @@ function hands(w: number, hgt: number): HTMLCanvasElement {
 }
 const ghost = (): HTMLCanvasElement => { let c = props.get('four'); if (!c) props.set('four', (c = silhouette(figure('you', 0), '#1b0c14'))); return c; };
 
-export function flame(g: CanvasRenderingContext2D, x: number, y: number, size: number, t: number, pale: boolean): void {
-  const f = [0, 1, 0, -1][Math.floor(t * 9 + x) % 4];
-  for (const [c, w, q] of (pale ? [['#8f7d92', 9, 13], ['#d9cfd6', 6, 9], ['#ffffff', 3, 5]] : [['#d8401f', 9, 13], ['#ff8a2a', 6, 9], ['#ffd34f', 3, 5]]) as [string, number, number][]) {
-    g.fillStyle = c;
-    for (let k = 0; k < q * size; k++) { const w2 = Math.max(1, Math.round(w * size * (1 - (k / (q * size)) ** 1.5))); g.fillRect(Math.round(x - w2 / 2 + (k > q * size * 0.45 ? f : 0)), Math.round(y - k), w2, 1); }
-  }
-}
+export { flame };
 /** The same picture, however large the window: what happens stays in the middle, and the land goes on to both sides. */
 function paint(g: CanvasRenderingContext2D, f: Frame, t: number, RW = W, RH = H): void {
   const full = RW !== W || RH !== H, side = Math.round((RW - W) / 2), down = full ? RH - H - 28 : 0;

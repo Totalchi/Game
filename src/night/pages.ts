@@ -1,7 +1,7 @@
 import { RARITY, SP, SPECIES } from '../core/data';
 import type { Sound } from '../ui/audio';
 import { still } from '../ui/creatures';
-import { h, icon, sprite, toast } from '../ui/dom';
+import { h, icon, said, sprite, toast } from '../ui/dom';
 import { EL_COLOR } from '../ui/theme';
 import * as Q from './keep';
 import { ROLE, type Play } from './play';
@@ -12,6 +12,8 @@ export interface Desk { s: Save; snd: Sound; play: Play; save(): void; title(): 
 
 export const back = (d: Desk, to: () => void = () => d.title(), text = 'Back'): HTMLElement => h('button', { class: 'ng-link', onclick: () => { d.snd.tap(); to(); } }, text);
 export const purse = (d: Desk): HTMLElement => h('p', { class: 'purse' }, icon('sparkles'), h('b', {}, String(d.s.sparks)), d.s.sparks === 1 ? 'spark' : 'sparks');
+/** Where somebody was on a long page. On a big screen only the list scrolls, on a phone the whole sheet. */
+const place = (d: Desk): (() => void) => { const el = d.play.sheet, a = el.scrollTop, b = el.querySelector('.rows')?.scrollTop ?? 0; return () => { el.scrollTop = a; const list = el.querySelector('.rows'); if (list && b) list.scrollTop = b; }; };
 const pips = (n: number, of: number, cls = ''): HTMLElement => h('span', { class: `pips ${cls}`, 'aria-hidden': 'true' }, ...Array.from({ length: of }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
 const stars = (n: number): HTMLElement => h('span', { class: 'stars', 'aria-label': `${n} of 3 stars` }, ...[1, 2, 3].map((i) => icon('star', i <= n ? 'on' : '')));
 export const canBuy = (s: Save): boolean => Q.UPS.some((u) => { const p = Q.priceOf(s.house, u.id); return p !== null && p <= s.sparks; });
@@ -33,7 +35,7 @@ export function gatehouse(d: Desk): void {
       return h('button', { class: `row${price === null ? ' got' : ok ? ' can' : ' short'}`, 'data-up': u.id, disabled: price === null, onclick: () => {
         if (!ok) { d.snd.deny(); toast(`${price! - s.sparks} sparks short`); return; }
         s.sparks -= price!; s.house[u.id]++; d.save(); d.snd.fanfare(s.house[u.id] === u.cost.length);
-        const at = d.play.sheet.scrollTop; gatehouse(d); d.play.sheet.scrollTop = at;
+        const stay = place(d); gatehouse(d); stay();
       } }, h('span', { class: 'num' }, icon(u.icon)), h('span', { class: 'ng-tx' }, h('span', { class: 'cap' }, h('b', {}, u.name), pips(lv, u.cost.length)), h('small', {}, u.text(u.step * Math.max(1, lv))), lv && price !== null ? h('small', { class: 'gives' }, `Next: ${u.step * (lv + 1)}`) : null),
         price === null ? icon('check', 'held') : h('span', { class: 'price' }, icon('sparkles'), String(price)));
     })),
@@ -43,7 +45,7 @@ export function gatehouse(d: Desk): void {
 
 // ------------------------------------------------------------ the songbook
 export function songbook(d: Desk, part = 0): void {
-  const s = d.s, lv = Q.levelOf(s.earned), at = d.play.sheet.scrollTop, same = d.play.sheet.classList.contains('songs');
+  const s = d.s, lv = Q.levelOf(s.earned), stay = place(d), same = d.play.sheet.classList.contains('songs');
   s.shown = lv; d.save();
   d.play.show('ng-book songs', [
     h('h2', {}, 'The songbook'), h('p', { class: 'ng-sub' }, 'The creatures move to the song. Choose one for every part of the night.'),
@@ -58,7 +60,7 @@ export function songbook(d: Desk, part = 0): void {
     h('p', { class: 'ng-sub' }, `Stars: ${Q.STARS.map((v) => `${v * 100}%`).join(', ')} Perfect in one wave of ${Q.STAR_OF} or more. Every star is worth ${Q.STAR_PAY} sparks. Bosses bring a song of their own.`),
     back(d, () => { d.snd.song('home2'); d.title(); }),
   ]);
-  if (same) d.play.sheet.scrollTop = at;
+  if (same) stay();
 }
 
 // ------------------------------------------------------------ the Beatstiary
@@ -66,7 +68,7 @@ export function bestiary(d: Desk): void {
   const s = d.s, met = SPECIES.filter((x) => wonOf(s, x.id)).length, ranks = SPECIES.reduce((a, x) => a + rankIn(s, x.id), 0);
   d.play.show('ng-book', [
     h('h2', {}, 'Your Beatstiary'),
-    h('p', { class: 'ng-sub' }, `${met} of ${SPECIES.length} met, ${ranks} of ${Q.ALL_RANKS} ranks. Tap somebody to see how well it knows you.`),
+    h('p', { class: 'ng-sub' }, said(`${met} of ${SPECIES.length} met, ${ranks} of ${Q.ALL_RANKS} ranks. Tap somebody to see how well it knows you.`)),
     h('div', { class: 'grid' }, ...SPECIES.map((x) => {
       const n = wonOf(s, x.id), k = rankIn(s, x.id), friend = s.friends.includes(x.id), known = n > 0 || friend, who = s.friend === x.id ? '1' : s.house.bench && s.second === x.id ? '2' : '';
       return h('button', { class: `cell r${k}${who ? ' on' : ''}${known ? '' : ' no'}`, 'data-sp': x.id, disabled: !known, 'aria-label': known ? `${x.name}, ${Q.RANK[k]}` : 'Not met yet', style: `--c:${EL_COLOR[x.el]}`, onclick: () => { d.snd.tap(); creature(d, x.id); } },
@@ -94,7 +96,7 @@ export function creature(d: Desk, id: string): void {
 
 // ------------------------------------------------------------ your level
 export function levels(d: Desk): void {
-  const s = d.s, lv = Q.levelOf(s.earned), at = d.play.sheet.scrollTop, same = d.play.sheet.classList.contains('track');
+  const s = d.s, lv = Q.levelOf(s.earned), stay = place(d), same = d.play.sheet.classList.contains('track');
   s.shown = lv; d.save();
   const chips = <T extends { id: string; name: string; level: number; color?: string }>(all: readonly T[], on: string, pick: (id: T['id']) => void): HTMLElement => h('div', { class: 'ng-mini' }, ...all.map((x) => h('button', { class: `ng-chip${x.id === on ? ' lit' : ''}`, 'data-pick': x.id, disabled: x.level > lv, 'aria-pressed': String(x.id === on), onclick: () => { pick(x.id); d.save(); d.dress(); levels(d); d.snd.perfect(8); } }, x.level > lv ? icon('lock') : x.color ? h('i', { class: 'dot', style: `background:${x.color}` }) : icon('music'), x.level > lv ? `Level ${x.level}` : x.name)));
   d.play.show('ng-book track', [
@@ -105,7 +107,7 @@ export function levels(d: Desk): void {
     h('div', { class: 'rows' }, ...Q.GIFTS.map((g) => h('div', { class: `row${g.level <= lv ? ' got' : ''}` }, h('span', { class: 'num' }, String(g.level)), h('span', { class: 'ng-tx' }, h('b', {}, g.name), h('small', {}, g.kind === 'song' ? Q.SONG[g.id as Q.SongId].text : g.kind === 'drum' ? 'A new sound for your Perfects.' : 'A new colour for your light.')), icon({ song: 'music', drum: 'drum', lamp: 'lamp' }[g.kind])))),
     back(d),
   ]);
-  if (same) d.play.sheet.scrollTop = at;
+  if (same) stay();
 }
 
 // ------------------------------------------------------------ omens

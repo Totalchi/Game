@@ -12,17 +12,17 @@ const css = (c: RGB): string => `rgb(${c.map((v) => Math.round(Math.max(0, Math.
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v));
 /** The sky from dusk over midnight to the first light: top, middle, horizon. */
-const SKY: readonly (readonly [number, string, string, string])[] = [[0, '#2b1a4d', '#8a3a5e', '#f0905a'], [0.22, '#150f38', '#3a2461', '#8d4a78'], [0.5, '#060717', '#12143c', '#2b2f6e'], [0.82, '#0b0d2c', '#272a63', '#6d5a98'], [1, '#2a3f7d', '#8a78b5', '#ffb98a'], [1.2, '#4f9bd6', '#a7d6ee', '#ffe9b5']];
+export const SKY: readonly (readonly [number, string, string, string])[] = [[0, '#2b1a4d', '#8a3a5e', '#f0905a'], [0.22, '#150f38', '#3a2461', '#8d4a78'], [0.5, '#060717', '#12143c', '#2b2f6e'], [0.82, '#0b0d2c', '#272a63', '#6d5a98'], [1, '#2a3f7d', '#8a78b5', '#ffb98a'], [1.2, '#4f9bd6', '#a7d6ee', '#ffe9b5']];
 /** Sizes a creature is drawn in while it comes closer. The pixels stay the same size, the creature does not. */
-const NEAR = [0.7, 0.82, 0.94, 1.06, 1.18];
+export const NEAR = [0.7, 0.82, 0.94, 1.06, 1.18];
 
-interface Seat { u: Unit; x: number; y: number; pop: number; kick: number; shown: number; rest: number; lv: number }
-interface Flyer { sp: string; form: number; skin: Skin; x0: number; y0: number; x1: number; y1: number; t: number; len: number; u: Unit | null; n: number; el: string }
-interface Orb { x0: number; y0: number; x1: number; y1: number; t: number; len: number; color: string; dmg: number; big: boolean; bend: number }
-interface Text { x: number; y: number; t: number; life: number; text: string; color: string; size: number }
-interface Ring { x: number; y: number; r: number; t: number; color: string; big: boolean }
-interface Bit { x: number; y: number; vx: number; vy: number; t: number; life: number; color: string; s: number }
-interface Runner { sp: string; x: number; y: number; vx: number; vy: number; t: number; size: number; skin: Skin }
+export interface Seat { u: Unit; x: number; y: number; pop: number; kick: number; shown: number; rest: number; lv: number }
+export interface Flyer { sp: string; form: number; skin: Skin; x0: number; y0: number; x1: number; y1: number; t: number; len: number; u: Unit | null; n: number; el: string }
+export interface Orb { x0: number; y0: number; x1: number; y1: number; t: number; len: number; color: string; dmg: number; big: boolean; bend: number }
+export interface Text { x: number; y: number; t: number; life: number; text: string; color: string; size: number }
+export interface Ring { x: number; y: number; r: number; t: number; color: string; big: boolean }
+export interface Bit { x: number; y: number; vx: number; vy: number; t: number; life: number; color: string; s: number }
+export interface Runner { sp: string; x: number; y: number; vx: number; vy: number; t: number; size: number; skin: Skin }
 /** `hold` waits at the ward until somebody touches it, `held` is being held down right now. */
 export interface Live extends Note { hold?: boolean; held?: boolean }
 const GOLD = new WeakMap<HTMLCanvasElement, HTMLCanvasElement[]>();
@@ -51,19 +51,21 @@ export function gilded(im: HTMLCanvasElement, lv: number): HTMLCanvasElement {
 
 /** Draws the night: the path with its four wards, whoever comes down it, and whoever already stands on your side. */
 export class Stage {
-  private g: CanvasRenderingContext2D;
-  private back = document.createElement('canvas');
-  private w = 1; private h = 1; private dpr = 1;
+  protected g: CanvasRenderingContext2D;
+  protected back = document.createElement('canvas');
+  protected w = 1; protected h = 1; protected dpr = 1;
   /** Screen pixels per drawn pixel. */
-  private z = 1;
-  private t = 0;
-  private seats: Seat[] = [];
-  private flyers: Flyer[] = []; private orbs: Orb[] = []; private texts: Text[] = []; private rings: Ring[] = []; private bits: Bit[] = []; private runners: Runner[] = [];
-  private press = [0, 0, 0, 0];
-  private shake = 0; private hurtT = 0; private white = 0; private bossHit = 0; private bossIn = 0; private bossGone = 1; private glow = 1;
-  private sum = { n: 0, t: 9, big: false };
-  private was = -1; private sky = -1; private place = '';
+  protected z = 1;
+  protected t = 0;
+  protected seats: Seat[] = [];
+  protected flyers: Flyer[] = []; protected orbs: Orb[] = []; protected texts: Text[] = []; protected rings: Ring[] = []; protected bits: Bit[] = []; protected runners: Runner[] = [];
+  protected press = [0, 0, 0, 0];
+  protected shake = 0; protected hurtT = 0; protected white = 0; protected bossHit = 0; protected bossIn = 0; protected bossGone = 1; protected glow = 1;
+  protected sum = { n: 0, t: 9, big: false };
+  protected was = -1; protected sky = -1; protected place = '';
   shakeOn = true;
+  /** How far everything jumps when you are hit. */
+  protected readonly jolt: number = 12;
   /** Behind the title nothing is written, or it would run through the words. */
   mute = false;
   /** It is over: no paths, no wards, no numbers, only the place and who is left. */
@@ -80,7 +82,7 @@ export class Stage {
   roof = 90; floor = 76;
   boss: { sp: string; name: string; big: boolean } | null = null;
 
-  constructor(private cv: HTMLCanvasElement) { this.g = cv.getContext('2d', { alpha: false })!; }
+  constructor(protected cv: HTMLCanvasElement) { this.g = cv.getContext('2d', { alpha: false })!; }
 
   resize(): void {
     const w = Math.max(1, this.cv.clientWidth), h = Math.max(1, this.cv.clientHeight), dpr = Math.min(this.sharp, window.devicePixelRatio || 1);
@@ -109,7 +111,7 @@ export class Stage {
   laneOf(x: number, touch: boolean): number {
     return touch ? Math.max(0, Math.min(3, Math.floor((x / this.w) * 4))) : Math.max(0, Math.min(3, Math.round((x - this.cx) / this.col + 1.5)));
   }
-  private seatAt(i: number): [number, number] {
+  protected seatAt(i: number): [number, number] {
     const side = i % 2 ? 1 : -1, k = i >> 1;
     if (this.wide) {
       const edge = this.col * 2.3, room = this.cx - edge, [a, b] = ([[0.3, 0.96], [0.62, 0.7], [0.24, 0.46], [0.8, 0.98], [0.66, 0.28]] as const)[k % 5];
@@ -176,7 +178,7 @@ export class Stage {
   }
   /** The Watchtower stands behind you: its bolt comes over the wall. */
   tower(dmg: number): void { this.orbs.push({ x0: this.cx - this.col * 2.1, y0: this.wardY + this.R + 6, x1: this.cx, y1: this.topY - 26 * this.z, t: 0, len: 0.34, color: '#ffd76a', dmg, big: true, bend: -70 }); }
-  private count(dmg: number, big: boolean): void {
+  protected count(dmg: number, big: boolean): void {
     if (this.sum.t > 0.3) this.sum = { n: 0, t: 0, big: false };
     this.sum.n += dmg; this.sum.t = Math.min(this.sum.t, 0.06); this.sum.big ||= big;
     this.bossHit = 1;
@@ -206,7 +208,7 @@ export class Stage {
     for (const q of this.texts) if (Math.abs(q.x - x) < 40 && Math.abs(q.y - y) < 26 && q.t < q.life * 0.6) q.t = q.life * 0.75;
     this.texts.push({ x, y, t: 0, life, text, color, size });
   }
-  private burst(x: number, y: number, color: string, n: number, v: number): void {
+  protected burst(x: number, y: number, color: string, n: number, v: number): void {
     if (this.bits.length > 160) return;
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = v * (0.3 + Math.random() * 0.7); this.bits.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q - 60, t: 0, life: 0.35 + Math.random() * 0.35, color, s: (1 + Math.floor(Math.random() * 3)) * this.z }); }
   }
@@ -273,7 +275,7 @@ export class Stage {
     this.bossIn = Math.min(1, this.bossIn + dt * 2.2); if (this.bossGone > 0 && this.bossGone < 1) this.bossGone = Math.min(1, this.bossGone + dt * 2.4);
     const light = r ? r.light / Math.max(1, r.max) : 1;
     this.glow += (light - this.glow) * Math.min(1, dt * 5);
-    const sx = Math.round((Math.random() - 0.5) * this.shake * 12), sy = Math.round((Math.random() - 0.5) * this.shake * 12);
+    const sx = Math.round((Math.random() - 0.5) * this.shake * this.jolt), sy = Math.round((Math.random() - 0.5) * this.shake * this.jolt);
     g.setTransform(d, 0, 0, d, sx * d, sy * d);
     g.imageSmoothingEnabled = false;
     g.drawImage(this.back, 0, 0, this.back.width * z, this.back.height * z);
@@ -295,12 +297,12 @@ export class Stage {
     if (this.hurtT > 0) { g.fillStyle = `rgba(255,60,70,${this.hurtT * 0.26})`; g.fillRect(-20, -20, this.w + 40, this.h + 40); }
     if (this.white > 0) { g.fillStyle = `rgba(255,248,225,${this.white})`; g.fillRect(-20, -20, this.w + 40, this.h + 40); }
   }
-  private put(im: HTMLCanvasElement, x: number, y: number, k = 1, sy = 1): void {
+  protected put(im: HTMLCanvasElement, x: number, y: number, k = 1, sy = 1): void {
     const z = this.z, d = this.dpr, w = im.width * z * k, h = im.height * z * k;
     this.g.drawImage(im, Math.round((x - w / 2) * d) / d, Math.round((y - (h - FOOT * z * k) * sy) * d) / d, w, h * sy);
   }
-  private shadow(x: number, y: number, r: number): void { const g = this.g; g.fillStyle = 'rgba(8,3,16,.42)'; g.beginPath(); g.ellipse(x, y, r, r * 0.3, 0, 0, 6.3); g.fill(); }
-  private drawLeader(g: CanvasRenderingContext2D, r: Run | null, pulse: number): void {
+  protected shadow(x: number, y: number, r: number): void { const g = this.g; g.fillStyle = 'rgba(8,3,16,.42)'; g.beginPath(); g.ellipse(x, y, r, r * 0.3, 0, 0, 6.3); g.fill(); }
+  protected drawLeader(g: CanvasRenderingContext2D, r: Run | null, pulse: number): void {
     const b = this.boss;
     if (!b || this.bossGone >= 1) return;
     const z = this.z, form = b.big ? 2 : 1, size = b.big ? 1.45 : 1.15, y = this.topY - (1 - this.bossIn) ** 2 * 60 * z, im = frameAt(b.sp, form, 'wild', size, Math.floor(this.t * 5));
@@ -312,11 +314,11 @@ export class Stage {
     g.globalAlpha = 1;
     void r;
   }
-  private lampPic: HTMLCanvasElement | null = null;
-  private tint = '#ffb24a';
+  protected lampPic: HTMLCanvasElement | null = null;
+  protected tint = '#ffb24a';
   /** The colour of your light. */
   set light(c: string) { if (c !== this.tint) { this.tint = c; this.lampPic = null; } }
-  private lamp(g: CanvasRenderingContext2D, pulse: number): void {
+  protected lamp(g: CanvasRenderingContext2D, pulse: number): void {
     if (!this.lampPic) {
       const c = (this.lampPic = document.createElement('canvas')); c.width = c.height = 128;
       const q = c.getContext('2d')!, k = q.createRadialGradient(64, 64, 4, 64, 64, 64);
@@ -329,7 +331,7 @@ export class Stage {
     g.drawImage(this.lampPic, this.cx - s, this.wardY + this.R - s * 0.55, s * 2, s * 1.1);
     g.globalAlpha = 1; g.imageSmoothingEnabled = false;
   }
-  private wards(g: CanvasRenderingContext2D, dt: number, notes: readonly Live[], land_: (n: Note) => number, now: number, pulse: number): void {
+  protected wards(g: CanvasRenderingContext2D, dt: number, notes: readonly Live[], land_: (n: Note) => number, now: number, pulse: number): void {
     const R = this.R;
     for (let i = 0; i < 4; i++) {
       const el = WARDS[i], p = (this.press[i] = Math.max(0, this.press[i] - dt * 7)), [x, y0] = this.at(i, 1), y = y0 + p * 3, q = R * (1 - p * 0.08 + pulse * 0.018);
@@ -352,18 +354,18 @@ export class Stage {
     }
   }
   /** What a sleepwalker drags along: as long as this lies on the ward, you keep it down. */
-  private trail(g: CanvasRenderingContext2D, lane: number, p0: number, p1: number, el: Ward, held: boolean): void {
+  protected trail(g: CanvasRenderingContext2D, lane: number, p0: number, p1: number, el: Ward, held: boolean): void {
     if (p1 <= p0) return;
     const w = (p: number): number => this.col * lerp(this.wide ? 0.42 : 0.46, 1, p) * 0.2, [xa, ya] = this.at(lane, p0), [xb, yb] = this.at(lane, p1), a = w(p0), b = w(p1);
     g.beginPath(); g.moveTo(xa - a, ya); g.lineTo(xa + a, ya); g.lineTo(xb + b, yb); g.lineTo(xb - b, yb); g.closePath();
     g.globalAlpha = held ? 0.95 : 0.6; g.fillStyle = EL_COLOR[el]; g.fill();
     g.globalAlpha = held ? 1 : 0.7; g.strokeStyle = held ? '#fff' : '#fff3d6'; g.lineWidth = held ? 3 : 2; g.stroke(); g.globalAlpha = 1;
   }
-  private heart(x: number, y: number, r: number, color: string): void {
+  protected heart(x: number, y: number, r: number, color: string): void {
     const g = this.g;
     g.fillStyle = color; g.beginPath(); g.moveTo(x, y + r); g.bezierCurveTo(x - r * 1.9, y - r * 0.2, x - r * 0.9, y - r * 1.5, x, y - r * 0.45); g.bezierCurveTo(x + r * 0.9, y - r * 1.5, x + r * 1.9, y - r * 0.2, x, y + r); g.fill();
   }
-  private drawNote(g: CanvasRenderingContext2D, n: Live, p: number, beat: number, land_: (n: Note) => number, now: number, travel: number): void {
+  protected drawNote(g: CanvasRenderingContext2D, n: Live, p: number, beat: number, land_: (n: Note) => number, now: number, travel: number): void {
     if (n.first) {
       // It bounced off the ward: up in the air and back again, within one beat.
       if (!n.first.done) return;
@@ -402,14 +404,14 @@ export class Stage {
     } else if (n.kind === 'sleep') for (let i = 0; i < 2; i++) { const q = (this.t * 0.7 + i * 0.5) % 1; g.font = `800 ${(9 + q * 7) * Math.max(1, this.z * 0.9)}px ${FONT}`; g.globalAlpha = 1 - q; g.fillStyle = '#fff5e4'; g.fillText('z', x + r + 5 + q * 11, top + 2 - q * 15); }
     g.globalAlpha = 1;
   }
-  private drawFog(g: CanvasRenderingContext2D): void {
+  protected drawFog(g: CanvasRenderingContext2D): void {
     const y0 = this.topY - 8, y1 = lerp(this.topY, this.wardY, 0.62), k = g.createLinearGradient(0, y0, 0, y1);
     k.addColorStop(0, 'rgba(10,5,22,0)'); k.addColorStop(0.08, 'rgba(10,5,22,1)'); k.addColorStop(0.72, 'rgba(10,5,22,1)'); k.addColorStop(1, 'rgba(10,5,22,0)');
     g.fillStyle = k; g.beginPath();
     const half = (p: number): number => (this.at(3, p)[0] - this.cx) * 1.36, a = half(0) + 10, b = half(0.62) + 10;
     g.moveTo(this.cx - a, y0); g.lineTo(this.cx + a, y0); g.lineTo(this.cx + b, y1); g.lineTo(this.cx - b, y1); g.fill();
   }
-  private drawSide(g: CanvasRenderingContext2D, dt: number, beat: number): void {
+  protected drawSide(g: CanvasRenderingContext2D, dt: number, beat: number): void {
     const z = this.z;
     for (const s of this.seats.slice().sort((a, b) => a.y - b.y)) {
       s.pop = Math.max(0, s.pop - dt * 3.4); s.kick = Math.max(0, s.kick - dt * 5);
@@ -433,7 +435,7 @@ export class Stage {
       g.fillStyle = s.lv > 2 && !u.own ? '#ffd76a' : '#fff5e4'; g.fillText(txt, x + fs * 0.32, y);
     }
   }
-  private drawRest(g: CanvasRenderingContext2D, dt: number): void {
+  protected drawRest(g: CanvasRenderingContext2D, dt: number): void {
     const z = this.z;
     for (const n of this.runners) { n.t += dt; n.x += n.vx * dt; n.y += n.vy * dt; g.globalAlpha = clamp(1.6 - n.t * 3.2); this.put(still(n.sp, 0, n.skin, n.size), n.x, n.y); }
     g.globalAlpha = 1;
@@ -471,17 +473,17 @@ export class Stage {
     for (const q of this.texts) { q.t += dt; if (q.t < q.life) this.write(q.text, q.x, q.y - (q.t / q.life) * 14, q.size * (1 + clamp(0.1 - q.t) * 3), q.color, clamp((q.life - q.t) * 4)); }
     this.texts = this.texts.filter((q) => q.t < q.life);
   }
-  private write(text: string, x: number, y: number, size: number, color: string, alpha: number): void {
+  protected write(text: string, x: number, y: number, size: number, color: string, alpha: number): void {
     const g = this.g;
     g.globalAlpha = alpha; g.font = `800 ${size}px ${FONT}`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = Math.max(4, size * 0.24); g.strokeStyle = '#1d0d2a';
     const half = g.measureText(text).width / 2;
     x = clamp(x, half + 5, this.w - half - 5);
     g.strokeText(text, x, y); g.fillStyle = color; g.fillText(text, x, y); g.globalAlpha = 1;
   }
-  private glyph(el: Ward, x: number, y: number, size: number, color: string): void {
+  protected glyph(el: Ward, x: number, y: number, size: number, color: string): void {
     const g = this.g, s = size / 24;
     g.save(); g.translate(x - 12 * s, y - 12 * s); g.scale(s, s); g.fillStyle = color; g.fill(glyphPath(el), 'evenodd'); g.restore();
   }
-  private disc(x: number, y: number, r: number): void { this.g.beginPath(); this.g.arc(x, y, Math.max(0, r), 0, 6.3); this.g.fill(); }
-  private circle(x: number, y: number, r: number): void { if (r > 0) { this.g.beginPath(); this.g.arc(x, y, r, 0, 6.3); this.g.stroke(); } }
+  protected disc(x: number, y: number, r: number): void { this.g.beginPath(); this.g.arc(x, y, Math.max(0, r), 0, 6.3); this.g.fill(); }
+  protected circle(x: number, y: number, r: number): void { if (r > 0) { this.g.beginPath(); this.g.arc(x, y, r, 0, 6.3); this.g.stroke(); } }
 }

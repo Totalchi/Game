@@ -1,4 +1,4 @@
-import { big, wide } from './wide';
+import { basic, big } from './wide';
 
 export { big };
 const raw = import.meta.glob(
@@ -39,7 +39,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
 }
 /** Icons come from our own bundle, never from data, so parsing them as markup is safe. */
 export function icon(name: string, cls = ''): HTMLElement {
-  const s = h('span', { class: `ic ${cls}`, 'aria-hidden': 'true' }), pic = wide()?.picture(name);
+  const s = h('span', { class: `ic ${cls}`, 'aria-hidden': 'true' }), pic = basic()?.picture(name);
   if (pic) { const c = h('canvas', { width: pic.width, height: pic.height }); c.getContext('2d')!.drawImage(pic, 0, 0); s.classList.add('drawn'); s.append(c); return s; }
   const doc = new DOMParser().parseFromString(ICONS[name] ?? '', 'image/svg+xml');
   s.append(document.importNode(doc.documentElement, true));
@@ -104,7 +104,7 @@ export function bounds(c: HTMLCanvasElement): [number, number, number, number] {
 }
 export function sprite(src: HTMLCanvasElement, cls = ''): HTMLCanvasElement {
   // On a big screen three times as many dots, so that it stays sharp at every size the page gives it.
-  const [x, y, w, hh] = bounds(src), k = wide() ? 3 : 1;
+  const [x, y, w, hh] = bounds(src), k = basic() ? 3 : 1;
   const c = h('canvas', { class: `spr ${cls}`, width: w * k, height: hh * k }), g = c.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   g.drawImage(src, x, y, w, hh, 0, 0, w * k, hh * k);

@@ -4,9 +4,11 @@ import { chapterNow } from '../../core/saga';
 import type { App } from '../app';
 import { FOOT, bodyOf, frameAt } from '../creatures';
 import { h } from '../dom';
-import { hex, mix, Pix, ramp, type Pt, type RGB } from '../pixel';
+import { Pix, ramp, type Pt } from '../pixel';
+import { LETTER, cast, within } from './letters';
 import { figure } from '../portraits';
-import { flame, landOf } from '../story';
+import { flame } from '../flame';
+import { landOf } from '../story';
 import { land, seeded } from '../world';
 import { arena } from './arena';
 import { dotOf } from './skin';
@@ -16,17 +18,6 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 const paper = (w: number, hgt: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = hgt; return [c, c.getContext('2d')!]; };
 
 // ---------------------------------------------------------------- the name, cut out of brass
-type Shape = { w: number; out: Pt[]; holes?: Pt[][] };
-const LETTER: Record<string, Shape> = {
-  W: { w: 27, out: [[0, 0], [7, 0], [9, 14], [11, 6], [16, 6], [18, 14], [20, 0], [27, 0], [22, 24], [16, 24], [13.5, 15], [11, 24], [5, 24]] },
-  A: { w: 20, out: [[7, 0], [13, 0], [20, 24], [13.6, 24], [12.4, 19], [7.6, 19], [6.4, 24], [0, 24]], holes: [[[10, 6], [11.8, 14], [8.2, 14]]] },
-  R: { w: 19, out: [[0, 0], [13, 0], [18, 4], [18, 11], [14, 14.5], [19, 24], [12, 24], [8, 16], [6.5, 16], [6.5, 24], [0, 24]], holes: [[[6.5, 5], [11, 5], [11, 11], [6.5, 11]]] },
-  D: { w: 19, out: [[0, 0], [12, 0], [19, 6], [19, 18], [12, 24], [0, 24]], holes: [[[6.5, 5.5], [10, 5.5], [12.5, 8], [12.5, 16], [10, 18.5], [6.5, 18.5]]] },
-  B: { w: 18, out: [[0, 0], [12, 0], [17, 4], [17, 9], [14.5, 11.5], [18, 14.5], [18, 20], [13, 24], [0, 24]], holes: [[[6.5, 5], [11, 5], [11, 9.6], [6.5, 9.6]], [[6.5, 14], [11.6, 14], [11.6, 19.2], [6.5, 19.2]]] },
-  U: { w: 20, out: [[0, 0], [6.5, 0], [6.5, 16], [8.5, 18.6], [11.5, 18.6], [13.5, 16], [13.5, 0], [20, 0], [20, 18], [14, 24], [6, 24], [0, 18]] },
-  N: { w: 20, out: [[0, 0], [6.5, 0], [13.6, 13], [13.6, 0], [20, 0], [20, 24], [13.6, 24], [6.4, 11], [6.4, 24], [0, 24]] },
-};
-const inside = (P: Pt[], x: number, y: number): boolean => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [d, e] = P[j]; if (b > y !== e > y && x < ((d - a) * (y - b)) / (e - b) + a) c = !c; } return c; };
 const RING = 14, HOLE = 8.4, PAD = 5;
 export interface Name { img: HTMLCanvasElement; /** The middle of the ring, where the flame burns. */ ring: Pt }
 let name1: Name | null = null;
@@ -42,25 +33,10 @@ export function wordmark(): Name {
       x0 += RING * 2 + gap; continue;
     }
     const s = LETTER[ch];
-    for (let y = 0; y < 24; y++) for (let x = 0; x < s.w; x++) if (inside(s.out, x + 0.5, y + 0.5) && !s.holes?.some((q) => inside(q, x + 0.5, y + 0.5))) m[(y + top) * W + x + x0] = 1;
+    for (let y = 0; y < 24; y++) for (let x = 0; x < s.w; x++) if (within(s, x + 0.5, y + 0.5)) m[(y + top) * W + x + x0] = 1;
     x0 += s.w + gap;
   }
-  const at = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < H && !!m[y * W + x];
-  const [c, g] = paper(W, H), im = g.createImageData(W, H), put = (x: number, y: number, q: RGB): void => { const i = (y * W + x) * 4; im.data[i] = q[0]; im.data[i + 1] = q[1]; im.data[i + 2] = q[2]; im.data[i + 3] = 255; };
-  const metal = ['#fff4c4', '#ffe07a', '#ffc53e', '#f2a026', '#c96f1d', '#96481c'].map(hex), ink = hex('#2a1026'), deep = hex('#160a22'), rim = hex('#7a2f22');
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (at(x, y)) {
-      const v = ((y - top + 1.5) / 27) * (metal.length - 1), q = Math.floor(v) + (v % 1 > BAYER[(y & 3) * 4 + (x & 3)] ? 1 : 0);
-      let col = metal[Math.max(0, Math.min(metal.length - 1, q))];
-      if (!at(x, y - 1)) col = hex('#fffbe6'); else if (!at(x - 1, y)) col = mix(col, [255, 246, 205], 0.55); else if (!at(x, y + 1)) col = hex('#7c3517'); else if (!at(x + 1, y)) col = mix(col, hex('#8a3f16'), 0.55);
-      put(x, y, col); continue;
-    }
-    let near = false, close = false;
-    for (let b = -2; b <= 2 && !close; b++) for (let a = -2; a <= 2; a++) if (at(x + a, y + b)) { if (Math.abs(a) + Math.abs(b) <= 1) { close = true; break; } if (Math.abs(a) + Math.abs(b) <= 3) near = true; }
-    if (close) put(x, y, rim); else if (near) put(x, y, ink); else if (at(x, y - 3) || at(x - 1, y - 4) || at(x + 1, y - 4) || at(x, y - 5)) put(x, y, deep);
-  }
-  g.putImageData(im, 0, 0);
-  return (name1 = { img: c, ring });
+  return (name1 = { img: cast(m, W, H, top, 27), ring });
 }
 
 // ---------------------------------------------------------------- what stands in the camp

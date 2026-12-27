@@ -6,7 +6,8 @@ import { fmt } from '../core/num';
 import { Sound } from '../ui/audio';
 import { still } from '../ui/creatures';
 import { kitRow, settle } from '../ui/offline';
-import { clearToasts, h, icon, sprite, toast } from '../ui/dom';
+import { big, clearToasts, h, icon, sprite, toast } from '../ui/dom';
+import { basic, furnish } from '../ui/wide';
 import * as N from './core';
 import * as Q from './keep';
 import * as P from './pages';
@@ -35,13 +36,16 @@ class Night implements Host, P.Desk {
   private paid = 0; private twice = false; private had = 0;
   /** A night of your own, not one that somebody sent or the one of today. */
   private own = true;
+  private large = big();
 
   constructor(root: HTMLElement) {
-    this.play = new Play(root, this, this.attract(), !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.play = new Play(root, this, this.attract(), !matchMedia('(prefers-reduced-motion: reduce)').matches, basic()?.gate);
     window.addEventListener('pointerdown', () => this.snd.unlock(), { capture: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.snd.pause(); else if (!this.play.paused) this.snd.unlock(); });
     this.levels(); this.dress();
     this.title();
+    // A window that became a big one, or stopped being one, gets the other picture. In the middle of a night that waits until the title.
+    window.addEventListener('resize', () => { basic()?.dress(); if (big() !== this.large && this.play.demo) location.reload(); });
   }
   private levels(): void { this.snd.levels({ music: this.s.sound ? 0.8 : 0, sfx: this.s.sound ? 0.75 : 0, voice: 0 }); }
   save(): void { K.store(this.s); }
@@ -115,16 +119,18 @@ class Night implements Host, P.Desk {
     return r;
   }
   title(): void {
+    if (big() !== this.large) { location.reload(); return; }
     this.play.watch(this.attract());
     this.snd.song('home2');
     const s = this.s, w = this.want, lv = Q.levelOf(s.earned), go = (f: () => void) => (): void => { this.snd.tap(); f(); };
     const tile = (ic: string, name: string, text: string, act: () => void, dot = false): HTMLElement => h('button', { class: `tile${dot ? ' dot' : ''}`, onclick: go(act) }, icon(ic), h('b', {}, name), h('small', {}, text));
     const met = Object.keys(s.won).length;
-    this.play.show('ng-title', [
+    const start = [
       h('h1', {}, h('small', {}, 'A Wardbound game'), NAME),
       s.runs ? null : h('p', { class: 'hook' }, 'They storm your gate in time with the music. ', h('b', {}, 'Whoever you ward off perfectly fights for you.')),
       h('button', { class: 'ng-big', onclick: () => this.begin(w ?? undefined) }, icon('play'), s.runs ? 'Play' : 'Hold the gate'),
       w ? h('p', { class: 'ng-sub' }, w === 'today' ? 'A friend sent you the night of today. Everybody gets the same one.' : 'A friend sent you this night. See how far you get.') : s.runs ? h('p', { class: 'ng-sub' }, `Night ${this.night}: ${N.NIGHTS[this.night - 1].name}. ${s.dawns ? `You have seen ${s.dawns} dawn${s.dawns > 1 ? 's' : ''}.` : `Furthest: wave ${s.best} of ${N.DAWN}.`}`) : null,
+    ], menu = [
       s.runs ? h('button', { class: 'today me', onclick: go(() => P.levels(this)) }, P.levelBar(s), icon('chevron-right')) : null,
       s.runs && w !== 'today' ? this.todayCard() : null,
       s.runs ? h('div', { class: 'tiles' },
@@ -135,7 +141,9 @@ class Night implements Host, P.Desk {
         tile('trophy', 'Goals', `${s.goals.length} of ${N.GOALS.length}`, () => this.goals()),
         tile('settings', 'Settings', s.relax ? 'Relaxed' : 'Normal', () => this.options())) : h('div', { class: 'ng-mini' }, ...this.switches(() => this.title())),
       s.runs ? null : h('div', { class: 'links' }, h('a', { class: 'ng-link', href: './' }, 'To the big game, Wardbound')),
-    ]);
+    ];
+    // On a big screen the night stays in sight between the two.
+    this.play.show('ng-title', this.large ? [h('div', { class: 'start' }, ...start), h('div', { class: 'menu' }, ...menu)] : [...start, ...menu]);
   }
   private switches(again: () => void): HTMLElement[] {
     const s = this.s;
@@ -302,5 +310,10 @@ const start = (): void => {
   const night = new Night(document.getElementById('app')!);
   if (import.meta.env.DEV) Object.assign(window, { night, core: N });
 };
-Promise.race([document.fonts.load('800 16px "Baloo 2"'), new Promise((r) => setTimeout(r, 900))]).then(start, start);
+/** A big screen has frames and a field of its own. Without them the game still works, as on a phone. */
+const ready = async (): Promise<void> => {
+  if (big()) await import('./pc').then((k) => furnish(k.kit)).catch(() => {});
+  await Promise.race([Promise.all((basic() ? ['20px "Ward"', '20px "Ward Bold"', '20px "Jersey 10"'] : ['800 16px "Baloo 2"']).map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 900))]);
+};
+ready().then(start, start);
 settle();
