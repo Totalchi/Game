@@ -4,12 +4,14 @@ import { REGIONS, SP } from '../../core/data';
 import { deepWaves } from '../../core/fight';
 import { FOOT, still } from '../creatures';
 import { h, icon, toggle } from '../dom';
+import { big, lying } from '../gear';
 import { deepPanel, type Panel } from '../panels';
 import { hex, mix, type RGB } from '../pixel';
 import { building, seeded, tierOf } from '../world';
 import type { App } from '../app';
 import { bayer } from './arena';
 import { field, lookOf, thing, type Prop } from './map';
+import { sheet } from './sheet';
 import { PX, TONE } from './skin';
 
 /** From one floor to the next, and how thick the rock in between is. */
@@ -25,13 +27,15 @@ const side = (f: number): 1 | -1 => (f % 2 ? 1 : -1);
 /** Going down: the shaft cut open from the side, with every floor you came through, and what looks back at you from below. */
 export function shaftPanel(app: App): Panel {
   const cv = h('canvas', { class: 'landcv', 'aria-hidden': 'true' }), g = cv.getContext('2d')!, marks = h('div', { class: 'depths', 'aria-hidden': 'true' }), pit = h('div', { class: 'pit' }, cv, marks), book = h('section', { class: 'book' });
+  /** On a phone the note is as long as what it has to say. */
+  const tall = (): number => (book.querySelector<HTMLElement>('.leaf')?.offsetHeight ?? 0) + (book.querySelector<HTMLElement>('.cash')?.offsetHeight ?? 0) + PX * 22, page = sheet((room) => Math.min(0.74, tall() / room), book);
   const cuts = new Map<number, HTMLCanvasElement>(), tags = new Map<number, HTMLElement>();
-  let W = 0, H = 0, free = 0, sky: HTMLCanvasElement | null = null, halo: HTMLCanvasElement | null = null, cam = NaN, look = 0, t = 0, wait = 0, size = '', on = -1, walk = 1, told = '';
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), low = (): number => H - 31, left = 9, right = (): number => free - 9;
+  let W = 0, H = 0, free = 0, left = 9, hud = 27, bottom = 0, sky: HTMLCanvasElement | null = null, halo: HTMLCanvasElement | null = null, cam = NaN, look = 0, t = 0, wait = 0, size = '', on = -1, walk = 1, told = '';
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), low = (): number => bottom, right = (): number => free - 9;
   const ladder = (f: number): number => (f === 0 || side(f) < 0 ? left + 16 : right() - 16);
   const floorNow = (): number => app.s.run?.floor ?? 0;
   /** How far the picture has to hang down to show what matters now. */
-  const aim = (): number => { const f = floorNow(), room = low() - 27; return f ? f * STEP - Math.round(27 + room * 0.63) : -Math.round(27 + room * 0.38); };
+  const aim = (): number => { const f = floorNow(), room = low() - hud; return f ? f * STEP - Math.round(hud + room * (big() ? 0.63 : 0.72)) : -Math.round(hud + room * (big() ? 0.38 : 0.5)); };
 
   /** One floor, with the rock around it. */
   function cut(f: number): HTMLCanvasElement {
@@ -93,7 +97,10 @@ export function shaftPanel(app: App): Panel {
     return c;
   }
   function measure(): void {
-    W = Math.ceil(innerWidth / PX); H = Math.ceil(innerHeight / PX); free = Math.floor((book.getBoundingClientRect().left || innerWidth * 0.72) / PX) - 2;
+    const rest = page.rest(), side1 = !big() && lying();
+    W = Math.ceil(innerWidth / PX); H = Math.ceil(innerHeight / PX);
+    if (big()) { free = Math.floor((book.getBoundingClientRect().left || innerWidth * 0.72) / PX) - 2; left = 9; hud = 27; bottom = H - 31; }
+    else { free = Math.floor(rest.right / PX) + (side1 ? -2 : 4); left = side1 ? Math.ceil((document.querySelector('.nav')?.getBoundingClientRect().right ?? 0) / PX) + 5 : 5; hud = Math.ceil(rest.hud / PX) + 1; bottom = side1 ? H : Math.floor(rest.foot / PX); }
     cv.width = W; cv.height = H; cv.style.width = `${W * PX}px`; cv.style.height = `${H * PX}px`;
     cuts.clear(); marks.replaceChildren(); tags.clear(); sky = above(); if (Number.isNaN(cam) || calm.matches) cam = aim();
   }
@@ -173,10 +180,16 @@ export function shaftPanel(app: App): Panel {
   const flat = deepPanel(app, (top, rest) => {
     const pay = rest.filter((x) => x.classList.contains('cash')), more = rest.filter((x) => !pay.includes(x));
     book.replaceChildren(h('div', { class: 'pagebox' }, h('div', { class: 'leaf' }, top, ...more), ...pay));
-    return [pit, book];
+    return [pit, page.el];
   });
   flat.el.classList.add('shaft');
-  pit.addEventListener('wheel', (ev) => { ev.preventDefault(); const a = aim(); look = Math.max(-Math.round(27 + (low() - 27) * 0.38) - a, Math.min((Math.max(app.s.deep, floorNow()) + 5) * STEP - low() - a, look + Math.sign(ev.deltaY) * 22)); }, { passive: false });
+  const peer = (by: number): void => { const a = aim(); look = Math.max(-Math.round(hud + (low() - hud) * 0.38) - a, Math.min((Math.max(app.s.deep, floorNow()) + 5) * STEP - low() - a, look + by)); };
+  pit.addEventListener('wheel', (ev) => { ev.preventDefault(); peer(Math.sign(ev.deltaY) * 22); }, { passive: false });
+  // With a finger you pull the shaft up and down.
+  let held = NaN;
+  pit.addEventListener('pointerdown', (ev) => { held = ev.clientY; pit.setPointerCapture(ev.pointerId); });
+  pit.addEventListener('pointermove', (ev) => { if (Number.isNaN(held)) return; peer((held - ev.clientY) / PX); held = ev.clientY; });
+  for (const k of ['pointerup', 'pointercancel']) pit.addEventListener(k, () => { held = NaN; });
   return {
     ...flat,
     show: () => {
@@ -189,7 +202,7 @@ export function shaftPanel(app: App): Panel {
       t += calm.matches ? 0 : dt; wait -= dt; walk += dt / 1.7;
       if (wait > 0) return;
       wait = 1 / 30;
-      const at = `${innerWidth}|${innerHeight}|${window.devicePixelRatio}|${PX}|${levelOf(app.s, 'loom') > 0}|${Math.round(book.getBoundingClientRect().left)}`;
+      const at = `${innerWidth}|${innerHeight}|${window.devicePixelRatio}|${PX}|${levelOf(app.s, 'loom') > 0}|${big() ? Math.round(book.getBoundingClientRect().left) : `${tall()}|${page.rest().hud}`}`;
       if (at !== size) { size = at; cam = NaN; measure(); }
       const to = aim() + look; cam = calm.matches || Math.abs(to - cam) < 0.4 ? to : cam + (to - cam) * Math.min(1, dt * 60 * 0.055 * 2);
       draw();

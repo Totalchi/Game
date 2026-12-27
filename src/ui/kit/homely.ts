@@ -3,6 +3,7 @@ import { trophyLv, TROPHIES } from '../../core/book';
 import { BUILD, LAND, REGIONS, WHO } from '../../core/data';
 import { hearthOf, landCount, levelOf } from '../../core/calc';
 import { waiting } from '../../core/folk';
+import { big, lying } from '../gear';
 import { canRaise, HOME_NAME, homeLv, homeReady, residents } from '../../core/homes';
 import { newPairs, suppers } from '../../core/supper';
 import { FOOT, still } from '../creatures';
@@ -14,6 +15,7 @@ import type { Panel } from '../panels';
 import { building, tierOf } from '../world';
 import type { App } from '../app';
 import { art } from './road';
+import { sheet } from './sheet';
 import { TONE } from './skin';
 import { Homestead } from './stead';
 
@@ -31,22 +33,33 @@ function plinth(i: number, n: number): HTMLCanvasElement {
   return c;
 }
 
-/** The sanctuary on a big screen: the land itself, and a narrow book beside it for what you build, who lives here, and who is away. */
+/** The sanctuary: the land itself, and a book for what you build, who lives here, and who is away. */
 export function homelyPanel(app: App): Haven {
-  const tab = {} as Record<Leaf, HTMLElement>, count = {} as Record<Leaf, HTMLElement>, leaf = {} as Record<Leaf, HTMLElement>, shelf = h('div', { class: 'shelf' }), won = h('div', { class: 'won' }, h('h3', {}, 'Trophies'), shelf), book = h('section', { class: 'book' });
-  let yard!: Homestead, on: Leaf = 'plot', ground: HTMLElement | null = null, sig = '', size = '';
+  const tab = {} as Record<Leaf, HTMLElement>, count = {} as Record<Leaf, HTMLElement>, leaf = {} as Record<Leaf, HTMLElement>, shelf = h('div', { class: 'shelf' }), won = h('div', { class: 'won' }, h('h3', {}, 'Trophies'), shelf), book = h('section', { class: 'book' }), page = sheet((room) => Math.min(0.52, Math.max(0.43, 212 / room)), book);
+  let yard!: Homestead, land!: HTMLElement, on: Leaf = 'plot', ground: HTMLElement | null = null, sig = '', size = '';
   const edge = (q: string, k: 'bottom' | 'top' | 'left' | 'right'): number => document.querySelector(q)?.getBoundingClientRect()[k] ?? 0;
   /** The plots stand on the right of the land and the village on the left. In a narrow window it slides to what the book is about. */
-  const slide = (): void => { if (ground) ground.style.transform = yard.over ? `translateX(${on === 'plot' || on === 'trips' ? -yard.over : 0}px)` : ''; };
+  const slide = (): void => { if (!big()) land.scrollTo({ top: on === 'plot' || on === 'trips' ? 0 : yard.village - page.rest().hud, behavior: app.s.opts.shake ? 'smooth' : 'auto' }); else if (ground) ground.style.transform = yard.over ? `translateX(${on === 'plot' || on === 'trips' ? -yard.over : 0}px)` : ''; };
   function turn(to: Leaf, loud = false): void {
     if (loud) app.snd.tap();
+    const same = on === to;
     on = to;
     for (const [k] of LEAVES) { toggle(leaf[k], 'none', k !== to); toggle(tab[k], 'sel', k === to); tab[k].setAttribute('aria-selected', String(k === to)); }
-    slide();
+    if (big() || !same) slide();
+    if (loud) page.settle();
+  }
+  /** On a phone: slides the card up as far as it needs, and the land along with it, so you still see the plot it is about. */
+  function show1(): void {
+    if (big() || yard.sel < 0) return;
+    requestAnimationFrame(() => {
+      const f = page.el.getBoundingClientRect(), tall = Math.min(f.height * 0.66, leaf.plot.getBoundingClientRect().bottom - book.querySelector('.tabs')!.getBoundingClientRect().top + 12), hud = page.rest().hud;
+      page.lift(tall);
+      if (!lying()) land.scrollTo({ top: yard.row(yard.sel) - (hud + (f.bottom - tall - hud) / 2), behavior: app.s.opts.shake ? 'smooth' : 'auto' });
+    });
   }
   const p = homePanel(app, {
-    yard: (cv, tap) => (yard = new Homestead(cv, tap, () => ({ right: edge('.homely .book', 'left') || innerWidth, foot: edge('.nav', 'top') || innerHeight, hud: [edge('.top', 'right'), edge('.top', 'bottom')], belt: edge('.nav', 'left') }))),
-    picked: () => { if (on !== 'plot') turn('plot'); },
+    yard: (cv, tap) => (yard = new Homestead(cv, tap, () => { const free = page.rest(); return !big() ? { right: free.right, foot: free.foot, hud: [0, free.hud], belt: lying() ? edge('.nav', 'right') : 0, tall: true } : { right: edge('.homely .book', 'left') || innerWidth, foot: edge('.nav', 'top') || innerHeight, hud: [edge('.top', 'right'), edge('.top', 'bottom')], belt: edge('.nav', 'left') }; })),
+    picked: () => { if (on !== 'plot') turn('plot'); show1(); },
     tip: (who, home) => {
       const s = app.s, lv = home ? homeLv(s, who) : 0, better = home && canRaise(s, app.st, who) === 'ok';
       return h('span', { class: 'tip' }, h('b', {}, home ? `${WHO[who]}: ${HOME_NAME[lv]}` : NAME(who)), h('small', {}, home ? (s.raise?.who === who ? (homeReady(s) ? 'Come and look!' : 'Being built') : better ? 'You can build something better' : 'Click to have a look') : doing(app, who)));
@@ -69,7 +82,8 @@ export function homelyPanel(app: App): Haven {
       const tabs = LEAVES.map(([k, ic, name]) => (tab[k] = h('button', { role: 'tab', onclick: () => turn(k, true) }, icon(ic), h('span', {}, name), (count[k] = h('em', {})))));
       book.append(h('div', { class: 'tabs', role: 'tablist' }, ...tabs), h('div', { class: 'pagebox' }, ...LEAVES.map(([k]) => leaf[k]), h('div', { class: 'bar purse' }, q.builders, q.all)));
       ground = q.land.querySelector('.ground');
-      return [q.land, book];
+      land = q.land;
+      return [q.land, page.el];
     },
   });
   p.el.classList.add('homely');
@@ -110,7 +124,7 @@ export function homelyPanel(app: App): Haven {
   });
   return {
     ...p,
-    show: () => { p.show(); slide(); update(); },
+    show: () => { p.show(); if (big()) slide(); update(); },
     update,
     reset: () => { turn('plot'); p.reset?.(); },
     seek: (at) => {

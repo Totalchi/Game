@@ -4,11 +4,13 @@ import { formOf, skinOf } from '../../core/calc';
 import * as A from '../../core/actions';
 import { bodyOf, flash, FOOT, frameAt, still, type Skin } from '../creatures';
 import { bounds, h, icon, setText, toggle } from '../dom';
+import { big } from '../gear';
 import { creaturesPanel, creatureSheet, face, glyph, starReady, type Panel } from '../panels';
 import { land } from '../world';
 import type { App } from '../app';
 import { arena } from './arena';
 import { riftPicture } from './rift';
+import { sheet } from './sheet';
 import { dotOf, PX } from './skin';
 
 /** Somebody in the dots of the boards, without the empty edges, as large as fits in w by h of them. */
@@ -22,10 +24,11 @@ export function mini(id: string, form: number, skin: Skin, w: number, hgt: numbe
 const LEAVES = [['all', 'paw-print', 'Creatures'], ['gates', 'key', 'The Rift'], ['gear', 'gem', 'Charms'], ['album', 'book-open', 'Collection']] as const;
 type Leaf = (typeof LEAVES)[number][0];
 
-/** Everybody you have. The one you pick stands in the country it comes from, and beside it lies the book with all the others. */
+/** Everybody you have. The one you pick stands in the country it comes from, and the book with all the others lies beside it, or below it on a phone. */
 export interface Roost extends Panel { seek(at: string): void }
 export function beastsPanel(app: App): Roost {
   const cv = h('canvas', { class: 'landcv', 'aria-hidden': 'true' }), g = cv.getContext('2d')!, tiles = h('div', { class: 'tiles' }), missing = h('div', { class: 'missing' }), out = h('h3', {}), plaque = h('div', { class: 'plaque' }), book = h('section', { class: 'book' }), party = h('div', { class: 'party' });
+  const page = sheet((room) => Math.min(0.68, Math.max(0.6, 290 / room)), plaque, book);
   const tab = {} as Record<Leaf, HTMLElement>, count = {} as Record<Leaf, HTMLElement>, leaf = {} as Record<Leaf, HTMLElement>;
   let pic = riftPicture(104, 102), shape = '';
   let sel = '', on: Leaf = 'all', sig = '', levels: (() => void)[] = [];
@@ -38,6 +41,8 @@ export function beastsPanel(app: App): Roost {
     if (loud) app.snd.tap();
     on = to;
     for (const [k] of LEAVES) { toggle(leaf[k], 'none', k !== to); toggle(tab[k], 'sel', k === to); tab[k].setAttribute('aria-selected', String(k === to)); }
+    book.parentElement!.dataset.on = to;
+    if (loud) page.settle();
   }
   function pick(id: string): void {
     if (id === sel) return creatureSheet(app, id);
@@ -81,7 +86,7 @@ export function beastsPanel(app: App): Roost {
       party.append(q.team);
       plaque.append(q.list, q.amount, q.cap);
       book.append(h('div', { class: 'tabs', role: 'tablist' }, ...tabs), h('div', { class: 'pagebox' }, ...LEAVES.map(([k]) => leaf[k])));
-      return [cv, party, plaque, book];
+      return [cv, party, page.el];
     },
   });
   p.el.classList.add('roost');
@@ -95,11 +100,12 @@ export function beastsPanel(app: App): Roost {
     const q = Math.min(3, window.devicePixelRatio || 1), z = dotOf(Math.round(innerWidth * q), Math.round(innerHeight * q)) / q, r = (x: Element | null): DOMRect => x!.getBoundingClientRect();
     W = Math.ceil(innerWidth / z); H = Math.ceil(innerHeight / z);
     cv.width = W; cv.height = H; cv.style.width = `${W * z}px`; cv.style.height = `${H * z}px`;
-    box = [r(party).right / z, r(document.querySelector('.top')).bottom / z, r(book).left / z, r(plaque).top / z];
-    foot = Math.round(box[3]) - 8; gy = Math.max(30, foot - Math.round(H * 0.17));
+    const free = page.rest(), small = !big();
+    box = small ? [r(party).right / z, free.hud / z, free.right / z, free.foot / z] : [r(party).right / z, free.hud / z, r(book).left / z, r(plaque).top / z];
+    foot = Math.round(box[3]) - 8; gy = Math.max(30, foot - Math.round(H * (small ? 0.1 : 0.17)));
     // The picture of the Rift: beside the words, or above them where the book is narrow.
-    const wide = Math.floor(book.offsetWidth / PX) - 14, slim = wide < 184, is = `${PX}|${slim ? wide : 0}`;
-    if (is !== shape) { shape = is; pic = riftPicture(slim ? wide - 12 : 104, slim ? 70 : 102); toggle(book, 'slim', slim); leaf.gates.querySelector('.portal')!.replaceChildren(pic.cv); }
+    const wide = Math.floor(r(leaf[on].parentElement).width / PX) - 14, slim = !small && wide < 184, is = `${PX}|${small}|${slim ? wide : 0}`;
+    if (is !== shape) { shape = is; pic = small ? riftPicture(74, 80) : riftPicture(slim ? wide - 12 : 104, slim ? 70 : 102); toggle(book, 'slim', slim); leaf.gates.querySelector('.portal')!.replaceChildren(pic.cv); }
   }
   const spot = (id: string): number => { let k = 7; for (const c of id) k = (k * 31 + c.charCodeAt(0)) % 997; return k / 997; };
   /** One creature in its own country, moved dx dots to the side. */

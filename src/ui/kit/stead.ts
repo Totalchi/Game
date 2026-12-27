@@ -15,8 +15,9 @@ import { pixicon } from './icons';
 import { css, field, HALF, lookOf, thing, type Prop } from './map';
 import { TONE } from './skin';
 
-/** What the boards leave free of the window, in css pixels: how far right and down, where the board in the corner ends, and where the belt starts. */
-export interface Room { right: number; foot: number; hud: [number, number]; belt: number }
+/** What the boards leave free of the window, in css pixels: how far right and down, where the board in the corner ends, and where the belt starts.
+ *  On a phone (`tall`) the village lies below the plots and you push the land up and down; there the belt says where the land begins at the left. */
+export interface Room { right: number; foot: number; hud: [number, number]; belt: number; tall?: boolean }
 
 /** Plots and village side by side take this many dots. */
 const NEED = VW * 2 + 3, HEAD = 14;
@@ -48,7 +49,7 @@ function sign(k: string): HTMLCanvasElement {
   return c;
 }
 
-/** The sanctuary on a big screen: the same plots and the same village, in a land that fills the window and in letters of the pc version. */
+/** The sanctuary: the plots and the village, in a land that fills the window. */
 export class Homestead extends Yard {
   /** How far the land is wider than what the book leaves free, in css pixels. The picture slides that far to show the plots. */
   over = 0;
@@ -58,6 +59,7 @@ export class Homestead extends Yard {
   private ready = new Set<number>();
   private glints: [number, number][] = [];
   private motes: [number, number, number, number][] = [];
+  private tall = false;
   private words = new Map<string, HTMLCanvasElement>();
 
   constructor(cv: HTMLCanvasElement, onTile: (i: number) => void, private room: () => Room) {
@@ -73,6 +75,7 @@ export class Homestead extends Yard {
     this.bottom = this.camp + street(residents(s).length);
     this.paved = hasStep(s, 'path');
     const n = this.rows[1] - this.rows[0] + 1, tall = HEAD + n * TH + 4;
+    if ((this.tall = !!r.tall)) return this.fold(s, r, q, n);
     // As large as it goes. A few dots too wide is fine: then the land slides along. Never so small that you cannot tell who is who.
     this.z = Math.ceil(1.9 * q);
     while (this.z > 1 && (r.right * q) / this.z < VW + 8) this.z--;
@@ -88,7 +91,25 @@ export class Homestead extends Yard {
     this.lift = this.top - HEAD;
     const under = this.ox + VW > d(r.belt) - 2 ? foot - 7 : vh - 9;
     this.base = Math.round(under - Math.max(0, under - low - 6 - this.bottom) * 0.44);
-    const W = this.W * z, H = vh * z;
+    this.fit(s, vh);
+  }
+  /** The plots with the village below them, as wide as the screen. */
+  private fold(s: State, r: Room, q: number, n: number): void {
+    const wide = (r.right - r.belt) * q, z = (this.z = Math.max(1, Math.floor(Math.min(wide / (VW + 6), ((r.foot - r.hud[1]) * q) / (HEAD + Math.min(n, 3) * TH - 8))))), d = (v: number): number => (v * q) / z;
+    this.over = 0;
+    this.W = Math.ceil(d(innerWidth));
+    this.ox = this.fx = Math.floor(d(r.belt) + (d(r.right - r.belt) - VW) / 2);
+    this.top = Math.ceil(d(r.hud[1])) + HEAD - 3;
+    this.lift = this.top - HEAD;
+    this.base = this.top + n * TH + (this.bottom > this.camp ? 20 : 14) + this.bottom;
+    this.fit(s, Math.max(Math.ceil(d(innerHeight)), this.base + 17 + Math.ceil(d(innerHeight - r.foot))));
+  }
+  /** Where the village begins, in css pixels from the top of the land. */
+  get village(): number { return ((this.base - this.bottom - 14) * this.z) / this.dpr; }
+  /** The middle of a plot, the same way. */
+  row(i: number): number { return ((this.at(i)[1] - TH / 2) * this.z) / this.dpr; }
+  private fit(s: State, vh: number): void {
+    const z = this.z, q = this.dpr, W = this.W * z, H = vh * z;
     if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
     this.cv.style.width = `${W / q}px`;
     this.cv.style.height = `${H / q}px`;
@@ -108,9 +129,11 @@ export class Homestead extends Yard {
     const g = c.getContext('2d')!, im = g.createImageData(W, vh), dist = new Float32Array(W * vh).fill(99), dark: RGB = [40, 20, 44], white: RGB = [255, 246, 220];
     const L = look.land.map(hex), R = look.road.map(hex), Q = look.low.map(hex), town = this.bottom > this.camp, kerb = base - this.camp - KERB + 7, mid = town ? kerb : base - this.camp * 0.42, x0 = fx + PAD, x1 = x0 + COLS * TW, y0 = this.top, y1 = y0 + n * TH, goal = Math.max(y0 + 16, Math.min(y1 - 14, mid));
     // One road: in from the left, past the front doors, and on to the plots.
-    const wide = town ? 4.6 : 4, line: [number, number][] = [];
-    for (let x = -8; x <= x0 + 4; x++) { const a = Math.max(0, Math.min(1, (x - (ox + VW - 12)) / Math.max(8, x0 - ox - VW + 14))), e = a * a * (3 - 2 * a); line.push([x, mid + (goal - mid) * e + (town ? 0 : Math.sin(x * 0.05) * 2.4)]); }
-    for (const [x, y] of line) for (let j = Math.max(0, Math.floor(y - 18)); j < Math.min(vh, y + 18); j++) for (let i = Math.max(0, x - 18); i < Math.min(W, x + 18); i++) { const d = Math.hypot(i - x, (j - y) * 1.1), k = j * W + i; if (d < dist[k]) dist[k] = d; }
+    const wide = town ? 4.6 : 4, line: [number, number][] = [], way: [number, number][] = [];
+    // On a phone it runs across below the plots, with a path up to them: past the last front door, or straight up from the fire.
+    if (this.tall) { for (let x = -8; x <= W + 8; x++) line.push([x, mid + (town ? 0 : Math.sin(x * 0.05) * 2.4)]); for (let y = y1 - 6; y < mid; y++) way.push([town ? ox + VW + 4 : ox + VW / 2 + Math.sin(y * 0.09) * 5, y]); }
+    else for (let x = -8; x <= x0 + 4; x++) { const a = Math.max(0, Math.min(1, (x - (ox + VW - 12)) / Math.max(8, x0 - ox - VW + 14))), e = a * a * (3 - 2 * a); line.push([x, mid + (goal - mid) * e + (town ? 0 : Math.sin(x * 0.05) * 2.4)]); }
+    for (const [x, y] of [...line, ...way]) for (let j = Math.max(0, Math.floor(y - 18)); j < Math.min(vh, y + 18); j++) for (let i = Math.max(0, Math.floor(x - 18)); i < Math.min(W, x + 18); i++) { const d = Math.hypot(i - x, (j - y) * 1.1), k = j * W + i; if (d < dist[k]) dist[k] = d; }
     const fire = (x: number, y: number): number => Math.hypot((x - ox - VW / 2) / (VW * 0.54), (y - (base - this.camp * 0.42)) / (this.camp * 0.66));
     const busy = [[x0 - 5, y0 - 5, x1 + 5, y1 + 5], [ox - 3, base - this.bottom - 6, ox + VW + 3, base + 9]], near = (x: number, y: number, m: number): boolean => busy.some(([a, b, e, f]) => x > a - m && x < e + m && y > b - m && y < f + m);
     const low = new Uint8Array(W * vh);

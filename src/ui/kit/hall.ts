@@ -4,12 +4,14 @@ import type { Ward } from '../../core/data';
 import { formOf, skinOf } from '../../core/calc';
 import { FOOT, still } from '../creatures';
 import { h, icon, setText, toggle } from '../dom';
+import { big as wide1, lying } from '../gear';
 import { modText, skillsPanel, type Panel } from '../panels';
 import { hex, mix, type RGB } from '../pixel';
 import { figure } from '../portraits';
 import { seeded } from '../world';
 import type { App } from '../app';
 import { bayer } from './arena';
+import { sheet } from './sheet';
 import { PX, SIGN, TONE } from './skin';
 
 /** The cloth of the four banners: lit, plain, in a fold, and in the shade. */
@@ -57,7 +59,7 @@ interface Room { W: number; H: number; free: number; top: number; tip: number; f
 
 /** Learning: four banners in the hall of the sanctuary, one for each branch, with everything you can learn sewn on. */
 export function hallPanel(app: App): Panel {
-  const cv = h('canvas', { class: 'landcv', 'aria-hidden': 'true' }), g = cv.getContext('2d')!, book = h('section', { class: 'book' }), pic = h('span', { class: 'patchpic' }), all = h('h3', {});
+  const cv = h('canvas', { class: 'landcv', 'aria-hidden': 'true' }), g = cv.getContext('2d')!, book = h('section', { class: 'book' }), page = sheet((room) => 158 / room, book), pic = h('span', { class: 'patchpic' }), all = h('h3', {});
   const patches = new Map<string, HTMLCanvasElement>(), tips = new Map<string, HTMLElement>();
   let room: Room | null = null, back: HTMLCanvasElement | null = null, sewn: HTMLCanvasElement | null = null, now = 'f1', branch: Ward = 'ember', sig = '', size = '', t = 0, wait = 0;
   let motes: { x: number; y: number; v: number; p: number }[] = [], lamps: [number, number][] = [];
@@ -67,11 +69,12 @@ export function hallPanel(app: App): Panel {
   const spot = (n: TreeNode): [number, number] => { const b = room!.bars.find((x) => x.w === n.br)!; return [b.x + Math.floor(b.wide / 2) + n.lane * room!.lane, room!.first + (n.ring - 1) * room!.pitch]; };
 
   function measure(): Room {
-    const W = Math.ceil(innerWidth / PX), H = Math.ceil(innerHeight / PX), free = Math.floor((book.getBoundingClientRect().left || innerWidth * 0.72) / PX), foot = 31, top = 29, tip = H - foot - 4;
-    let gap = 10, wide = Math.floor((free - 12 - 3 * gap) / 4);
-    if (wide < 76) { gap = 5; wide = Math.floor((free - 8 - 3 * gap) / 4); }
-    const narrow = wide < 62, thin = 27, big = narrow ? Math.min(92, free - 8 - 3 * (thin + gap)) : Math.min(94, wide), whole = narrow ? big + 3 * (thin + gap) : 4 * big + 3 * gap;
-    let x = Math.max(4, Math.floor((free - whole) / 2));
+    const W = Math.ceil(innerWidth / PX), H = Math.ceil(innerHeight / PX), rest = page.rest(), small = !wide1(), flat = small && lying(), from0 = flat ? Math.ceil((document.querySelector('.nav')?.getBoundingClientRect().right ?? 0) / PX) : 0;
+    const free = small ? Math.floor(rest.right / PX) : Math.floor((book.getBoundingClientRect().left || innerWidth * 0.72) / PX), foot = small ? (flat ? 1 : H - Math.floor(rest.foot / PX)) : 31, top = small ? Math.ceil(rest.hud / PX) + 6 : 29, tip = H - foot - 4, room = free - from0;
+    let gap = 10, wide = Math.floor((room - 12 - 3 * gap) / 4);
+    if (wide < 76) { gap = 5; wide = Math.floor((room - 8 - 3 * gap) / 4); }
+    const narrow = wide < 62, thin = 27, big = narrow ? Math.min(92, room - 8 - 3 * (thin + gap)) : Math.min(94, wide), whole = narrow ? big + 3 * (thin + gap) : 4 * big + 3 * gap;
+    let x = from0 + Math.max(4, Math.floor((room - whole) / 2));
     const bars = WARDS.map((w) => { const open = !narrow || w === branch, q = open ? big : thin, b = { w, x, wide: q, open }; x += q + gap; return b; });
     const lane = Math.min(29, Math.floor((big - R) / 2)), from = top + 15 + 2 + R / 2, to = tip - 3 - R / 2, pitch = Math.min(32, Math.floor((to - from) / 4));
     return { W, H, free, top, tip, foot, bars, lane, first: from + Math.max(0, Math.floor((to - from - pitch * 4) * 0.45)), pitch };
@@ -121,10 +124,12 @@ export function hallPanel(app: App): Panel {
     q.putImageData(im, 0, 0);
     // The beam they hang from, and the windows above it.
     const px = (x: number, y: number, w: number, hh: number, col: string): void => { q.fillStyle = col; q.fillRect(x, y, w, hh); };
+    q.save(); q.translate(0, r.top - 29);
     for (let x = 16; x < r.W; x += 44) { px(x, 2, 16, 15, TONE.ink); px(x + 1, 3, 14, 13, '#6fb7e0'); px(x + 1, 3, 14, 4, '#a9dcf2'); px(x + 1, 12, 14, 4, '#8fc46a'); px(x + 7, 2, 2, 15, TONE.oak1); px(x + 1, 8, 14, 1, TONE.oak1); px(x, 2, 2, 1, '#4a3d4e'); px(x + 14, 2, 2, 1, '#4a3d4e'); }
     px(0, 20, r.W, 7, TONE.ink); px(0, 21, r.W, 5, TONE.oak3); px(0, 21, r.W, 1, TONE.oak4); px(0, 25, r.W, 1, TONE.oak1); for (let x = 7; x < r.W; x += 23) { px(x, 23, 9, 1, TONE.oak2); }
-    for (const b of r.bars) { px(b.x - 3, r.top - 2, b.wide + 6, 4, TONE.ink); px(b.x - 2, r.top - 1, b.wide + 4, 2, TONE.oak4); px(b.x - 2, r.top, b.wide + 4, 1, TONE.oak2); for (const x of [b.x - 4, b.x + b.wide + 1]) { px(x, r.top - 3, 3, 6, TONE.ink); px(x, r.top - 2, 3, 4, '#ffbe3a'); px(x, r.top - 2, 2, 1, '#ffe99c'); } for (const x of [b.x + 9, b.x + b.wide - 11]) { px(x, 26, 3, r.top - 27, TONE.ink); px(x + 1, 26, 1, r.top - 27, TONE.stone1); } }
-    for (const [x, y] of lamps) if (x < r.W && r.bars[1].x - r.bars[0].x - r.bars[0].wide > 8) { px(x, 26, 1, y - 32, TONE.ink); px(x - 3, y - 7, 7, 2, TONE.ink); px(x - 3, y - 5, 7, 9, TONE.ink); px(x - 2, y - 4, 5, 7, '#ffcf5e'); px(x - 1, y - 3, 3, 5, '#fff3c4'); px(x - 2, y + 4, 5, 1, TONE.ink); }
+    q.restore();
+    for (const b of r.bars) { px(b.x - 3, r.top - 2, b.wide + 6, 4, TONE.ink); px(b.x - 2, r.top - 1, b.wide + 4, 2, TONE.oak4); px(b.x - 2, r.top, b.wide + 4, 1, TONE.oak2); for (const x of [b.x - 4, b.x + b.wide + 1]) { px(x, r.top - 3, 3, 6, TONE.ink); px(x, r.top - 2, 3, 4, '#ffbe3a'); px(x, r.top - 2, 2, 1, '#ffe99c'); } for (const x of [b.x + 9, b.x + b.wide - 11]) { px(x, r.top - 3, 3, 2, TONE.ink); px(x + 1, r.top - 3, 1, 2, TONE.stone1); } }
+    for (const [x, y] of lamps) if (x < r.W && r.bars[1].x - r.bars[0].x - r.bars[0].wide > 8) { px(x, r.top - 3, 1, y - r.top - 3, TONE.ink); px(x - 3, y - 7, 7, 2, TONE.ink); px(x - 3, y - 5, 7, 9, TONE.ink); px(x - 2, y - 4, 5, 7, '#ffcf5e'); px(x - 1, y - 3, 3, 5, '#fff3c4'); px(x - 2, y + 4, 5, 1, TONE.ink); }
     return c;
   }
   /** The threads between them: gold where you came through, dark where you still have to go. */
@@ -167,12 +172,12 @@ export function hallPanel(app: App): Panel {
     lay: (q) => {
       q.card.prepend(pic);
       book.append(h('div', { class: 'pagebox' }, h('div', { class: 'leaf' }, q.head, q.sub, q.card, all, q.every), h('div', { class: 'bar purse' }, q.reset)));
-      return [h('div', { class: 'loom' }, cv, q.tabs, q.map), book];
+      return [h('div', { class: 'loom' }, cv, q.tabs, q.map), page.el];
     },
     drawn: (cur, br) => {
       const moved = br !== branch, s = app.s; now = cur; branch = br;
-      const at = `${innerWidth}|${innerHeight}|${window.devicePixelRatio}|${PX}`;
       if (!flat?.el.isConnected) return;
+      const at = `${innerWidth}|${innerHeight}|${window.devicePixelRatio}|${PX}|${wide1() ? 0 : page.rest().hud}`;
       if (at !== size || (moved && room?.bars.some((b) => !b.open)) || !room) { size = at; place(); }
       seat();
       const mark = JSON.stringify([s.tree, A.freeInsight(s)]);
@@ -196,6 +201,7 @@ export function hallPanel(app: App): Panel {
       b.style.left = `${x * PX}px`; b.style.top = `${y * PX}px`; toggle(b, 'none', !bar.open); toggle(b, 'one', n.max === 1); toggle(b, 'far', state(n) === 'far');
       toggle(b, 'low', n.ring > 3); toggle(b, 'west', x * PX < 130);
     });
+    tabs.style.top = `${(r.top + 2) * PX}px`;
     tabs.querySelectorAll<HTMLElement>('button').forEach((b) => { const bar = r.bars.find((x) => x.w === b.dataset.w)!; b.style.left = `${bar.x * PX}px`; b.style.width = `${bar.wide * PX}px`; toggle(b, 'thin', !bar.open); if (!b.title) b.title = `${BRANCH[bar.w]}`; });
   }
   function show(): void { drawAll(); }
@@ -207,12 +213,15 @@ export function hallPanel(app: App): Panel {
     g.globalCompositeOperation = 'lighter';
     lamps.forEach(([x, y], i) => { const k = 0.5 + 0.5 * Math.sin(t * 5.1 + i * 2.3) * Math.sin(t * 2.3 + i); for (const [q, a] of [[17, 0.05], [11, 0.07], [6, 0.1]] as const) { g.fillStyle = `rgba(255,170,70,${a * (0.7 + k * 0.5)})`; disc(x, y, q + (k > 0.6 ? 1 : 0)); } });
     g.globalCompositeOperation = 'source-over';
-    // Your team, and you: having a look at what there is to learn.
+    // Your team, and you: having a look at what there is to learn. On a phone the note lies over the floor.
+    if (wide1()) mill(r);
+    for (const m of motes) { g.fillStyle = Math.sin(t * 1.3 + m.p) > 0.2 ? 'rgba(255,238,190,.75)' : 'rgba(255,214,140,.4)'; g.fillRect(Math.round(m.x + Math.sin(t * 0.5 + m.p) * 4), Math.round(m.y), 1, 1); }
+  }
+  function mill(r: Room): void {
     const floor = r.H - 6, left = Math.floor((document.querySelector('.nav')?.getBoundingClientRect().left ?? innerWidth * 0.33) / PX) - 8, crowd: [HTMLCanvasElement, number][] = app.s.team.filter((id) => SP[id] && app.s.owned[id]).map((id) => [still(id, formOf(app.s.owned[id].lv), skinOf(app.s.owned[id]), 0.62), FOOT * 0.62]);
     crowd.push([figure('you', 0), 1]);
     const step = Math.min(38, Math.floor((left - 18) / Math.max(1, crowd.length - 1)));
     crowd.forEach(([img, foot], i) => { const x = 22 + i * step, hop = Math.sin(t * 1.7 + i * 1.9) > 0.55 ? 1 : 0; g.fillStyle = 'rgba(30,14,20,.38)'; for (const [w, k] of [[24, 0], [18, 1], [18, -1]]) g.fillRect(x - w / 2, floor + k, w, 1); g.drawImage(img, Math.round(x - img.width / 2), Math.round(floor - img.height + foot + 1 - hop)); });
-    for (const m of motes) { g.fillStyle = Math.sin(t * 1.3 + m.p) > 0.2 ? 'rgba(255,238,190,.75)' : 'rgba(255,214,140,.4)'; g.fillRect(Math.round(m.x + Math.sin(t * 0.5 + m.p) * 4), Math.round(m.y), 1, 1); }
   }
   function disc(x: number, y: number, q: number): void { for (let k = -q; k <= q; k++) { const w = Math.floor(Math.sqrt(q * q - k * k)); g.fillRect(x - w, y + k, w * 2 + 1, 1); } }
   const calm = matchMedia('(prefers-reduced-motion: reduce)');

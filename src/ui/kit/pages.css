@@ -1,4 +1,5 @@
-/* The pages of a big screen: the world behind them, a card for what you picked, and a book for all the rest. */
+/* The pages: the world behind them, a card for what you picked, and a book for all the rest. */
+.unfold { display: contents; }
 .landcv { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
 .roost, .homely, .hall, .shaft { --under: calc(var(--px) * 31); }
 .roost { --book: clamp(500px, 48vw, 1200px); overflow: hidden; }
