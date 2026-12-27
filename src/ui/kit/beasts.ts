@@ -166,7 +166,7 @@ export function beastsPanel(app: App): Roost {
       if (!at) return turn('all');
       const id = /data-id="(\w+)"/.exec(at)?.[1], s = app.s, want = id ?? (/\.can\b/.test(at) && /\.cop|\.star/.test(at) ? Object.keys(s.owned).find((q) => starReady(app, q)) : undefined);
       if (want && s.owned[want] && want !== sel) { was = ''; sel = want; came = 1; p.show(); }
-      const to: Leaf | null = /\.gate|\.portal/.test(at) ? 'gates' : /\.dex|\.setprize|\.album/.test(at) ? 'album' : /\.charm|\.keeprow/.test(at) ? 'gear' : null;
+      const to: Leaf | null = /\.gate|\.portal/.test(at) ? 'gates' : /\.dex|\.setprize|\.album/.test(at) ? 'album' : /\.charm|\.keeprow/.test(at) ? 'gear' : !big() && /\.row|\.capnote/.test(at) ? 'all' : null;
       if (to && to !== on) turn(to);
     },
   };

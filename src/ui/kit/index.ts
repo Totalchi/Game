@@ -9,14 +9,14 @@ import { hallPanel } from './hall';
 import { homelyPanel, type Haven } from './homely';
 import { steer } from './keys';
 import { nightCamp } from './night';
-import { roadPanel } from './road';
+import { roadPanel, type Trail } from './road';
 import { shaftPanel } from './shaft';
 import { dotOf } from './skin';
 import { trim } from './trim';
 import { warm } from './warm';
 import { hang } from './window';
 
-let roost: Roost | null = null, haven: Haven | null = null;
+let trail: Trail | null = null, roost: Roost | null = null, haven: Haven | null = null;
 export const kit: Gear = {
   ...basics,
   trim: (app, parts) => (big() ? trim(app, parts) : null),
@@ -25,7 +25,7 @@ export const kit: Gear = {
   film: () => { const q = Math.min(3, window.devicePixelRatio || 1), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q), z = dotOf(w, h); return [Math.ceil(w / z), Math.ceil(h / z), z / q]; },
   scene: (cv, top, foot) => new Field(cv, top, foot),
   timing: (cv) => new Rings(cv),
-  seek: (at) => { roost?.seek(at); haven?.seek(at); },
+  seek: (at) => { trail?.seek(at); roost?.seek(at); haven?.seek(at); },
   // What Wren explains fits what you play with, and where everything stands on this screen.
-  panels: (app) => (atDesk(big() ? keyed() : null), void look(), steer(app), warm(app), { road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: shaftPanel(app) }),
+  panels: (app) => (atDesk(big() ? keyed() : null), void look(), steer(app), warm(app), { road: (trail = roadPanel(app)), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: shaftPanel(app) }),
 };

@@ -160,14 +160,14 @@ export const TOURS: Record<TourId, Stop[]> = {
     { at: '.homes', title: 'Somewhere to stay', text: 'Whoever comes here starts in a tent. Build them something better. With a door of their own people open up, and all the homes together make a village.' },
     { at: '.suppercard', title: 'Supper', text: 'After every ten wins there’s something in the pot. You choose who sits next to whom. Two people who have never talked always find something to say.' },
     { at: '.tripbox', title: 'Expeditions', text: 'Send somebody who isn’t on your team out into the world. They come home with goods, and sometimes with a key or a charm.' },
-    { at: '.yardbox', title: 'What stands where', text: 'Some buildings help each other when they stand side by side. A green dot helps, a red one gets in the way. Moving is always free.' },
+    { at: '.yardbox', title: 'What stands where', text: 'Some buildings help each other when they stand side by side. A green plus helps, a red minus gets in the way. Moving is always free.' },
     { at: '.plotcard, .yardbox', title: 'A building', text: 'Raise it with timber and stone. Every fight you win pushes the work along. A creature that isn’t on your team can work here.' },
   ],
   skills: [
     { at: '.map', now: true, title: 'What you learn', text: 'Every Warden level gives you insight, and insight opens these. They work for all your creatures, always.' },
     { at: '.branches', title: 'Four branches', text: 'Fury is for hitting harder. Rhythm is for timing and staying alive. Haven helps your sanctuary, and Fate helps you find things.' },
     { at: '.map .node.stone', title: 'Keystones', text: 'These don’t change a number, they change a rule. They come in pairs, and you can only have one of the two. Read them both first.' },
-    { at: '.nodecard', title: 'Choosing', text: 'Tap a star to read what it does. The big ones at the ends change a rule instead of a number. You can start over if you change your mind.' },
+    { at: '.nodecard', title: 'Choosing', text: 'Tap a medal to read what it does. The ones with corners change a rule instead of a number. You can start over if you change your mind.' },
     { at: '.skills .link', title: 'Starting over', text: 'This gives you all your insight back, for free, as often as you like. So try things. You can’t spoil anything.' },
   ],
   deep: [

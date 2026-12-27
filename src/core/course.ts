@@ -66,7 +66,7 @@ export const COURSE: readonly Chapter[] = [
     }),
     steps: [
       { on: 'road', at: '.region', title: 'Ten stages in every place', text: 'Every place on the road has ten stages. The fifth is an elite, the tenth is a boss. The first time you beat one of those, you get a charm.' },
-      { on: 'road', at: '.stop[aria-label="Stage 4"]', title: 'A star is missing', text: 'The little stars above a stage show what you have won there. Stage four is missing one. Tap it.', do: '.stop.sel[aria-label="Stage 4"]' },
+      { on: 'road', at: '.stop[aria-label="Stage 4"]', title: 'A star is missing', text: 'The little stars under a stage show what you have won there. Stage four is missing one. Tap it.', do: '.stop.sel[aria-label="Stage 4"]' },
       { on: 'road', at: '.stagecard .goals3', title: 'Three stars', text: 'One for winning, one if nobody faints, and one if you are quick. Stars you come back for give insight, so going back is worth it.' },
       { on: 'road', at: '.stagecard .schead', title: 'How hard is it?', text: 'This tells you what to expect. I work it out from how well you really tap, so it’s an honest answer.' },
       { on: 'road', at: '.stagecard .fightbtn', title: 'Fighting again', text: 'A stage you have beaten yourself can be fought again, and then Auto may do it for you. That gathers essence, but it never earns stars.' },
@@ -129,7 +129,7 @@ export const COURSE: readonly Chapter[] = [
     build: (r, n) => lent(r, n, 14, { ...TRIO, zephyrkin: { lv: 9 } }, ['ashling', 'drippet', 'thornhide'], [[HEARTH, 'hearth', 4], [WELL, 'well', 4], [5, 'forge', 3], [13, 'quarry', 3]], { charms: { fang: { lv: 1, n: 1 }, bark: { lv: 1, n: 0 }, metronome: { lv: 1, n: 0 }, prism: { lv: 1, n: 0 } }, stone: 900 }),
     steps: [
       { on: 'creatures', at: '.charms', title: 'Your charms', text: 'Elites and bosses drop charms, and expeditions bring some home. These are yours. A charm does nothing until somebody wears it.' },
-      { on: 'creatures', at: '.row[data-id="ashling"] .star', title: 'Who wears it?', text: 'You put charms on from a creature’s own page. Tap Details next to Ashling.', do: '.modal .wear' },
+      { on: 'creatures', at: '.row[data-id="ashling"] .star', title: 'Who wears it?', text: 'You put charms on from a creature’s own page. Tap Details under Ashling’s name.', do: '.modal .wear' },
       { on: 'sheet', at: '.modal .wear .charm', title: 'An empty place', text: 'Its charm goes down here. Nothing in it yet. Tap the plus.', do: '.modal .charms.one' },
       { on: 'sheet', at: '.modal .charms.one', title: 'Choose one', text: 'Every charm does something different, and it says what. Tap the one you like. Changing is free, as often as you want.', do: (s) => s.owned.ashling.charms.length > 0 },
       { on: 'sheet', at: '.modal .wear .charm', title: 'And it works', text: 'From now on it counts in every fight. A creature wears one charm. Once your Ward Forge is level five, it wears two.' },
@@ -186,7 +186,7 @@ export const COURSE: readonly Chapter[] = [
     build: (r, n) => lent(r, n, 17, TRIO, ['ashling', 'drippet', 'thornhide'], [[HEARTH, 'hearth', 4], [WELL, 'well', 3], [5, 'garden', 2], [FREE, 'grove', 3], [13, 'quarry', 2]], { folk: { wren: { n: 1, from: 80, on: true }, rook: { n: 1, from: 30, on: true }, jory: { n: 1, from: 0, on: false }, bram: { n: 1, from: 1, on: true }, ilse: { n: 1, from: 0, on: false }, pim: { n: 0, from: 0, on: true }, quill: { n: 0, from: 2, on: true } }, timber: 3000, stone: 2400 }),
     steps: [
       { on: 'home', at: '.byfire .bar', title: 'Why are they here?', text: 'Good question. Everybody by the fire does something for you. Under each name it says what.' },
-      { on: 'home', at: '.person1[data-who="rook"]', title: 'Go and see Rook', text: 'Rook is our smith. Tap here, or tap the little figure up in the sanctuary. That works too.', do: '.modal.person' },
+      { on: 'home', at: '.person1[data-who="rook"]', title: 'Go and see Rook', text: 'Rook is our smith. Tap here, or tap the little figure by the fire. That works too.', do: '.modal.person' },
       { on: 'sheet', at: '.modal .favour', title: 'Favours and hearts', text: 'People ask you for a favour. Do it, and you get a heart. Every heart makes their help better, for good. Four is the most.' },
       { on: 'home', at: '.person1[data-who="ilse"]', title: 'And this is Ilse', text: 'She knows every plant there is, and she makes something warm of them. Go and say hello.', do: '.modal.person .offers' },
       { on: 'sheet', at: '.modal .offers', title: 'A strong drink', text: 'Good before a hard fight. It costs timber and lasts for a number of fights, one drink at a time. Choose one.', do: (s) => !!s.brew },
@@ -205,7 +205,7 @@ export const COURSE: readonly Chapter[] = [
       { on: 'skills', at: '.insight', title: 'Insight', text: 'This buys skills. It comes from Warden levels, extra stars, goals and favours. Skills count for all your creatures, always.' },
       { on: 'skills', at: '.branches', title: 'Four branches', text: 'Fury is for hitting, Rhythm for timing and staying alive, Haven for your sanctuary, and Fate for finding things. Tap Rhythm.', tap: '.branches [data-w="tide"]', do: '.branches .sel[data-w="tide"]' },
       { on: 'skills', at: '.map', title: 'How it grows', text: 'You start at the top. Three ranks of one skill open the ones below it. The ring around a skill shows how far you are.' },
-      { on: 'skills', at: '.nodecard', title: 'Learn something', text: 'Down here it says what a skill does, now and after the next rank. Tap Learn, or keep your finger on it.', do: (s, w) => spend(s) >= spend(w) + 3 },
+      { on: 'skills', at: '.nodecard', title: 'Learn something', text: 'Here it says what a skill does, now and after the next rank. Tap Learn, or keep your finger on it.', do: (s, w) => spend(s) >= spend(w) + 3 },
       { on: 'skills', at: '.map .node.stone', title: 'Keystones', text: 'These don’t change a number, they change a rule. They come in pairs, and you can only have one of the two. Read them both first.' },
       { on: 'skills', at: '.map .node[data-id="k9"]', title: 'And one without an end', text: 'The last one of every branch has no limit. So there will always be something left to learn.' },
       { on: 'skills', at: '.skills .link', title: 'Starting over', text: 'This gives you all your insight back, for free, as often as you like. So try things. You can’t spoil anything.' },

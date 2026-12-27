@@ -21,6 +21,8 @@ import { PX } from './skin';
 const SMALL = 0.52, LAIR = 0.86;
 /** How many things beside the road stand in one row on a phone. */
 const ROW = 5;
+/** The first of its names says what it is. */
+const kin = (x: Aside): string => x.cls.split(' ')[0];
 /** A picture whose dots are as large as all the others: made as large as it is, and shown that many times larger. */
 export function art(src: HTMLCanvasElement, cls = ''): HTMLCanvasElement {
   const c = h('canvas', { class: `art ${cls}`, width: src.width, height: src.height, style: `width:${src.width * PX}px;height:${src.height * PX}px` });
@@ -30,13 +32,14 @@ export function art(src: HTMLCanvasElement, cls = ''): HTMLCanvasElement {
 const shade = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 const dark = (src: HTMLCanvasElement): HTMLCanvasElement => { let c = shade.get(src); if (!c) shade.set(src, (c = silhouette(src, '#2a1430'))); return c; };
 
-/** The road: the land itself, with everything on it where it stands. */
-export function roadPanel(app: App): Panel {
+/** The road: the land itself, with everything on it where it stands. `seek` brings something forward that stands behind More on a phone. */
+export interface Trail extends Panel { seek(at: string): void }
+export function roadPanel(app: App): Trail {
   const cv = h('canvas', { class: 'regioncv', 'aria-hidden': 'true' }), g = cv.getContext('2d')!, nodes = h('div', { class: 'nodes' }), camp = h('div', { class: 'extras camp' }), strays = h('div', { class: 'strays' }), aid = h('p', { class: 'aid' }), signs = h('div', { class: 'extras signs' }), card = h('div', { class: 'stagecard' });
   const name = h('b', {}), sub = h('small', {}), back = h('button', { class: 'step', 'aria-label': 'Previous region', onclick: () => turn(-1) }, icon('chevron-right', 'flip')), next = h('button', { class: 'step', 'aria-label': 'Next region', onclick: () => turn(1) }, icon('chevron-right'));
   const head = h('div', { class: 'rhead' }, back, h('div', { class: 'ribbon' }, name, sub), next);
   const el = h('div', { class: 'pane road' }, h('div', { class: 'region' }, cv, nodes, camp, head, h('div', { class: 'under' }, strays, aid, signs)), card);
-  let page = 0, sel = 1, sig = '', row = '', m: Map1 | null = null, W = 0, H = 0, t = 0, wait = 0;
+  let page = 0, sel = 1, sig = '', row = '', want = '', m: Map1 | null = null, W = 0, H = 0, t = 0, wait = 0;
   /** Where the team is on the road, counted in points of its line, and where it is going. */
   let pos = 0, goal = 0, flip = false, first = 1;
   let near: number[] = [], motes: { x: number; y: number; v: number; p: number }[] = [];
@@ -172,21 +175,29 @@ export function roadPanel(app: App): Panel {
     const tip = (x: Aside): HTMLElement => h('span', { class: 'tip' }, h('b', {}, x.title), h('small', {}, x.sub)), base = (x: Aside): Record<string, unknown> => ({ class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, 'aria-label': `${x.title}. ${x.sub}`, onclick: x.act }), mark = (x: Aside): HTMLElement | null => (x.hot ? h('em', {}, '!') : null);
     camp.replaceChildren(...shown.map((x, i) => {
       const k = Math.floor(i / cols), on = Math.min(cols, shown.length - k * cols), X = Math.round(from + (cols - on) * dx / 2 + dx * (i % cols + 0.5) + (r() - 0.5) * 3), Y = Math.round(low + k * dy + (r() - 0.5) * 3);
-      return h('button', { ...base(x), style: `left:${X * PX}px;top:${Y * PX}px` }, art(campArt(x.cls.split(' ')[0], x.hot)), h('span', { class: 'tag' }, x.name), mark(x), tip(x));
+      return h('button', { ...base(x), style: `left:${X * PX}px;top:${Y * PX}px` }, art(campArt(kin(x), x.hot)), h('span', { class: 'tag' }, x.name), mark(x), tip(x));
     }));
     // In a low window not everything has a place of its own: the rest becomes signs at the side.
     signs.replaceChildren(...all.slice(most * deep).map((x) => h('button', base(x), icon(x.icon), h('span', { class: 'tag' }, x.name), mark(x), tip(x))));
   }
   /** On a phone they stand in one row along the bottom of the land, and the last one is for whatever is left. */
   function beneath(all: Aside[]): void {
-    const [x0, y0, x1] = m!.camp, fits = all.length <= ROW, on = fits ? all : all.slice(0, ROW - 1), rest = all.slice(on.length), n = rest.filter((x) => x.hot).length, dx = Math.min(CAMP_W + 8, (x1 - x0) / (on.length + (fits ? 0 : 1))), from = (x0 + x1 - dx * (on.length + (fits ? 0 : 1))) / 2;
+    const fits = all.length <= ROW, on = fits ? all : all.slice(0, ROW - 1), said = all.find((x) => kin(x) === want);
+    if (said && !on.includes(said)) on[on.length - 1] = said;
+    const [x0, y0, x1] = m!.camp, rest = all.filter((x) => !on.includes(x)), n = rest.filter((x) => x.hot).length, dx = Math.min(CAMP_W + 8, (x1 - x0) / (on.length + (fits ? 0 : 1))), from = (x0 + x1 - dx * (on.length + (fits ? 0 : 1))) / 2;
     const put = (i: number, cls: string, label: string, name: string, hot: boolean, act: () => void): HTMLElement => h('button', { class: `chest ${cls} ${hot ? 'can' : ''}`, 'aria-label': label, onclick: act, style: `left:${Math.round(from + dx * (i + 0.5)) * PX}px;top:${(y0 + CAMP_H) * PX}px;width:${Math.round(dx) * PX}px` }, art(campArt(cls.split(' ')[0], hot)), h('span', { class: 'tag' }, name), hot ? h('em', {}, '!') : null);
     camp.replaceChildren(...on.map((x, i) => put(i, x.cls, `${x.title}. ${x.sub}`, x.cls === 'post' ? 'Choose' : x.name, x.hot, x.act)), ...(fits ? [] : [put(on.length, 'morebtn', `More beside the road${n ? `, ${n} waiting` : ''}`, 'More', n > 0, () => besides(app, rest))]));
     signs.replaceChildren();
   }
   function update(): void {
+    if (want && !document.querySelector('.tour')) { want = ''; row = ''; }
     if (signature() !== sig) return draw();
     beside();
+  }
+  /** Somebody explains this. If it stands behind More, it comes forward for as long as that takes. */
+  function seek(at: string): void {
+    const x = big() || !el.isConnected ? undefined : asides(app).find((q) => at.includes(`.${kin(q)}`));
+    if (x && kin(x) !== want) { want = kin(x); row = ''; beside(); }
   }
 
   /** One picture of the living map. */
@@ -227,5 +238,5 @@ export function roadPanel(app: App): Panel {
     wait = 0;
     paint();
   }
-  return { el, show, update, frame, reset: () => { m = null; foes.clear(); }, badge: () => roadBadge(app) };
+  return { el, show, update, frame, seek, reset: () => { m = null; foes.clear(); }, badge: () => roadBadge(app) };
 }

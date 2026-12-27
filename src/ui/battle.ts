@@ -654,7 +654,7 @@ export class BattleView {
     // A new trait is worth a word the first time it stands in front of you.
     const q = f.up.find((x) => x.trait && !s.seen.includes('t' + x.trait));
     if (q) { say(q.trait!, `${q.name} is ${TRAIT[q.trait!].name}. ${TRAIT[q.trait!].text}`); return; }
-    if (best > 1 && best < 12 && f.hum >= 12 && !f.auto && say('hum', `Perfects, reactions and breaks build Resonance, the bar ${big() ? 'in the top left corner' : 'below the fight'}. The higher it stands when you win, the more you earn: up to double.`)) return;
+    if (best > 1 && best < 12 && f.hum >= 12 && !f.auto && say('hum', `Perfects, reactions and breaks build Resonance, the bar ${big() || lying() ? 'in the top left corner' : 'below the fight'}. The higher it stands when you win, the more you earn: up to double.`)) return;
     if (best > 2 && f.round > 1 && u.flow > 0 && !s.seen.includes('t' + SP[u.sp].role)) { say(SP[u.sp].role, `${u.name} is building ${FLOW[SP[u.sp].role].name}. ${FLOW[SP[u.sp].role].text}`); return; }
     if (best > 1 && f.round > 1 && f.canUse(u, 3) && say('trick', `${f.moveOf(u, 3).name} is a trick: ${moveText(f.moveOf(u, 3)) || 'a different kind of move'}. Tricks rest for a few rounds, so save them for the right moment.`)) return;
     if (f.up.some((x) => x.intent === 'charge')) say('charge', 'It is gathering power for a Nova. Break its guard to stop it!');

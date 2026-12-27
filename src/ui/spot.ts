@@ -47,7 +47,8 @@ export function put(hole: HTMLElement, card: HTMLElement, at: HTMLElement | null
   // While something is on its way, everything is dark and the words stay where they are.
   if (!at) { hole.dataset.off = String(performance.now()); return css(hole, `left:${W / 2}px;top:-40px;width:0;height:0`); }
   // Never over the bars above and below what scrolls, and of the world only what sticks out from behind the page.
-  const r = at.getBoundingClientRect(), box = ((!big() && at.closest('.unfold')) || at.closest('.panel'))?.getBoundingClientRect(), free = world(at) ? open() : null, least = Math.max(4, box?.top ?? 0, free?.[1] ?? 0), most = Math.min(H - 4, box?.bottom ?? H, free?.[3] ?? H);
+  const r = at.getBoundingClientRect(), page = at.closest(big() ? '.leaf' : '.unfold'), box = (page ?? at.closest('.panel'))?.getBoundingClientRect(), free = world(at) ? open() : null, rim = page && big() ? pad : 0;
+  const least = Math.max(4, (box?.top ?? 0) - rim, free?.[1] ?? 0), most = Math.min(H - 4, (box?.bottom ?? H) + rim, free?.[3] ?? H);
   const top = Math.min(most - 4, Math.max(least, r.top - pad)), bottom = Math.max(top, Math.min(most, r.bottom + pad)), left = Math.max(4, free?.[0] ?? 0, r.left - pad), right = Math.max(left, Math.min(W - 4, free?.[2] ?? W, r.right + pad));
   // Something that has just appeared is lit at once, and followed while it grows. After that the light glides.
   const born = performance.now() - Number(hole.dataset.off ?? -1e4) < 900 ? 'transition:none;' : '';
@@ -64,7 +65,8 @@ export function put(hole: HTMLElement, card: HTMLElement, at: HTMLElement | null
     const far = !at.closest('.modal') && (left + right) / 2 < W / 2;
     css(card, `${far ? 'left:auto;right:calc(env(safe-area-inset-right, 0px) + 8px)' : 'left:calc(env(safe-area-inset-left, 0px) + 8px);right:auto'};top:${Math.max(6, (H - c) / 2)}px`);
   } else {
-    const y = below >= c + 20 ? bottom + 12 : top >= c + 20 ? top - c - 12 : top + bottom > H * 1.1 ? 8 : H - c - 14;
+    // Without room on either side it covers as little as it can.
+    const y = below >= c + 20 ? bottom + 12 : top >= c + 20 ? top - c - 12 : 8 + c - top < bottom - (H - c - 14) ? 8 : H - c - 14;
     css(card, `top:${y}px`);
   }
   if (walls.length) {
