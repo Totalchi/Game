@@ -88,7 +88,7 @@ export class BattleView {
     e.hum = h('div', { class: 'hum', role: 'status', 'aria-label': 'Resonance' }, h('span', { class: 'humbar' }, e.humFill, ...HUM.tiers.map((t) => h('u', { style: `left:${t}%` }))), h('span', { class: 'humtag' }, icon('audio-waveform'), h('span', {}, 'Spoils'), e.humPay));
     e.bindNote = h('small', {});
     e.bindName = h('b', {});
-    e.bind = h('button', { class: 'bind', onclick: () => this.ask({ k: 'bind' }) }, icon('heart-handshake'), h('span', {}, e.bindName, e.bindNote));
+    e.bind = h('button', { class: 'bind', onclick: () => this.ask({ k: 'bind' }) }, icon('heart-handshake'), h('span', {}, e.bindName, e.bindNote), h('kbd', { 'aria-hidden': 'true' }, 'B'));
     e.coach = h('div', { class: 'coach', role: 'status' });
     e.aside = h('div', { class: 'baside', role: 'status' });
     e.drillText = h('p', { 'aria-live': 'polite' });
@@ -175,6 +175,7 @@ export class BattleView {
     else if (i >= 0) this.ask({ k: 'move', i: ORDER[i] });
     else if (k === 'e') this.ask({ k: 'end' });
     else if (k === 'b') this.ask({ k: 'bind' });
+    else if (k === 'escape') this.leave();
     else if (k === 'tab') {
       const up = this.job.fight.up;
       this.target = up[(up.findIndex((u) => u.uid === this.target) + 1) % up.length]?.uid ?? 0;

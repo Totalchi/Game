@@ -50,7 +50,7 @@ function walk(app: App, stops: Stop[], done?: () => void, first = false, open?: 
     if (at) put(hole, card, at);
     raf = requestAnimationFrame(place);
   };
-  const end = (): void => { cancelAnimationFrame(raf); app.snd.hush(); el.remove(); aside(false); stop = null; app.persist(); done?.(); };
+  const end = (): void => { window.removeEventListener('keydown', keys, true); cancelAnimationFrame(raf); app.snd.hush(); el.remove(); aside(false); stop = null; app.persist(); done?.(); };
   const go = (d: number): void => {
     if (i + d < 0) return;
     if (i + d >= stops.length) return end();
@@ -64,7 +64,18 @@ function walk(app: App, stops: Stop[], done?: () => void, first = false, open?: 
     show(find(x.at), card);
     app.snd.say('wren', x.text);
   };
+  const keys = (ev: KeyboardEvent): void => {
+    const at = document.activeElement, d = ev.key === 'Enter' || ev.key === ' ' || ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+    if (!d && ev.key !== 'Escape') return;
+    ev.stopImmediatePropagation();
+    // Whoever walked to another button with Tab wants that one.
+    if (d > 0 && ev.key !== 'ArrowRight' && at !== next && at?.matches('.tourbar button:focus-visible')) return;
+    ev.preventDefault();
+    if (ev.repeat) return;
+    if (d) go(d); else (card.querySelector<HTMLElement>('.link') ?? next).click();
+  };
   stop = end;
+  window.addEventListener('keydown', keys, true);
   aside(true);
   document.body.append(el);
   go(1);

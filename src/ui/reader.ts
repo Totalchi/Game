@@ -78,7 +78,7 @@ export function talk(app: App, said: readonly Line[], done: () => void, song: st
       else {
         asking = true;
         say.classList.add('ask');
-        say.append(h('div', { class: 'replies' }, ...all.map((x) => h('button', { onclick: (ev: Event) => { ev.stopPropagation(); answer(all, x); } }, x.say))));
+        say.append(h('div', { class: 'replies' }, ...all.map((x, q) => h('button', { onclick: (ev: Event) => { ev.stopPropagation(); answer(all, x); } }, h('kbd', { 'aria-hidden': 'true' }, String(q + 1)), x.say))));
       }
     }
     if (l.cue) app.snd.cue(l.cue);

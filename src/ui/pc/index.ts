@@ -10,6 +10,7 @@ import { Field, Rings } from './fight';
 import { hallPanel } from './hall';
 import { homelyPanel, type Haven } from './homely';
 import { pixicon } from './icons';
+import { steer } from './keys';
 import { nightCamp } from './night';
 import { roadPanel } from './road';
 import { shaftPanel } from './shaft';
@@ -30,5 +31,5 @@ export const kit: Wide = {
   scene: (cv, top, foot) => new Field(cv, top, foot),
   timing: (cv) => new Rings(cv),
   seek: (at) => { roost?.seek(at); haven?.seek(at); },
-  panels: (app) => ({ road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: shaftPanel(app) }),
+  panels: (app) => (steer(app), { road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: shaftPanel(app) }),
 };

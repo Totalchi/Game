@@ -97,6 +97,8 @@ export function homelyPanel(app: App): Haven {
     for (const [k] of LEAVES) { setText(count[k], n[k] ? String(n[k]) : ''); toggle(count[k], 'none', !n[k]); }
     trophies();
   };
+  // Escape puts a building you were moving back where it was.
+  window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && yard.moving >= 0 && p.el.isConnected && !app.blocked && !app.battle.active) { ev.preventDefault(); yard.moving = -1; p.show(); } }, true);
   window.addEventListener('keydown', (ev) => {
     if (!p.el.isConnected || on !== 'plot' || app.blocked || app.battle.active || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const d = ({ ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 } as Record<string, number>)[ev.key];

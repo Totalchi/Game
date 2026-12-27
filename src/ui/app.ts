@@ -22,7 +22,8 @@ import { claimGoal, goalAt, goalOf, guided, type Where } from '../core/goals';
 import { debrief, type Fight } from '../core/fight';
 import { decode, encode, fresh, sanitize, type State } from '../core/state';
 import { clamp, dur, fmt } from '../core/num';
-import { clearToasts, h, icon, said, setText, sprite, toast, toggle } from './dom';
+import { clearToasts, h, icon, leaving, said, setText, sprite, toast, toggle } from './dom';
+import { fullRow } from './full';
 import { still } from './creatures';
 import { portrait } from './portraits';
 import { Sound } from './audio';
@@ -206,14 +207,28 @@ export class App {
       this.panels[this.tab].show();
     });
     window.addEventListener('keydown', (ev) => {
-      if (this.modal || this.blocked || this.battle.active || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
+      if (this.modal || this.blocked || this.battle.active || ev.defaultPrevented || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
       const t = TABS[Number(ev.key) - 1]?.[0];
       if (t && t !== this.tab) this.go(t);
+      else if (ev.key === 'Escape') { ev.preventDefault(); this.settings(); }
       else if ((ev.key === 'Enter' || ev.key === ' ') && this.tab === 'road' && !(ev.target instanceof HTMLButtonElement)) { ev.preventDefault(); (e.panel.querySelector('.sgo .btn') as HTMLElement | null)?.click(); }
     });
+    // Enter presses the button a window is about, unless you have walked to another one with Tab or the arrows. Escape puts it away.
+    let walked = false;
+    window.addEventListener('pointerdown', () => { walked = false; }, true);
     window.addEventListener('keydown', (ev) => {
-      if (!this.modal || this.real || touring() || ev.repeat || this.modal.classList.contains('thegate') || ev.target instanceof HTMLTextAreaElement) return;
-      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Escape') { ev.preventDefault(); (this.modal.querySelector('[data-go]') as HTMLElement | null)?.click(); }
+      if (ev.key === 'Tab' || ev.key.startsWith('Arrow')) walked = true;
+      const m = this.modal, to = ev.target as HTMLElement;
+      if (!m || this.real || touring() || ev.repeat || ev.defaultPrevented || m.classList.contains('thegate') || to.matches?.('textarea')) return;
+      const go = m.querySelector<HTMLElement>('[data-go]');
+      if (ev.key === 'Escape') { ev.preventDefault(); (leaving(m) ?? go)?.click(); }
+      else if ((ev.key === 'Enter' || ev.key === ' ') && !to.matches?.('input:not([type="range"])')) {
+        const at = walked && to !== go && m.contains(to) ? to : null;
+        // What you have walked to is pressed by the browser itself, if it is a real button.
+        if (at?.matches('button, a, summary')) return;
+        ev.preventDefault();
+        (at?.matches('[role="button"]') ? at : go)?.click();
+      }
     });
     // iPhones only start sound when a finger lifts, other browsers already when it lands.
     for (const k of ['pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(k, () => this.snd.unlock(), true);
@@ -706,7 +721,7 @@ export class App {
     const st = s.stats, kit = kitRow('all', { button: 'btn ghost', text: 'facts' });
     this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), h('div', { class: 'col' }, h('button', { class: 'btn ghost', onclick: () => howto(this) }, icon('circle-help'), 'How to play'),
       h('h3', {}, 'Sound'), slide('Music', 'music', () => undefined), slide('Effects', 'sfx', () => this.snd.good()), slide('Voices', 'voice', () => this.snd.say('wren', LESSONS[2].learned)), row('Read stories aloud', 'voice'), row('Go on by itself', 'read'), h('p', { class: 'facts small-only' }, 'No sound on an iPhone? Look at the silent switch on the side.')),
-      h('div', { class: 'col' }, h('h3', {}, 'Playing'), sizes, row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'), s.best >= HARD.from - 1 ? calmRow(this, () => { this.closeModal(); this.settings(); }) : null,
+      h('div', { class: 'col' }, h('h3', {}, 'Playing'), fullRow(), sizes, row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'), s.best >= HARD.from - 1 ? calmRow(this, () => { this.closeModal(); this.settings(); }) : null,
       h('p', { class: 'facts' }, `${fmt(st.wins)} fights won. ${fmt(st.perfects)} Perfects. ${fmt(st.reactions)} reactions. ${fmt(st.breaks)} breaks. Furthest stage ${s.best}. ${dur(st.play)} played.`)),
       h('div', { class: 'col' }, ...(kit ? [h('h3', {}, 'Without a connection'), kit] : []),
       h('h3', {}, 'Keep your game safe'), this.unsafe ? h('p', { class: 'bad' }, 'Your browser is not saving this game. Copy your code before you go.') : null, canHome() ? h('button', { class: 'btn ghost', onclick: () => homeSheet(this) }, icon('house'), 'Put it on my home screen') : null, h('p', { class: 'facts' }, 'With this code you can also play on another device. It is a copy of your whole game.'), code,

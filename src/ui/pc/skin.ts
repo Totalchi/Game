@@ -242,6 +242,18 @@ export const frameOf = (kind: Kind, pressed = false): string => {
   if (!v) { const b = BOX[kind]; v = shot(b.w, b.h, pressed ? down(kind) : (x, y) => DRAW[kind](x, y, b)); cache.set(key, v); }
   return v;
 };
+/** The pointer: an arrow, and a glove over whatever can be pressed. Sixteen dots high, two pixels a dot, because browsers refuse larger ones near the edge. */
+const ARROW = ['##..........', '#o#.........', '#oo#........', '#ooo#.......', '#oooo#......', '#ooooo#.....', '#oooooo#....', '#ooooooo#...', '#oooooooo#..', '#ooooooosss#', '#oooosss####', '#oos#oo#....', '#os##oo#....', '##...#oo#...', '.....#ss#...', '......##....'];
+const GLOVE = ['....##.......', '...#oo#......', '...#oo#......', '...#oo#......', '...#oo###....', '...#oo#oo##..', '.###oo#oo#o#.', '#oo#oooooo#o#', '#ooooooooooo#', '.#oooooooooo#', '..#oooooooos#', '..#ooooooosd#', '...#oooossd#.', '...#########.', '...#ggggghh#.', '...#########.'];
+const HUE: Record<string, string> = { '#': '#2a1a2e', o: '#fff6dc', s: '#e6cd98', d: '#c79f62', g: '#ffbe3a', h: '#c8761a' };
+function pointer(rows: string[], x: number, y: number, dpr: number): string {
+  const z = dpr >= 1.5 ? 4 : 2, c = document.createElement('canvas');
+  c.width = c.height = 16 * z;
+  const g = c.getContext('2d')!;
+  rows.forEach((r, j) => [...r].forEach((q, i) => { if (HUE[q]) { g.fillStyle = HUE[q]; g.fillRect(i * z, j * z, z, z); } }));
+  const u = `url(${c.toDataURL()})`;
+  return `${z === 4 ? `image-set(${u} 2x)` : u} ${x * 2} ${y * 2}`;
+}
 let sheet: HTMLStyleElement | null = null, was = 0;
 /** Work out the sizes for this window, and hand the pictures over. Costs nothing on a phone. */
 export function dress(): void {
@@ -258,7 +270,7 @@ export function dress(): void {
   for (const k of Object.keys(DISC)) vars.push(`--s-${k}:${shot(DW, DH, disc(k))}`);
   vars.push(`--s-focus:${shot(11, 11, gem(true))}`, `--s-nofocus:${shot(11, 11, gem(false))}`, `--s-pip0:${shot(9, 9, pip('oak1', 'oak0'))}`, `--s-pip1:${shot(9, 9, pip('ember1', 'ember'))}`, `--s-pip2:${shot(9, 9, pip('lamp1', 'lamp'))}`);
   for (const n of [1, 2, 3]) vars.push(`--s-stars${n}:${shot(n * 7, 6, stars(n))}`);
-  vars.push(`--s-point:${shot(10, 10, point)}`);
+  vars.push(`--s-point:${shot(10, 10, point)}`, `--c-arrow:${pointer(ARROW, 0, 0, dpr)}`, `--c-glove:${pointer(GLOVE, 5, 0, dpr)}`);
   vars.push(`--i-gem:url(${pixicon('essence')!.toDataURL()})`);
   // Drawings are eighteen dots wide. Small ones between the words, larger ones beside them, and the ones on the belt.
   const icon = (want: number): number => (18 * Math.max(1, Math.round((want * rem * dpr) / 18))) / dpr;

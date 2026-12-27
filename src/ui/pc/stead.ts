@@ -62,7 +62,7 @@ export class Homestead extends Yard {
 
   constructor(cv: HTMLCanvasElement, onTile: (i: number) => void, private room: () => Room) {
     super(cv, onTile);
-    cv.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(), k = this.dpr / this.z, c = Math.floor(((e.clientX - r.left) * k - PAD - this.fx) / TW), q = Math.floor(((e.clientY - r.top) * k - this.top) / TH) + this.rows[0], on = c >= 0 && c < COLS && q >= this.rows[0] && q <= this.rows[1]; this.hover = on ? q * COLS + c : -1; cv.style.cursor = on ? 'pointer' : ''; });
+    cv.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(), k = this.dpr / this.z, c = Math.floor(((e.clientX - r.left) * k - PAD - this.fx) / TW), q = Math.floor(((e.clientY - r.top) * k - this.top) / TH) + this.rows[0], on = c >= 0 && c < COLS && q >= this.rows[0] && q <= this.rows[1]; this.hover = on ? q * COLS + c : -1; cv.classList.toggle('press', on); });
     cv.addEventListener('pointerleave', () => { this.hover = -1; });
   }
   override layout(s: State): void {

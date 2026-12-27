@@ -34,6 +34,7 @@ export function chapter(app: App, id: string): void {
   /** Opens the screen this step is about. */
   const bring = (): void => { const on = x.steps[i].on; if (on === 'sheet') { if (app.waiting) app.closeModal(); } else { app.clear(); if (app.tab !== on) app.go(on, true); } };
   const end = (all: boolean): void => {
+    window.removeEventListener('keydown', keys, true);
     cancelAnimationFrame(raf);
     clearInterval(helping);
     app.snd.hush();
@@ -85,6 +86,15 @@ export function chapter(app: App, id: string): void {
     // Somebody closed the page this is about, or it never came: open it again, and in the end walk on. Nobody gets stuck.
     if (at || met) { if (at) start = now; } else if (now - start > GONE) go(1); else if (now - start > LATE && p.on !== 'sheet') bring();
   };
+  // The explaining can be read on with Enter and the arrows. What you have to do yourself, you do yourself.
+  const keys = (ev: KeyboardEvent): void => {
+    const b = ev.key === 'Enter' || ev.key === ' ' || ev.key === 'ArrowRight' ? next : ev.key === 'ArrowLeft' ? back : null, at = document.activeElement;
+    if (!b || (ev.key !== 'ArrowLeft' && at !== next && at?.matches('.tourbar button:focus-visible'))) return;
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    if (!ev.repeat && !b.classList.contains('none')) b.click();
+  };
+  window.addEventListener('keydown', keys, true);
   leave = () => end(false);
   aside(true);
   document.body.append(el);

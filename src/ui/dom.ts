@@ -12,6 +12,13 @@ for (const k of Object.keys(raw)) ICONS[k.split('/').pop()!.replace('.svg', '')]
 export const keyed = (): boolean => matchMedia('(hover: hover) and (pointer: fine)').matches;
 /** With a finger you tap, with a mouse you click. Only for words nobody reads out loud. */
 export const said = (text: string): string => (keyed() ? text.replace(/\b([Tt])ap(ping|s)?\b/g, (_, t: string, end = '') => `${t === 'T' ? 'C' : 'c'}lick${end}`) : text);
+/** The button of a window that puts it away without doing anything else, the plainest one first. */
+const AWAY = [/^(Close|Done)$/, /^(Later|Not now|Decide later|Stay|Cancel|No|Map|Skip|Back)$/, /^(Back to .+|Leave it as it is|Keep it|Continue|Good to know|I understand|Wave goodbye)$/];
+export function leaving(el: HTMLElement): HTMLElement | undefined {
+  const all = [...el.querySelectorAll<HTMLElement>('button')].filter((b) => !b.classList.contains('none') && b.getClientRects().length > 0);
+  for (const r of AWAY) { const b = all.find((x) => r.test(x.textContent?.trim() ?? '')); if (b) return b; }
+  return undefined;
+}
 /** How much bigger everything is drawn than on a phone. */
 export const unit = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
 

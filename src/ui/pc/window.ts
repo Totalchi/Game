@@ -1,9 +1,7 @@
-import { h } from '../dom';
+import { h, leaving } from '../dom';
 import { riftStage } from './rift';
 
-/** Buttons that only close what you are looking at. The cross in the corner presses the one that is there, so it never does anything the window itself does not offer. */
-const LEAVE = /^(Close|Done|Later|Not now|Decide later|Stay|Back|Continue|Good to know|I understand|Keep it to myself|Wave goodbye)$/;
-
+/** A click beside the window does the same as these, and only as these. */
 const SHUT = /^(Close|Done|Back|Later|Not now)$/;
 /** A cross of seven by seven dots. */
 function cross7(): HTMLCanvasElement {
@@ -18,7 +16,8 @@ export function hang(el: HTMLElement): void {
   const card = el.querySelector<HTMLElement>(':scope > .card');
   if (!card) return;
   const board = h('header', { class: 'whead' }), cross = h('button', { class: 'wx', 'aria-label': 'Close', tabindex: -1, onclick: () => way()?.click() }, cross7()), box = h('div', { class: 'dwin' }, board, cross);
-  const way = (): HTMLElement | undefined => [...card.querySelectorAll<HTMLElement>('button')].find((b) => LEAVE.test(b.textContent?.trim() ?? '') && !b.classList.contains('none'));
+  // The cross presses the button that is there, so it never does anything the window itself does not offer.
+  const way = (): HTMLElement | undefined => leaving(card);
   // A picture goes on the left page, and what belongs to it on the right.
   const pic = card.querySelector(':scope > :is(.wpic, .gatecv, .robestage, .robebox, .paper)');
   if (pic) { card.classList.add('spread'); pic.after(h('div', { class: 'col' }, ...[...card.children].filter((x) => x !== pic))); card.prepend(pic); }
