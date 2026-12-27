@@ -174,14 +174,14 @@ export function stageSheet(app: App, n: number, redraw: () => void): void {
   const kinds = [...new Set(stageWaves(n).flat().flatMap((f): (Trait | null | undefined)[] => f.boss?.traits ?? [f.trait, f.next]))].filter((q): q is Trait => !!q), els = new Set(x.foes.map((f) => SP[f.sp].el));
   const star = (on: boolean, text: string): HTMLElement => h('span', { class: on ? 'on' : '' }, icon('star'), text), note = (ic: string, text: string, cls = ''): HTMLElement => h('p', { class: `hintline ${cls}` }, icon(ic), h('span', {}, text)), stray = s.strays.find((q) => q.st === n);
   app.openModal(app.sheet('stageinfo', h('div', { class: 'shead' }, h('div', {}, h('h2', {}, x.title), h('small', {}, `${x.waves > 1 ? `${x.waves} waves` : '1 wave'}${x.wins ? `. First win: ${x.wins}` : ''}`)), h('span', { class: `odds ${x.cls}` }, x.odds)),
-    h('div', { class: 'foes' }, ...x.foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank, f.night ? 'night' : 'wild')), glyph(SP[f.sp].el))), kind !== 'boss' && els.size > 1 ? h('small', {}, 'Mixed elements. Bring a mixed team.') : null),
-    stray ? note('paw-print', `${stray.shiny ? 'A Gilded ' : ''}${SP[stray.sp].name} still has its colour. Break it, and bind it.`) : null,
-    kind === 'boss' ? lawBox(bossOf(n).law) : null, ...x.twists.map(twistBox),
-    kinds.length ? h('div', { class: 'traits' }, ...kinds.map((q) => h('div', {}, icon(TRAIT[q].icon), h('b', { style: `color:${TRAIT[q].color}` }, TRAIT[q].name), h('span', {}, TRAIT[q].text)))) : null,
-    h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(n)} rounds`)),
+    h('div', { class: 'col' }, h('div', { class: 'foes' }, ...x.foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank, f.night ? 'night' : 'wild')), glyph(SP[f.sp].el))), kind !== 'boss' && els.size > 1 ? h('small', {}, 'Mixed elements. Bring a mixed team.') : null),
+    stray ? note('paw-print', `${stray.shiny ? 'A Gilded ' : ''}${SP[stray.sp].name} still has its colour. Break it, and bind it.`) : null),
+    h('div', { class: 'col laws' }, kind === 'boss' ? lawBox(bossOf(n).law) : null, ...x.twists.map(twistBox),
+    kinds.length ? h('div', { class: 'traits' }, ...kinds.map((q) => h('div', {}, icon(TRAIT[q].icon), h('b', { class: 'tint', style: `--c:${TRAIT[q].color}` }, TRAIT[q].name), h('span', {}, TRAIT[q].text)))) : null),
+    h('div', { class: 'col' }, h('div', { class: 'goals3' }, star(!!(have & 1), 'Win'), star(!!(have & 2), 'Nobody faints'), star(!!(have & 4), `Within ${A.parRounds(n)} rounds`)),
     ...hardNotes(app, n).map(([ic, text]) => note(ic, text)),
     paperAt(s, n) && (!isNew || n % 10 === 5) ? note('scroll-text', 'Somebody left a paper here. Win to pick it up.') : null,
     x.twists.length && s.best >= VOW_AT ? vowRow(app, n, again) : null,
-    n >= HARD.from ? calmRow(app, again) : null,
+    n >= HARD.from ? calmRow(app, again) : null),
     h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => app.closeModal() }, 'Close'), h('button', { class: 'btn', 'data-go': true, onclick: () => { app.closeModal(); app.fightStage(n); } }, isNew ? 'Fight' : 'Fight again'))));
 }

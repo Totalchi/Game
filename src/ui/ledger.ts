@@ -41,11 +41,11 @@ export function ledger(app: App): void {
   };
   const near = (id: string): number => { const x = TRACKS.find((t) => t.id === id)!, k = s.book[id] ?? 0; return tierReady(s, id) ? 9 : k >= x.tiers.length ? -1 : x.have(s) / x.tiers[k]; };
   app.openModal(app.sheet('ledger', h('h2', {}, 'Your goals'),
-    h('h3', {}, 'Now'), jobs.length ? h('div', { class: 'jobs' }, ...jobs) : h('p', { class: 'note' }, 'Someone with a list arrives after stage 8.'),
+    h('div', { class: 'col' }, h('h3', {}, 'Now'), jobs.length ? h('div', { class: 'jobs' }, ...jobs) : h('p', { class: 'note' }, 'Someone with a list arrives after stage 8.'),
     h('h3', {}, 'Next'), h('button', { class: `job wide ${have >= q.need ? 'done' : ''}`, onclick: () => {
       if (claimGoal(s)) { app.snd.fanfare(); redo(); } else { app.closeModal(); app.go(q.where); }
-    } }, h('b', {}, q.text), h('small', {}, list([q.keys && keys(q.keys), q.insight && `${q.insight} insight`, q.timber && `${q.timber} timber`, q.stone && `${q.stone} stone`, 'essence'])), have >= q.need ? h('em', {}, 'Claim') : bar(have / q.need), have >= q.need ? null : h('i', {}, `${fmt(Math.min(have, q.need))}/${fmt(q.need)}`)),
-    h('h3', {}, 'One day: Pim’s book'), h('div', { class: 'pages' }, ...TRACKS.map((x) => x.id).sort((a, b) => near(b) - near(a)).map(row)),
+    } }, h('b', {}, q.text), h('small', {}, list([q.keys && keys(q.keys), q.insight && `${q.insight} insight`, q.timber && `${q.timber} timber`, q.stone && `${q.stone} stone`, 'essence'])), have >= q.need ? h('em', {}, 'Claim') : bar(have / q.need), have >= q.need ? null : h('i', {}, `${fmt(Math.min(have, q.need))}/${fmt(q.need)}`))),
+    h('div', { class: 'col' }, h('h3', {}, 'One day: Pim’s book'), h('div', { class: 'pages' }, ...TRACKS.map((x) => x.id).sort((a, b) => near(b) - near(a)).map(row))),
     h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
 }
 /** The story behind a trophy in the sanctuary. */

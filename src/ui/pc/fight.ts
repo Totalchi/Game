@@ -6,7 +6,7 @@ import { Timing } from '../timing';
 import { land } from '../world';
 import { arena, type Arena } from './arena';
 import { chip, guardGem, mark, MEDAL, medal } from './signs';
-import { K, PX, SIGN, TONE } from './skin';
+import { dotOf, K, PX, SIGN, TONE } from './skin';
 
 const BOLD = '"Ward Bold", "Ward", system-ui, sans-serif';
 const PLAIN = '"Ward", system-ui, sans-serif';
@@ -20,7 +20,7 @@ export class Field extends Scene {
   private oy = 0;
   protected readonly halo = false;
   constructor(cv: HTMLCanvasElement, top: () => number, private foot: () => number) { super(cv, top); }
-  protected zoom(w: number, h: number): number { return Math.max(1, Math.floor(Math.min(w / 256, h / 126))); }
+  protected zoom(w: number, h: number): number { return dotOf(w, h); }
   resize(): void {
     super.resize();
     const b = Math.max(6, Math.round((this.foot() * this.dpr) / this.z));

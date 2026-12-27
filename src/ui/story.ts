@@ -9,6 +9,7 @@ import { lampPage, oldPage } from './olddays';
 import { h, icon, setText, toast, toggle } from './dom';
 import { Pix, ramp, silhouette } from './pixel';
 import { figure } from './portraits';
+import { wide } from './wide';
 import { TILE, land } from './world';
 import type { App } from './app';
 
@@ -53,46 +54,54 @@ function prop(k: keyof typeof PROP): HTMLCanvasElement {
   return c;
 }
 /** Two hands in the dark. The one from above has a burn on the thumb. */
-function hands(): HTMLCanvasElement {
-  let c = props.get('hands');
+function hands(w: number, hgt: number): HTMLCanvasElement {
+  const key = `hands${w}x${hgt}`, k = hgt / H;
+  let c = props.get(key);
   if (c) return c;
-  const p = new Pix(W, H, ['#c8c3dc', '#2c1b45', '#d49a72', '#a34545', '#8d2f3a'].map(ramp));
-  p.view(0, 0, 1);
+  const p = new Pix(w, hgt, ['#c8c3dc', '#2c1b45', '#d49a72', '#a34545', '#8d2f3a'].map(ramp));
+  p.view((w - W * k) / 2, 0, k);
+  if (w !== W) { p.limb(-70, 191, 20, 118, 52, 34, 1); p.limb(258, -85, 168, -6, 54, 36, 3); }
   p.limb(20, 118, 62, 84, 34, 27, 1); p.limb(56, 88, 92, 60, 17, 14, 0);
   p.ell(99, 53, 11, 10, 0); p.limb(103, 49, 119, 47, 7, 5, 0); p.limb(103, 54, 118, 55, 7, 5, 0); p.limb(98, 46, 109, 37, 7, 5, 0);
   p.limb(168, -6, 124, 32, 36, 28, 3); p.limb(130, 28, 105, 46, 19, 17, 2);
   p.ell(93, 57, 13, 12, 2); for (const [x, y] of [[74, 60], [77, 67], [83, 73]]) p.limb(88, 58, x, y, 8, 6, 2);
   p.limb(96, 48, 80, 50, 9, 7, 2); p.ell(81, 50, 3.4, 3, 4, { soft: true, t: 3 }); p.dot(80, 49, 4, 4, 2);
-  props.set('hands', (c = p.bake()));
+  props.set(key, (c = p.bake()));
   return c;
 }
 const ghost = (): HTMLCanvasElement => { let c = props.get('four'); if (!c) props.set('four', (c = silhouette(figure('you', 0), '#1b0c14'))); return c; };
 
-function flame(g: CanvasRenderingContext2D, x: number, y: number, size: number, t: number, pale: boolean): void {
+export function flame(g: CanvasRenderingContext2D, x: number, y: number, size: number, t: number, pale: boolean): void {
   const f = [0, 1, 0, -1][Math.floor(t * 9 + x) % 4];
   for (const [c, w, q] of (pale ? [['#8f7d92', 9, 13], ['#d9cfd6', 6, 9], ['#ffffff', 3, 5]] : [['#d8401f', 9, 13], ['#ff8a2a', 6, 9], ['#ffd34f', 3, 5]]) as [string, number, number][]) {
     g.fillStyle = c;
     for (let k = 0; k < q * size; k++) { const w2 = Math.max(1, Math.round(w * size * (1 - (k / (q * size)) ** 1.5))); g.fillRect(Math.round(x - w2 / 2 + (k > q * size * 0.45 ? f : 0)), Math.round(y - k), w2, 1); }
   }
 }
-function paint(g: CanvasRenderingContext2D, f: Frame, t: number): void {
+/** The same picture, however large the window: what happens stays in the middle, and the land goes on to both sides. */
+function paint(g: CanvasRenderingContext2D, f: Frame, t: number, RW = W, RH = H): void {
+  const full = RW !== W || RH !== H, side = Math.round((RW - W) / 2), down = full ? RH - H - 28 : 0;
   g.imageSmoothingEnabled = false;
   if (f.close) {
-    const grad = g.createRadialGradient(92, 54, 8, 92, 54, 96);
+    const k = RH / H, mx = side + 92, my = 54 * k, grad = g.createRadialGradient(mx, my, 8, mx, my, 96 * k);
     grad.addColorStop(0, '#5a2348'); grad.addColorStop(0.55, '#24103a'); grad.addColorStop(1, '#0d0716');
-    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    g.fillStyle = grad; g.fillRect(0, 0, RW, RH);
     const sway = Math.round(Math.sin(t * 1.8));
-    g.drawImage(hands(), 0, sway);
+    g.drawImage(hands(RW, RH), 0, sway);
   } else {
     const l = land(f.land), pale = f.land.startsWith('pyre');
-    g.drawImage(l.sky, 0, 0, l.sky.width, l.sky.height, -10, GY - 100, W + 20, l.sky.height);
-    l.layers.forEach((c, k) => g.drawImage(c, -40 - k * 34 - Math.round(t * (k + 1) * 0.5) % 40, GY - 100));
-    g.drawImage(l.ground, 0, 0, TILE, 60, 0, GY, TILE, 60);
+    const gy = GY + down;
+    if (full) { g.fillStyle = l.theme.sky[0]; g.fillRect(0, 0, RW, RH); }
+    g.drawImage(l.sky, 0, 0, l.sky.width, l.sky.height, -10, gy - 100, RW + 20, l.sky.height);
+    l.layers.forEach((c, k) => { const x = -40 - k * 34 - Math.round(t * (k + 1) * 0.5) % 40; g.drawImage(c, x, gy - 100); if (full) g.drawImage(c, x + TILE, gy - 100); });
+    g.drawImage(l.ground, 0, 0, TILE, 60, 0, gy, TILE, full ? RH - gy : 60);
+    g.save(); g.translate(side, down);
     const at = f.prop?.[1] ?? 0, kind = f.prop?.[0], base = H - 11;
-    if (kind === 'city') for (let i = 0; i < 9; i++) {
-      const x = i * 21 - 4, w = 17, top = 48 + ((i * 37) % 23);
+    const more = Math.ceil(side / 21);
+    if (kind === 'city') for (let i = -more; i < 9 + more; i++) {
+      const x = i * 21 - 4, w = 17, top = 48 + ((((i * 37) % 23) + 23) % 23);
       g.fillStyle = '#1c0d18'; g.fillRect(x, top, w, base - top); g.beginPath(); g.moveTo(x - 2, top); g.lineTo(x + w / 2, top - 11); g.lineTo(x + w + 2, top); g.fill();
-      g.fillStyle = (Math.floor(t * 6) + i) % 5 ? '#ffb03f' : '#ff7a2a'; for (const [a, b] of [[4, 6], [10, 6], [4, 15], [10, 15]]) if (top + b < base - 4) g.fillRect(x + a, top + b, 3, 4);
+      g.fillStyle = (Math.floor(t * 6) + i + more * 5) % 5 ? '#ffb03f' : '#ff7a2a'; for (const [a, b] of [[4, 6], [10, 6], [4, 15], [10, 15]]) if (top + b < base - 4) g.fillRect(x + a, top + b, 3, 4);
       if (i % 2) flame(g, x + 8, top - 5, 1.1 + (i % 3) * 0.3, t + i, false);
     } else if (kind === 'pit') {
       g.fillStyle = '#0a0410'; g.beginPath(); [[-34, 0], [-20, -7], [-6, -4], [9, -9], [24, -4], [35, -1], [26, 8], [8, 6], [-5, 11], [-22, 6]].forEach(([x, y]) => g.lineTo(at + x, base - 2 + y)); g.fill();
@@ -112,32 +121,38 @@ function paint(g: CanvasRenderingContext2D, f: Frame, t: number): void {
     }
     if (p && front) put(p, at, base + 7);
     if (kind === 'window') { g.fillStyle = 'rgba(255,215,122,.16)'; g.beginPath(); g.ellipse(at, base, 40, 10, 0, 0, 6.3); g.fill(); }
+    g.restore();
   }
-  if (f.fx === 'embers') for (let i = 0; i < 22; i++) { const q = (t * (0.12 + (i % 5) * 0.03) + i * 0.37) % 1; g.fillStyle = i % 3 ? '#ff9a3c' : '#ffe08a'; g.fillRect(Math.round((i * 53 + Math.sin(q * 8 + i) * 6) % W), Math.round(H - q * H), 1 + (i % 4 ? 0 : 1), 1); }
-  if (f.fx === 'rain') { g.fillStyle = 'rgba(200,225,255,.55)'; for (let i = 0; i < 46; i++) { const q = (t * 1.7 + i * 0.29) % 1; g.fillRect(Math.round((i * 41 - q * 14 + W) % W), Math.round(q * H), 1, 4); } }
+  if (f.fx === 'embers') for (let i = 0; i < (full ? 48 : 22); i++) { const q = (t * (0.12 + (i % 5) * 0.03) + i * 0.37) % 1; g.fillStyle = i % 3 ? '#ff9a3c' : '#ffe08a'; g.fillRect(Math.round((i * 53 + Math.sin(q * 8 + i) * 6) % RW), Math.round(RH - q * RH), 1 + (i % 4 ? 0 : 1), 1); }
+  if (f.fx === 'rain') { g.fillStyle = 'rgba(200,225,255,.55)'; for (let i = 0; i < (full ? 110 : 46); i++) { const q = (t * 1.7 + i * 0.29) % 1; g.fillRect(Math.round((i * 41 - q * 14 + RW) % RW), Math.round(q * RH), 1, 4); } }
+  // A land by itself is not a memory.
+  if (full && !f.text) return;
   // Memory is browner than the world, and darker at the edges.
-  g.fillStyle = f.fx === 'dark' ? 'rgba(18,8,32,.5)' : 'rgba(96,52,34,.2)'; g.fillRect(0, 0, W, H);
-  const v = g.createRadialGradient(W / 2, H / 2, 46, W / 2, H / 2, 112);
-  v.addColorStop(0, 'rgba(18,8,24,0)'); v.addColorStop(1, 'rgba(18,8,24,.85)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  g.fillStyle = f.fx === 'dark' ? 'rgba(18,8,32,.5)' : 'rgba(96,52,34,.2)'; g.fillRect(0, 0, RW, RH);
+  const v = g.createRadialGradient(RW / 2, RH / 2, 46 * (RW / W), RW / 2, RH / 2, 112 * (RW / W));
+  v.addColorStop(0, 'rgba(18,8,24,0)'); v.addColorStop(1, 'rgba(18,8,24,.85)'); g.fillStyle = v; g.fillRect(0, 0, RW, RH);
 }
 /** A moving picture that stops by itself when it leaves the screen. */
-function reel(first: Frame): { cv: HTMLCanvasElement; show: (f: Frame) => void } {
-  const cv = h('canvas', { class: 'reel', width: W, height: H, 'aria-hidden': 'true' }), g = cv.getContext('2d')!;
+function reel(first: Frame, whole = false): { cv: HTMLCanvasElement; show: (f: Frame) => void } {
+  // On a big screen a film fills the window.
+  const room = whole ? wide()?.film() ?? null : null, [w, hgt] = room ?? [W, H];
+  const cv = h('canvas', { class: room ? 'reel whole' : 'reel', width: w, height: hgt, 'aria-hidden': 'true' }), g = cv.getContext('2d')!;
+  if (room) { cv.style.width = `${w * room[2]}px`; cv.style.height = `${hgt * room[2]}px`; }
   let now = first, t = 0, last = 0, seen = false;
   const step = (ms: number): void => {
     if (!cv.isConnected) { if (!seen) requestAnimationFrame(step); return; }
     seen = true;
-    if (ms - last > 80) { t += Math.min(0.2, (ms - last) / 1000); last = ms; paint(g, now, t); }
+    if (ms - last > 80) { t += Math.min(0.2, (ms - last) / 1000); last = ms; paint(g, now, t, w, hgt); }
     requestAnimationFrame(step);
   };
-  paint(g, now, 0);
+  paint(g, now, 0, w, hgt);
   requestAnimationFrame(step);
-  return { cv, show: (f) => { now = f; paint(g, f, t); cv.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420 }); } };
+  return { cv, show: (f) => { now = f; paint(g, f, t, w, hgt); cv.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420 }); } };
 }
 export const reelFor = (f: Frame): HTMLCanvasElement => reel(f).cv;
 /** What somebody remembers: a few pictures, one line each. */
 export function vision(app: App, key: string, done?: () => void): void {
-  const v = VISION[key], text = h('p', { 'aria-live': 'polite' }), dots = h('div', { class: 'dots' }, ...v.frames.map(() => h('i', {}))), r = reel(v.frames[0]);
+  const v = VISION[key], text = h('p', { 'aria-live': 'polite' }), dots = h('div', { class: 'dots' }, ...v.frames.map(() => h('i', {}))), r = reel(v.frames[0], true);
   let k = -1, turn = 0;
   const end = (): void => { turn++; app.snd.hush(); app.close(done); };
   const show = (): void => {
@@ -163,7 +178,7 @@ export function vision(app: App, key: string, done?: () => void): void {
 }
 export const landOf = (c: number): string => c === BELOW ? 'below' : REGIONS[c % REGIONS.length].id + (c >= REGIONS.length ? '2' : '');
 export function chapterCard(app: App, c: number): void {
-  const x = CHAPTERS[c], r = reel({ land: landOf(c), text: '' }), act = actLine(c);
+  const x = CHAPTERS[c], r = reel({ land: landOf(c), text: '' }, true), act = actLine(c);
   app.snd.surge();
   app.openModal(h('div', { class: 'modal vision chapter', role: 'dialog', 'aria-modal': 'true', onclick: () => app.closeModal() }, r.cv, h('div', { class: 'title' }, act ? h('em', {}, act) : null, h('small', {}, chapterNo(c)), h('h2', {}, x.name), h('p', {}, x.open)), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'))));
   speakLine(app, { who: 'teller', text: x.open });

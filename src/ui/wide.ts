@@ -22,6 +22,12 @@ export interface Wide {
   /** The fight, over the whole window. It asks how far the buttons on top come down, and how high the boards below reach. */
   scene(cv: HTMLCanvasElement, top: () => number, foot: () => number): Scene;
   timing(cv: HTMLCanvasElement): Timing;
+  /** Hangs a dialog in a frame. */
+  hang(el: HTMLElement): void;
+  /** The picture behind the name of the game. */
+  camp(app: App): HTMLElement;
+  /** How many dots of the world fit in the window, and how large one of them is. */
+  film(): [w: number, h: number, dot: number];
   panels(app: App): Record<Where, Panel>;
   trim(app: App, parts: Parts): Trim;
 }

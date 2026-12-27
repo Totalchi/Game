@@ -20,6 +20,8 @@ export const SIGN: Record<El, [string, string, string, string]> = { ember: ['#ff
 type Tone = keyof typeof TONE;
 type Px = Tone | RGB | null;
 
+/** The world is drawn in larger dots than the boards around it: this many real pixels each, for a window of w by h. */
+export const dotOf = (w: number, h: number): number => Math.max(1, Math.floor(Math.min(w / 256, h / 126)));
 /** How many real pixels one drawn pixel takes on this screen, and the same in css pixels. */
 export let K = 3;
 export let PX = 3;
@@ -61,6 +63,7 @@ const BOX = {
   cell: { w: 22, h: 22, cut: 2, c: 5 }, cellon: { w: 22, h: 22, cut: 2, c: 5 }, strap: { w: 40, h: 14, cut: 1, c: 6 },
   tag: { w: 16, h: 13, cut: 1, c: 4 }, tip: { w: 20, h: 20, cut: 2, c: 5 }, post: { w: 44, h: 44, cut: 1, c: 11 },
   bar: { w: 14, h: 9, cut: 1, c: 3 }, ribbon: { w: 44, h: 22, cut: 0, c: 0 }, pick: { w: 24, h: 24, cut: 2, c: 8 }, night: { w: 28, h: 28, cut: 2, c: 7 }, moff: { w: 26, h: 30, cut: 2, c: 7 },
+  lit: { w: 20, h: 20, cut: 2, c: 6 }, fine: { w: 20, h: 20, cut: 2, c: 6 }, warn: { w: 20, h: 20, cut: 2, c: 6 }, field: { w: 20, h: 20, cut: 1, c: 6 },
   mEmber: { w: 26, h: 30, cut: 2, c: 7 }, mTide: { w: 26, h: 30, cut: 2, c: 7 }, mBloom: { w: 26, h: 30, cut: 2, c: 7 }, mStorm: { w: 26, h: 30, cut: 2, c: 7 }, mHollow: { w: 26, h: 30, cut: 2, c: 7 },
 } satisfies Record<string, Box>;
 type Kind = keyof typeof BOX;
@@ -132,6 +135,10 @@ const DRAW: Record<Kind, (x: number, y: number, b: Box) => Px> = {
   },
   gold: (x, y, b) => knob(x, y, b, 'lamp1', 'lamp', 'lamp2', 'lamp3'), leaf: (x, y, b) => knob(x, y, b, 'leaf1', 'leaf', 'leaf2', 'leaf3'), ember: (x, y, b) => knob(x, y, b, 'ember1', 'ember', 'ember2', 'ember3'),
   wood: (x, y, b) => knob(x, y, b, 'oak4', 'oak2', 'oak1', 'oak0'), off: (x, y, b) => knob(x, y, b, 'paper2', 'paper3', 'paper4', 'oak1'), pale: (x, y, b) => knob(x, y, b, 'paper1', 'paper', 'paper3', 'paper4'),
+  // Paper with a coloured rim: picked or ready, done, or careful.
+  lit: (x, y, b) => rim(x, y, b, 'lamp1', 'lamp', 'lamp2', 'lamp3'), fine: (x, y, b) => rim(x, y, b, 'leaf1', 'leaf', 'leaf2', 'leaf3'), warn: (x, y, b) => rim(x, y, b, 'ember1', 'ember', 'ember2', 'ember3'),
+  // Where you can write.
+  field: (x, y, { w, h: H, cut }) => { const d = depth(x, y, w, H, cut); return d < 0 ? null : d === 0 ? 'oak1' : d === 1 && (y === 1 || x === 1) ? 'paper3' : 'paper1'; },
   // A pouch on the belt, or one place in a row.
   cell: (x, y, { w, h: H, cut }) => { const d = depth(x, y, w, H, cut); return d < 0 ? null : d === 0 ? 'ink' : d === 1 ? (lit(x, y, w, H) ? 'oak4' : 'oak2') : mix(hex('#4a2b34'), hex('#33202e'), y / H) as RGB; },
   cellon: (x, y, { w, h: H, cut }) => { const d = depth(x, y, w, H, cut); return d < 0 ? null : d === 0 ? 'ink' : d === 1 ? (lit(x, y, w, H) ? 'lamp1' : 'lamp') : d === 2 ? 'lamp2' : mix(hex('#a4592c'), hex('#6d3428'), y / H) as RGB; },
@@ -192,6 +199,13 @@ function knob(x: number, y: number, { w, h: H, cut }: Box, a: Tone, b: Tone, c: 
   if (y >= H - 4) return y === H - 4 ? c : e;
   return d === 1 && (y === 1 || y === 2 && (x < 4 || x > w - 5)) ? a : d === 1 ? (x < w / 2 ? a : c) : y === H - 5 ? c : b;
 }
+function rim(x: number, y: number, { w, h: H, cut }: Box, a: Tone, b: Tone, c: Tone, e: Tone): Px {
+  const d = depth(x, y, w, H, cut);
+  if (d < 0) return null;
+  if (d === 0) return 'ink';
+  if (y >= H - 4) return y === H - 4 ? c : e;
+  return d === 1 ? (y === 1 ? a : b) : d === 2 || y === H - 5 ? b : 'paper1';
+}
 /** The same button, held down: a little lower, and without the lip. */
 const down = (kind: Kind) => (x: number, y: number): Px => { const b = BOX[kind], v = y - 2; if (v < 0) return null; const p = DRAW[kind](x, v, b); return y >= b.h - 2 ? (depth(x, y, b.w, b.h, b.cut) < 0 ? null : y === b.h - 1 ? 'ink' : DRAW[kind](x, b.h - 6, b)) : p; };
 
@@ -217,7 +231,11 @@ const gem = (on: boolean) => (x: number, y: number): Px => { const d = Math.hypo
 /** The rounds of a stage: done, now, still to come. */
 const pip = (a: Tone, b: Tone) => (x: number, y: number): Px => { const d = Math.abs(x - 4) + Math.abs(y - 4); return d > 4 ? null : d === 4 ? 'ink' : y < 4 ? a : b; };
 
-const PRESS: Kind[] = ['gold', 'leaf', 'wood', 'ember', 'pale', 'off', 'mEmber', 'mTide', 'mBloom', 'mStorm', 'mHollow'];
+/** Points at whatever the keyboard is on. */
+const HAND = ['##........', '#@##......', '#@@@##....', '#@@@@@##..', '#@@@@@@@#.', '#@@@@@@@#.', '#ooooo##..', '#ooo##....', '#o##......', '##........'];
+const point = (x: number, y: number): Px => { const c = HAND[y]?.[x]; return !c || c === '.' ? null : c === '#' ? 'ink' : c === '@' ? (y < 4 ? 'paper1' : 'lamp1') : 'lamp'; };
+
+const PRESS: Kind[] = ['gold', 'leaf', 'wood', 'ember', 'pale', 'off', 'lit', 'fine', 'warn', 'mEmber', 'mTide', 'mBloom', 'mStorm', 'mHollow'];
 export const frameOf = (kind: Kind, pressed = false): string => {
   const key = `${kind}${pressed}${K}`;
   let v = cache.get(key);
@@ -229,6 +247,7 @@ let sheet: HTMLStyleElement | null = null, was = 0;
 export function dress(): void {
   if (!big()) return;
   const dpr = window.devicePixelRatio || 1, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, k = Math.max(1, Math.round((rem / 5.25) * dpr));
+  document.documentElement.style.setProperty('--dot', `${dotOf(innerWidth * dpr, innerHeight * dpr) / dpr}px`);
   if (sheet && k === K && PX === k / dpr && rem === was) return;
   was = rem;
   K = k;
@@ -239,6 +258,7 @@ export function dress(): void {
   for (const k of Object.keys(DISC)) vars.push(`--s-${k}:${shot(DW, DH, disc(k))}`);
   vars.push(`--s-focus:${shot(11, 11, gem(true))}`, `--s-nofocus:${shot(11, 11, gem(false))}`, `--s-pip0:${shot(9, 9, pip('oak1', 'oak0'))}`, `--s-pip1:${shot(9, 9, pip('ember1', 'ember'))}`, `--s-pip2:${shot(9, 9, pip('lamp1', 'lamp'))}`);
   for (const n of [1, 2, 3]) vars.push(`--s-stars${n}:${shot(n * 7, 6, stars(n))}`);
+  vars.push(`--s-point:${shot(10, 10, point)}`);
   vars.push(`--i-gem:url(${pixicon('essence')!.toDataURL()})`);
   // Drawings are eighteen dots wide. Small ones between the words, larger ones beside them, and the ones on the belt.
   const icon = (want: number): number => (18 * Math.max(1, Math.round((want * rem * dpr) / 18))) / dpr;

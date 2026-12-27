@@ -96,7 +96,7 @@ export function gateSheet(app: App): void {
   if (!x) {
     const three = G.prints(s);
     return app.openModal(app.sheet('guest', h('h2', {}, 'Prints at the gate'), scene(null, -1, null), h('p', {}, s.gate.in ? 'Word gets around. Three others have been here in the night.' : 'Three of them have been here in the night. Which one would you like to meet?'),
-      h('div', { class: 'tracks' }, ...three.map((id, i) => { const r = RARITY[SP[id].rarity], n = Math.round(G.needOf(id) / 1.7); return h('button', { class: 'opt', style: `--c:${r.color}`, onclick: () => { if (G.follow(s, i)) { app.snd.buy(); draw(); } } }, glyph(SP[id].el), h('div', {}, h('b', { style: `color:${r.color}` }, `${r.name}, ${EL_NAME[SP[id].el]}`), h('small', {}, G.printOf(id)), h('small', { class: 'dim' }, `About ${n} bowls, and then it is yours`))); })),
+      h('div', { class: 'tracks' }, ...three.map((id, i) => { const r = RARITY[SP[id].rarity], n = Math.round(G.needOf(id) / 1.7); return h('button', { class: 'opt', style: `--c:${r.color}`, onclick: () => { if (G.follow(s, i)) { app.snd.buy(); draw(); } } }, glyph(SP[id].el), h('div', {}, h('b', { class: 'tint', style: `--c:${r.color}` }, `${r.name}, ${EL_NAME[SP[id].el]}`), h('small', {}, G.printOf(id)), h('small', { class: 'dim' }, `About ${n} bowls, and then it is yours`))); })),
       h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Later')));
   }
   if (x.out) {

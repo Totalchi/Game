@@ -598,6 +598,7 @@ export class App {
     this.modal = el;
     this.calm = 0;
     if (same) el.classList.add('still');
+    wide()?.hang(el);
     document.body.append(el);
     const card = el.querySelector('.card');
     if (same && card) card.scrollTop = old;
@@ -703,17 +704,17 @@ export class App {
       void Promise.race([forgetAll(), new Promise((r) => setTimeout(r, 4000))]).then(() => this.replace(fresh(Date.now())));
     });
     const st = s.stats, kit = kitRow('all', { button: 'btn ghost', text: 'facts' });
-    this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), h('button', { class: 'btn ghost', onclick: () => howto(this) }, icon('circle-help'), 'How to play'),
-      h('h3', {}, 'Sound'), slide('Music', 'music', () => undefined), slide('Effects', 'sfx', () => this.snd.good()), slide('Voices', 'voice', () => this.snd.say('wren', LESSONS[2].learned)), row('Read stories aloud', 'voice'), row('Go on by itself', 'read'), h('p', { class: 'facts' }, 'No sound on an iPhone? Look at the silent switch on the side.'),
-      h('h3', {}, 'Playing'), sizes, row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'), s.best >= HARD.from - 1 ? calmRow(this, () => { this.closeModal(); this.settings(); }) : null,
-      h('p', { class: 'facts' }, `${fmt(st.wins)} fights won. ${fmt(st.perfects)} Perfects. ${fmt(st.reactions)} reactions. ${fmt(st.breaks)} breaks. Furthest stage ${s.best}. ${dur(st.play)} played.`),
-      ...(kit ? [h('h3', {}, 'Without a connection'), kit] : []),
+    this.openModal(this.sheet('settings', h('h2', {}, 'Settings'), h('div', { class: 'col' }, h('button', { class: 'btn ghost', onclick: () => howto(this) }, icon('circle-help'), 'How to play'),
+      h('h3', {}, 'Sound'), slide('Music', 'music', () => undefined), slide('Effects', 'sfx', () => this.snd.good()), slide('Voices', 'voice', () => this.snd.say('wren', LESSONS[2].learned)), row('Read stories aloud', 'voice'), row('Go on by itself', 'read'), h('p', { class: 'facts small-only' }, 'No sound on an iPhone? Look at the silent switch on the side.')),
+      h('div', { class: 'col' }, h('h3', {}, 'Playing'), sizes, row('Shake and flashes', 'shake'), row('Relaxed timing', 'relax'), h('p', { class: 'facts' }, 'Slower rings and more time to hit them. It costs nothing, and you miss out on nothing.'), s.best >= HARD.from - 1 ? calmRow(this, () => { this.closeModal(); this.settings(); }) : null,
+      h('p', { class: 'facts' }, `${fmt(st.wins)} fights won. ${fmt(st.perfects)} Perfects. ${fmt(st.reactions)} reactions. ${fmt(st.breaks)} breaks. Furthest stage ${s.best}. ${dur(st.play)} played.`)),
+      h('div', { class: 'col' }, ...(kit ? [h('h3', {}, 'Without a connection'), kit] : []),
       h('h3', {}, 'Keep your game safe'), this.unsafe ? h('p', { class: 'bad' }, 'Your browser is not saving this game. Copy your code before you go.') : null, canHome() ? h('button', { class: 'btn ghost', onclick: () => homeSheet(this) }, icon('house'), 'Put it on my home screen') : null, h('p', { class: 'facts' }, 'With this code you can also play on another device. It is a copy of your whole game.'), code,
       h('div', { class: 'two' },
         h('button', { class: 'btn ghost', onclick: () => { code.value = encode(s); code.select(); navigator.clipboard?.writeText(code.value).then(() => toast('Save code copied'), () => toast('Select the code and copy it')); } }, 'Copy my code'),
         h('button', { class: 'btn ghost', onclick: () => { const n = decode(code.value, Date.now()); if (n) this.replace(n); else toast('That code does not work', 'bad'); } }, 'Load code')),
       h('button', { class: 'btn ghost', onclick: () => reportSheet(this) }, icon('message-square'), 'Tell how it goes'),
-      ...linkRows(this), wipe, h('a', { class: 'link', href: 'licenses.txt', target: '_blank', rel: 'noopener' }, 'Credits and licences'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
+      ...linkRows(this), wipe, h('a', { class: 'link', href: 'licenses.txt', target: '_blank', rel: 'noopener' }, 'Credits and licences')), h('button', { class: 'btn', 'data-go': true, onclick: () => this.closeModal() }, 'Done')));
   }
   replace(n: State): void {
     this.real = null;
@@ -725,7 +726,7 @@ export class App {
   /** The first thing you see. It also gives the browser the tap it wants before there may be sound. */
   private title(): void {
     const s = this.s, c = chapterNow(s), last = s.best ? `${chapterNo(c)}: ${CHAPTERS[c].name}` : 'A light in the dark, and somebody to hold it';
-    this.openModal(h('div', { class: 'modal titlescreen', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Wardbound', onclick: () => { this.snd.unlock(); this.snd.good(); this.closeModal(); } }, reelFor({ land: landOf(c), text: '' }),
+    this.openModal(h('div', { class: 'modal titlescreen', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Wardbound', onclick: () => { this.snd.unlock(); this.snd.good(); this.closeModal(); } }, wide()?.camp(this) ?? reelFor({ land: landOf(c), text: '' }),
       h('div', { class: 'parade' }, ...s.team.map((id) => face(this, id))), h('div', { class: 'logo' }, h('h1', {}, 'Wardbound'), h('p', {}, last)), h('button', { class: 'btn start', 'data-go': true }, s.best ? 'Continue' : 'Begin'), h('small', {}, 'Best with sound')));
   }
   /** Which music belongs here and now. */
