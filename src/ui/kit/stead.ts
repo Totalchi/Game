@@ -130,7 +130,7 @@ export class Homestead extends Yard {
     // On a phone it runs across below the plots, with a path up to them: past the last front door, or straight up from the fire.
     if (this.tall) { for (let x = -8; x <= W + 8; x++) line.push([x, mid + (town ? 0 : Math.sin(x * 0.05) * 2.4)]); for (let y = y1 - 6; y < mid; y++) way.push([town ? ox + VW + 4 : ox + VW / 2 + Math.sin(y * 0.09) * 5, y]); }
     else for (let x = -8; x <= x0 + 4; x++) { const a = Math.max(0, Math.min(1, (x - (ox + VW - 12)) / Math.max(8, x0 - ox - VW + 14))), e = a * a * (3 - 2 * a); line.push([x, mid + (goal - mid) * e + (town ? 0 : Math.sin(x * 0.05) * 2.4)]); }
-    for (const [x, y] of [...line, ...way]) for (let j = Math.max(0, Math.floor(y - 18)); j < Math.min(vh, y + 18); j++) for (let i = Math.max(0, Math.floor(x - 18)); i < Math.min(W, x + 18); i++) { const d = Math.hypot(i - x, (j - y) * 1.1), k = j * W + i; if (d < dist[k]) dist[k] = d; }
+    for (const [x, y] of [...line, ...way]) for (let j = Math.max(0, Math.floor(y - 18)); j < Math.min(vh, y + 18); j++) for (let i = Math.max(0, Math.floor(x - 18)); i < Math.min(W, x + 18); i++) { const a = i - x, b = (j - y) * 1.1, d = Math.sqrt(a * a + b * b), k = j * W + i; if (d < dist[k]) dist[k] = d; }
     const fire = (x: number, y: number): number => Math.hypot((x - ox - VW / 2) / (VW * 0.54), (y - (base - this.camp * 0.42)) / (this.camp * 0.66));
     const busy = [[x0 - 5, y0 - 5, x1 + 5, y1 + 5], [ox - 3, base - this.bottom - 6, ox + VW + 3, base + 9]], near = (x: number, y: number, m: number): boolean => busy.some(([a, b, e, f]) => x > a - m && x < e + m && y > b - m && y < f + m);
     const low = new Uint8Array(W * vh);

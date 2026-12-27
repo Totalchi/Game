@@ -63,6 +63,7 @@ export function hallPanel(app: App): Panel {
   const patches = new Map<string, HTMLCanvasElement>(), tips = new Map<string, HTMLElement>();
   let room: Room | null = null, back: HTMLCanvasElement | null = null, sewn: HTMLCanvasElement | null = null, now = 'f1', branch: Ward = 'ember', sig = '', size = '', t = 0, wait = 0;
   let motes: { x: number; y: number; v: number; p: number }[] = [], lamps: [number, number][] = [];
+  const halls = new Map<string, [HTMLCanvasElement, [number, number][]]>();
   const state = (n: TreeNode): State => { const k = app.s.tree[n.id] ?? 0; return n.ex && app.s.tree[n.ex] ? 'shut' : k >= n.max ? 'full' : k ? 'have' : A.nodeOpen(app.s, n.id) ? 'open' : 'far'; };
   const can = (n: TreeNode): boolean => { const s = state(n); return s !== 'shut' && s !== 'full' && A.nodeOpen(app.s, n.id) && A.freeInsight(app.s) >= n.cost; };
   const part = (n: TreeNode): number => { const k = app.s.tree[n.id] ?? 0; return n.max > 100 ? (k ? 1 : 0) : k / n.max; };
@@ -85,7 +86,7 @@ export function hallPanel(app: App): Panel {
     const put = (x: number, y: number, v: RGB): void => { const k = (y * r.W + x) * 4; d[k] = v[0]; d[k + 1] = v[1]; d[k + 2] = v[2]; d[k + 3] = 255; };
     lamps = r.bars.slice(1).map((b, i): [number, number] => [Math.round((r.bars[i].x + r.bars[i].wide + b.x) / 2), r.top + 14]);
     lamps.push([r.bars[3].x + r.bars[3].wide + 6, r.top + 14]);
-    const light = (x: number, y: number): number => { let v = 0; for (const [a, b] of lamps) v = Math.max(v, 1 - Math.hypot(x - a, (y - b) * 0.8) / 62); return v; };
+    const light = (x: number, y: number): number => { let v = 0; for (const [a, b] of lamps) { const p = x - a, q = (y - b) * 0.8; v = Math.max(v, 1 - Math.sqrt(p * p + q * q) / 62); } return v; };
     const STONE = ['#352a3c', '#4a3d4e', '#5a4c5c', '#6a5b69', '#7d6d77'].map(hex), BOARD = ['#2f1c22', '#4d2f2a', '#663f31', '#7b4e39', '#8f5f42'].map(hex);
     const tone = Array.from({ length: 1200 }, () => rnd());
     for (let y = 0; y < r.H; y++) for (let x = 0; x < r.W; x++) {
@@ -158,9 +159,11 @@ export function hallPanel(app: App): Panel {
     const css = (v: number): string => `${v * PX}px`;
     if (cv.width !== room.W || cv.height !== room.H) { cv.width = room.W; cv.height = room.H; }
     cv.style.width = css(room.W); cv.style.height = css(room.H);
-    back = build(room);
+    // Somebody comes back here often: the empty hall is kept, one for each banner that can hang open.
+    const key = JSON.stringify(room), had = halls.get(key), was = back;
+    if (had) [back, lamps] = had; else { if (halls.size > 3) halls.clear(); back = build(room); halls.set(key, [back, lamps]); }
     motes = Array.from({ length: 18 }, (_, i) => ({ x: ((i * 71) % 100) / 100 * room!.free, y: room!.top + ((i * 37) % 100) / 100 * (room!.tip - room!.top), v: 1.4 + (i % 4) * 0.7, p: i }));
-    sig = '';
+    if (back !== was) sig = '';
   }
   const flat = skillsPanel(app, {
     at: () => '',
