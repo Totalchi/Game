@@ -8,6 +8,7 @@ import { FOLK } from '../../src/core/folk';
 import { LAMP_NAMES, OLD_DAYS } from '../../src/core/olddays';
 import { LESSONS, LOOK, TOURS, WHERE } from '../../src/core/lessons';
 import { COURSE } from '../../src/core/course';
+import { desk } from '../../src/core/desk';
 import { TABLE } from '../../src/core/table';
 import { MOVED } from '../../src/core/warm';
 import { mute, speakerOf, voiceId } from '../../src/core/voice';
@@ -31,8 +32,10 @@ export function spoken(): Spoken[] {
   Object.values(TABLE).forEach(talk);
   for (const who of Object.keys(MOVED) as (keyof typeof MOVED)[]) for (const t of MOVED[who]!) say(who, t);
   for (const m of Object.values(MEMORY)) for (const t of m) say('teller', t);
-  for (const x of [...LESSONS, LOOK]) { for (const s of x.steps) say('wren', s.say); if (x.learned) say('wren', x.learned); }
-  for (const t of [...Object.values(TOURS), [WHERE]]) for (const s of t) say('wren', s.text);
-  for (const x of COURSE) { for (const s of x.steps) say('wren', s.text); say('wren', x.learned); }
+  // What he explains is said for a thumb, for a mouse, and for a big screen you touch. Most lines are the same in all three.
+  const show = (text: string): void => { say('wren', text); say('wren', desk(text)); say('wren', desk(text, false)); };
+  for (const x of [...LESSONS, LOOK]) { for (const s of x.steps) show(s.say); if (x.learned) show(x.learned); }
+  for (const t of [...Object.values(TOURS), [WHERE]]) for (const s of t) show(s.text);
+  for (const x of COURSE) { for (const s of x.steps) show(s.text); show(x.learned); }
   return [...out.values()];
 }

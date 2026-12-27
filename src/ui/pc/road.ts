@@ -98,7 +98,7 @@ export function roadPanel(app: App): Panel {
     toggle(next, 'hide', page >= last());
     nodes.replaceChildren(...stops.map(([x, y], i) => {
       const st = first + i, kind = kindOf(st), open = st <= lead(), c = A.countStars(s.stars[st - 1]), stray = A.strayAt(s, st);
-      return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''}`, style: `left:${x * PX}px;top:${y * PX}px`, 'aria-label': `Stage ${st}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } if (st === sel && st === lead()) { app.fightStage(st); return; } pick(st); } },
+      return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''} ${stray ? 'stray' : ''}`, style: `left:${x * PX}px;top:${y * PX}px`, 'aria-label': `Stage ${st}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } if (st === sel && st === lead()) { app.fightStage(st); return; } pick(st); } },
         h('b', {}, String(st)), c ? h('i', { class: `st${c}` }) : null, stray ? h('i', { class: 'paw' }, icon('paw-print')) : null);
     }));
     // Strays in another region wait at the edge of the map: a tap takes you there.

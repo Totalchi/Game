@@ -3,7 +3,7 @@ import { SP } from '../core/data';
 import { canWear, dress, FIRST_SETS, REGAL, REGALIA, takeSet, wearerOf, type RegaliaId } from '../core/regalia';
 import type { App } from './app';
 import { FOOT, frameAt, still, type Skin } from './creatures';
-import { h, icon, sprite, toast } from './dom';
+import { h, icon, said, sprite, toast } from './dom';
 import { drawBit, drawBlow, drawCut, drift, fling, FLAIR, type Bit } from './regalfx';
 
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -122,6 +122,6 @@ export function robeSheet(app: App): void {
 /** Yours, and where to find it again. */
 function wornSheet(app: App, id: string, r: RegaliaId): void {
   const o = app.s.owned[id], show = stage(id, formOf(o.lv), () => r, skinOf({ ...o, look: undefined }));
-  app.openModal(app.sheet('robing', show.el, h('h2', {}, `${REGAL[r].name} is yours`), h('p', {}, `${SP[id].name} is wearing it now.`), h('p', { class: 'keyline' }, icon('shirt'), 'To hand it to somebody else, tap them and then the shirt.'), h('p', { class: 'note' }, 'There is one of it, so one creature wears it at a time. It never makes anybody stronger.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Beautiful')));
+  app.openModal(app.sheet('robing', show.el, h('h2', {}, `${REGAL[r].name} is yours`), h('p', {}, `${SP[id].name} is wearing it now.`), h('p', { class: 'keyline' }, icon('shirt'), said('To hand it to somebody else, tap them and then the shirt.')), h('p', { class: 'note' }, 'There is one of it, so one creature wears it at a time. It never makes anybody stronger.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Beautiful')));
   show.strike();
 }

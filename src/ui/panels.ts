@@ -7,7 +7,7 @@ import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, next
 import * as A from '../core/actions';
 import { HUM, deepWaves, humTier, movesOf, type Fight } from '../core/fight';
 import { dur, fmt, pct } from '../core/num';
-import { h, hold, icon, said, setText, sprite, toast, toggle } from './dom';
+import { big, h, hold, icon, said, setText, sprite, toast, toggle } from './dom';
 import { wide } from './wide';
 import { still } from './creatures';
 import { EL_COLOR, EL_DARK, GLYPH } from './theme';
@@ -333,12 +333,12 @@ const BASICS = [
 ];
 export function wheel(app: App): void {
   app.snd.tap();
-  app.openModal(app.sheet('wheel', h('h2', {}, 'How fights work'), h('ul', { class: 'basics' }, ...BASICS.map((x) => h('li', {}, said(x)))), h('h2', {}, 'Elements'), h('p', {}, 'Every Wraith fears two elements, shown under its health. Hits it fears do 50% more and remove guard. Hits of its own element do half. Hollow is feared by all, but does no extra damage.'),
+  app.openModal(app.sheet('wheel', h('h2', {}, 'How fights work'), h('ul', { class: 'basics' }, ...BASICS.map((x) => h('li', {}, said(big() ? x.replace('the bar under the fight', 'the bar in the top left corner') : x)))), h('h2', {}, 'Elements'), h('p', {}, 'Every Wraith fears two elements, shown under its health. Hits it fears do 50% more and remove guard. Hits of its own element do half. Hollow is feared by all, but does no extra damage.'),
     h('div', { class: 'pairs' }, ...WARDS.map((w) => h('div', {}, glyph(FEARS[w]), h('span', {}, 'beats'), glyph(w)))),
     h('h2', {}, 'Reactions'), h('p', {}, 'Each hit leaves a mark of its element. Hit a marked foe with another element to set off a reaction. It also removes 1 guard.'),
     ...(Object.keys(REACTION) as Reaction[]).map((k) => { const r = REACTION[k]; return h('div', { class: 'reaction' }, ...(k === 'collapse' ? [glyph('hollow')] : [glyph(r.pair[0]), glyph(r.pair[1])]), h('b', { class: 'tint', style: `--c:${r.color}` }, r.name), h('span', {}, k === 'collapse' ? `Hollow on any mark. ${r.text}` : r.text)); }),
     h('h2', {}, 'Traits'), h('p', {}, 'Some Wraiths need another answer. Breaking one switches its trait off.'), h('div', { class: 'traits' }, ...(Object.keys(TRAIT) as Trait[]).map((k) => h('div', {}, icon(TRAIT[k].icon), h('b', { class: 'tint', style: `--c:${TRAIT[k].color}` }, TRAIT[k].name), h('span', {}, TRAIT[k].text)))),
-    h('h2', {}, 'Bosses'), h('p', {}, 'Every boss has one law of its own. It stands on its card on the map and above your team in the fight, and it always works. The ones you have met:'), ...(Object.keys(LAW) as Law[]).filter((k) => app.s.seen.includes('l' + k)).map(lawBox),
+    h('h2', {}, 'Bosses'), h('p', {}, 'Every boss has one law of its own. It stands on its card on the map and ' + (big() ? 'at the top of' : 'above your team in') + ' the fight, and it always works. The ones you have met:'), ...(Object.keys(LAW) as Law[]).filter((k) => app.s.seen.includes('l' + k)).map(lawBox),
     h('h2', {}, 'Strays'), h('p', {}, 'A few Wraiths still have their colour. They cannot fall. Break one, or wear it out, and a Bind button appears: three rings, 2 points for a Perfect and 1 for a Good. Rarer strays need more points. You get two tries, and a stray that slips away can be found again at the same stage.'),
     h('h2', {}, 'Building up'), h('div', { class: 'traits' }, ...(Object.keys(FLOW) as (keyof typeof FLOW)[]).map((k) => h('div', {}, icon('zap'), h('b', {}, `${k}: ${FLOW[k].name}`), h('span', {}, FLOW[k].text)))),
     h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Got it')));

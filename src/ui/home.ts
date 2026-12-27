@@ -119,7 +119,7 @@ export function homePanel(app: App, plan?: Plan): Panel & { frame(dt: number): v
     const s = app.s, busy = s.base.filter((p) => p && p.left > 0);
     card.replaceChildren(h('h2', {}, busy.length ? 'Under construction' : 'Your sanctuary'),
       ...busy.map((p) => { const t = h('b', {}); live.push(() => setText(t, dur(p!.left))); return h('div', { class: 'line' }, h('span', {}, `${BUILD[p!.b].name}, level ${p!.lv + 1}`), t); }),
-      h('p', { class: 'note' }, busy.length ? `Every fight you win saves ${dur(A.hurrySecs(s))} of building time.` : said('Tap an empty plot to build, or a building to raise it. What stands next to what matters: green dots help, red dots hurt.')),
+      h('p', { class: 'note' }, busy.length ? `Every fight you win saves ${dur(A.hurrySecs(s))} of building time.` : said(`Tap an empty plot to build, or a building to raise it. What stands next to what matters: ${plan ? 'a green plus helps, a red minus hurts.' : 'green dots help, red dots hurt.'}`)),
       ...(plan ? plan.idle(live, (i) => { app.snd.tap(); yard.sel = i; show(); }) : []));
   }
   function options(i: number): void {

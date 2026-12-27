@@ -38,11 +38,16 @@ function spot(app: App, g: Goal): HTMLElement | null {
     default: return null;
   }
 }
+/** On a pc the button can be on a page that is not open. Then the tab of that page is what to press first. */
+function open(el: HTMLElement | null): HTMLElement | null {
+  const leaf = el?.closest<HTMLElement>('.leaf.none');
+  return leaf ? leaf.closest('.book')!.querySelectorAll<HTMLElement>('.tabs button')[[...leaf.parentElement!.children].indexOf(leaf)] ?? el : el;
+}
 const tab = (i: number): HTMLElement | null => document.querySelectorAll<HTMLElement>('.nav button')[i] ?? null;
 
 let was: HTMLElement | null = null, key = '';
 export function guide(app: App, covered: boolean): void {
-  const on = guided(app.s) && !covered && !app.battle.active, el = on ? spot(app, goalAt(app.s.goal)) : null;
+  const on = guided(app.s) && !covered && !app.battle.active, el = on ? open(spot(app, goalAt(app.s.goal))) : null;
   if (was !== el) { was?.classList.remove('cue'); was = el; }
   if (!el) return;
   el.classList.add('cue');

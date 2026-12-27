@@ -3,7 +3,7 @@ import { RARITY, SP, WARDS, type Role, type Ward } from '../core/data';
 import type { Grade } from '../core/fight';
 import { SCORE, type Sound } from '../ui/audio';
 import { still, type Skin } from '../ui/creatures';
-import { h, icon, setText, sprite, toggle, said } from '../ui/dom';
+import { h, icon, keyed, setText, sprite, toggle, said } from '../ui/dom';
 import { EL_COLOR } from '../ui/theme';
 import * as N from './core';
 import { Stage, gilded, type Live } from './stage';
@@ -177,7 +177,7 @@ export class Play {
       go(1900, () => this.next());
       return;
     }
-    if (this.step >= 2 && g === 'miss') { this.tell('Not yet. Wait until the ring closes, then tap.'); return go(700, () => this.teach()); }
+    if (this.step >= 2 && g === 'miss') { this.tell(`Not yet. Wait until the ring closes, then ${this.stage.keys ? 'press' : 'tap'}.`); return go(700, () => this.teach()); }
     this.step++;
     if (this.step < 3) return go(900, () => this.teach());
     this.host.learned('basics');
@@ -487,8 +487,8 @@ export class Play {
 /** Where the light went, most of it first, and the one thing that helps most against it. */
 export function drain(r: N.Run, relax: boolean, more: string): { row: HTMLElement; advice: string } {
   const all = ([['swords', 'Leaders left standing', r.byNight, `Every Perfect puts a creature on your side, and they drive the leader off. Two Goods count as one Perfect. ${more}`],
-    ['x', `${r.misses} missed`, r.byMiss, relax ? 'Look at the ring, not at the creature: tap when it closes.' : 'Relaxed timing in the settings gives you more time, and costs nothing.'],
-    ['signpost', `${r.wrong} on a wrong path`, r.byWrong, 'A tap where nobody is costs light too. Wait until you see who comes.']] as const).filter((x) => x[2] >= 1).sort((a, b) => b[2] - a[2]);
+    ['x', `${r.misses} missed`, r.byMiss, relax ? `Look at the ring, not at the creature: ${keyed() ? 'press' : 'tap'} when it closes.` : 'Relaxed timing in the settings gives you more time, and costs nothing.'],
+    ['signpost', `${r.wrong} on a wrong path`, r.byWrong, `${keyed() ? 'Pressing a key' : 'A tap'} where nobody is costs light too. Wait until you see who comes.`]] as const).filter((x) => x[2] >= 1).sort((a, b) => b[2] - a[2]);
   return { row: h('div', { class: 'ng-drain' }, h('small', {}, 'Where your light went'), ...all.map(([ic, name, n]) => h('span', {}, icon(ic), h('em', {}, name), h('b', {}, `−${Math.round(n)}`)))), advice: said(all[0]?.[3] ?? '') };
 }
 /** How you warded, in three numbers that add up. */

@@ -7,7 +7,7 @@ import { LAMP_AT, OLD_DAYS } from '../core/olddays';
 import type { State } from '../core/state';
 import { breath, chapterBlocks, page, readyLine, speakLine, tools } from './reader';
 import { lampPage, oldPage } from './olddays';
-import { h, icon, setText, toast, toggle } from './dom';
+import { big, h, icon, setText, toast, toggle } from './dom';
 import { Pix, ramp, silhouette } from './pixel';
 import { figure } from './portraits';
 import { wide } from './wide';
@@ -224,7 +224,7 @@ export function nameSheet(app: App, done?: () => void): void {
   const end = (name: string): void => { app.s.name = name; app.persist(); app.close(done); };
   const say = (): void => { const n = cleanName(box.value); if (!n) { app.snd.deny(); toast('Letters and numbers, please. The bell is old.'); return; } app.snd.fanfare(true); end(n); };
   box.addEventListener('keydown', (e) => { if (e.key === 'Enter') say(); });
-  app.openModal(app.sheet('naming', h('h2', {}, 'It is saying your name'), h('p', {}, 'What do you hear?'), box, h('button', { class: 'btn', onclick: say }, 'Yes. That is me.'), h('button', { class: 'link', onclick: () => end('') }, 'Keep it to myself'), app.s.name ? h('button', { class: 'link', onclick: () => app.close(done) }, 'Leave it as it is') : null));
+  app.openModal(app.sheet('naming', h('h2', {}, 'It is saying your name'), h('p', {}, 'What do you hear?'), box, h('button', { class: 'btn', onclick: say }, 'Yes. That is me.'), h('button', { class: 'link', onclick: () => end('') }, 'Keep it to myself'), app.s.name && big() ? h('button', { class: 'link', onclick: () => app.close(done) }, 'Leave it as it is') : null));
 }
 /** Chapter and next question, for a line on the road. */
 export function chapterLine(s: State): { title: string; sub: string } {

@@ -29,7 +29,8 @@ export class Field extends Scene {
     for (const a of this.actors) { this.fit(a); [a.x, a.y] = this.spot(a.u); }
   }
   protected get horizon(): number { return Math.round((this.H - this.under) * 0.41); }
-  protected get floor(): [number, number] { return [this.horizon + 23, this.H - this.under - 19]; }
+  /** Whoever stands in front still has room under its feet for its health, its guard and the name of its trait. */
+  protected get floor(): [number, number] { return [this.horizon + 23, this.H - this.under - Math.max(19, Math.ceil((34 * K) / this.z))]; }
   /** Side by side in the order of the cards, the last one of yours in front. A boss stands at the back, in the middle of its own. */
   private seat(u: Unit): [out: number, down: number, gap: number] {
     const f = this.f!, all = u.hero ? f.heroes : f.foes, half = this.W / 2, boss = all.find((x) => x.rank === 2), near = Math.round(this.W * 0.115), far = half - Math.round(this.W * 0.088);

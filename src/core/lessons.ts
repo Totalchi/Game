@@ -181,7 +181,7 @@ export const TOURS: Record<TourId, Stop[]> = {
   beast: [
     { at: '.modal .stats', title: 'How strong it is', text: 'Its level, its health, its attack, and its stars. Levels cost essence. Stars cost copies.' },
     { at: '.modal .starbox', title: 'Stars', text: 'A copy is the same creature once more. Here you see how many the next star needs. Every star makes it twelve percent stronger, and there are six.' },
-    { at: '.modal .stats + .starbox + .moveslist', title: 'What it is good at', text: 'First its talent, which always works. Then what its role builds up in a fight. And then its path, which you choose at level fifteen.' },
+    { at: '.modal .moveslist', title: 'What it is good at', text: 'First its talent, which always works. Then what its role builds up in a fight. And then its path, which you choose at level fifteen.' },
     { at: '.modal .bondbox', title: 'Bond', text: 'Every fight you win together brings you closer. After ten it tells you something it remembers. Then after forty, and after a hundred and twenty.' },
     { at: '.modal .bondbox + .wishrow', title: 'A wish', text: 'Would you like more copies of this one? Then wish for it. Half of the time its rarity comes up, it will be this creature.' },
     { at: '.modal .mv', title: 'Moves', text: 'Every move has a second version, which it learns as it grows. Tap the one with the arrows to swap them. That’s free.' },

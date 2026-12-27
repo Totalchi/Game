@@ -3,6 +3,8 @@ import './pc.css';
 import './windows.css';
 import './tale.css';
 import './pages.css';
+import { atDesk } from '../../core/desk';
+import { keyed } from '../dom';
 import type { Wide } from '../wide';
 import { beastsPanel, type Roost } from './beasts';
 import { Field, Rings } from './fight';
@@ -16,6 +18,8 @@ import { dotOf } from './skin';
 import { trim } from './trim';
 import { hang } from './window';
 
+// What Wren explains fits a mouse and this layout. Phones never load any of this.
+atDesk(keyed());
 let roost: Roost | null = null, haven: Haven | null = null;
 export const kit: Wide = {
   ...basics,
