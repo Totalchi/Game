@@ -352,5 +352,5 @@ b { font-weight: 800; } small { font-size: 13px; color: var(--soft); } em { font
 @media (max-width: 374px) { .table8 { gap: 6px; } .table8 .spr { width: 46px; height: 46px; } .abodes { grid-template-columns: repeat(3, 1fr); } }
 .abode .two, .supper .two, .comes .two { width: 100%; }
 @media (max-height: 520px) { .hut.big { width: 58px; height: 72px; } .grow2 { padding: 4px 8px; } .abode .card, .supper .card { gap: 7px; } .abode > .card > .hut.big { padding: 2px 30px; } .stepbig { width: 74px; height: 74px; } .stepbig .hut { width: 58px; height: 58px; } .comes .spr { width: 74px !important; height: 74px !important; } .supper .two { position: sticky; bottom: -2px; background: linear-gradient(transparent, var(--ink2) 18%); padding: 6px 0; } .table8 { grid-template-columns: repeat(8, 1fr); } .table8 .spr { width: 36px; height: 36px; } .table8 b { font-size: 13px; } }
-/* What the root measures on a big screen. Everything else for it is in pc/pc.css, which a phone never loads. */
+/* What the root measures on a big screen. How everything looks is in kit/. */
 @media (min-width: 960px) and (min-height: 521px) { html { font-size: clamp(16px, min(1.16vw, 2.12vh), 44px); } }

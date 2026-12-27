@@ -27,7 +27,7 @@ const csp: Plugin = {
 
 /**
  * Sizes are written in px, and shipped in rem. On a phone the root is exactly 16 px, so nothing changes there;
- * on a big screen the root grows with the window (see "On a pc" in style.css) and everything grows with it, in every browser alike.
+ * on a big screen the root grows with the window (see the end of style.css) and everything grows with it, in every browser alike.
  * And the kinds of screen have a name: @wide is where big() in src/ui/gear.ts says yes, @small is everything else, @lying a phone on its side,
  * @broad wherever two things fit side by side: @wide and @lying together, and @upright the rest: everything below each other.
  */

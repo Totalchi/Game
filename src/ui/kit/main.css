@@ -1,4 +1,4 @@
-/* A big screen: the world fills the whole window. What you read is paper, what stays put is oak, what you press is lamp gold.
+/* The world fills the whole window. What you read is paper, what stays put is oak, what you press is lamp gold.
    Frames, letters and drawings share one dot size: --px, worked out for this window in skin.ts. Sizes in px become rem (see vite.config.ts). */
 .gem, .gem.sm { width: var(--i1); height: var(--i1); clip-path: none; background: var(--i-gem) center / 100% 100% no-repeat; }
 button:focus-visible { outline: calc(var(--px) * 1) solid var(--cream); outline-offset: calc(var(--px) * 1); }

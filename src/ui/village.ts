@@ -124,8 +124,8 @@ export function supper(app: App, first?: Who): void {
     h('small', { class: 'note' }, `${s.supper.got.length} of ${PAIRS.length} pairs have met.${t ? ` At ${t.need}: ${modText(t.mods)} for good.` : ''}`)));
 }
 
-/** The part of the sanctuary screen below the people: supper, everybody's home, and who is on the way. On a big screen the homes have a page of their own. */
-export function villagePane(app: App, street?: HTMLElement): { el: HTMLElement; sig(): unknown; draw(): void; tick(): void } {
+/** The part of the sanctuary page below the people: supper, and who is on the way. Everybody's home goes into `street`, on a page of its own. */
+export function villagePane(app: App, street: HTMLElement): { el: HTMLElement; sig(): unknown; draw(): void; tick(): void } {
   const el = h('div', { class: 'village' });
   let live: (() => void)[] = [];
   return {
@@ -135,7 +135,7 @@ export function villagePane(app: App, street?: HTMLElement): { el: HTMLElement; 
       const s = app.s, who = residents(s).sort((a, b) => HOUSES.indexOf(a) - HOUSES.indexOf(b)), c = comfort(s), next = nextStep(s), from = s.village ? VILLAGE[s.village - 1].need : 0, n = suppers(s), news = newPairs(s).length, coming = onTheRoad(s);
       live = [];
       toggle(el, 'none', !who.length && s.best < 4);
-      if (street) toggle(street, 'none', !who.length);
+      toggle(street, 'none', !who.length);
       const pot = h('small', {});
       if (supperOpen(s)) live.push(() => setText(pot, suppers(s) ? (news ? 'Choose who sits next to whom' : 'Everybody here knows each other by now') : `Ready in ${plural(SUPPER_EVERY - (s.supper.n % SUPPER_EVERY), 'win')}`));
       const parts: (HTMLElement | null)[] = [
@@ -148,8 +148,8 @@ export function villagePane(app: App, street?: HTMLElement): { el: HTMLElement; 
             return h('button', { class: `${site ? (homeReady(s) ? 'ready' : 'site') : ok ? 'can' : ''}`, 'data-home': w, onclick: () => abode(app, w) }, homePic(w, lv), h('b', {}, NAME(w)), note);
           }))) : null,
       ];
-      const all = parts.filter((k): k is HTMLElement => !!k), row = street ? all.filter((k) => k.classList.contains('homes')) : [];
-      street?.replaceChildren(...row);
+      const all = parts.filter((k): k is HTMLElement => !!k), row = all.filter((k) => k.classList.contains('homes'));
+      street.replaceChildren(...row);
       el.replaceChildren(...all.filter((k) => !row.includes(k)));
       for (const f of live) f();
     },

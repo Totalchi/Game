@@ -3,7 +3,7 @@ import { seeded, themeOf } from '../world';
 import { css, HALF, lookOf, thing, type Prop } from './map';
 
 /**
- * The place where you fight, for a big screen: the country of the map, seen from where your creatures stand.
+ * The place where you fight: the country of the map, seen from where your creatures stand.
  * A sky, a wood along the far edge, the road you came along, and the leaves right in front of you.
  */
 export interface Arena { sky: HTMLCanvasElement; far: HTMLCanvasElement; woods: HTMLCanvasElement; ground: HTMLCanvasElement; near: HTMLCanvasElement; /** All but the sky repeat after this many dots. */ tw: number; /** How far the woods stick out below the horizon. */ dip: number }

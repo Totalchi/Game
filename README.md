@@ -20,7 +20,7 @@ A turn-based creature RPG for phone and desktop. You choose who does what, and y
 - **Listen:** the whole story is spoken. The story book can read a chapter to you.
 - **Write to a friend:** send three of your creatures and a rule as a link. They fight them with three of their own, on equal terms, and answer.
 - **Come back for:** splits in the road, bounties, a second night after stage 60, and a new Long Watch every week.
-- **Keyboard:** `1` to `4` for moves, `Tab` for the target, `E` to end the turn, `1` to `4` or `A S D F` for wards.
+- **Keyboard:** `A S D F` or `1` to `4` for moves and wards, the arrows or `Tab` for the target, `E` to end the turn, `1` to `5` for the pages. The keys are printed on the buttons.
 
 On iPhone, choose Share, then Add to Home Screen to play full screen. After one visit the game opens without a connection; under Settings you can take voices and music along as well.
 
@@ -35,4 +35,4 @@ npm run build    # type check and production build in dist/
 
 Every push deploys to GitHub Pages. A small server for counting and notifications is optional and runs on Cloudflare, see [server/README.md](server/README.md). See [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) for rules and structure. `docs/archive` describes earlier versions.
 
-Font: Baloo 2 (OFL). Icons: Lucide (ISC). Licences are in `public/licenses.txt`. The voices were made with Kokoro (Apache 2.0) and the instruments come from FluidR3 GM (MIT). All other art, music and writing is original.
+Letters: Jersey 10 and Jersey 20 (OFL). Licences are in `public/licenses.txt`. The voices were made with Kokoro (Apache 2.0) and the instruments come from FluidR3 GM (MIT). All other art, music and writing is original.

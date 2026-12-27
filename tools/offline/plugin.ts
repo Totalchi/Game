@@ -27,7 +27,8 @@ export const offline = (): Plugin => {
       });
       for (const f of readdirSync(join(out, 'music')).sort()) { const b = at(`music/${f}`); parts.push({ id: sum(b), url: `music/${f}`, size: b.length, files: [[`music/${f}`, b.length]] }); }
       writeFileSync(join(out, 'offline.json'), JSON.stringify({ parts }));
-      const core = ['index.html', 'night.html', 'privacy.html', 'licenses.txt', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'offline.json', ...readdirSync(join(out, 'assets')).filter((f) => !f.endsWith('.woff') && !f.startsWith('owner')).map((f) => `assets/${f}`)].map((f) => [f, sum(at(f))]);
+      // Everything but the page of the owner, with the font that only that page uses.
+      const core = ['index.html', 'night.html', 'privacy.html', 'licenses.txt', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'offline.json', ...readdirSync(join(out, 'assets')).filter((f) => !f.endsWith('.woff') && !/^(owner|baloo)/.test(f)).map((f) => `assets/${f}`)].map((f) => [f, sum(at(f))]);
       const worker = readFileSync('tools/offline/worker.js', 'utf8');
       writeFileSync(join(out, 'sw.js'), worker.replace('__KIT__', () => JSON.stringify({ id: sum(JSON.stringify(core) + worker), core, parts: parts.map((p) => p.id) })));
     },

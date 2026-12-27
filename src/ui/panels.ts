@@ -365,7 +365,7 @@ function rift(app: App, n: number): void {
 }
 
 // ---------------------------------------------------------------- skill tree
-/** On a big screen all four branches hang side by side, and this says where and how. */
+/** How this page is laid out: all four branches hang side by side, and this says where and how. */
 export interface Loom {
   /** Where a skill sits: left and top, for its style. */
   at(n: TreeNode): string;

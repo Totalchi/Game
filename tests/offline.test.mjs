@@ -11,7 +11,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 function built(name, more = {}) {
   const at = join(root, name);
   for (const d of ['assets', 'voice', 'music']) mkdirSync(join(at, d), { recursive: true });
-  const files = { 'index.html': 'page', 'night.html': 'night', 'owner.html': 'owner', 'privacy.html': 'p', 'licenses.txt': 'l', 'manifest.webmanifest': '{}', 'icon-192.png': 'a', 'icon-512.png': 'b', 'assets/index-1.js': 'js', 'assets/font.woff': 'old', 'assets/font.woff2': 'new', 'assets/owner-1.js': 'secret page', 'music/home.mp3': 'la la' };
+  const files = { 'index.html': 'page', 'night.html': 'night', 'owner.html': 'owner', 'privacy.html': 'p', 'licenses.txt': 'l', 'manifest.webmanifest': '{}', 'icon-192.png': 'a', 'icon-512.png': 'b', 'assets/index-1.js': 'js', 'assets/font.woff': 'old', 'assets/font.woff2': 'new', 'assets/owner-1.js': 'secret page', 'assets/baloo-2.woff2': 'its font', 'music/home.mp3': 'la la' };
   for (let i = 0; i < 40; i++) files[`voice/v${i}.mp3`] = `line ${i} `.repeat(1 + (i % 5));
   for (const [f, t] of Object.entries({ ...files, ...more })) writeFileSync(join(at, f), t);
   const p = offline();
@@ -25,7 +25,7 @@ describe('playing without a connection', () => {
   it('takes along what the game needs to open, and nothing of the page for the makers', () => {
     const core = a.kit.core.map((x) => x[0]);
     for (const f of ['index.html', 'night.html', 'offline.json', 'assets/index-1.js', 'assets/font.woff2']) expect(core).toContain(f);
-    expect(core.some((f) => f.includes('owner') || f.endsWith('.woff'))).toBe(false);
+    expect(core.some((f) => f.includes('owner') || f.includes('baloo') || f.endsWith('.woff'))).toBe(false);
   });
   it('cuts every recording back out of its part exactly', () => {
     const seen = new Set();

@@ -376,20 +376,25 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 - Whatever a sound tells is also on the screen (`Line.note`), so the story works without sound.
 - Songs and lines are loaded when they are needed, not at the start.
 
-## On a phone and on a pc
+## How it looks, on a phone and on a pc
 
-The phone comes first, and nothing that is made for the pc may change it. From 960 px wide and 521 px high the game gets a design of its own. It is loaded only then, from `src/ui/pc`, so a phone does not wait for it and never runs any of it. Only the helper for playing offline keeps a copy, in the background.
+There is one look, made in `src/ui/kit`, and every screen has it: phone, tablet and pc, both games, every window and every fight. A phone and a pc differ in where things stand, never in what they are made of.
 
 **The idea.** The world fills the whole window. What you read is paper, what stays in place is oak, what you press is lamp gold, and everything else is the world. In a window something sunken is information, something raised can be pressed, and a rim of lamp gold means picked or waiting.
 
-- **The world is the page.** The road is a painted map per country, with the chest, the letters and the stray standing on it. A creature stands life-size in the country it comes from. The sanctuary, the banners of the skills and the shaft of the Descent fill the window as well. A fight has no frame at all. What you need to read lies beside it, on one board that belongs to that page.
-- **One size of dot.** Boards, letters and drawings share one grid, which is always a whole number of the dots of the screen (`dress()` in `src/ui/pc/skin.ts`). The letters are Jersey 10 and Jersey 20, two free pixel fonts. The names of both games are drawn dot by dot (`letters.ts`).
-- **Size.** Everything is written in px and shipped in rem (a small plugin in `vite.config.ts`). A phone has 16 px to the rem, so nothing moves there. On a pc the rem grows with the window, so text and buttons are as large on a wide screen as somebody a metre away from it needs.
+- **The world is the page.** The road is a painted map per country, with the chest, the letters and the stray standing on it. A creature stands life-size in the country it comes from. The sanctuary, the banners of the skills and the shaft of the Descent fill the window as well. A fight has no frame at all.
+- **A phone held upright.** At the top hang a board with what you own and a note with what to do next, at the bottom lies the belt with the five pages. The page itself is a sheet of paper over the lower part of the world: swipe it up to read on, and the world stays in sight above it (`sheet.ts`). The Road is the exception. Everything you need there fits without scrolling, so it is a card that does not move.
+- **A phone on its side.** The belt stands at the left, the sheet at the right, and the world lies between them. In a fight your team is under the left thumb and the moves are under the right one.
+- **A pc or a tablet on its side**, from 960 px wide and 521 px high. What you need to read lies beside the world, on one board that belongs to that page. A tablet held upright is laid out like a phone, only larger.
+- **One size of dot.** Boards, letters and drawings share one grid, which is always a whole number of the dots of the screen (`dress()` in `skin.ts`). On a phone one dot is about two pixels, so it depends on the screen as well as on the window: look at a phone with its real density. The letters are Jersey 10 and Jersey 20, two free pixel fonts, with only the height of a line changed (`tools/letters`). The names of both games are drawn dot by dot (`letters.ts`), and so is every icon (`icons.ts`).
+- **Fingers.** Everything you touch is at least 44 px high, also where the drawing is smaller. At 320 px wide a few are 35 to 41.
+- **Size.** Everything is written in px and shipped in rem (a small plugin in `vite.config.ts`). A phone has 16 px to the rem. On a tablet and on a pc the rem grows with the window, so text and buttons are as large on a wide screen as somebody a metre away from it needs. The same plugin gives the kinds of screen a name for the style sheets: `@wide`, `@small`, `@lying`, `@broad` and `@upright`. In the code they are `big()` and `lying()` (`gear.ts`).
+- **Where the style is.** `base.css` has the letters and colours, `gate.css` the gate, `main.css`, `windows.css`, `tale.css` and `pages.css` what everything is made of and how a pc lays it out, and `phone.css`, the last one, how a phone does.
 - **Keys.** 1 to 5 for the pages, Enter to fight, the arrows to walk along the road and from button to button in a window, Escape to close. In a fight: A S D F for the moves and the wards, B for a bind, H for the flask, E to end a turn, the arrows or Tab for whom you hit and who is next, R for the law of a boss and T for the rules of a stage. They are printed on the buttons, and listed under Settings, How to play. Keys go by the letter that is printed on them and figures by their place, so a French or Belgian keyboard works as well; there Q does what A does, and the button says so (`src/ui/keyboard.ts`). Together with Ctrl or Cmd a key belongs to the browser.
 - **Words.** The tutorial says click where a phone says tap, and has its own sentences and recordings where something stands in another place (`src/core/desk.ts`, `click.ts`).
 - **Quiet moments.** While nothing goes on, the pictures of the other pages are drawn already (`warm.ts`), so they open at once.
 
-A page is the same page on both: the panel in `src/ui/panels.ts` makes the parts, and may be given a second way to lay them out. Whatever is added to the game appears in both, and only its place has to be chosen for the pc.
+A page is the same page everywhere: the panel in `src/ui/panels.ts` or `home.ts` makes the parts, and `kit/` puts them in their place. Whatever is added to the game has to get a place at both sizes.
 
 ## Structure
 
@@ -419,11 +424,11 @@ A page is the same page on both: the panel in `src/ui/panels.ts` makes the parts
 | `src/core/journey.ts`, `src/ui/report.ts`, `tools/journey.ts` | The diary: where people stop, how they tell it, the overview |
 | `src/ui/keep.ts` | Home screen, moving a game, warning when nothing is saved |
 | `src/ui/offline.ts`, `tools/offline` | Playing without a connection: the row in Settings, the worker, the list of files |
-| `src/ui/battle.ts`, `scene.ts`, `timing.ts` | Battle flow, drawing, rings |
-| `src/ui/yard.ts`, `home.ts` | Sanctuary drawing and actions |
+| `src/ui/battle.ts`, `scene.ts`, `timing.ts` | Battle flow; what moves on the field, and the clock of the rings. Drawn in `kit/fight.ts` |
+| `src/ui/yard.ts`, `home.ts` | Who walks where in the sanctuary, and what you can do there. The land is drawn in `kit/stead.ts` |
 | `src/ui/fireside.ts`, `portraits.ts`, `wayside.ts`, `ledger.ts`, `watch.ts` | Campfire, splits, goals, weekly challenge |
 | `src/ui/road.ts`, `panels.ts`, `app.ts` | Map, other tabs, frame |
-| `src/ui/pc`, `src/ui/wide.ts`, `src/ui/keyboard.ts` | The design for a big screen and how it is loaded; what a key means on another keyboard |
+| `src/ui/kit`, `src/ui/gear.ts`, `src/ui/keyboard.ts` | The look of both games on every screen, and what the rest of the game may ask of it; what a key means on another keyboard |
 | `tests/sim.ts` | Simulated players used to balance the game |
 | `tests/lab.ts`, `docs/RESEARCH.md` | What each part of a fight is worth, how that was measured, and why the rules are what they are |
 
