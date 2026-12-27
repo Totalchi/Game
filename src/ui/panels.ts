@@ -508,11 +508,11 @@ export function spoilsRow(f: Fight): HTMLElement {
   const t = humTier(f.hum), c = f.counts, bits = ([[c.perfects + c.parries, 'Perfect'], [c.reactions, 'reaction'], [c.breaks, 'break']] as const).filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`);
   return h('div', { class: `spoils t${t}` }, h('b', {}, `×${HUM.pay[t]}`), h('span', {}, h('strong', {}, t === 3 ? 'Full resonance' : t ? 'Resonance' : 'No Resonance'), h('small', {}, `${bits.join(', ')}${bits.length ? '. ' : ''}${t === 3 ? 'Double spoils!' : `Finish with a fuller bar for ×${HUM.pay[t + 1]}.`}`)));
 }
-export function deepPanel(app: App): Panel {
+export function deepPanel(app: App, lay?: (top: HTMLElement, rest: HTMLElement[]) => HTMLElement[]): Panel {
   const el = h('div', { class: 'pane deep' });
   let sig = '';
   /** The way down, and what there is to say and do beside it. */
-  const page = (top: HTMLElement, ...rest: HTMLElement[]): void => el.replaceChildren(top, h('div', { class: 'col' }, ...rest));
+  const page = (top: HTMLElement, ...rest: HTMLElement[]): void => el.replaceChildren(...(lay ? lay(top, rest) : [top, h('div', { class: 'col' }, ...rest)]));
   const signature = (): string => JSON.stringify([app.s.run, app.s.team, app.s.deep, A.deepOpen(app.s)]);
   function show(): void {
     const s = app.s, run = s.run;
