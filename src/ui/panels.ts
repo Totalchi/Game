@@ -379,7 +379,18 @@ function rift(app: App, n: number): void {
 }
 
 // ---------------------------------------------------------------- skill tree
-export function skillsPanel(app: App): Panel {
+/** On a big screen all four branches hang side by side, and this says where and how. */
+export interface Loom {
+  /** Where a skill sits: left and top, for its style. */
+  at(n: TreeNode): string;
+  /** Put the page together. */
+  lay(q: Record<'map' | 'tabs' | 'head' | 'xp' | 'sub' | 'card' | 'every' | 'reset', HTMLElement>): HTMLElement[];
+  /** What goes into the patch of a skill besides its icon. */
+  patch(n: TreeNode): HTMLElement[];
+  /** Something changed: which skill is picked, and in which branch. */
+  drawn(cur: string, br: Ward): void;
+}
+export function skillsPanel(app: App, loom?: Loom): Panel & { pick(id: string): void; learn(): void } {
   let br: Ward = 'ember', cur = 'f1', sure = false;
   const el = h('div', { class: 'pane skills' });
   const pts = h('b', {}), sub = h('small', {}), lvl = h('span', {}), xp = h('i', {});
@@ -395,7 +406,7 @@ export function skillsPanel(app: App): Panel {
     app.refresh();
     show();
   });
-  hold(learn, () => {
+  const buy = (): boolean => {
     if (!A.buyNode(app.s, cur)) {
       app.snd.deny();
       const n = NODE[cur];
@@ -409,20 +420,23 @@ export function skillsPanel(app: App): Panel {
     if (app.s.tree[cur] === NODE[cur].max) app.snd.fanfare(true);
     update();
     return true;
-  });
+  };
+  hold(learn, buy);
   const every = h('div', { class: 'every' });
-  el.append(map, h('div', { class: 'col' }, h('div', { class: 'bar' }, h('h2', {}, 'Skills'), h('span', { class: 'insight' }, icon('sparkles'), pts)), h('div', { class: 'xp' }, lvl, h('div', { class: 'track' }, xp)), sub, tabs, card, every, reset));
+  const head = h('div', { class: 'bar' }, h('h2', {}, 'Skills'), h('span', { class: 'insight' }, icon('sparkles'), pts)), grown = h('div', { class: 'xp' }, lvl, h('div', { class: 'track' }, xp));
+  if (loom) el.append(...loom.lay({ map, tabs, head, xp: grown, sub, card, every, reset }));
+  else el.append(map, h('div', { class: 'col' }, head, grown, sub, tabs, card, every, reset));
 
   let cells: (() => void)[] = [];
   function show(): void {
     cells = [];
     tabs.replaceChildren(...WARDS.map((w) => h('button', { role: 'tab', 'data-w': w, 'aria-selected': String(w === br), class: w === br ? 'sel' : '', style: `--c:${EL_COLOR[w]};--d:${EL_DARK[w]}`, onclick: () => { br = w; cur = TREE.find((n) => n.br === w)!.id; app.snd.tap(); show(); } }, glyph(w), BRANCH[w])));
-    const nodes = TREE.filter((n) => n.br === br);
+    const nodes = TREE.filter((n) => n.br === br), shown = loom ? TREE : nodes;
     const X = (n: TreeNode): number => 50 + n.lane * 32, Y = (n: TreeNode): number => (n.ring - 0.5) * 20;
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 100 100');
     svg.setAttribute('preserveAspectRatio', 'none');
-    for (const n of nodes) {
+    if (!loom) for (const n of nodes) {
       if (!n.req) continue;
       const q = NODE[n.req], ln = document.createElementNS(NS, 'path');
       ln.setAttribute('d', `M${X(q)} ${Y(q)} C ${X(q)} ${(Y(q) + Y(n)) / 2}, ${X(n)} ${(Y(q) + Y(n)) / 2}, ${X(n)} ${Y(n)}`);
@@ -443,9 +457,9 @@ export function skillsPanel(app: App): Panel {
       });
       return row;
     }));
-    map.replaceChildren(svg, ...nodes.map((n) => {
+    map.replaceChildren(...(loom ? [] : [svg]), ...shown.map((n) => {
       const r = h('small', {});
-      const b = h('button', { class: `node ${n.ex ? 'key stone' : n.max === 1 ? 'key' : ''}`, 'data-id': n.id, 'aria-label': n.name, style: `left:${X(n)}%;top:${Y(n)}%`, onclick: () => { cur = n.id; app.snd.tap(); update(); } }, h('span', {}, icon(n.icon)), r);
+      const b = h('button', { class: `node ${n.ex ? 'key stone' : n.max === 1 ? 'key' : ''}`, 'data-id': n.id, 'aria-label': n.name, style: loom ? loom.at(n) : `left:${X(n)}%;top:${Y(n)}%`, onclick: () => { app.snd.tap(); pick(n.id); } }, h('span', {}, icon(n.icon)), r, ...(loom ? loom.patch(n) : []));
       cells.push(() => {
         const k = app.s.tree[n.id] ?? 0;
         setText(r, n.max > 100 ? String(k) : `${k}/${n.max}`);
@@ -461,9 +475,14 @@ export function skillsPanel(app: App): Panel {
     }));
     update();
   }
+  function pick(id: string): void {
+    cur = id;
+    if (NODE[id].br !== br) { br = NODE[id].br; show(); } else update();
+  }
   function update(): void {
     const s = app.s, n = NODE[cur], k = s.tree[cur] ?? 0;
     for (const f of cells) f();
+    loom?.drawn(cur, br);
     const total = TREE.filter((x) => x.max < 100).reduce((a, x) => a + (x.max * x.cost) / (x.ex ? 2 : 1), 0);
     setText(pts, `${A.freeInsight(s)} insight`);
     setText(lvl, `Warden level ${s.lvl}`);
@@ -475,7 +494,7 @@ export function skillsPanel(app: App): Panel {
     setText(learn, n.ex && s.tree[n.ex] ? 'Closed' : k >= n.max ? 'Complete' : `Learn (${n.cost})`);
     toggle(learn, 'can', k < n.max && !(n.ex && s.tree[n.ex]) && A.nodeOpen(s, cur) && A.freeInsight(s) >= n.cost);
   }
-  return { el, show, update, reset: () => { br = 'ember'; cur = 'f1'; sure = false; setText(reset, 'Reset all skills for free'); }, badge: () => (TREE.some((n) => (app.s.tree[n.id] ?? 0) < n.max && !(n.ex && app.s.tree[n.ex]) && A.nodeOpen(app.s, n.id) && A.freeInsight(app.s) >= n.cost) ? A.freeInsight(app.s) : 0) };
+  return { el, show, update, pick, learn: () => void buy(), reset: () => { br = 'ember'; cur = 'f1'; sure = false; setText(reset, 'Reset all skills for free'); }, badge: () => (TREE.some((n) => (app.s.tree[n.id] ?? 0) < n.max && !(n.ex && app.s.tree[n.ex]) && A.nodeOpen(app.s, n.id) && A.freeInsight(app.s) >= n.cost) ? A.freeInsight(app.s) : 0) };
 }
 
 // ---------------------------------------------------------------- the Descent

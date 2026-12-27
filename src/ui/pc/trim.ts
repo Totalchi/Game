@@ -1,3 +1,4 @@
+import { freeInsight } from '../../core/actions';
 import { levelOf } from '../../core/calc';
 import { fmt } from '../../core/num';
 import { h, setText, sprite, toggle } from '../dom';
@@ -16,13 +17,13 @@ export function trim(app: App, { top, aims, nav }: Parts): Trim {
   let had = '';
   return {
     update: () => {
-      const s = app.s, need = app.xpNeed(), now = `${s.lvl}|${Math.floor(s.xp)}|${s.insight}`;
+      const s = app.s, need = app.xpNeed(), free = freeInsight(s), now = `${s.lvl}|${Math.floor(s.xp)}|${free}`;
       if (now === had) return;
       had = now;
       setText(lvl, `Warden ${s.lvl}`);
       xp.style.transform = `scaleX(${Math.min(1, s.xp / need)})`;
-      setText(pay, s.insight && app.open('skills') ? `${s.insight} insight to spend` : `${fmt(Math.max(0, need - s.xp))} xp to go`);
-      toggle(you, 'can', s.insight > 0 && app.open('skills'));
+      setText(pay, free > 0 && app.open('skills') ? `${free} insight to spend` : `${fmt(Math.max(0, need - s.xp))} xp to go`);
+      toggle(you, 'can', free > 0 && app.open('skills'));
       toggle(document.body, 'loom', levelOf(s, 'loom') > 0);
     },
   };

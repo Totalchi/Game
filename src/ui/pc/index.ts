@@ -5,9 +5,10 @@ import './windows.css';
 import './tale.css';
 import './pages.css';
 import type { Wide } from '../wide';
-import { deepPanel, skillsPanel } from '../panels';
+import { deepPanel } from '../panels';
 import { beastsPanel, type Roost } from './beasts';
 import { Field, Rings } from './fight';
+import { hallPanel } from './hall';
 import { homelyPanel, type Haven } from './homely';
 import { pixicon } from './icons';
 import { nightCamp } from './night';
@@ -29,5 +30,5 @@ export const kit: Wide = {
   scene: (cv, top, foot) => new Field(cv, top, foot),
   timing: (cv) => new Rings(cv),
   seek: (at) => { roost?.seek(at); haven?.seek(at); },
-  panels: (app) => ({ road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: skillsPanel(app), deep: deepPanel(app) }),
+  panels: (app) => ({ road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: deepPanel(app) }),
 };
