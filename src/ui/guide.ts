@@ -1,6 +1,7 @@
 import { goalAt, guided, type Goal } from '../core/goals';
 import * as A from '../core/actions';
 import type { App } from './app';
+import { big } from './dom';
 
 /** Points at the one thing to tap next, during the first goals only. */
 const first = (sel: string): HTMLElement | null => document.querySelector<HTMLElement>(`.panel ${sel}`);
@@ -55,6 +56,7 @@ export function guide(app: App, covered: boolean): void {
   const k = `${app.s.goal}${app.tab}${el === bar()}`;
   if (k === key) return;
   key = k;
-  const box = document.querySelector('.panel')!.getBoundingClientRect(), r = el.getBoundingClientRect();
+  // On a phone that is the part of the page above the belt.
+  const box = ((big() ? null : el.closest('.unfold')) ?? document.querySelector('.panel')!).getBoundingClientRect(), r = el.getBoundingClientRect();
   if (el.closest('.panel') && (r.top < box.top || r.bottom > box.bottom)) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }

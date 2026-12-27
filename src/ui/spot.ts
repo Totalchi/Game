@@ -39,7 +39,7 @@ export function show(q: string, card: HTMLElement): void {
   if (!lying() && innerHeight - r.bottom < need && r.top < need) to('start');
 }
 /** While something is being explained. With a phone on its side, windows move over for the words. */
-export const aside = (on: boolean): void => void document.body.classList.toggle('aside', on);
+export const aside = (on: boolean): void => { document.body.classList.toggle('aside', on); document.body.classList.remove('newslow'); };
 
 /** Lights up `at` and puts the card where there is most room. `walls` are the four sides that keep fingers off everything else. */
 export function put(hole: HTMLElement, card: HTMLElement, at: HTMLElement | null, walls: HTMLElement[] = []): void {
@@ -68,6 +68,8 @@ export function put(hole: HTMLElement, card: HTMLElement, at: HTMLElement | null
     // Without room on either side it covers as little as it can.
     const y = below >= c + 20 ? bottom + 12 : top >= c + 20 ? top - c - 12 : 8 + c - top < bottom - (H - c - 14) ? 8 : H - c - 14;
     css(card, `top:${y}px`);
+    // News comes in along the edge where neither the words nor the light are.
+    document.body.classList.toggle('newslow', Math.min(y, top) < 64 && Math.max(y + c, bottom) < H - 64);
   }
   if (walls.length) {
     css(walls[0], `left:0;right:0;top:0;height:${top}px`);

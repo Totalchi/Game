@@ -68,7 +68,7 @@
    The boards keep clear of the notch, and what you touch is as large as a fingertip. */
 @small {
   .ng-top { top: calc(var(--sat) + var(--px) * 3); } .ng-top::before, .ng-top::after { height: calc(var(--sat) + var(--px) * 6); }
-  .ng-sq { position: relative; width: calc(var(--px) * 22); height: calc(var(--px) * 21); } .ng-sq::after { content: ''; position: absolute; inset: calc(var(--px) * -4); }
+  .ng-sq { position: relative; width: calc(var(--px) * 22); height: calc(var(--px) * 22); } .ng-sq::after { content: ''; position: absolute; inset: calc(var(--px) * -4); }
   .ng-low { bottom: calc(var(--sab) + var(--px) * 1); width: min(calc(var(--px) * 184), calc(100% - var(--px) * 8)); }
   .ng-word { padding: 0 calc(var(--px) * 6); } .ng-word b { text-wrap: balance; } .ng-word span { font-size: 21px; text-wrap: balance; }
   .ng-sheet, .ng-sheet.ng-done, .ng-sheet.ng-won { padding: calc(var(--sat) + var(--px) * 11) calc(var(--sar) + var(--px) * 4) calc(var(--sab) * .7 + var(--px) * 5) calc(var(--sal) + var(--px) * 4); }
