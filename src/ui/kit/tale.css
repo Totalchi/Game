@@ -43,13 +43,14 @@
 .tourbar .btn { min-height: calc(var(--px) * 17); padding: calc(var(--px) * 2) calc(var(--px) * 8) calc(var(--px) * 5); font-size: 20px; color: #3b1d08; background: none; box-shadow: none; border-image-source: var(--f-gold); } .tourbar .btn.ghost { color: var(--paper); border-image-source: var(--f-pale); }
 
 /* Wren beside the fight, in the yard */
-.indrill .drill { position: absolute; z-index: 5; left: 0; right: 0; top: calc(var(--px) * 4); width: min(600px, 100% - var(--px) * 24); margin: 0 auto; grid-template-columns: calc(var(--px) * 24) minmax(0, 1fr) auto; gap: 14px; min-height: 0; padding: calc(var(--px) * 5) calc(var(--px) * 7) calc(var(--px) * 6) calc(var(--px) * 5); border-radius: 0; color: #3a2230; border: 0 solid transparent; border-image: var(--f-paper) calc(8 * var(--k)) fill / calc(var(--px) * 8) repeat; }
+.indrill .drill { z-index: 5; grid-template-columns: calc(var(--px) * 24) minmax(0, 1fr) auto; gap: 14px; min-height: 0; padding: calc(var(--px) * 5) calc(var(--px) * 7) calc(var(--px) * 6) calc(var(--px) * 5); border-radius: 0; color: #3a2230; border: 0 solid transparent; border-image: var(--f-paper) calc(8 * var(--k)) fill / calc(var(--px) * 8) repeat; }
 .drill .pface { width: calc(var(--px) * 24); height: calc(var(--px) * 24); padding: calc(var(--px) * 2); border: 0 solid transparent; border-image: var(--f-cell) calc(5 * var(--k)) fill / calc(var(--px) * 5) stretch; } .drill .pface .spr { width: 100%; height: 100%; border-radius: 0; } .drill p { font: 400 19px/1.14 'Ward'; text-wrap: balance; }
 .drill .btn { min-height: calc(var(--px) * 17); padding: calc(var(--px) * 2) calc(var(--px) * 8) calc(var(--px) * 5); font-size: 20px; color: #3b1d08; background: none; box-shadow: none; border-image-source: var(--f-gold); } .drill .btn.none { display: none; }
 .drilldots { gap: calc(var(--px) * 1); margin-top: calc(var(--px) * 2); } .drilldots:empty { display: none; } .drilldots i { width: calc(var(--px) * 6); height: calc(var(--px) * 6); border-radius: 0; background: #c79f62; box-shadow: inset 0 0 0 var(--px) #2a1a2e; } .drilldots i.on { background: var(--lamp); }
-.indrill .coach { top: calc(var(--px) * 40); } @media (min-width: 960px) and (min-height: 521px) and (max-width: 1240px) { .indrill .drill { top: calc(var(--px) * 25); } .indrill .coach { top: calc(var(--px) * 61); } }
+@wide { .indrill .drill { position: absolute; left: 0; right: 0; top: calc(var(--px) * 4); width: min(600px, 100% - var(--px) * 24); margin: 0 auto; } .indrill .coach { top: calc(var(--px) * 40); } }
+@media (min-width: 960px) and (min-height: 521px) and (max-width: 1240px) { .indrill .drill { top: calc(var(--px) * 25); } .indrill .coach { top: calc(var(--px) * 61); } }
 /* A boss has its law on a sign at the top. Wren stands below it, or you could not click it. */
-.indrill:has(.lawbar:not(.none)) .drill { top: calc(var(--px) * 27); } .indrill:has(.lawbar:not(.none)) .coach { top: calc(var(--px) * 63); }
+@wide { .indrill:has(.lawbar:not(.none)) .drill { top: calc(var(--px) * 27); } .indrill:has(.lawbar:not(.none)) .coach { top: calc(var(--px) * 63); } }
 .leaf, .plaque, .stagecard, .modal { --cue: #b0480c; } .cue { animation: cuepc 1s steps(1) infinite !important; } @keyframes cuepc { 0%, 100% { outline: var(--px) solid var(--cue, #ffbe3a); outline-offset: var(--px); } 50% { outline: var(--px) solid var(--cue, #ffe99c); outline-offset: calc(var(--px) * 2); } }
 
 /* Paper under the paper: at a zoom in between, the nine parts of a frame can leave a hairline */
