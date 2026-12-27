@@ -80,7 +80,7 @@ export function hold(el: HTMLElement, act: () => boolean): void {
 
 const trims = new WeakMap<HTMLCanvasElement, [number, number, number, number]>();
 /** The box around the drawn pixels, so a small creature fills its frame as well as a large one. */
-function bounds(c: HTMLCanvasElement): [number, number, number, number] {
+export function bounds(c: HTMLCanvasElement): [number, number, number, number] {
   let r = trims.get(c);
   if (!r) {
     const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;

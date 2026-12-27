@@ -72,7 +72,7 @@ const stars = (n: number): string => (n ? '★'.repeat(n) : '');
 // ---------------------------------------------------------------- copies become stars
 const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const starGain = `+${pct(STAR_BONUS)} health and damage, a stronger talent, and it works harder at home`;
-const starReady = (app: App, id: string): boolean => app.s.owned[id].copies >= (STAR_COST[app.s.owned[id].star] ?? Infinity);
+export const starReady = (app: App, id: string): boolean => app.s.owned[id].copies >= (STAR_COST[app.s.owned[id].star] ?? Infinity);
 /** What the copy you just got is good for. */
 function copyText(app: App, id: string): string {
   const o = app.s.owned[id], need = STAR_COST[o.star];
@@ -130,7 +130,18 @@ export function burst(at: HTMLElement): void {
 }
 
 // ---------------------------------------------------------------- creatures and rifts
-export function creaturesPanel(app: App): Panel {
+/** On a big screen one creature is chosen, the others stand in a grid beside it, and everything has a page of its own. */
+export interface Desk {
+  /** Who is chosen, out of everybody you have. */
+  chosen(ids: string[]): string;
+  pick(id: string): void;
+  /** Shows these beside the chosen one, whose card has just been made. */
+  grid(ids: string[], card: HTMLElement): void;
+  /** The chosen one went up a level. */
+  cheer(id: string): void;
+  lay(parts: Record<'team' | 'help' | 'gate' | 'keep' | 'dress' | 'amount' | 'cap' | 'chips' | 'list' | 'charmTitle' | 'charmNote' | 'charms' | 'dexTitle' | 'pim' | 'bond' | 'pages' | 'dex' | 'prize', HTMLElement>): Node[];
+}
+export function creaturesPanel(app: App, desk?: Desk): Panel {
   const el = h('div', { class: 'pane beasts' });
   const team = h('div', { class: 'team' }), list = h('div', { class: 'list' }), dex = h('div', { class: 'dex' }), charms = h('div', { class: 'charms' });
   const dexTitle = h('h2', {}), bond = h('p', { class: 'note adv' }), charmTitle = h('h2', {}, 'Charms'), charmNote = h('p', { class: 'note' });
@@ -143,8 +154,10 @@ export function creaturesPanel(app: App): Panel {
   const keepText = h('small', {}), keepBtn = h('button', { class: 'wishrow keeprow', onclick: () => keepSheet(app) }, icon('gift'), h('span', {}, h('b', {}, 'Keepsakes'), keepText));
   const gate = h('div', { class: 'gate' }, h('div', { class: 'portal' }, h('i', {}), h('i', {}), h('i', {})),
     h('div', { class: 'gate-t' }, h('h2', {}, 'The Rift'), wait, pity, wish, h('div', { class: 'two' }, one, ten), h('button', { class: 'link', onclick: () => oddsSheet(app) }, 'See the odds')));
-  el.append(h('div', { class: 'col' }, h('div', { class: 'bar' }, h('h2', {}, 'Your team'), h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work')), team, gate,
-    keepBtn, h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, `${REGALIA.length} sets of regalia, one creature each`)))), h('div', { class: 'col' }, h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), amount), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book')), bond, pages, dex, prize));
+  const help = h('button', { class: 'link', onclick: () => wheel(app) }, 'How fights work'), pim = h('button', { class: 'link', onclick: () => ledger(app) }, 'Pim’s book');
+  const dress = h('button', { class: 'wishrow adv', onclick: () => dressing(app) }, icon('shirt'), h('span', {}, h('b', {}, 'Wardrobe'), h('small', {}, `${REGALIA.length} sets of regalia, one creature each`)));
+  if (desk) el.append(...desk.lay({ team, help, gate, keep: keepBtn, dress, amount, cap, chips, list, charmTitle, charmNote, charms, dexTitle, pim, bond, pages, dex, prize }));
+  else el.append(h('div', { class: 'col' }, h('div', { class: 'bar' }, h('h2', {}, 'Your team'), help), team, gate, keepBtn, dress), h('div', { class: 'col' }, h('div', { class: 'bar' }, h('h2', {}, 'Creatures'), amount), cap, chips, list, more, charmTitle, charmNote, charms, h('div', { class: 'bar adv' }, dexTitle, pim), bond, pages, dex, prize));
 
   let rows: (() => void)[] = [], sig = '';
   const signature = (): string => { const s = app.s; return JSON.stringify([s.keep, s.old, s.team, s.wish, s.sets, app.st.slots, s.charms, levelOf(s, 'forge'), Object.keys(s.owned).map((k) => { const o = s.owned[k]; return [k, formOf(o.lv), o.star, skinOf(o), o.copies, o.charms, A.needsPath(s, k), A.memoryReady(s, k), A.busyWith(s, k)]; })]); };
@@ -158,8 +171,8 @@ export function creaturesPanel(app: App): Panel {
     if (!s.seen.includes('copies') && !app.battle.active) { const id = Object.keys(s.owned).find((k) => starReady(app, k)); if (id && app.tab === 'creatures') setTimeout(() => app.later(() => { if (!s.seen.includes('copies')) copySheet(app, id); })); }
     team.replaceChildren(...[0, 1, 2].map((i) => {
       const id = s.team[i];
-      if (id) return h('button', { class: 'slot', style: `--c:${EL_COLOR[SP[id].el]}`, onclick: () => creatureSheet(app, id) }, glyph(SP[id].el), face(app, id), h('b', {}, SP[id].name), h('small', {}, SP[id].role));
-      return h('div', { class: 'slot empty' }, icon(i < app.st.slots ? 'plus' : 'lock'), h('small', {}, i < app.st.slots ? 'Add a creature below' : 'Opens after stage 3'));
+      if (id) return h('button', { class: 'slot', 'data-id': id, style: `--c:${EL_COLOR[SP[id].el]}`, onclick: () => (desk ? desk.pick(id) : creatureSheet(app, id)) }, glyph(SP[id].el), face(app, id), h('b', {}, SP[id].name), h('small', {}, SP[id].role));
+      return h('div', { class: 'slot empty' }, icon(i < app.st.slots ? 'plus' : 'lock'), h('small', {}, i < app.st.slots ? (desk ? 'Add a creature' : 'Add a creature below') : 'Opens after stage 3'));
     }));
     const pow = Object.fromEntries(Object.keys(s.owned).map((id) => [id, powerOf(s, id, {})]));
     const ids = Object.keys(s.owned).sort((a, b) => Number(s.team.includes(b)) - Number(s.team.includes(a)) || pow[b] - pow[a]);
@@ -170,13 +183,13 @@ export function creaturesPanel(app: App): Panel {
     chips.replaceChildren(h('button', { class: only ? '' : 'sel', 'aria-pressed': String(!only), onclick: () => { only = ''; app.snd.tap(); show(); } }, 'All'), ...els.map((e) => h('button', { class: only === e ? 'sel' : '', 'aria-pressed': String(only === e), 'aria-label': EL_NAME[e], onclick: () => { only = e; app.snd.tap(); show(); } }, glyph(e))));
     const match = only ? ids.filter((id) => SP[id].el === only) : ids;
     // Whoever has something waiting is always shown.
-    const seen = all ? match : match.filter((id, i) => i < SHOWN || s.owned[id].copies >= (STAR_COST[s.owned[id].star] ?? Infinity) || A.needsPath(s, id) || A.memoryReady(s, id));
+    const seen = desk ? [desk.chosen(ids)] : all ? match : match.filter((id, i) => i < SHOWN || s.owned[id].copies >= (STAR_COST[s.owned[id].star] ?? Infinity) || A.needsPath(s, id) || A.memoryReady(s, id));
     toggle(more, 'none', match.length <= SHOWN || (!all && seen.length === match.length));
     setText(more, all ? 'Show fewer' : `Show all ${match.length}`);
     list.replaceChildren(...seen.map((id) => {
       const sp = SP[id], o = s.owned[id], busy = A.busyWith(s, id);
       const lv = h('b', {}), power = h('span', {}), next = h('small', {});
-      const buy = buyButton(() => { const n = app.level(id, qty); if (n) burst(pic); update(); return n > 0; });
+      const buy = buyButton(() => { const n = app.level(id, qty); if (n) { burst(pic); desk?.cheer(id); } update(); return n > 0; });
       const pic = h('button', { class: 'pic', style: `--c:${RARITY[sp.rarity].color}`, 'aria-label': `${sp.name} details`, onclick: () => creatureSheet(app, id) }, face(app, id), glyph(sp.el));
       const need = STAR_COST[o.star], can = need !== undefined && o.copies >= need;
       if (need !== undefined) pic.append(h('span', { class: `cop ${can ? 'can' : ''}`, 'aria-label': `${o.copies} of ${need} copies for the next star` }, icon('layers'), `${o.copies}/${need}`));
@@ -193,6 +206,7 @@ export function creaturesPanel(app: App): Panel {
         h('div', { class: 'info' }, h('div', { class: 'nm' }, h('b', {}, sp.name), h('span', { class: 'stars' }, stars(o.star))), h('div', { class: 'sub' }, lv, power), h('div', { class: 'sub' }, h('small', {}, sp.role), next),
           h('div', { class: 'acts' }, join, h('button', { class: can || A.needsPath(s, id) || A.memoryReady(s, id) ? 'star can' : 'star', onclick: () => (A.needsPath(s, id) ? pathSheet(app, id) : creatureSheet(app, id)) }, A.needsPath(s, id) ? 'New path!' : can ? 'Star up!' : A.memoryReady(s, id) ? 'A memory!' : 'Details'))), buy.el);
     }));
+    desk?.grid(match, list.firstElementChild as HTMLElement);
     const forge = levelOf(s, 'forge');
     for (const x of [charmTitle, charmNote]) toggle(x, 'adv', !Object.keys(s.charms).length);
     setText(charmNote, Object.keys(s.charms).length ? (forge ? `Each creature wears ${A.charmSlots(s)}. The Ward Forge improves them up to level ${forge}.` : 'Each creature wears one. Build a Ward Forge to improve them.') : 'Elites, bosses and expeditions drop charms. Each creature can wear one.');

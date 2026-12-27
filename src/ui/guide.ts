@@ -28,9 +28,9 @@ function spot(app: App, g: Goal): HTMLElement | null {
   if (g.have(s) >= g.need || app.tab !== g.where) return bar();
   switch (g.do) {
     case 'fight': return first('.fightbtn');
-    case 'level': return first('.list .on .buy.can');
+    case 'level': return first('.list .on .buy.can') ?? first('.tile.on');
     case 'rift': return s.keys ? first('.gate .btn') : null;
-    case 'team': return first('.list .row:not(.on) .join');
+    case 'team': return first('.list .row:not(.on) .join') ?? first('.tile:not(.on)');
     case 'build': return first(`.opt.can[data-b="${g.b}"]`);
     case 'raise': return first('.plotcard .wide.can');
     case 'worker': return first('.plotcard .worker');
@@ -38,7 +38,7 @@ function spot(app: App, g: Goal): HTMLElement | null {
     default: return null;
   }
 }
-const tab = (i: number): HTMLElement | null => document.querySelector<HTMLElement>(`.nav button:nth-child(${i + 1})`);
+const tab = (i: number): HTMLElement | null => document.querySelectorAll<HTMLElement>('.nav button')[i] ?? null;
 
 let was: HTMLElement | null = null, key = '';
 export function guide(app: App, covered: boolean): void {

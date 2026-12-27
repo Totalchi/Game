@@ -1,7 +1,9 @@
 import { big, unit } from './dom';
+import { wide } from './wide';
 
 /** Finding something on the screen, and putting light on it with the words next to it. Used by the tours and the lessons. */
-export const find = (at: string): HTMLElement | null => { for (const q of at.split(', ')) { const el = [...document.querySelectorAll<HTMLElement>(q)].find((x) => x.offsetWidth > 0 && x.offsetHeight > 0); if (el) return el; } return null; };
+const look = (at: string): HTMLElement | null => { for (const q of at.split(', ')) { const el = [...document.querySelectorAll<HTMLElement>(q)].find((x) => x.offsetWidth > 0 && x.offsetHeight > 0); if (el) return el; } return null; };
+export const find = (at: string): HTMLElement | null => { const el = look(at), kit = el ? null : wide(); if (!kit) return el; kit.seek(at); return look(at); };
 
 const css = (el: HTMLElement, v: string): void => { if (el.dataset.at !== v) { el.dataset.at = v; el.style.cssText = v; } };
 const sideways = (): boolean => innerWidth > innerHeight && innerHeight < 520;

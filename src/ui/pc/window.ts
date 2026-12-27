@@ -1,4 +1,5 @@
 import { h } from '../dom';
+import { riftStage } from './rift';
 
 /** Buttons that only close what you are looking at. The cross in the corner presses the one that is there, so it never does anything the window itself does not offer. */
 const LEAVE = /^(Close|Done|Later|Not now|Decide later|Stay|Back|Continue|Good to know|I understand|Keep it to myself|Wave goodbye)$/;
@@ -13,6 +14,7 @@ function cross7(): HTMLCanvasElement {
 }
 /** Hangs a sheet in a frame: its title on a board across the top edge, and a cross in the corner. */
 export function hang(el: HTMLElement): void {
+  if (el.classList.contains('rift')) return riftStage(el);
   const card = el.querySelector<HTMLElement>(':scope > .card');
   if (!card) return;
   const board = h('header', { class: 'whead' }), cross = h('button', { class: 'wx', 'aria-label': 'Close', tabindex: -1, onclick: () => way()?.click() }, cross7()), box = h('div', { class: 'dwin' }, board, cross);

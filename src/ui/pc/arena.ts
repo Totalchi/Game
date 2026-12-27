@@ -9,7 +9,7 @@ import { css, HALF, lookOf, thing, type Prop } from './map';
 export interface Arena { sky: HTMLCanvasElement; far: HTMLCanvasElement; woods: HTMLCanvasElement; ground: HTMLCanvasElement; near: HTMLCanvasElement; /** All but the sky repeat after this many dots. */ tw: number; /** How far the woods stick out below the horizon. */ dip: number }
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-const bayer = (x: number, y: number): number => BAYER[(y & 3) * 4 + (x & 3)];
+export const bayer = (x: number, y: number): number => BAYER[(y & 3) * 4 + (x & 3)];
 const paper = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
 /** Smooth noise that repeats after n cells from left to right. */
 function band(seed: number, n: number): (x: number, y: number) => number {
@@ -102,7 +102,7 @@ export function arena(id: string, w: number, h: number, gy: number, road: [numbe
   for (let i = 0, n = Math.round(tw / 30); i < n; i++) stand(ng, pick(['tree', 'pine', 'bare', 'palm', 'spire', 'pillar', 'ruin', 'candle']), ((i + r() * 0.8) / n) * tw, 66 + r() * 8, 2.1 + r() * 0.5, Math.floor(r() * 4), 0);
   veil(ng, dark, 0.6);
   a = { sky: sky(id, w, gy + 4), far, woods, ground, near, tw, dip };
-  if (made.size > 3) made.delete(made.keys().next().value as string);
+  if (made.size > 7) made.delete(made.keys().next().value as string);
   made.set(key, a);
   return a;
 }

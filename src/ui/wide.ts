@@ -29,6 +29,8 @@ export interface Wide {
   /** How many dots of the world fit in the window, and how large one of them is. */
   film(): [w: number, h: number, dot: number];
   panels(app: App): Record<Where, Panel>;
+  /** Brings up whatever a tour is about to point at, when it is on another page of a book. */
+  seek(at: string): void;
   trim(app: App, parts: Parts): Trim;
 }
 let kit: Wide | null = null;
