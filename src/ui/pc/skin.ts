@@ -12,7 +12,7 @@ export const TONE = {
   paper: '#f2e0b5', paper1: '#fbf0d0', paper2: '#e6cd98', paper3: '#c79f62', paper4: '#96683f',
   lamp: '#ffbe3a', lamp1: '#ffe99c', lamp2: '#c8761a', lamp3: '#87440f',
   leaf: '#84c04c', leaf1: '#c6e986', leaf2: '#4d8a34', leaf3: '#2c5a2a',
-  ember: '#dc5038', ember1: '#ff9a72', ember2: '#9c2c30', ember3: '#5f1c2a',
+  ember: '#dc5038', ember1: '#ff9a72', ember2: '#9c2c30', ember3: '#5f1c2a', cloth: '#bb3b2c',
   stone: '#8f8794', stone1: '#bdb5bd', stone2: '#655c6e', stone3: '#443c50',
 } as const;
 /** Light, plain, shade and deep of every sign. */
@@ -166,11 +166,11 @@ const DRAW: Record<Kind, (x: number, y: number, b: Box) => Px> = {
       if (!low) return null;
       const notch = Math.max(0, 5 - Math.abs(y - (H + 4) / 2)); if (X < notch) return null;
       if (X === notch || y === 5 || y === H - 1 || X === 11 && y >= H - 4) return 'ink';
-      return y === 6 ? 'ember' : X > 8 ? 'ember3' : 'ember2';
+      return y === 6 ? 'cloth' : X > 8 ? 'ember3' : 'ember2';
     }
     if (y > H - 5) return X < 13 && y < H - 1 ? 'ink' : null;
     if (y === 0 || y === H - 5 || X === 12) return 'ink';
-    return y === 1 ? 'ember1' : y > H - 8 ? 'ember2' : 'ember';
+    return y === 1 ? 'ember1' : y > H - 8 ? 'ember2' : 'cloth';
   },
   // For the hours after dark: the fight, and whatever is said there.
   night: (x, y, { w, h: H, cut }) => {
