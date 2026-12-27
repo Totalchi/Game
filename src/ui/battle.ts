@@ -269,6 +269,7 @@ export class BattleView {
     toggle(e.auto, 'none', !!job.drill);
     toggle(this.el, 'indrill', !!job.drill);
     this.passed = false;
+    this.tell = false;
     this.step = -1;
     this.measure();
     this.scene.start(f, job.land);
