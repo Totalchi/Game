@@ -2,7 +2,7 @@ import { BUILD, BUILDINGS, EL_NAME, MAX_BUILD, SP, TRIPS, type BuildId, type Mod
 import { bankCap, countOf, hearthOf, landCount, levelOf, makeRate, neighbours, plotMult, workerBonus } from '../core/calc';
 import * as A from '../core/actions';
 import { dur, fmt, pct } from '../core/num';
-import { h, icon, setText, sprite, toast, toggle } from './dom';
+import { h, icon, said, setText, sprite, toast, toggle } from './dom';
 import { building, tierOf } from './world';
 import { Yard } from './yard';
 import { face, glyph, lootRow, modText, type Panel } from './panels';
@@ -104,12 +104,12 @@ export function homePanel(app: App, plan?: Plan): Panel & { frame(dt: number): v
     drawFolk();
     const i = yard.sel, p = i >= 0 ? s.base[i] : null;
     card.dataset.b = p?.b ?? '';
-    if (yard.moving >= 0) card.replaceChildren(h('h2', {}, `Move the ${BUILD[s.base[yard.moving]!.b].name}`), h('p', {}, 'Tap a plot. The numbers show what neighbours would add there. Tapping a building swaps them.'), h('button', { class: 'btn', onclick: () => { yard.moving = -1; show(); } }, 'Cancel'));
+    if (yard.moving >= 0) card.replaceChildren(h('h2', {}, `Move the ${BUILD[s.base[yard.moving]!.b].name}`), h('p', {}, said('Tap a plot. The numbers show what neighbours would add there. Tapping a building swaps them.')), h('button', { class: 'btn', onclick: () => { yard.moving = -1; show(); } }, 'Cancel'));
     else if (p) building_(i);
     else if (i >= 0) options(i);
     else overview();
     toggle(fire, 'none', s.best < 4);
-    fire.replaceChildren(h('div', { class: 'bar' }, h('h2', {}, 'By the fire'), h('small', {}, 'Tap someone to talk')), ...folkList(app));
+    fire.replaceChildren(h('div', { class: 'bar' }, h('h2', {}, 'By the fire'), h('small', {}, said('Tap someone to talk'))), ...folkList(app));
     town.draw();
     showTrips();
     sig = signature();
@@ -119,7 +119,7 @@ export function homePanel(app: App, plan?: Plan): Panel & { frame(dt: number): v
     const s = app.s, busy = s.base.filter((p) => p && p.left > 0);
     card.replaceChildren(h('h2', {}, busy.length ? 'Under construction' : 'Your sanctuary'),
       ...busy.map((p) => { const t = h('b', {}); live.push(() => setText(t, dur(p!.left))); return h('div', { class: 'line' }, h('span', {}, `${BUILD[p!.b].name}, level ${p!.lv + 1}`), t); }),
-      h('p', { class: 'note' }, busy.length ? `Every fight you win saves ${dur(A.hurrySecs(s))} of building time.` : 'Tap an empty plot to build, or a building to raise it. What stands next to what matters: green dots help, red dots hurt.'),
+      h('p', { class: 'note' }, busy.length ? `Every fight you win saves ${dur(A.hurrySecs(s))} of building time.` : said('Tap an empty plot to build, or a building to raise it. What stands next to what matters: green dots help, red dots hurt.')),
       ...(plan ? plan.idle(live, (i) => { app.snd.tap(); yard.sel = i; show(); }) : []));
   }
   function options(i: number): void {

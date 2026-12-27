@@ -1,5 +1,5 @@
 import { WHYS, letter, pack, report, type Answer, type Report } from '../core/journey';
-import { h, icon, toast, toggle } from './dom';
+import { h, icon, said, toast, toggle } from './dom';
 import { copyText, installed } from './keep';
 import { online, tellMakers } from './link';
 import type { App } from './app';
@@ -24,6 +24,6 @@ export function reportSheet(app: App): void {
   });
   app.openModal(app.sheet('report', h('h2', {}, 'How did it go?'), h('p', {}, online ? 'It shows us where people get stuck. Please leave out names and addresses.' : 'Send this to whoever gave you the game. It shows where people get stuck.'), h('h3', {}, 'How much fun was it?'), moods, h('h3', {}, 'What nearly made you stop?'), whys, text, send,
     h('div', { class: 'two' }, h('button', { class: `btn ${share || online ? 'ghost' : ''}`, onclick: copy }, icon('clipboard-copy'), 'Copy'), share ? h('button', { class: `btn ${online ? 'ghost' : ''}`, onclick: () => { navigator.share({ text: make() }).catch(() => undefined); } }, icon('share'), online ? 'Share' : 'Send') : null),
-    h('details', {}, h('summary', {}, 'What is in it'), h('p', { class: 'note' }, 'When you played, how far you came, where you got stuck and what you filled in here. No name. It goes nowhere until you tap a button.'), all),
+    h('details', {}, h('summary', {}, 'What is in it'), h('p', { class: 'note' }, said('When you played, how far you came, where you got stuck and what you filled in here. No name. It goes nowhere until you tap a button.')), all),
     h('button', { class: 'link', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
 }

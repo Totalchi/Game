@@ -227,6 +227,8 @@ export class Homestead extends Yard {
     return c;
   }
   private mark(k: string, x: number, y: number): void { const c = sign(k); this.g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2)); }
+  /** Below the names, or it would run through them. */
+  protected override chalk(n: number): [number, number] { return [this.ox + VW - 6 - n * 7, this.base + 13]; }
   protected override news(x: number, y: number, kind: News): void { this.mark(kind, x, y - 3 + Math.round(Math.sin(this.t * 5 + x) * 1.2)); }
   /** Four corners around a plot. */
   private corners(i: number, color: string, swell = 0): void {

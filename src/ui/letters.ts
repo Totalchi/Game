@@ -5,7 +5,7 @@ import { REGIONS, SP, WHO } from '../core/data';
 import { TWIST, TWISTS, type TwistId } from '../core/hard';
 import { NAME_MAX, cleanName } from '../core/saga';
 import { debrief, type Fight } from '../core/fight';
-import { h, icon, sprite, toast } from './dom';
+import { h, icon, said, sprite, toast } from './dom';
 import { still } from './creatures';
 import { portrait } from './portraits';
 import { face, glyph } from './panels';
@@ -46,7 +46,7 @@ export function letterbox(app: App): void {
     h('div', { class: 'two' }, h('button', { class: 'btn', onclick: () => { app.snd.tap(); writeSheet(app); } }, icon('pen-line'), 'Write'), h('button', { class: 'btn ghost', onclick: () => { app.snd.tap(); pasteSheet(app); } }, icon('clipboard-copy'), 'Paste')),
     ...score.map((x) => h('p', { class: 'score' }, h('b', {}, 'You'), h('i', {}, `${x.won} – ${x.lost}`), h('b', {}, x.name))),
     fresh.length ? h('h3', {}, 'To open') : null, ...fresh, rest.length ? h('h3', {}, 'Kept') : null, ...rest,
-    h('p', { class: 'note' }, 'A letter is a link. Got one? Open it, or copy it and tap Paste.'),
+    h('p', { class: 'note' }, said('A letter is a link. Got one? Open it, or copy it and tap Paste.')),
     h('button', { class: 'link', 'data-go': true, onclick: () => shut(app) }, 'Close')));
 }
 /** On an iPhone a link opens in Safari, where the game from the home screen does not exist. Copy and paste always work. */

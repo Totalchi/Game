@@ -329,9 +329,11 @@ export class Yard {
     this.pops = this.pops.filter((p) => p.t < 1.1);
     g.globalAlpha = 1;
   }
+  /** Where the hopscotch begins, when it has this many squares. */
+  protected chalk(n: number): [number, number] { return [this.ox + VW - 11 - n * 7, this.base - 5]; }
   /** Small things nobody explains: how far the hopscotch goes, and whether there is a kite in the tree. */
   protected traces(s: State): void {
-    const g = this.lg, n = s.last === 4 ? 5 : s.ending ? 4 : s.best >= 13 ? 3 : 0, x0 = this.ox + VW - 11 - n * 7, y = this.base - 5;
+    const g = this.lg, n = s.last === 4 ? 5 : s.ending ? 4 : s.best >= 13 ? 3 : 0, [x0, y] = this.chalk(n);
     for (let k = 0; k < n; k++) {
       // Harmony keeps its lines dead straight. After the silence the last one is only just there.
       const up = s.last === 1 ? 0 : [0, -1, 1, 0, -1][k], x = x0 + k * 7;

@@ -26,8 +26,9 @@ export function hang(el: HTMLElement): void {
   box.append(card);
   // Whatever is drawn again later keeps its title up here as well.
   const lift = (): void => {
-    const t = card.querySelector('h2');
-    if (t) { board.replaceChildren(t); board.classList.toggle('long', (t.textContent?.length ?? 0) > 21); }
+    // Only the first heading is the title. The others stay where they are.
+    const all = card.querySelectorAll('h2'), t = all[0];
+    if (t && !('kept' in t.dataset)) { for (const x of all) x.dataset.kept = ''; board.replaceChildren(t); board.classList.toggle('long', (t.textContent?.length ?? 0) > 21); }
     board.classList.toggle('none', !board.firstChild);
     cross.classList.toggle('none', !way());
   };

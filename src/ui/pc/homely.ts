@@ -113,6 +113,7 @@ export function homelyPanel(app: App): Haven {
     reset: () => { turn('plot'); p.reset?.(); },
     seek: (at) => {
       if (!p.el.isConnected || at.startsWith('.modal')) return;
+      if (!at) return turn('plot');
       const who = /data-who="(\w+)"/.exec(at)?.[1], to: Leaf | null = /\.byfire|\.person1|\.supper|\.coming|\.village/.test(at) || who ? 'folk' : /\.homes|\.abodes|data-home/.test(at) ? 'homes' : /\.tripbox/.test(at) ? 'trips' : /\.plotcard|\.opt|\.worker/.test(at) ? 'plot' : null;
       if (to && to !== on && !tab[to].classList.contains('none')) turn(to);
     },

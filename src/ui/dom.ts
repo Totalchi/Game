@@ -10,6 +10,8 @@ for (const k of Object.keys(raw)) ICONS[k.split('/').pop()!.replace('.svg', '')]
 
 /** A mouse and keys, so it helps to say which key does what. */
 export const keyed = (): boolean => matchMedia('(hover: hover) and (pointer: fine)').matches;
+/** With a finger you tap, with a mouse you click. Only for words nobody reads out loud. */
+export const said = (text: string): string => (keyed() ? text.replace(/\b([Tt])ap(ping|s)?\b/g, (_, t: string, end = '') => `${t === 'T' ? 'C' : 'c'}lick${end}`) : text);
 /** How much bigger everything is drawn than on a phone. */
 export const unit = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
 

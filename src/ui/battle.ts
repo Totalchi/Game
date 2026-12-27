@@ -7,7 +7,7 @@ import type { Happening, Lesson } from '../core/lessons';
 import { LAW, lawLine, lawMark, lawTag, type Law } from '../core/laws';
 import { fmt } from '../core/num';
 import { still } from './creatures';
-import { h, icon, keyed, setText, sprite, toggle, unit } from './dom';
+import { h, icon, keyed, said, setText, sprite, toggle, unit } from './dom';
 import { Scene } from './scene';
 import { EL_COLOR, EL_DARK } from './theme';
 import { Timing, windows } from './timing';
@@ -107,7 +107,7 @@ export class BattleView {
     e.flask = h('button', { class: 'flask', 'aria-label': 'Healing flask', onclick: () => this.ask({ k: 'flask' }) }, icon('flask-round'), h('b', {}));
     e.endSub = h('small', {});
     e.end = h('button', { class: 'endturn', onclick: () => this.ask({ k: 'end' }) }, h('b', {}, 'End turn'), e.endSub, h('kbd', { 'aria-hidden': 'true' }, 'E'));
-    const pad = h('canvas', { class: 'timing', 'aria-label': 'Tap when the ring lands' });
+    const pad = h('canvas', { class: 'timing', 'aria-label': said('Tap when the ring lands') });
     for (const i of ORDER) {
       const name = h('b', {}), cost = h('span', { class: 'mcost' }), dmg = h('span', { class: 'mdmg' }), note = h('small', {}), tags = h('span', { class: 'mtags' });
       const el = h('button', { class: `move m${i}`, onclick: () => this.ask({ k: 'move', i }) }, h('span', { class: 'mtop' }, name, cost), dmg, note, tags, h('kbd', { 'aria-hidden': 'true' }, 'ASDF'[ORDER.indexOf(i)]));
@@ -405,7 +405,7 @@ export class BattleView {
       let g: Grade | null = null;
       const lesson = this.job!.lesson === 1 && !this.auto && !this.taught.has('strike'), ms = (k ? 430 : 640) * this.sway * (this.auto && o.fast ? 0.6 : 1) * this.slow;
       this.timing.hold = lesson || this.waits('strike');
-      if (lesson) this.coach('Now tap again, right when the ring lands on the circle.');
+      if (lesson) this.coach(said('Now tap again, right when the ring lands on the circle.'));
       this.timing.auto = this.auto ? () => (Math.random() < 0.6 ? 'good' : 'miss') : null;
       this.ringOn(aim);
       this.timing.start(u.el, ms, (x) => { g = x; });
@@ -492,7 +492,7 @@ export class BattleView {
         const x = b.hits[i];
         let g: Grade | null = null;
         this.timing.hold = lesson || this.waits('block');
-        if (lesson) this.coach(`Now it attacks with ${EL_NAME[x.ward]}. Tap the sign inside the ring when the ring lands.`);
+        if (lesson) this.coach(said(`Now it attacks with ${EL_NAME[x.ward]}. Tap the sign inside the ring when the ring lands.`));
         this.timing.auto = this.auto ? () => (Math.random() < 0.5 ? 'good' : 'miss') : null;
         const ms = (i ? (feint ? 660 : 520) : base) * this.sway * (this.auto && o.fast ? 0.6 : 1) * this.slow;
         this.timing.start(x.ward, ms, (q) => { g = q; }, feint ? other(x.ward) : null);
@@ -591,7 +591,7 @@ export class BattleView {
     };
     toggle(this.moveBtns[0].el, 'cue', this.job!.lesson === 1 && !this.taught.has('strike'));
     if (this.job!.lesson === 1) {
-      if (!this.taught.has('strike')) this.coach(`This is ${f.heroes[this.sel].name}. Tap ${f.moveOf(f.heroes[this.sel], 0).name} to attack.`);
+      if (!this.taught.has('strike')) this.coach(`This is ${f.heroes[this.sel].name}. ${said('Tap')} ${f.moveOf(f.heroes[this.sel], 0).name} to attack.`);
       else if (f.round === 1) this.coach(`Now ${f.heroes[this.sel].name}. The blue dots are focus, and every move costs some.`);
       else if (!f.moveOf(f.heroes[this.sel], 1).pow || f.focus < 2 || !say('heavy', `${f.moveOf(f.heroes[this.sel], 1).name} costs 2 dots and does much more.`)) say('guard', 'You do not have to use everyone. A creature that waits steps in front of the others and takes less than half.');
       return;
@@ -599,11 +599,11 @@ export class BattleView {
     const u = f.heroes[this.sel], t = f.unit(this.target);
     if (!u || !t) return;
     const p = f.preview(u, 0, t), best = s.best;
-    if (f.up.length > 1 && best < 6 && say('aim', 'Tap a Wraith to choose who you attack.')) return;
+    if (f.up.length > 1 && best < 6 && say('aim', said('Tap a Wraith to choose who you attack.'))) return;
     if (best < 6 && say('intent', 'The bubble above a Wraith shows its next attack and how hard it hits.')) return;
     const y = f.up.find((x) => x.stray);
     if (y && say('stray', `This ${y.name} is a stray. It still has its colour and it cannot fall. Break it or wear it out, then bind it.`)) return;
-    if (this.stray() && say('bind', 'Now! Tap Bind and hit three rings. Perfect gives 2 points, Good gives 1.')) return;
+    if (this.stray() && say('bind', said('Now! Tap Bind and hit three rings. Perfect gives 2 points, Good gives 1.'))) return;
     // A new trait is worth a word the first time it stands in front of you.
     const q = f.up.find((x) => x.trait && !s.seen.includes('t' + x.trait));
     if (q) { say(q.trait!, `${q.name} is ${TRAIT[q.trait!].name}. ${TRAIT[q.trait!].text}`); return; }

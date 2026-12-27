@@ -6,7 +6,7 @@ import { KNOWN, scorched } from '../core/olddays';
 import { speakerOf } from '../core/voice';
 import type { State } from '../core/state';
 import { still } from './creatures';
-import { h, icon, setText, sprite, toggle } from './dom';
+import { h, icon, said, setText, sprite, toggle } from './dom';
 import { portrait } from './portraits';
 import { bedOf } from './tunes';
 import type { App } from './app';
@@ -36,7 +36,7 @@ export function tools(app: App, back: (() => void) | null, again: () => void): H
   const draw = (): void => {
     bar.replaceChildren(...[back ? tool('chevron-left', 'Back', back) : null,
       tool(o.voice ? 'volume-2' : 'volume-x', o.voice ? 'Voice on' : 'Voice off', () => { o.voice = !o.voice; app.applyOpts(); if (o.voice) again(); else app.snd.hush(); draw(); }),
-      o.voice ? tool(o.read ? 'pause' : 'play', o.read ? 'Going on by itself. Tap to do it by hand' : 'By hand. Tap to go on by itself', () => { o.read = !o.read; if (o.read) again(); draw(); }) : null,
+      o.voice ? tool(o.read ? 'pause' : 'play', said(o.read ? 'Going on by itself. Tap to do it by hand' : 'By hand. Tap to go on by itself'), () => { o.read = !o.read; if (o.read) again(); draw(); }) : null,
       tool('a-large-small', 'Size of the letters', () => { app.s.set.text = (app.s.set.text + 1) % SIZES.length; sizeText(app); app.snd.tap(); })].filter((x): x is HTMLElement => !!x));
   };
   draw();

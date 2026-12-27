@@ -3,7 +3,7 @@ import { BUILD, FLOW, INTENT, RARITIES, RARITY, REACTION, STAR_COST, TRAIT, type
 import { LAW, type Law } from '../core/laws';
 import { FOLK } from '../core/folk';
 import { WHO, type Who } from '../core/data';
-import { h, icon, sprite, toast, toggle } from './dom';
+import { h, icon, said, sprite, toast, toggle } from './dom';
 import { lawBox, twistBox } from './battle';
 import { LETTERS_AT } from '../core/letters';
 import { HARD, MOONS_PER_KEY, TWISTS } from '../core/hard';
@@ -11,6 +11,7 @@ import { lives } from '../core/arrive';
 import { portrait } from './portraits';
 import { wheel } from './panels';
 import { aside, find, put, show } from './spot';
+import { wide } from './wide';
 import { chapters, COURSE, nextChapter } from '../core/course';
 import { fullSheet } from './course';
 import type { App } from './app';
@@ -26,7 +27,10 @@ export function tour(app: App, id: TourId, done?: () => void, first = false): vo
   if (!s.seen.includes('tour' + id)) s.seen.push('tour' + id);
   // The first time only the most important things. Whoever wants to know the rest, can ask for it.
   const rest = (): Stop[] => TOURS[id].filter((x) => !x.now && find(x.at));
-  walk(app, stops, done, first, undefined, first && rest().length ? () => walk(app, rest(), done) : undefined);
+  // Looking for everything has turned the pages of the book, so back to the first.
+  const more = first && rest().length > 0;
+  wide()?.seek('');
+  walk(app, stops, done, first, undefined, more ? () => walk(app, rest(), done) : undefined);
 }
 /** Points at the question mark, once, so that everybody knows where to find the tutorial again. */
 export function whereHelp(app: App, done?: () => void): void {
@@ -102,7 +106,7 @@ export function howto(app: App): void {
     big('search', 'Look something up', 'Every word, sign and building in the game', () => handbook(app)),
     h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
 }
-const entry = (name: string, text: string, ic?: string, color = ''): HTMLElement => h('div', { class: 'entry' }, ic ? icon(ic) : h('i', { style: `background:${color || 'var(--line)'}` }), h('b', {}, name), h('span', {}, text));
+const entry = (name: string, text: string, ic?: string, color = ''): HTMLElement => h('div', { class: 'entry' }, ic ? icon(ic) : h('i', { style: `background:${color || 'var(--line)'}` }), h('b', {}, name), h('span', {}, said(text)));
 /** Built from the same tables as the game itself, so it is always right. */
 export function handbook(app: App): void {
   const s = app.s, folk = (Object.keys(FOLK) as Who[]).filter((k) => k !== 'mourne' || s.best >= 60);

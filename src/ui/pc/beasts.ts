@@ -26,7 +26,8 @@ type Leaf = (typeof LEAVES)[number][0];
 export interface Roost extends Panel { seek(at: string): void }
 export function beastsPanel(app: App): Roost {
   const cv = h('canvas', { class: 'landcv', 'aria-hidden': 'true' }), g = cv.getContext('2d')!, tiles = h('div', { class: 'tiles' }), missing = h('div', { class: 'missing' }), out = h('h3', {}), plaque = h('div', { class: 'plaque' }), book = h('section', { class: 'book' }), party = h('div', { class: 'party' });
-  const tab = {} as Record<Leaf, HTMLElement>, count = {} as Record<Leaf, HTMLElement>, leaf = {} as Record<Leaf, HTMLElement>, pic = riftPicture(104, 102);
+  const tab = {} as Record<Leaf, HTMLElement>, count = {} as Record<Leaf, HTMLElement>, leaf = {} as Record<Leaf, HTMLElement>;
+  let pic = riftPicture(104, 102), shape = '';
   let sel = '', on: Leaf = 'all', sig = '', levels: (() => void)[] = [];
   let W = 0, H = 0, foot = 0, gy = 0, box = [0, 0, 1, 1], t = 0, wait = 0, size = '';
   /** Who stood there before, and how far the new one has come. */
@@ -66,7 +67,7 @@ export function beastsPanel(app: App): Roost {
     grid: (ids, card) => {
       const s = app.s, o = s.owned[sel], now = JSON.stringify([PX, ids.map((id) => { const q = s.owned[id]; return [id, formOf(q.lv), q.star, skinOf(q), A.busyWith(s, id), starReady(app, id), A.needsPath(s, id), A.memoryReady(s, id)]; }), s.wish]);
       card.querySelector('.stars')?.replaceChildren(...STAR_COST.map((_, i) => icon('star', i < o.star ? 'lit' : '')));
-      card.querySelector('.sub:last-of-type')?.append(h('small', {}, `From ${REGIONS.find((r) => r.id === HOME_OF[sel])!.name.replace(/^The /, 'the ')}`));
+      [...card.querySelectorAll('.sub')].pop()?.append(h('small', {}, `From ${REGIONS.find((r) => r.id === HOME_OF[sel])!.name.replace(/^The /, 'the ')}`));
       if (now !== sig) { sig = now; levels = []; const had = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.id : ''; tiles.replaceChildren(...ids.map(tile)); still2come(); if (had) tiles.querySelector<HTMLElement>(`[data-id="${had}"]`)?.focus(); }
       for (const x of [...tiles.children, ...party.querySelectorAll('.slot')] as HTMLElement[]) toggle(x, 'sel', x.dataset.id === sel);
     },
@@ -96,6 +97,9 @@ export function beastsPanel(app: App): Roost {
     cv.width = W; cv.height = H; cv.style.width = `${W * z}px`; cv.style.height = `${H * z}px`;
     box = [r(party).right / z, r(document.querySelector('.top')).bottom / z, r(book).left / z, r(plaque).top / z];
     foot = Math.round(box[3]) - 8; gy = Math.max(30, foot - Math.round(H * 0.17));
+    // The picture of the Rift: beside the words, or above them where the book is narrow.
+    const wide = Math.floor(book.offsetWidth / PX) - 14, slim = wide < 184, is = `${PX}|${slim ? wide : 0}`;
+    if (is !== shape) { shape = is; pic = riftPicture(slim ? wide - 12 : 104, slim ? 70 : 102); toggle(book, 'slim', slim); leaf.gates.querySelector('.portal')!.replaceChildren(pic.cv); }
   }
   const spot = (id: string): number => { let k = 7; for (const c of id) k = (k * 31 + c.charCodeAt(0)) % 997; return k / 997; };
   /** One creature in its own country, moved dx dots to the side. */
@@ -153,6 +157,7 @@ export function beastsPanel(app: App): Roost {
     reset: () => { sel = ''; was = ''; came = 1; sig = ''; turn('all'); p.reset?.(); },
     seek: (at) => {
       if (!p.el.isConnected || at.startsWith('.modal')) return;
+      if (!at) return turn('all');
       const id = /data-id="(\w+)"/.exec(at)?.[1], s = app.s, want = id ?? (/\.can\b/.test(at) && /\.cop|\.star/.test(at) ? Object.keys(s.owned).find((q) => starReady(app, q)) : undefined);
       if (want && s.owned[want] && want !== sel) { was = ''; sel = want; came = 1; p.show(); }
       const to: Leaf | null = /\.gate|\.portal/.test(at) ? 'gates' : /\.dex|\.setprize|\.album/.test(at) ? 'album' : /\.charm|\.keeprow/.test(at) ? 'gear' : null;

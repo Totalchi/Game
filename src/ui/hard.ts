@@ -1,6 +1,6 @@
 import * as A from '../core/actions';
 import { HARD, MOONS_PER_KEY, moons, TWISTS } from '../core/hard';
-import { h, icon } from './dom';
+import { h, icon, said } from './dom';
 import { REGALIA } from '../core/regalia';
 import type { App } from './app';
 
@@ -21,7 +21,7 @@ export function hardNotes(app: App, stage: number): [icon: string, text: string]
 export function calmRow(app: App, again: () => void): HTMLElement {
   const s = app.s;
   return h('button', { class: `vowrow calmrow ${s.calm ? 'on' : ''}`, role: 'switch', 'aria-checked': String(s.calm), onclick: () => { setCalm(app, !s.calm); again(); } }, icon('leaf'),
-    h('span', {}, h('b', {}, 'Calm'), h('small', {}, s.calm ? 'On, for every stage. Tap to turn it off' : 'No rules, wider rings, less pay and no moons')), h('i', { class: 'knob' }));
+    h('span', {}, h('b', {}, 'Calm'), h('small', {}, s.calm ? said('On, for every stage. Tap to turn it off') : 'No rules, wider rings, less pay and no moons')), h('i', { class: 'knob' }));
 }
 export function setCalm(app: App, on: boolean): void { app.s.calm = on; app.snd.tap(); app.persist(); app.refresh(); }
 /** Said once: to whoever gets to the first stage with a rule, and to whoever was further than that before every stage had one. */
@@ -30,7 +30,7 @@ export function ruleSheet(app: App, old: boolean): void {
     h('p', {}, old ? 'What was called Hard is now simply how the road is, for everybody.' : `From stage ${HARD.from} on, no two stages are quite the same.`),
     h('ul', { class: 'why' }, h('li', {}, icon(TWISTS[0].icon), h('span', {}, 'Every stage has a rule of its own. You read it before the fight.')), h('li', {}, icon('gift'), h('span', {}, `Every win pays ${Math.round((HARD.pay - 1) * 100)}% more, and a first win leaves a moon: ${MOONS_PER_KEY} are a rift key, ${NEED} are a set of regalia.`)),
       old ? h('li', {}, icon('moon'), h('span', {}, 'Stages you won before can be won again for their moon, as if they were new. After that Auto may fight there.')) : null),
-    h('p', { class: 'note' }, 'Too much for today? Tap the magnifying glass next to Fight and choose Calm. The story and every creature are there as well.'),
+    h('p', { class: 'note' }, said('Too much for today? Tap the magnifying glass next to Fight and choose Calm. The story and every creature are there as well.')),
     h('button', { class: 'btn', 'data-go': true, onclick: () => { app.closeModal(); app.go('road'); } }, 'Good to know')));
 }
 export function sayRules(app: App, old = false): void {

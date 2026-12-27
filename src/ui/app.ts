@@ -22,7 +22,7 @@ import { claimGoal, goalAt, goalOf, guided, type Where } from '../core/goals';
 import { debrief, type Fight } from '../core/fight';
 import { decode, encode, fresh, sanitize, type State } from '../core/state';
 import { clamp, dur, fmt } from '../core/num';
-import { clearToasts, h, icon, setText, sprite, toast, toggle } from './dom';
+import { clearToasts, h, icon, said, setText, sprite, toast, toggle } from './dom';
 import { still } from './creatures';
 import { portrait } from './portraits';
 import { Sound } from './audio';
@@ -699,7 +699,7 @@ export class App {
     const wipe = h('button', { class: 'link danger' }, 'Erase everything');
     let sure = false;
     wipe.addEventListener('click', () => {
-      if (!sure) { sure = true; setText(wipe, 'Tap again to erase your whole game'); return; }
+      if (!sure) { sure = true; setText(wipe, said('Tap again to erase your whole game')); return; }
       wipe.setAttribute('disabled', '');
       void Promise.race([forgetAll(), new Promise((r) => setTimeout(r, 4000))]).then(() => this.replace(fresh(Date.now())));
     });
@@ -837,7 +837,7 @@ export class App {
     setText(e.goalWin, done ? 'Claim' : g.need > 1 ? `${fmt(Math.min(have, g.need))}/${fmt(g.need)}` : 'Go');
     e.goalBar.style.transform = `scaleX(${clamp(have / g.need, 0, 1)})`;
     toggle(e.goal, 'done', done);
-    setText(e.goalWhy, done ? '' : lacking(this)?.text || (guided(s) && g.why) || '');
+    setText(e.goalWhy, done ? '' : lacking(this)?.text || (guided(s) && g.why && said(g.why)) || '');
     toggle(document.body, 'new', guided(s));
     const n = claimable(s);
     setText(e.jobs, n ? String(n) : '');

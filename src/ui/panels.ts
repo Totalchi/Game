@@ -7,7 +7,7 @@ import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, next
 import * as A from '../core/actions';
 import { HUM, deepWaves, humTier, movesOf, type Fight } from '../core/fight';
 import { dur, fmt, pct } from '../core/num';
-import { h, hold, icon, setText, sprite, toast, toggle } from './dom';
+import { h, hold, icon, said, setText, sprite, toast, toggle } from './dom';
 import { wide } from './wide';
 import { still } from './creatures';
 import { EL_COLOR, EL_DARK, GLYPH } from './theme';
@@ -333,7 +333,7 @@ const BASICS = [
 ];
 export function wheel(app: App): void {
   app.snd.tap();
-  app.openModal(app.sheet('wheel', h('h2', {}, 'How fights work'), h('ul', { class: 'basics' }, ...BASICS.map((x) => h('li', {}, x))), h('h2', {}, 'Elements'), h('p', {}, 'Every Wraith fears two elements, shown under its health. Hits it fears do 50% more and remove guard. Hits of its own element do half. Hollow is feared by all, but does no extra damage.'),
+  app.openModal(app.sheet('wheel', h('h2', {}, 'How fights work'), h('ul', { class: 'basics' }, ...BASICS.map((x) => h('li', {}, said(x)))), h('h2', {}, 'Elements'), h('p', {}, 'Every Wraith fears two elements, shown under its health. Hits it fears do 50% more and remove guard. Hits of its own element do half. Hollow is feared by all, but does no extra damage.'),
     h('div', { class: 'pairs' }, ...WARDS.map((w) => h('div', {}, glyph(FEARS[w]), h('span', {}, 'beats'), glyph(w)))),
     h('h2', {}, 'Reactions'), h('p', {}, 'Each hit leaves a mark of its element. Hit a marked foe with another element to set off a reaction. It also removes 1 guard.'),
     ...(Object.keys(REACTION) as Reaction[]).map((k) => { const r = REACTION[k]; return h('div', { class: 'reaction' }, ...(k === 'collapse' ? [glyph('hollow')] : [glyph(r.pair[0]), glyph(r.pair[1])]), h('b', { class: 'tint', style: `--c:${r.color}` }, r.name), h('span', {}, k === 'collapse' ? `Hollow on any mark. ${r.text}` : r.text)); }),
@@ -399,7 +399,7 @@ export function skillsPanel(app: App, loom?: Loom): Panel & { pick(id: string): 
   const card = h('div', { class: 'nodecard' }, h('div', {}, name, desc, rank), learn);
   const reset = h('button', { class: 'link' }, 'Reset all skills for free');
   reset.addEventListener('click', () => {
-    if (!sure) { sure = true; setText(reset, 'Tap again to get all your insight back'); return; }
+    if (!sure) { sure = true; setText(reset, said('Tap again to get all your insight back')); return; }
     sure = false;
     setText(reset, 'Reset all skills for free');
     A.respec(app.s);
