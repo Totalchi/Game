@@ -10,7 +10,7 @@ import { lampPage, oldPage } from './olddays';
 import { big, h, icon, setText, toast, toggle } from './dom';
 import { Pix, ramp, silhouette } from './pixel';
 import { figure } from './portraits';
-import { gear } from './gear';
+import { gear, lying } from './gear';
 import { TILE, land } from './world';
 import type { App } from './app';
 
@@ -54,13 +54,15 @@ function prop(k: keyof typeof PROP): HTMLCanvasElement {
   if (!c) { const d = PROP[k], p = new Pix(d.w, d.h, d.pal.map(ramp)); p.view(d.w / 2, d.h - 2, 1); d.draw(p); props.set(k, (c = p.bake())); }
   return c;
 }
+/** How large the hands are and how far down: they fill a wide picture, and on a phone held upright they stay above the words. */
+const grip = (w: number, hgt: number): [number, number] => { if (hgt < w * 1.15) return [hgt / H, 0]; const k = (w / W) * 1.2; return [k, Math.round(hgt * 0.3 - 54 * k)]; };
 /** Two hands in the dark. The one from above has a burn on the thumb. */
 function hands(w: number, hgt: number): HTMLCanvasElement {
-  const key = `hands${w}x${hgt}`, k = hgt / H;
+  const key = `hands${w}x${hgt}`, [k, oy] = grip(w, hgt);
   let c = props.get(key);
   if (c) return c;
   const p = new Pix(w, hgt, ['#c8c3dc', '#2c1b45', '#d49a72', '#a34545', '#8d2f3a'].map(ramp));
-  p.view((w - W * k) / 2, 0, k);
+  p.view((w - W * k) / 2, oy, k);
   if (w !== W) { p.limb(-70, 191, 20, 118, 52, 34, 1); p.limb(258, -85, 168, -6, 54, 36, 3); }
   p.limb(20, 118, 62, 84, 34, 27, 1); p.limb(56, 88, 92, 60, 17, 14, 0);
   p.ell(99, 53, 11, 10, 0); p.limb(103, 49, 119, 47, 7, 5, 0); p.limb(103, 54, 118, 55, 7, 5, 0); p.limb(98, 46, 109, 37, 7, 5, 0);
@@ -75,10 +77,11 @@ const ghost = (): HTMLCanvasElement => { let c = props.get('four'); if (!c) prop
 export { flame };
 /** The same picture, however large the window: what happens stays in the middle, and the land goes on to both sides. */
 function paint(g: CanvasRenderingContext2D, f: Frame, t: number, RW = W, RH = H): void {
-  const full = RW !== W || RH !== H, side = Math.round((RW - W) / 2), down = full ? RH - H - 28 : 0;
+  // Upright on a phone it happens in the upper half, with the words below. On its side the words need a little more room.
+  const full = RW !== W || RH !== H, tall = full && RH > RW * 1.15, side = Math.round((RW - W) / 2), down = !full ? 0 : tall ? Math.round(RH * 0.47) - H + 11 : RH - H - (lying() ? 50 : 28);
   g.imageSmoothingEnabled = false;
   if (f.close) {
-    const k = RH / H, mx = side + 92, my = 54 * k, grad = g.createRadialGradient(mx, my, 8, mx, my, 96 * k);
+    const [k, oy] = grip(RW, RH), mx = tall ? RW / 2 + 4 * k : side + 92, my = 54 * k + oy, grad = g.createRadialGradient(mx, my, 8, mx, my, 96 * k);
     grad.addColorStop(0, '#5a2348'); grad.addColorStop(0.55, '#24103a'); grad.addColorStop(1, '#0d0716');
     g.fillStyle = grad; g.fillRect(0, 0, RW, RH);
     const sway = Math.round(Math.sin(t * 1.8));
