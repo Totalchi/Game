@@ -1,5 +1,5 @@
 /* The name of the game, films, conversations and the reader. Here the picture is the page. */
-.outlined, .titlescreen .logo p, .titlescreen small, .vision .film > b, .vision .cap p, .vision .title > *, .vision .skip { text-shadow: 0 var(--px) 0 #1b0b26, var(--px) 0 0 #1b0b26, calc(var(--px) * -1) 0 0 #1b0b26, 0 calc(var(--px) * -1) 0 #1b0b26, var(--px) var(--px) 0 #1b0b26, calc(var(--px) * -1) var(--px) 0 #1b0b26, 0 calc(var(--px) * 2) 0 #1b0b26; }
+.titlescreen .logo p, .titlescreen small, .vision .film > b, .vision .cap p, .vision .title > *, .vision .skip { text-shadow: 0 var(--px) 0 #1b0b26, var(--px) 0 0 #1b0b26, calc(var(--px) * -1) 0 0 #1b0b26, 0 calc(var(--px) * -1) 0 #1b0b26, var(--px) var(--px) 0 #1b0b26, calc(var(--px) * -1) var(--px) 0 #1b0b26, 0 calc(var(--px) * 2) 0 #1b0b26; }
 
 /* The camp at night */
 .modal.titlescreen { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; background: #0b0716; padding: 0 0 26px; gap: 10px; animation: none; } .campnight { position: absolute !important; inset: 0 auto auto 0; image-rendering: pixelated; } .titlescreen::before, .titlescreen .parade { display: none; }

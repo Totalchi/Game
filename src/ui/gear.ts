@@ -10,14 +10,14 @@ import type { Stage } from '../night/stage';
  * What the game is made of on every screen: its frames, its drawings and its pages. All of it is in kit/, which hands it over
  * when the game starts (furnish), so the rest of the game can ask for it here without knowing how it is made.
  */
-/** The parts of the frame that a big screen adds something to. */
+/** The parts of the frame around the pages, for whatever has to be added to them. */
 export interface Parts { top: HTMLElement; aims: HTMLElement; nav: HTMLElement }
 export interface Trim { update(): void }
 /** What the small game takes from it as well. */
 export interface Basics {
   /** Works out the sizes for this window. Again after every change of the window. */
   dress(): void;
-  /** The drawing with this name, if there is one. */
+  /** The drawing with this name. */
   picture(name: string): HTMLCanvasElement | null;
   /** The sign of an element. */
   sign(el: El): HTMLCanvasElement;
@@ -37,7 +37,7 @@ export interface Gear extends Basics {
   panels(app: App): Record<Where, Panel>;
   /** Brings up whatever a tour is about to point at, when it is on another page of a book. Nothing means the first page. */
   seek(at: string): void;
-  /** What a big screen adds to the frame around the pages. */
+  /** What goes into the frame around the pages besides the buttons. */
   trim(app: App, parts: Parts): Trim | null;
 }
 let all: Gear | null = null, base: Basics | null = null;
@@ -46,6 +46,6 @@ export const big = (): boolean => matchMedia('(min-width: 960px) and (min-height
 /** A phone on its side: hardly any height, so everything goes next to each other. */
 export const lying = (): boolean => !big() && matchMedia('(orientation: landscape) and (max-height: 520.98px)').matches;
 export const gear = (): Gear => all!;
-export const basic = (): Basics | null => base;
+export const basic = (): Basics => base!;
 /** Before anything is drawn. The small game brings its own part of it. */
 export const furnish = (b: Basics | Gear): void => { base = b; if ('panels' in b) all = b; b.dress(); };

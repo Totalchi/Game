@@ -1,4 +1,4 @@
-import { CHARM, SP, SPECIES } from '../core/data';
+import { CHARM, SPECIES } from '../core/data';
 import * as K from '../core/dice';
 import { diceEvery } from '../core/folk';
 import { fmt } from '../core/num';
@@ -106,4 +106,3 @@ export function diceSheet(app: App): void {
 }
 /** Shown on the road once Jory has moved in. */
 export const diceLine = (app: App): string => { const d = app.s.dice; return d.on ? `A game is waiting at ${d.pts} points` : d.left ? `${d.left} game${d.left > 1 ? 's' : ''} earned` : `${Math.max(1, diceEvery(app.s) - d.n)} more win${Math.max(1, diceEvery(app.s) - d.n) > 1 ? 's' : ''} for the next game`; };
-export const wishName = (app: App): string => (app.s.wish ? (app.s.owned[app.s.wish] ? SP[app.s.wish].name : 'someone you have not met') : '');

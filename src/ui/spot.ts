@@ -4,7 +4,7 @@ import { gear, lying } from './gear';
 /** Finding something on the screen, and putting light on it with the words next to it. Used by the tours and the lessons. */
 const look = (at: string): HTMLElement | null => { for (const q of at.split(', ')) { const el = [...document.querySelectorAll<HTMLElement>(q)].find((x) => x.offsetWidth > 0 && x.offsetHeight > 0); if (el) return el; } return null; };
 /** The first of these that can be seen. If the first one is on another page of the book, that page is opened for it. */
-export const find = (at: string): HTMLElement | null => { const cut = at.indexOf(', '), top = cut < 0 ? at : at.slice(0, cut), el = look(top), kit = el ? null : gear(); if (el || !kit) return el ?? look(at); kit.seek(top); return look(top) ?? (cut < 0 ? null : find(at.slice(cut + 2))); };
+export const find = (at: string): HTMLElement | null => { const cut = at.indexOf(', '), top = cut < 0 ? at : at.slice(0, cut), el = look(top); if (el) return el; gear().seek(top); return look(top) ?? (cut < 0 ? null : find(at.slice(cut + 2))); };
 
 const css = (el: HTMLElement, v: string): void => { if (el.dataset.at !== v) { el.dataset.at = v; el.style.cssText = v; } };
 /** On a phone the world lies behind the bars and the page. This is whether something is part of it, */
@@ -27,7 +27,7 @@ export function show(q: string, card: HTMLElement): void {
   if (!at) return;
   if (world(at)) {
     // The page slides down, and what lies behind it moves to the middle of what you can see.
-    gear()?.seek(q);
+    gear().seek(q);
     const page = look('.unfold'), land = at.parentElement?.closest<HTMLElement>('.yardbox');
     if (page) page.scrollTop = 0;
     if (land) { const r = at.getBoundingClientRect(), [, top, , foot] = open(); land.scrollTop += (r.top + r.bottom - top - foot) / 2; }

@@ -70,7 +70,6 @@ export class Homestead extends Yard {
   override layout(s: State): void {
     const n0 = Math.min(LAND.length, landCount(s) + 2), rows = LAND.slice(0, n0).map((i) => Math.floor(i / COLS)), r = this.room(), q = (this.dpr = Math.min(3, window.devicePixelRatio || 1));
     this.rows = [Math.min(...rows), Math.max(...rows)];
-    this.shown = false;
     this.camp = camp(peopleHere(s).length);
     this.bottom = this.camp + street(residents(s).length);
     this.paved = hasStep(s, 'path');
@@ -88,7 +87,6 @@ export class Homestead extends Yard {
     // Next to the board in the corner the plots may start at the very top, otherwise they start below it.
     const foot = d(r.foot), low = d(r.hud[1]), end = foot - 3 - n * TH, from = this.fx - over + PAD >= d(r.hud[0]) - 3 ? HEAD : Math.ceil(low) + HEAD;
     this.top = Math.round(from < end ? from + (end - from) * 0.42 : Math.max(HEAD, end));
-    this.lift = this.top - HEAD;
     const under = this.ox + VW > d(r.belt) - 2 ? foot - 7 : vh - 9;
     this.base = Math.round(under - Math.max(0, under - low - 6 - this.bottom) * 0.44);
     this.fit(s, vh);
@@ -100,7 +98,6 @@ export class Homestead extends Yard {
     this.W = Math.ceil(d(innerWidth));
     this.ox = this.fx = Math.floor(d(r.belt) + (d(r.right - r.belt) - VW) / 2);
     this.top = Math.ceil(d(r.hud[1])) + HEAD - 3;
-    this.lift = this.top - HEAD;
     this.base = this.top + n * TH + (this.bottom > this.camp ? 20 : 14) + this.bottom;
     this.fit(s, Math.max(Math.ceil(d(innerHeight)), this.base + 17 + Math.ceil(d(innerHeight - r.foot))));
   }
@@ -206,7 +203,7 @@ export class Homestead extends Yard {
     if (c) return c;
     if (this.words.size > 260) this.words.clear();
     c = document.createElement('canvas');
-    const px = Math.round(size * unit() * this.dpr), o = Math.max(1, Math.round(px / 9)), font = `400 ${px}px ${bold ? "'Ward Bold'" : "'Ward'"}, 'Baloo 2', sans-serif`, m = c.getContext('2d')!;
+    const px = Math.round(size * unit() * this.dpr), o = Math.max(1, Math.round(px / 9)), font = `400 ${px}px ${bold ? "'Ward Bold'" : "'Ward'"}, sans-serif`, m = c.getContext('2d')!;
     m.font = font;
     c.width = Math.ceil(m.measureText(v).width) + o * 2 + 2; c.height = Math.ceil(px * 1.2) + o * 2;
     m.font = font; m.textBaseline = 'middle'; m.fillStyle = TONE.ink;
@@ -243,7 +240,7 @@ export class Homestead extends Yard {
     let c = this.words.get(key);
     if (c) return c;
     c = document.createElement('canvas');
-    const px = Math.round(size * unit() * this.dpr), font = `400 ${px}px 'Ward Bold', 'Baloo 2', sans-serif`, m = c.getContext('2d')!;
+    const px = Math.round(size * unit() * this.dpr), font = `400 ${px}px 'Ward Bold', sans-serif`, m = c.getContext('2d')!;
     m.font = font; c.width = Math.ceil(m.measureText(v).width) + 1; c.height = Math.ceil(px * 1.1);
     m.font = font; m.textBaseline = 'middle'; m.fillStyle = color; m.fillText(v, 0, c.height / 2);
     this.words.set(key, c);

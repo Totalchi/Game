@@ -1,6 +1,6 @@
 import { Pix, ramp, type Opt, type Pt } from '../pixel';
 
-/** Things you can hold, drawn 18 by 18: what the pc version shows where the phone has a line drawing. */
+/** Things you can hold, drawn 18 by 18. tests/icons.test.ts checks that everything the game asks for is in here. */
 const HUE = { gold: '#ffbe3a', steel: '#a9b6cc', wood: '#a5683c', paper: '#f4e4bd', red: '#dc4a38', blue: '#3a9bd8', green: '#6fb545', purple: '#9a6fd6', dark: '#4a3450', white: '#ffffff', orange: '#ff8a34', pink: '#ff7fa6', teal: '#3fb3a2', hide: '#8a5232', stone: '#9c95a6', cyan: '#7fe0f2' } as const;
 type Hue = keyof typeof HUE;
 const NAMES = Object.keys(HUE) as Hue[], RAMPS = NAMES.map((k) => ramp(HUE[k])), SIZE = 18;

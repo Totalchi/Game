@@ -1,6 +1,6 @@
 import { lives } from './arrive';
 import { comfort } from './homes';
-import { REGIONS, type Mods } from './data';
+import type { Mods } from './data';
 import { stageEssence, stageGoods, totalStars } from './actions';
 import { formOf, levelOf } from './calc';
 import type { State } from './state';
@@ -89,4 +89,3 @@ export const TROPHIES: readonly Trophy[] = [
 ];
 /** 0 not yet, 1 beaten, 2 beaten again in the second night. */
 export const trophyLv = (s: State, i: number): number => [10, 70].filter((x) => s.best >= x + i * 10).length;
-export const trophyBoss = (i: number): { species: string; name: string } => REGIONS[i].boss;

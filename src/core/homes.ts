@@ -88,5 +88,3 @@ function grow(s: State): Step[] {
   while (nextStep(s) && c >= nextStep(s)!.need) { const x = nextStep(s)!; s.village++; s.keys += x.keys; out.push(x); }
   return out;
 }
-/** Somebody who moves in counts as well, so the village can also grow without a hammer. */
-export const growNow = grow;

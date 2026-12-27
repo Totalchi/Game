@@ -1,11 +1,11 @@
 :root { --ink: #150b26; --ink2: #25163c; --ink3: #38254f; --line: #5b4376; --paper: #fff5e4; --soft: #d3c3dc; --gold: #ffc23d; --gold-d: #a8650a; --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
 * { box-sizing: border-box; min-width: 0; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { background: var(--ink); color: var(--paper); font: 500 15px/1.3 'Baloo 2', system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body { background: var(--ink); color: var(--paper); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 b { font-weight: 800; } small { font-size: 13px; } em, u { font-style: normal; text-decoration: none; }
-.ic { display: inline-grid; width: 1.25em; height: 1.25em; flex: none; } .ic svg { width: 100%; height: 100%; stroke-width: 2.4; }
+.ic { display: inline-grid; width: 1.25em; height: 1.25em; flex: none; }
 .spr { image-rendering: pixelated; display: block; object-fit: contain; }
 .none { display: none !important; }
 #app { position: fixed; inset: 0; }
@@ -28,7 +28,7 @@ h1 { font-size: clamp(42px, 13vw, 74px); line-height: .92; font-weight: 800; tex
 .purse { justify-self: center; display: flex; gap: 6px; align-items: center; font-size: 17px; } .purse b { font-size: 24px; line-height: 1; } .purse .ic, .price .ic { color: var(--gold); }
 .pips { display: inline-flex; gap: 3px; } .pips i { width: 8px; height: 8px; border-radius: 50%; background: #150b26; box-shadow: inset 0 0 0 1.5px #6d56a0; } .pips i.on { background: var(--gold); box-shadow: none; }
 .cap { display: flex; flex-wrap: wrap; gap: 2px 9px; align-items: center; } .price { display: flex; gap: 4px; align-items: center; min-width: 58px; min-height: 36px; justify-content: center; padding: 2px 10px; border-radius: 12px; background: var(--ink3); font-weight: 800; font-size: 16px; } .row.can { border-color: var(--gold); } .row.can .price { background: var(--gold); color: #3b1d08; } .row.can .price .ic { color: #3b1d08; } .row.short .price { color: #b3a2c0; } button.row:not(:disabled):active { transform: scale(.985); }
-.stars { display: inline-flex; gap: 1px; font-size: 15px; color: #6d56a0; } .stars .on { color: var(--gold); } .stars .on svg { fill: currentColor; }
+.stars { display: inline-flex; gap: 1px; font-size: 15px; color: #6d56a0; } .stars .on { color: var(--gold); }
 .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; position: sticky; top: 0; z-index: 2; } .parts button { display: grid; align-content: center; gap: 1px; min-height: 62px; padding: 6px; border-radius: 14px; background: var(--ink3); border: 2px solid transparent; line-height: 1.12; box-shadow: 0 4px 12px rgba(16, 8, 30, .7); } .parts small { color: var(--soft); font-size: 12.5px; } .parts b { font-size: 14.5px; text-wrap: balance; } .parts .on { border-color: var(--gold); background: #3a2a16; }
 .cell { position: relative; } .cell em { position: absolute; top: 3px; left: 4px; padding: 0 6px; border-radius: 7px; background: var(--gold); color: #3b1d08; font-size: 11px; font-weight: 800; } .cell .pips i { width: 6px; height: 6px; } .cell.r4 { border-color: #ffe9a0; }
 .shown { display: flex; justify-content: center; align-items: end; gap: 10px; padding: 14px 10px; border-radius: 18px; background: color-mix(in srgb, var(--c) 28%, #1c1030); } .shown .spr { width: 84px; height: 72px; } .shown .spr:last-child { width: 108px; height: 92px; } .shown .dark { filter: brightness(0) opacity(.45); } .one h2 { line-height: 1; } .one .ng-sub .ic { vertical-align: -.25em; } .lore { text-align: center; text-wrap: balance; font-size: 16px; } .know { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--ink2); border: 2px solid var(--line); } .know small { color: var(--soft); }

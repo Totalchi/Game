@@ -1,4 +1,4 @@
-import { RARITIES, REGIONS, SP, SPECIES, WARDS, type El, type Rarity, type Role, type Ward } from '../core/data';
+import { RARITIES, REGIONS, SP, SPECIES, WARDS, type Rarity, type Role, type Ward } from '../core/data';
 import { seeded, type Grade } from '../core/fight';
 import { GRIT, GRIT_MISS, NOKIT, OMEN_PAY, quickPay, rareStep, SONG, UP, type Kit, type Song, type UpId } from './keep';
 
@@ -592,7 +592,6 @@ export function next(r: Run): void {
   r.road = null;
   r.roads = paths(r);
 }
-export const elOf = (sp: string): El => SP[sp].el;
 
 /** The night of a day: the same for everybody, with every charm in the bag and a first friend you did not choose. */
 export function tonight(day: number): { seed: number; friend: string; rule: number } {

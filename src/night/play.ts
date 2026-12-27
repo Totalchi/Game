@@ -84,8 +84,8 @@ export class Play {
     h('div', { class: 'ng-top' }, h('button', { class: 'ng-sq', 'aria-label': 'Pause', onclick: () => this.pause() }, icon('pause')), h('div', { class: 'ng-mid' }, h('div', { class: 'ng-ln' }, this.wave, this.foe), h('div', { class: 'ng-race' }, icon('swords'), h('div', { class: 'ng-hp' }, this.hp), icon('music'), h('div', { class: 'ng-hp ng-time' }, this.left)), this.pips)),
     h('div', { class: 'ng-low' }, icon('lamp'), h('div', { class: 'ng-lamp' }, this.lamp, this.lampNum), this.streak));
 
-  /** `draw` makes another picture of the same night, for a big screen. */
-  constructor(root: HTMLElement, private host: Host, run: N.Run, shake: boolean, draw: (cv: HTMLCanvasElement) => Stage = (cv) => new Stage(cv)) {
+  /** `draw` makes the picture of the night. */
+  constructor(root: HTMLElement, private host: Host, run: N.Run, shake: boolean, draw: (cv: HTMLCanvasElement) => Stage) {
     root.classList.add('ng');
     root.append(this.cv, this.bars, this.word, this.bubble, this.sheet);
     const on = { signal: this.stop.signal };

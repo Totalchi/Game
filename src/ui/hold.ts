@@ -79,7 +79,7 @@ function hold(app: App): void {
       h('button', { class: wait ? 'ng-link' : 'ng-big', onclick: leave }, wait ? 'Back' : 'Go on')]);
   };
   app.openModal(el);
-  play = new Play(el, host, G.openGate(s, st), app.shakeOn, gear()?.gate);
+  play = new Play(el, host, G.openGate(s, st), app.shakeOn, gear().gate);
   const r = play.run, go = (): void => play!.start(r.roads[0]);
   snd.surge();
   play.begin(r);

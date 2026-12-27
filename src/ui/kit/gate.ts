@@ -81,7 +81,7 @@ export class Rampart extends Stage {
     this.Z = Z; this.ratio = dpr / Z;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     this.w = this.low.width = Math.ceil(cv.width / Z); this.h = this.low.height = Math.ceil(cv.height / Z);
-    this.wide = true; this.z = 1; this.dpr = 1;
+    this.z = 1; this.dpr = 1;
     const tall = (this.tall = this.h > this.w), thumbs = !this.mute && matchMedia('(pointer: coarse)').matches, all = this.name.join(''), under = this.mute && !!all;
     // Behind the title of a phone on its side the night lies between two columns, and the right one is the wider of the two.
     this.cx = Math.round(this.w * (under && !tall && !big() ? 0.44 : 0.5));
@@ -312,8 +312,6 @@ export class Rampart extends Stage {
   /** Shadows and signs in whole dots: a round thing with soft edges would be the only soft thing here. */
   private oval(x: number, y: number, rx: number, ry: number, c: string): void { const g = this.g, X = Math.round(x), Y = Math.round(y); g.fillStyle = c; for (let j = -Math.round(ry); j <= Math.round(ry); j++) { const e = Math.round(Math.sqrt(Math.max(0, 1 - (j / (ry + 0.4)) ** 2)) * rx); if (e > 0) g.fillRect(X - e, Y + j, e * 2, 1); } }
   protected shadow(x: number, y: number, r: number): void { this.oval(x, y, r, Math.max(1.4, r * 0.28), 'rgba(12,6,30,.46)'); }
-  protected disc(x: number, y: number, r: number): void { this.oval(x, y, r, r, String(this.g.fillStyle)); }
-  protected circle(x: number, y: number, r: number): void { this.hoop(x, y, r + this.g.lineWidth / 4, Math.max(1, this.g.lineWidth / 2), String(this.g.strokeStyle)); }
   private hoop(x: number, y: number, r: number, th: number, c: string): void {
     const g = this.g, X = Math.round(x), Y = Math.round(y), inn = r - th;
     g.fillStyle = c;

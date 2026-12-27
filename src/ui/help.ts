@@ -20,7 +20,6 @@ import type { App } from './app';
 /** Everything that explains: a tour of the screen you are on, the exercises in Wren's yard, and a place to look things up. All of it again whenever you like. */
 let stop: (() => void) | null = null;
 export const touring = (): boolean => stop !== null;
-export const endTour = (): void => stop?.();
 /** Lights up one thing after the other and says what it is for. The game waits underneath. */
 export function tour(app: App, id: TourId, done?: () => void, first = false): void {
   stop?.();
@@ -30,7 +29,7 @@ export function tour(app: App, id: TourId, done?: () => void, first = false): vo
   const rest = (): Stop[] => TOURS[id].filter((x) => !x.now && find(x.at));
   // Looking for everything has turned the pages of the book, so back to the first.
   const more = first && rest().length > 0;
-  gear()?.seek('');
+  gear().seek('');
   walk(app, stops, done, first, undefined, more ? () => walk(app, rest(), done) : undefined);
 }
 /** Points at the question mark, once, so that everybody knows where to find the tutorial again. */

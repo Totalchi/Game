@@ -101,7 +101,6 @@ export function chapter(app: App, id: string): void {
   go(1);
   frame();
 }
-export const endCourse = (): void => leave?.();
 
 function finished(app: App, x: Chapter): void {
   const all = study(app.s, x.id), next = nextChapter(app.s);

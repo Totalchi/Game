@@ -19,7 +19,6 @@ export class Field extends Scene {
   private place: Arena | null = null;
   private ox = 0;
   private oy = 0;
-  protected readonly halo = false;
   constructor(cv: HTMLCanvasElement, top: () => number, private foot: () => number) { super(cv, top); }
   /** A phone held upright has no width for a row of three: there they stand in two columns on each side, one behind the other. */
   private slim = false;
@@ -223,11 +222,8 @@ export class Field extends Scene {
   }
 }
 
-/** The rings on a big screen. When you strike they close on whoever you strike; when you ward, on the four signs in front of you. */
+/** The rings. When you strike they close on whoever you strike; when you ward, on the four signs in front of you. */
 export class Rings extends Timing {
-  free = true;
-  /** Asks where the four signs belong, in css pixels of the window. */
-  seats: () => [number, number][] = () => [];
   private at: [number, number][] = [];
   private low = document.createElement('canvas');
   private lg = this.low.getContext('2d')!;

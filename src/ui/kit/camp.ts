@@ -64,4 +64,3 @@ export function campArt(cls: string, hot: boolean): HTMLCanvasElement {
   if (!c) { const p = new Pix(CAMP_W, CAMP_H, PAL.map(ramp)); p.view(CAMP_W / 2, CAMP_H - 2, 1); (DRAW[cls] ?? DRAW.tellbtn)(p, hot); made.set(key, (c = p.bake([42, 26, 46]))); }
   return c;
 }
-export const CAMP = Object.keys(DRAW);

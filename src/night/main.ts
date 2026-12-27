@@ -37,13 +37,13 @@ class Night implements Host, P.Desk {
   private large = big();
 
   constructor(root: HTMLElement) {
-    this.play = new Play(root, this, this.attract(), !matchMedia('(prefers-reduced-motion: reduce)').matches, basic()?.gate);
+    this.play = new Play(root, this, this.attract(), !matchMedia('(prefers-reduced-motion: reduce)').matches, basic().gate);
     window.addEventListener('pointerdown', () => this.snd.unlock(), { capture: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.snd.pause(); else if (!this.play.paused) this.snd.unlock(); });
     this.levels(); this.dress();
     this.title();
     // A window that became a big one, or stopped being one, gets other drawings. In the middle of a night that waits until the title.
-    window.addEventListener('resize', () => { basic()?.dress(); if (big() !== this.large && this.play.demo) this.title(); });
+    window.addEventListener('resize', () => { basic().dress(); if (big() !== this.large && this.play.demo) this.title(); });
   }
   private levels(): void { this.snd.levels({ music: this.s.sound ? 0.8 : 0, sfx: this.s.sound ? 0.75 : 0, voice: 0 }); }
   save(): void { K.store(this.s); }

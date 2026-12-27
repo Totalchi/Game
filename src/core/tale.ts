@@ -3,9 +3,7 @@ import { ACT_TALKS } from './acts';
 import type { Line, Mods, Who } from './data';
 import { hearthOf, levelOf } from './calc';
 import type { State } from './state';
-import { ARRIVE, lives } from './arrive';
-/** From here on the man in the blue coat holds a lamp by the fire. */
-export const TAM_AT = ARRIVE.tam;
+import { lives } from './arrive';
 
 /** Everything people say by the fire, what creatures remember, and how the first night ends. */
 const l = (who: Who, text: string): Line => ({ who, text });

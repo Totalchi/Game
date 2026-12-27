@@ -10,10 +10,10 @@
   --night: #2a1a2e; --cream: #fff1d2; --lamp: #ffbe3a;
   /* On paper: dark words, tan fields. */
   --ink: #e4c98f; --ink2: #f2e0b5; --ink3: #d8b87c; --line: #b98f55; --paper: #3a2230; --soft: #76543f; --gold: #934a08; --gold-d: #6d3608; --go: #4d8a34; --go-d: #2c5a2a; --bad: #a92c2c; --stone: #6b6373; --wood: #3f7a35;
-  --bold: 'Ward Bold', 'Ward', 'Baloo 2', system-ui, sans-serif;
+  --bold: 'Ward Bold', 'Ward', system-ui, sans-serif;
 }
 html { scrollbar-color: #b98f55 transparent; }
-body { font: 400 15px/1.18 'Ward', 'Baloo 2', system-ui, sans-serif; font-synthesis: none; background: #1d1220; }
+body { font: 400 15px/1.18 'Ward', system-ui, sans-serif; font-synthesis: none; background: #1d1220; }
 b, h1, h2, h3, .btn, .link { font-family: var(--bold); font-weight: 400; letter-spacing: .01em; }
 .spr, .art, .ic canvas, .gem { image-rendering: pixelated; }
 /* A drawing between words, unless a rule further down says it is a larger one. */

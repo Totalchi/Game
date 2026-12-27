@@ -125,10 +125,10 @@ export class BattleView {
     const kit = gear(), roof = (): number => Math.max(e.auto.getBoundingClientRect().bottom || 48, lying() ? e.drill.getBoundingClientRect().bottom : 0) - cv.getBoundingClientRect().top;
     // What a foe is about to do takes one line, and with a trait it may take two.
     const lines = (): number => (this.traits ? 48 : lying() ? 26 : 32);
-    this.scene = kit?.scene(cv, roof, () => cv.getBoundingClientRect().bottom - (big() || lying() ? Math.min(((lying() && e.law.offsetHeight && e.law) || e.heroes).getBoundingClientRect().top, e.moves.getBoundingClientRect().top - unit() * lines()) : Math.min(panel.getBoundingClientRect().top, e.drill.offsetHeight ? e.drill.getBoundingClientRect().top : 1e4) - e.hum.offsetHeight)) ?? new Scene(cv, roof);
-    this.timing = kit?.timing(pad) ?? new Timing(pad);
+    this.scene = kit.scene(cv, roof, () => cv.getBoundingClientRect().bottom - (big() || lying() ? Math.min(((lying() && e.law.offsetHeight && e.law) || e.heroes).getBoundingClientRect().top, e.moves.getBoundingClientRect().top - unit() * lines()) : Math.min(panel.getBoundingClientRect().top, e.drill.offsetHeight ? e.drill.getBoundingClientRect().top : 1e4) - e.hum.offsetHeight));
+    this.timing = kit.timing(pad);
     this.timing.seats = () => { const r = e.moves.getBoundingClientRect(); return [0.5, 1.5, 2.5, 3.5].map((k) => [r.left + (r.width * k) / 4, r.top + r.height / 2]); };
-    if (kit) cv.addEventListener('pointermove', (ev) => { const u = this.job && ev.pointerType === 'mouse' ? this.scene.pick(ev.clientX, ev.clientY) : null; this.scene.hover = u && !u.acted ? u.uid : 0; cv.style.cursor = u ? 'pointer' : ''; });
+    cv.addEventListener('pointermove', (ev) => { const u = this.job && ev.pointerType === 'mouse' ? this.scene.pick(ev.clientX, ev.clientY) : null; this.scene.hover = u && !u.acted ? u.uid : 0; cv.style.cursor = u ? 'pointer' : ''; });
     this.timing.onTap = () => app.snd.unlock();
     this.timing.onOff = (ms) => { if (!app.s.opts.relax) late(app.s, ms); this.timing.lag = app.s.hand[2]; };
     cv.addEventListener('pointerdown', (ev) => {
@@ -474,7 +474,7 @@ export class BattleView {
   }
   /** With a whole window to use, the ring closes on whoever it is meant for. */
   private ringOn(u: Unit): void {
-    const at = this.timing.free ? this.scene.where(u.uid) : null, c = this.timing.cv.getBoundingClientRect();
+    const at = this.scene.where(u.uid), c = this.timing.cv.getBoundingClientRect();
     if (at) this.timing.strikeAt = [at[0] - c.left, at[1] - c.top];
   }
   /** The very first ring of an exercise about timing waits for you. */

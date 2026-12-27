@@ -1,4 +1,4 @@
-import { REGIONS, WHO, type Line, type Reply } from '../core/data';
+import { WHO, type Line, type Reply } from '../core/data';
 import { CHAPTERS, STORY, VISION, partsOf, reply, tellable } from '../core/saga';
 import { LAST } from '../core/acts';
 import { ENDING } from '../core/tale';
@@ -154,4 +154,3 @@ export function chapterBlocks(s: State, c: number, said: (k: string) => string, 
   }
   return out;
 }
-export const regionName = (n: number): string => REGIONS[n % REGIONS.length].name;
