@@ -17,6 +17,7 @@ import { roadPanel } from './road';
 import { shaftPanel } from './shaft';
 import { dotOf } from './skin';
 import { trim } from './trim';
+import { warm } from './warm';
 import { hang } from './window';
 
 // What Wren explains fits a mouse and this layout. Phones never load any of this.
@@ -32,5 +33,5 @@ export const kit: Wide = {
   scene: (cv, top, foot) => new Field(cv, top, foot),
   timing: (cv) => new Rings(cv),
   seek: (at) => { roost?.seek(at); haven?.seek(at); },
-  panels: (app) => (steer(app), { road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: shaftPanel(app) }),
+  panels: (app) => (steer(app), warm(app), { road: roadPanel(app), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: shaftPanel(app) }),
 };
