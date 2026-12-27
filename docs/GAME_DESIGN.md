@@ -378,7 +378,7 @@ Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 
 
 ## On a phone and on a pc
 
-The phone comes first, and nothing that is made for the pc may change it. From 960 px wide and 521 px high the game gets a design of its own. It is loaded only then, from `src/ui/pc`, so a phone never downloads any of it.
+The phone comes first, and nothing that is made for the pc may change it. From 960 px wide and 521 px high the game gets a design of its own. It is loaded only then, from `src/ui/pc`, so a phone does not wait for it and never runs any of it. Only the helper for playing offline keeps a copy, in the background.
 
 **The idea.** The world fills the whole window. What you read is paper, what stays in place is oak, what you press is lamp gold, and everything else is the world. In a window something sunken is information, something raised can be pressed, and a rim of lamp gold means picked or waiting.
 

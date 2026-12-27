@@ -20,7 +20,7 @@ import { trim } from './trim';
 import { warm } from './warm';
 import { hang } from './window';
 
-// What Wren explains fits a mouse and this layout. Phones never load any of this.
+// What Wren explains fits a mouse and this layout. Phones never run any of this.
 atDesk(keyed());
 void look();
 let roost: Roost | null = null, haven: Haven | null = null;

@@ -8,7 +8,7 @@ import type { Stage } from '../night/stage';
 
 /**
  * Everything that only a big screen needs: its frames, its drawings and its pages. It is loaded when there is a big screen,
- * so a phone never downloads any of it, and nothing in here can change what a phone shows.
+ * so a phone never waits for it or runs it, and nothing in here can change what a phone shows.
  */
 /** The parts of the frame that a big screen adds something to. */
 export interface Parts { top: HTMLElement; aims: HTMLElement; nav: HTMLElement }
