@@ -23,7 +23,7 @@ export const kit: Gear = {
   hang,
   camp: nightCamp,
   film: () => { const q = Math.min(3, window.devicePixelRatio || 1), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q), z = dotOf(w, h); return [Math.ceil(w / z), Math.ceil(h / z), z / q]; },
-  scene: (cv, top, foot) => new Field(cv, top, foot),
+  scene: (cv, top, ends) => new Field(cv, top, ends),
   timing: (cv) => new Rings(cv),
   seek: (at) => { trail?.seek(at); roost?.seek(at); haven?.seek(at); },
   // What Wren explains fits what you play with, and where everything stands on this screen.

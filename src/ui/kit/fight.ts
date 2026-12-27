@@ -1,7 +1,7 @@
 import { INTENT, TRAIT, WARDS, type El, type Ward } from '../../core/data';
 import { RULES, type Unit } from '../../core/fight';
 import { fmt } from '../../core/num';
-import { big, lying } from '../gear';
+import { big, lying, type Ends } from '../gear';
 import { Scene, type Actor } from '../scene';
 import { Timing } from '../timing';
 import { land } from '../world';
@@ -14,26 +14,42 @@ const PLAIN = '"Ward", system-ui, sans-serif';
 
 /** The fight over the whole window. Everything that glows or flies is part of the picture itself, and the bars have the dots of the boards. */
 export class Field extends Scene {
-  /** Lowest part of the picture that lies behind the boards. */
+  /** Lowest part of the picture that lies behind the boards, how much more of it on your side, and what a notch takes from both sides. */
   private under = 30;
+  private lift = 0;
+  private rim = 0;
   private place: Arena | null = null;
   private ox = 0;
   private oy = 0;
-  constructor(cv: HTMLCanvasElement, top: () => number, private foot: () => number) { super(cv, top); }
+  constructor(cv: HTMLCanvasElement, top: () => number, private ends: () => Ends) { super(cv, top); }
   /** A phone held upright has no width for a row of three: there they stand in two columns on each side, one behind the other. */
   private slim = false;
+  /** On its side it is as wide as a big screen and has hardly any height: everybody stands as high or as low as leaves them their full size. */
+  private flat = false;
+  /** A boss without company has its whole half to itself there: its slip and its trait hang beside it, and it grows into the room. */
+  private lone(u: Unit): boolean { return this.flat && u.rank === 2 && this.f!.foes.length === 1; }
+  private crowd = 0;
   /** Where the boards end, in dots from the top. */
   private get edge(): number { return this.H - this.under; }
-  protected zoom(w: number, h: number): number { const k = dotOf(w, h); this.slim = !big() && !lying(); return this.slim ? Math.max(1, Math.min(k, Math.floor((h - this.foot() * this.dpr) / 118))) : k; }
-  private stood = -1;
+  protected zoom(w: number, h: number): number {
+    const k = dotOf(w, h), under = this.ends()[1] * this.dpr;
+    this.flat = lying();
+    this.slim = !big() && !this.flat;
+    // The bars and slips keep their size on a low screen, so the dots of the picture give way: whoever stands there is drawn small, but whole.
+    const most = this.slim ? (h - under) / 118 : this.flat ? (h - under - this.top() * this.dpr - 44 * K) / 46 : k;
+    return Math.max(1, Math.min(k, Math.floor(most)));
+  }
+  private stood = '';
   resize(): void {
     // On a small screen the boards above and below decide how much is left to look at.
-    const now = Math.round(this.foot()) * 1e4 + Math.round(this.top());
+    const ends = this.ends(), now = [...ends, this.top()].map(Math.round).join();
     if (now !== this.stood) { this.stood = now; if (!big()) this.cv.width = 0; }
     super.resize();
-    const b = Math.max(6, Math.round((this.foot() * this.dpr) / this.z));
-    if (b === this.under && this.place) return;
+    const d = (v: number): number => Math.round((v * this.dpr) / this.z), b = Math.max(6, d(ends[1])), lift = Math.max(0, d(ends[0] - ends[1])), rim = d(ends[2]);
+    if (b === this.under && lift === this.lift && rim === this.rim && this.place) return;
     this.under = b;
+    this.lift = lift;
+    this.rim = rim;
     for (const a of this.actors) { this.fit(a); [a.x, a.y] = this.spot(a.u); }
   }
   protected get horizon(): number { return Math.round(this.edge * (this.slim ? 0.36 : 0.41)); }
@@ -41,21 +57,25 @@ export class Field extends Scene {
   protected get floor(): [number, number] { return [this.horizon + 23, this.H - this.under - Math.max(19, Math.ceil((34 * K) / this.z))]; }
   /** Side by side in the order of the cards, the last one of yours in front. A boss stands at the back, in the middle of its own. */
   private seat(u: Unit): [out: number, down: number, gap: number] {
-    const f = this.f!, all = u.hero ? f.heroes : f.foes, half = this.W / 2, boss = all.find((x) => x.rank === 2), near = Math.round(this.W * 0.115), far = half - Math.round(this.W * 0.088);
+    const f = this.f!, all = u.hero ? f.heroes : f.foes, half = this.W / 2 - this.rim, boss = all.find((x) => x.rank === 2);
+    // On a phone the bars are wide for the picture: there they decide how close together everybody can stand.
+    const bar = Math.ceil((54 * K) / this.z), far = this.flat ? half - Math.ceil(((u.hero ? 33 : 29) * K) / this.z) : half - Math.round(this.W * 0.088), near = this.flat ? Math.max(Math.ceil(bar / 2) + 2, Math.min(Math.round(this.W * 0.115), far - bar * (all.length - 1))) : Math.round(this.W * 0.115);
     if (boss && all.length > 1) {
       if (u === boss) return [half * 0.55, 0.42, half * 0.95];
       const rest = all.filter((x) => x !== boss), i = rest.indexOf(u);
-      return [[near - 8, far + 6, half * 0.36, half * 0.78][i % 4], [1, 0.96, 1.08, 1.04][i % 4], half * 0.42];
+      return [[this.flat ? near : near - 8, this.flat ? far : far + 6, half * 0.36, half * 0.78][i % 4], [1, 0.96, 1.08, 1.04][i % 4], half * 0.42];
     }
     const n = all.length, i = Math.max(0, all.indexOf(u)), k = u.hero ? n - 1 - i : i;
-    if (n === 1) return [half * 0.5, 0.72, half * 1.1];
+    if (n === 1) return [half * (this.lone(u) ? 0.6 : 0.5), 0.72, half * 1.1];
     const gap = (far - near) / (n - 1);
     return [near + gap * k, n === 2 ? [0.95, 0.4][k] : k % 2 ? 1 : k ? 0.28 : 0.5, gap * (n === 2 ? 1 : 1.42) + 6];
   }
   /** What hangs under somebody's feet: health, and for a Wraith its guard and the name of its trait. */
-  private hem(u: Unit): number { return Math.ceil(((u.hero ? 16 : u.trait || u.stray ? 33 : 23) * K) / this.z); }
+  private hem(u: Unit): number { return Math.ceil(((u.hero ? 16 : (u.trait || u.stray) && !this.lone(u) ? 33 : 23) - (this.flat ? 4 : 0) + (this.flat && u.rank === 2 ? 2 : 0)) * K / this.z); }
   /** What stands above its head: the slip of paper of a Wraith, or the sign of a blow that is coming. */
-  private brow(u: Unit): number { return Math.ceil(((u.hero ? 15 : 19) * K) / this.z); }
+  private brow(u: Unit): number { return Math.ceil(((this.lone(u) ? 6 : u.hero ? 15 : 19) * K) / this.z); }
+  /** The lowest its feet can stand on a phone on its side. */
+  private sole(u: Unit): number { return this.edge - (u.hero ? this.lift : 0) - this.hem(u); }
   private line(u: Unit): number { const [lo, hi] = this.floor; return Math.round(lo + (hi - lo) * this.seat(u)[1]); }
   protected spot(u: Unit): [number, number] {
     if (this.slim) {
@@ -63,9 +83,13 @@ export class Field extends Scene {
       const q = n === 1 ? 0.75 : n === 2 ? [0.1, 1][i] : i / (n - 1), out = n === 1 ? (front + back) / 2 + 4 : n === 2 ? [back - 4, front + 8][i] : i % 2 ? front : back, [, tall, wide] = this.span(u);
       return [Math.round(this.W / 2 + (u.hero ? -1 : 1) * Math.min(out, this.W / 2 - wide / 2 - 2)), Math.round(Math.min(hi, Math.max(lo + (hi - lo) * q, this.roof - 4 + this.brow(u) + tall)))];
     }
+    // Somebody was called to its side: now everybody has to share.
+    if (this.flat && this.crowd !== this.f!.foes.length) { this.crowd = this.f!.foes.length; for (const a of this.actors) this.fit(a); }
     // However large it has grown, it stays inside the picture.
-    const half = this.W / 2, out = Math.min(this.seat(u)[0], half - this.span(u)[2] / 2 - 5);
-    return [Math.round(half + (u.hero ? -out : out)), this.line(u)];
+    const half = this.W / 2, [, tall, wide] = this.span(u), [seat, down] = this.seat(u), out = Math.min(seat, half - this.rim - wide / 2 - 5), x = Math.round(half + (u.hero ? -out : out));
+    if (!this.flat) return [x, this.line(u)];
+    const hi = this.sole(u), lo = Math.min(hi, this.horizon + 10);
+    return [x, Math.round(Math.min(hi, Math.max(lo + (hi - lo) * down, this.roof - 4 + this.brow(u) + tall)))];
   }
   protected span(u: Unit): [number, number, number] {
     if (this.slim) {
@@ -74,7 +98,7 @@ export class Field extends Scene {
       const size = Math.round(Math.min(want, (wide * (0.94 + 0.05 * u.form)) / w, (high * (0.92 + 0.05 * u.form)) / h) * 50) / 50;
       return [size, h * size, w * size];
     }
-    const gap = this.seat(u)[2], [w, h] = this.body(u), want = u.hero ? 1.06 : [1, 1.3, 2.1][u.rank], high = this.line(u) - this.roof - 9;
+    const gap = this.seat(u)[2], [w, h] = this.body(u), want = u.hero ? 1.06 : [1, 1.3, 2.1][u.rank], high = this.flat ? this.sole(u) - this.roof + 4 - this.brow(u) : this.line(u) - this.roof - 9;
     const size = Math.round(Math.min(want, (gap * (0.94 + 0.05 * u.form)) / w, (high * (0.92 + 0.05 * u.form)) / h) * 50) / 50;
     return [size, h * size, w * size];
   }
@@ -119,10 +143,12 @@ export class Field extends Scene {
     this.ox = ox; this.oy = oy;
     if (!cut) { this.plates(); this.numbers(dt); }
   }
+  /** What a notch takes from both sides, in dots of the boards. */
+  private get safe(): number { return Math.ceil((this.rim * this.z) / K); }
   /** Where the bar of somebody hangs: left, top and width. */
   private rack(a: Actor): [number, number, number] {
-    const u = a.u, q = this.z / K, wideMax = Math.floor(this.cv.width / K), w = this.slim ? (u.hero ? 38 : u.rank === 2 ? 84 : 44) : u.hero ? 46 : u.rank === 2 ? 104 : 50;
-    return [Math.max(this.slim ? 6 : 8, Math.min(wideMax - w - (this.slim ? 3 : 8), Math.round(a.x * q) - w / 2)) | 0, Math.round(a.y * q) + 7, w];
+    const u = a.u, q = this.z / K, wideMax = Math.floor(this.cv.width / K), w = this.slim ? (u.hero ? 38 : u.rank === 2 ? 84 : 44) : u.hero ? 46 : u.rank === 2 ? (this.flat ? 84 : 104) : 50, [l, r] = this.slim ? [6, 3] : this.flat ? [this.safe + 8, this.safe + 3] : [8, 8];
+    return [Math.max(l, Math.min(wideMax - w - r, Math.round(a.x * q) - w / 2)) | 0, Math.round(a.y * q) + (this.flat ? 3 : 7), w];
   }
   /** Everything here is measured in dots of the boards. */
   protected plates(): void {
@@ -161,9 +187,9 @@ export class Field extends Scene {
         if (u.stray || u.trait) {
           const t = u.trait ? TRAIT[u.trait] : { name: 'Stray', color: '#9ff0d8' }, off = !!u.trait && (u.broken > 0 || u.bare > 0);
           g.font = `400 7px ${PLAIN}`; g.textAlign = 'left';
-          const tw = Math.ceil(g.measureText(t.name).width) + 6, ty = y2 + 9;
-          plate(x, ty, tw, 10, TONE.oak0); g.fillStyle = off ? '#8d7d98' : t.color; g.fillText(t.name, x + 3, ty + 5.2);
-          if (off) box(x + 2, ty + 5, tw - 4, 1, '#8d7d98');
+          const tw = Math.ceil(g.measureText(t.name).width) + 6, [tx, ty] = this.lone(u) ? [Math.min(x + w + 2, wideMax - this.safe - tw - 2), y - 1] : [x, y2 + 9];
+          plate(tx, ty, tw, 10, TONE.oak0); g.fillStyle = off ? '#8d7d98' : t.color; g.fillText(t.name, tx + 3, ty + 5.2);
+          if (off) box(tx + 2, ty + 5, tw - 4, 1, '#8d7d98');
         }
       }
       // What it suffers or enjoys, one above the other at its side.
@@ -185,15 +211,19 @@ export class Field extends Scene {
   private bubble(a: Actor, X: number, head: number, full: boolean): void {
     const g = this.g, u = a.u, it = u.intent, danger = it === 'nova' || it === 'charge', wideMax = Math.floor(this.cv.width / K);
     if (!it && u.broken !== 2 && this.f?.yard === 'calm') return;
+    const lone = this.lone(u), wide = (a.wide * this.z) / K / 2;
     // While a number flies up here, it has the place to itself.
-    if (this.nums.some((n) => n.t < 0.5 && Math.abs(n.x - a.x) < a.wide * 0.6)) return;
-    const text = u.broken === 2 ? 'Broken' : !it ? 'Staggered' : INTENT[it].hits ? `${full ? `${INTENT[it].name} ` : danger ? '! ' : ''}${fmt(Math.max(1, this.f!.might(u) * INTENT[it].pow * (u.st.weak ? 0.7 : 1)))}${INTENT[it].hits > 1 ? `×${INTENT[it].hits}` : ''}` : it === 'charge' ? 'Charging!' : INTENT[it].name;
+    if (!lone && this.nums.some((n) => n.t < 0.5 && Math.abs(n.x - a.x) < a.wide * 0.6)) return;
     const wards = !it || !INTENT[it].hits ? [] : u.wards.every((q) => q === u.wards[0]) ? u.wards.slice(0, 1) : u.wards;
+    const say = (name: boolean): string => (u.broken === 2 ? 'Broken' : !it ? 'Staggered' : INTENT[it].hits ? `${name ? `${INTENT[it].name} ` : danger ? '! ' : ''}${fmt(Math.max(1, this.f!.might(u) * INTENT[it].pow * (u.st.weak ? 0.7 : 1)))}${INTENT[it].hits > 1 ? `×${INTENT[it].hits}` : ''}` : it === 'charge' ? 'Charging!' : INTENT[it].name);
     g.font = `400 9px ${BOLD}`; g.textAlign = 'left';
-    const w = Math.ceil(g.measureText(text).width) + 9 + wards.length * 11, h = 15, bob = danger ? Math.floor(this.t * 6) % 2 : 0, y = Math.max(Math.round(this.roof * (this.z / K)) - 4, head - h - 5) - bob;
+    const long = (q: string): number => Math.ceil(g.measureText(q).width) + 9 + wards.length * 11;
+    // Beside a boss that stands alone it ends before your team: if the name does not fit there, the number says enough.
+    const team = lone ? this.actors.reduce((m, q) => (q.u.hero && q.u.hp > 0 ? Math.max(m, ((q.x + q.wide / 2) * this.z) / K) : m), 0) + 3 : 0, text = say(full && (!lone || long(say(true)) < X - wide - 2 - team));
+    const w = long(text), h = 15, bob = danger ? Math.floor(this.t * 6) % 2 : 0, y = Math.max(Math.round(this.roof * (this.z / K)) - 4, lone ? head : head - h - 5) - bob;
     // On a phone it makes way for the bar of whoever stands behind.
     const wall = this.slim ? this.actors.reduce((m, b) => { if (b === a || b.u.hero || b.dead || b.u.hp <= 0 || b.x < a.x) return m; const [bx, by] = this.rack(b); return by < y + h + 1 && by + 14 > y ? Math.min(m, bx - 1) : m; }, 1e4) : 1e4;
-    const x = Math.max(3, Math.min(wideMax - w - 3, wall - w, Math.round(X - w / 2))), tip = Math.max(x + 5, Math.min(x + w - 10, X - 2));
+    const x = Math.max(this.safe + 3, Math.min(wideMax - this.safe - w - 3, wall - w, Math.round(lone ? Math.max(team, X - wide - 2 - w) : X - w / 2))), tip = Math.max(x + 5, Math.min(x + w - 10, X - 2));
     const c = danger ? TONE.ember : it === null ? '#8d7d98' : TONE.paper, d = danger ? TONE.ember2 : it === null ? '#6d5a78' : TONE.paper3, up = danger ? TONE.ember1 : it === null ? '#b3a4bd' : TONE.paper1;
     const box = (a1: number, b: number, w1: number, h1: number, q: string): void => { g.fillStyle = q; g.fillRect(a1, b, w1, h1); };
     box(x + 1, y, w - 2, h, TONE.ink); box(x, y + 1, w, h - 2, TONE.ink); box(x + 1, y + 1, w - 2, h - 2, c); box(x + 2, y + 1, w - 4, 1, up); box(x + 2, y + h - 2, w - 4, 1, d);

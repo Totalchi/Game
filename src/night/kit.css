@@ -65,7 +65,7 @@ button:focus-visible, a:focus-visible { outline: var(--px) solid #fff1d2; outlin
   .ng-sheet.ng-book .ng-in { gap: 10px; padding-bottom: calc(var(--px) * 6); } 
   .rows > .ng-sub { padding: calc(var(--px) * 3) 0; grid-column: 1 / -1; }
   :is(.ng-sheet.track, .ng-sheet.one, .ng-sheet.ng-rule) { overflow: hidden; grid-template-rows: minmax(0, 1fr); } :is(.ng-sheet.track, .ng-sheet.one, .ng-sheet.ng-rule) .ng-in { max-height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: calc(var(--px) * 12) calc(var(--px) * 10) calc(var(--px) * 7); }
-  .both, .both > * { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; } .ng-in > .both.both { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; } .both .rows { overflow: visible; grid-template-columns: minmax(0, 1fr); } .ng-in > .both ~ .ng-link { flex: none; align-self: center; } .both .ng-sub[style] { justify-self: center; } .track h3 { margin: calc(var(--px) * 2) 0 0; }
+  .both, .both > * { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; } .ng-in > .both.both { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; } .both .rows { overflow: visible; grid-template-columns: minmax(0, 1fr); margin: 0; } .ng-in > .both ~ .ng-link { flex: none; align-self: center; } .both .ng-sub[style] { justify-self: center; } .track h3 { margin: calc(var(--px) * 2) 0 0; }
   .row { min-height: 54px; } .cell { min-height: calc(var(--px) * 38); } .today, .today.me { min-height: 48px; } .ng-book .ng-sub { text-wrap: balance; }
   .dial { grid-template-columns: calc(var(--px) * 22) minmax(0, 1fr) calc(var(--px) * 22); }
 }

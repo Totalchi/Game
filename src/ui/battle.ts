@@ -123,9 +123,14 @@ export class BattleView {
       h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.aside, e.banner, e.hum, e.bind, e.coach), e.drill,
     panel);
     const kit = gear(), roof = (): number => Math.max(e.auto.getBoundingClientRect().bottom || 48, lying() ? e.drill.getBoundingClientRect().bottom : 0) - cv.getBoundingClientRect().top;
-    // What a foe is about to do takes one line, and with a trait it may take two.
-    const lines = (): number => (this.traits ? 48 : lying() ? 26 : 32);
-    this.scene = kit.scene(cv, roof, () => cv.getBoundingClientRect().bottom - (big() || lying() ? Math.min(((lying() && e.law.offsetHeight && e.law) || e.heroes).getBoundingClientRect().top, e.moves.getBoundingClientRect().top - unit() * lines()) : Math.min(panel.getBoundingClientRect().top, e.drill.offsetHeight ? e.drill.getBoundingClientRect().top : 1e4) - e.hum.offsetHeight));
+    // What a foe is about to do takes one line, and with a trait it may take two. A phone on its side has no height to spare: there that line stands at the top, and only what is on your side costs your side room.
+    const top = (x: HTMLElement): number => (x.offsetHeight ? x.getBoundingClientRect().top : 1e4);
+    this.scene = kit.scene(cv, roof, () => {
+      const end = cv.getBoundingClientRect().bottom;
+      if (lying()) { const low = top(e.moves) - 3; return [end - Math.min(low, top(e.heroes), top(e.law), top(e.twists), this.job?.drill ? top(e.hum) : 1e4), end - low, e.heroes.getBoundingClientRect().left]; }
+      const y = end - (big() ? Math.min(top(e.heroes), top(e.moves) - unit() * (this.traits ? 48 : 32)) : Math.min(top(panel), top(e.drill)) - e.hum.offsetHeight);
+      return [y, y, 0];
+    });
     this.timing = kit.timing(pad);
     this.timing.seats = () => { const r = e.moves.getBoundingClientRect(); return [0.5, 1.5, 2.5, 3.5].map((k) => [r.left + (r.width * k) / 4, r.top + r.height / 2]); };
     cv.addEventListener('pointermove', (ev) => { const u = this.job && ev.pointerType === 'mouse' ? this.scene.pick(ev.clientX, ev.clientY) : null; this.scene.hover = u && !u.acted ? u.uid : 0; cv.style.cursor = u ? 'pointer' : ''; });
@@ -236,6 +241,7 @@ export class BattleView {
     this.wait = 0;
     const f = job.fight, e = this.e;
     setText(e.title, job.title);
+    e.title.style.setProperty('--n', String(job.title.length));
     toggle(this.el, 'simple', this.simple);
     toggle(e.law, 'none', !f.judge);
     toggle(e.twists, 'none', !f.hard);
@@ -310,6 +316,9 @@ export class BattleView {
       if (!u || !f.canUse(u, w.i)) {
         this.app.snd.deny();
         const m = u && u.moves[w.i];
+        this.e.hint.classList.add('say');
+        // On a phone on its side both stand in the same place, and this answers what you just did.
+        if (lying()) this.coach('');
         setText(this.e.hint, u && f.holds(u) && !u.acted && f.focus < f.price(u, w.i) ? `She holds ${u.name} by the hand. Pulling it loose takes ${f.price(u, w.i)} focus with this move.` : u && f.mute(u) ? `${u.name} is silent this round: it had the last word. It guards.` : !u || u.acted ? 'This creature already acted. Pick another one.' : w.i === 3 && u.cool > 0 ? `Tricks need rest. Ready in ${u.cool} round${u.cool > 1 ? 's' : ''}.` : w.i === 3 && f.focus >= m!.cost ? 'Use this after another creature has acted.' : w.i === 2 ? (u.lv < ULTIMATE_LEVEL ? `Ultimates open at level ${ULTIMATE_LEVEL}.` : 'Fill the spirit bar to use this.') : `Needs ${m!.cost} focus. End your turn to get focus back.`);
         return;
       }
@@ -706,7 +715,7 @@ export class BattleView {
       setText(e.lawName, law.name); setText(e.lawText, law.text); toggle(e.law, 'bad', law.bad);
       if (e.lawIcon.dataset.v !== law.law) { e.lawIcon.dataset.v = law.law; e.lawIcon.replaceChildren(icon(LAW[law.law].icon)); }
     }
-    [...e.twists.children].forEach((c, i) => { const q = twistLine(f, f.twists[i]); setText(c.querySelector('small')!, q.text); toggle(c, 'bad', q.bad); });
+    [...e.twists.children].forEach((c, i) => { const q = twistLine(f, f.twists[i]); setText(c.querySelector('small')!, lying() ? q.text.replace(/([a-z]) will rise/, '$1 rises') : q.text); toggle(c, 'bad', q.bad); });
     const y = mine ? this.stray() : null;
     toggle(e.bind, 'on', !!y);
     if (y) { setText(e.bindName, `Bind ${y.name}`); setText(e.bindNote, `${f.bindNeed(y)} points, ${y.tries} ${y.tries > 1 ? 'tries' : 'try'} left`); }
@@ -748,6 +757,7 @@ export class BattleView {
       const key = `${t.uid}${it}${t.broken}${t.guard}${t.mark}${t.trait}${t.bare}${f.aimOf(t)?.uid}${f.aimOf(t)?.acted}`;
       if (e.hint.dataset.v !== key) {
         e.hint.dataset.v = key;
+        e.hint.classList.remove('say');
         e.hint.replaceChildren(...(t.law ? [] : [h('b', {}, t.name)]), glyph(t.el), h('span', {}, t.spent ? 'Exhausted. Bind it now, or it slips away next turn.' : t.broken === 2 ? 'Broken: loses its turn, takes double damage' : it ? `${INTENT[it].text}.${this.taker(t)}` : f.yard === 'calm' ? 'Only here so that you can practise.' : 'Staggered: does nothing this round.'), ...(t.trait && !t.broken ? [h('i', { style: `color:${TRAIT[t.trait].color}` }, `${t.bare > 0 ? `${TRAIT[t.trait].name} (stripped)` : `${TRAIT[t.trait].name}: ${TRAIT[t.trait].text}`}`)] : []));
       }
     } else e.hint.dataset.v = '';

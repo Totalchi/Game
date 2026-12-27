@@ -24,9 +24,11 @@ export interface Basics {
   /** The field at the gate, where they come down four paths. */
   gate(cv: HTMLCanvasElement): Stage;
 }
+/** How far the boards of a fight come in over the picture, in css pixels: from below on your side and on theirs, and what a notch takes from both sides. */
+export type Ends = readonly [yours: number, theirs: number, rim: number];
 export interface Gear extends Basics {
   /** The fight, over the whole window. It asks how far the buttons on top come down, and how high the boards below reach. */
-  scene(cv: HTMLCanvasElement, top: () => number, foot: () => number): Scene;
+  scene(cv: HTMLCanvasElement, top: () => number, ends: () => Ends): Scene;
   timing(cv: HTMLCanvasElement): Timing;
   /** Hangs a dialog in a frame. */
   hang(el: HTMLElement): void;
