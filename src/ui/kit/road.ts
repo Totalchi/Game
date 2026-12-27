@@ -182,8 +182,9 @@ export function roadPanel(app: App): Trail {
   }
   /** On a phone they stand in one row along the bottom of the land, and the last one is for whatever is left. */
   function beneath(all: Aside[]): void {
-    const fits = all.length <= ROW, on = fits ? all : all.slice(0, ROW - 1), said = all.find((x) => kin(x) === want);
-    if (said && !on.includes(said)) on[on.length - 1] = said;
+    const fits = all.length <= ROW, on = fits ? all : all.slice(0, ROW - 1);
+    // The way to the last pages of the story is never hidden behind it, and neither is what somebody explains right now.
+    for (const x of [all.find((q) => kin(q) === 'stairbtn' && q.hot), all.find((q) => kin(q) === want)]) if (x && !on.includes(x)) on[on.length - 1] = x;
     const [x0, y0, x1] = m!.camp, rest = all.filter((x) => !on.includes(x)), n = rest.filter((x) => x.hot).length, dx = Math.min(CAMP_W + 8, (x1 - x0) / (on.length + (fits ? 0 : 1))), from = (x0 + x1 - dx * (on.length + (fits ? 0 : 1))) / 2;
     const put = (i: number, cls: string, label: string, name: string, hot: boolean, act: () => void): HTMLElement => h('button', { class: `chest ${cls} ${hot ? 'can' : ''}`, 'aria-label': label, onclick: act, style: `left:${Math.round(from + dx * (i + 0.5)) * PX}px;top:${(y0 + CAMP_H) * PX}px;width:${Math.round(dx) * PX}px` }, art(campArt(cls.split(' ')[0], hot)), h('span', { class: 'tag' }, name), hot ? h('em', {}, '!') : null);
     camp.replaceChildren(...on.map((x, i) => put(i, x.cls, `${x.title}. ${x.sub}`, x.cls === 'post' ? 'Choose' : x.name, x.hot, x.act)), ...(fits ? [] : [put(on.length, 'morebtn', `More beside the road${n ? `, ${n} waiting` : ''}`, 'More', n > 0, () => besides(app, rest))]));
