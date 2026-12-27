@@ -742,7 +742,7 @@ export class App {
   /** The first thing you see. It also gives the browser the tap it wants before there may be sound. */
   private title(): void {
     const s = this.s, c = chapterNow(s), last = s.best ? `${chapterNo(c)}: ${CHAPTERS[c].name}` : 'A light in the dark, and somebody to hold it';
-    this.openModal(h('div', { class: 'modal titlescreen', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Wardbound', onclick: () => { this.snd.unlock(); this.snd.good(); this.closeModal(); } }, wide()?.camp(this) ?? reelFor({ land: landOf(c), text: '' }),
+    this.openModal(h('div', { class: `modal titlescreen${s.best ? ' again' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Wardbound', onclick: () => { this.snd.unlock(); this.snd.good(); this.closeModal(); } }, wide()?.camp(this) ?? reelFor({ land: landOf(c), text: '' }),
       h('div', { class: 'parade' }, ...s.team.map((id) => face(this, id))), h('div', { class: 'logo' }, h('h1', {}, 'Wardbound'), h('p', {}, last)), h('button', { class: 'btn start', 'data-go': true }, s.best ? 'Continue' : 'Begin'), h('small', {}, 'Best with sound')));
   }
   /** Which music belongs here and now. */

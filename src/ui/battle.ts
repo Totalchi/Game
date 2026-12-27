@@ -121,7 +121,9 @@ export class BattleView {
       h('header', { class: 'btop' }, h('button', { class: 'bchip sq', 'aria-label': 'Leave the fight', onclick: () => this.leave() }, icon('x')), h('div', { class: 'btitle' }, e.title, e.waves), e.auto, e.fast), e.aside, e.banner, e.hum, e.bind, e.coach), e.drill,
     h('section', { class: 'bpanel' }, e.law, e.twists, e.hint, e.heroes, e.cmd));
     const kit = wide(), roof = (): number => (this.e.auto.getBoundingClientRect().bottom || 48) - cv.getBoundingClientRect().top;
-    this.scene = kit?.scene(cv, roof, () => cv.getBoundingClientRect().bottom - Math.min(e.heroes.getBoundingClientRect().top, e.moves.getBoundingClientRect().top - unit() * 32)) ?? new Scene(cv, roof);
+    // What a foe is about to do takes one line, and with a trait it may take two.
+    const lines = (): number => (this.job?.fight.waves.some((w) => w.some((x) => x.trait || x.next)) ? 48 : 32);
+    this.scene = kit?.scene(cv, roof, () => cv.getBoundingClientRect().bottom - Math.min(e.heroes.getBoundingClientRect().top, e.moves.getBoundingClientRect().top - unit() * lines())) ?? new Scene(cv, roof);
     this.timing = kit?.timing(pad) ?? new Timing(pad);
     this.timing.seats = () => { const r = e.moves.getBoundingClientRect(); return [0.5, 1.5, 2.5, 3.5].map((k) => [r.left + (r.width * k) / 4, r.top + r.height / 2]); };
     if (kit) cv.addEventListener('pointermove', (ev) => { const u = this.job && ev.pointerType === 'mouse' ? this.scene.pick(ev.clientX, ev.clientY) : null; this.scene.hover = u && !u.acted ? u.uid : 0; cv.style.cursor = u ? 'pointer' : ''; });
