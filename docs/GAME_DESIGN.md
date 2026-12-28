@@ -455,7 +455,7 @@ A page is the same page everywhere: the panel in `src/ui/panels.ts` or `home.ts`
 
 - **The ring climbs.** It lights once for every rarity, and stops at the best one you have. With one key a Common stands there after 0.7 seconds, an Epic after 2.9, a Legendary after 4.2 and a Mythic after 5.9.
 - **Ten cards** are dealt out of the ring and turn from the most common to the rarest.
-- **From Epic on** somebody comes through: first a shape in the light, then the creature, large, with its name and what it is. It waits for you. With Legendary and Mythic the ring breaks and gold rains down.
+- **From Epic on** somebody comes through: first a shape in the light, then the creature, large, with its name and what it is below it, or beside it when the phone lies on its side. It waits for you. With Legendary and Mythic the ring breaks and gold rains down.
 - **It never pretends.** The ring does not climb past what you have, does not stop just short of something better, and says nothing about what you nearly had. That is the difference between a surprise and a slot machine.
 - **It is yours to hurry.** Every tap or Enter goes one step further. With reduced motion there is no shaking and no flashing.
 

@@ -2,7 +2,7 @@ import { REACTION } from '../core/data';
 import type { Ev, Fight, Unit } from '../core/fight';
 import { fmt } from '../core/num';
 import { isRegalia, type RegaliaId } from '../core/regalia';
-import { bodyOf, FOOT, flash, frameAt } from './creatures';
+import { bodyOf, flash, footAt, frameAt } from './creatures';
 import { FLAIR, drawBit, drawBlow, drawCut, drift, fling, type Bit } from './regalfx';
 import { land } from './world';
 import { EL_COLOR } from './theme';
@@ -387,7 +387,7 @@ export abstract class Scene {
       g.fill();
       this.feet(a, x, y);
       g.save();
-      g.translate(x, y + FOOT - walkHop);
+      g.translate(x, y + footAt(a.size) - walkHop);
       if (!u.hero) g.scale(-1, 1);
       if (u.broken === 2) g.rotate(0.12);
       if (a.dead > 0) {

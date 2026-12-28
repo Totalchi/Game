@@ -194,13 +194,13 @@ const LOOK: Record<string, Look> = {
   } },
   // Wings like two windows into nothing.
   voidmoth: { pal: ['#3a2358', '#1a0f2e', '#ff6fae', '#ffe9f6', '#0b0616'], draw: (p, f, b, w) => {
-    const y = -8 - b * 2, k = w * 3;
+    const y = -8 - f - b * 2, k = w * 3;
     p.poly([[-2, -20 + y], [-25 - f * 2, -40 + y - k], [-31 - f * 2, -29 + y - k], [-25, -17 + y], [-4, -13 + y]], A); p.poly([[2, -20 + y], [25 + f * 2, -40 + y - k], [31 + f * 2, -29 + y - k], [25, -17 + y], [4, -13 + y]], A);
     p.poly([[-3, -13 + y], [-22, -14 + y + k * 0.5], [-24 - f, -2 + y + k * 0.5], [-14, 4 + y + k], [-3, -6 + y]], A, { d: -1 }); p.poly([[3, -13 + y], [22, -14 + y + k * 0.5], [24 + f, -2 + y + k * 0.5], [14, 4 + y + k], [3, -6 + y]], A, { d: -1 });
     for (const s of [-1, 1]) { p.ell(s * 20, -28 + y - k * 0.7, 5.6, 5.6, D, { t: 0, soft: true }); p.ell(s * 20, -28 + y - k * 0.7, 3.8, 3.8, C, { soft: true }); p.ell(s * 20, -28 + y - k * 0.7, 1.6, 1.8, E, { t: 4, soft: true }); p.ell(s * 16, -6 + y + k * 0.5, 2.6, 2.6, C, { soft: true }); }
     p.ell(0, -10 + y, 4, 10, B); for (const q of [-13, -9, -5]) p.limb(-2, q + y, 2, q + y, 1.2, 1.2, C, { soft: true }); p.ell(0, -20 + y, 6, 4.6, E, { d: -1 }); p.ell(0, -25 + y, 5, 4.6, B); p.eye(-4, -27 + y, C, E, 3); p.eye(2, -27 + y, C, E, 3);
     p.limb(-2, -29 + y, -9, -37 + y + w, 1.6, 1.2, C); p.limb(2, -29 + y, 9, -37 + y + w, 1.6, 1.2, C); p.ell(-10, -38 + y + w, 1.8, 1.8, E); p.ell(10, -38 + y + w, 1.8, 1.8, E);
-    if (f > 0) { p.poly([[-14, 3 + y + k], [-18, 13 + y], [-9, 1 + y + k]], C); p.poly([[14, 3 + y + k], [18, 13 + y], [9, 1 + y + k]], C); }
+    if (f > 0) { p.poly([[-14, 3 + y + k], [-18, 10.8 + y], [-9, 1 + y + k]], C); p.poly([[14, 3 + y + k], [18, 10.8 + y], [9, 1 + y + k]], C); }
     if (f > 1) { p.poly([[-4, -29 + y], [-3, -38 + y], [0, -33 + y], [3, -38 + y], [4, -29 + y]], E, { d: -1 }); }
   } },
   // The bell itself, tired of being rung by others.
@@ -267,15 +267,19 @@ function palette(cols: string[], skin: Skin, el: El): Ramp[] {
   });
 }
 
+/** One creature in one pose. With `room` the sheet is that much larger on every side, to see whether anything of it falls off: see tests/drawn.test.ts. */
+export function dots(id: string, form: number, size: number, i: number, ramps: Ramp[] = [], room = 0): Pix {
+  const foot = footAt(size), w = Math.ceil(80 * size) + room * 2, h = Math.ceil(64 * size) + foot + room * 2, p = new Pix(w, h, ramps);
+  p.view(w / 2, h - foot - room, GROWN[form] * size);
+  pose(id, form, p, i);
+  return p;
+}
+const GROWN = [0.8, 1, 1.1];
+function pose(id: string, form: number, p: Pix, n: number): void { const q = (n / FRAMES) * Math.PI * 2; (LOOK[id] ?? LOOK.ashling).draw(p, form, Math.sin(q) * 0.9, Math.cos(q) * 1.1); }
 function bake(id: string, form: number, skin: Skin, size: number, i: number): HTMLCanvasElement {
   const look = LOOK[id] ?? LOOK.ashling;
-  const k = [0.8, 1, 1.1][form] * size, draw = (p: Pix, n: number): void => { const q = (n / FRAMES) * Math.PI * 2; look.draw(p, form, Math.sin(q) * 0.9, Math.cos(q) * 1.1); };
-  if (isRegalia(skin)) { const W = Math.ceil(116 * size), H = Math.ceil(88 * size) + FOOT; return robe(skin, form, W, H, H - FOOT, k, i / LOOPS, (p) => draw(p, i)); }
-  const w = Math.ceil(80 * size), h = Math.ceil(64 * size) + FOOT;
-  const p = new Pix(w, h, palette(look.pal, skin, SP[id]?.el ?? 'ember'));
-  p.view(w / 2, h - FOOT, k);
-  draw(p, i);
-  return p.bake(skin === 'wild' || skin === 'night' ? [22, 10, 40] : [24, 12, 32]);
+  if (isRegalia(skin)) { const W = Math.ceil(116 * size), foot = footAt(size), H = Math.ceil(88 * size) + foot; return robe(skin, form, W, H, H - foot, GROWN[form] * size, i / LOOPS, (p) => pose(id, form, p, i)); }
+  return dots(id, form, size, i, palette(look.pal, skin, SP[id]?.el ?? 'ember')).bake(skin === 'wild' || skin === 'night' ? [22, 10, 40] : [24, 12, 32]);
 }
 /** One picture for lists and buttons. The other three frames are only drawn once somebody has to move. */
 export function still(id: string, form: number, skin: Skin = 'own', size = 1): HTMLCanvasElement {
@@ -292,7 +296,7 @@ export function still(id: string, form: number, skin: Skin = 'own', size = 1): H
   }
   return f[0];
 }
-/** Four idle frames, drawn once and kept. The feet sit FOOT pixels above the bottom edge. */
+/** Four idle frames, drawn once and kept. The feet sit footAt(size) pixels above the bottom edge. */
 export function frames(id: string, form: number, skin: Skin = 'own', size = 1): HTMLCanvasElement[] {
   still(id, form, skin, size);
   const f = cache.get(`${id}|${form}|${skin}|${size}`)!;
@@ -317,7 +321,9 @@ export function flash(src: HTMLCanvasElement): HTMLCanvasElement {
   if (!c) flashes.set(src, (c = silhouette(src, '#fff')));
   return c;
 }
+/** Rows below the ground, where feet and tails hang over it a little. A large picture needs more of them. */
 export const FOOT = 6;
+export const footAt = (size: number): number => Math.max(FOOT, Math.ceil(3.8 * size + 1));
 /** How wide and how tall somebody really is at size 1, without the empty edge around the picture. */
 const bodies = new Map<string, [w: number, h: number]>();
 export function bodyOf(id: string, form: number, skin: Skin): [w: number, h: number] {

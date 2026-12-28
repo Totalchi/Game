@@ -390,8 +390,9 @@ export class RiftOpening implements Opening {
     // On its way in or out it is drawn smaller, between the two places.
     const come = this.calm ? 1 : Math.min(1, t / 0.32), go = q.away ? Math.min(1, (now - q.away) / 220) : 0, k = q.away ? 1 - go * go : 1 - (1 - come) ** 3, rim = q.color, night = '#120a22';
     if (k < 1) {
-      const o = q.away ? q.to! : q.from, [ox, oy, oW, oH] = o ? dot(o) : [this.cx - 4, this.cy - 4, 8, 8], s = 0.3 + 0.7 * k, w = Math.round(img.width * s), hh = Math.round(img.height * s), X = (ox + oW / 2) * (1 - k) + mid * k, Y = (oy + oH / 2) * (1 - k) + (foot - (bh * size) / 2) * k;
-      const put = (c: HTMLCanvasElement, dx = 0, dy = 0): void => g.drawImage(c, Math.round(X - w / 2) + dx, Math.round(Y - hh / 2) + dy, w, hh);
+      const o = q.away ? q.to! : q.from, [ox, oy, oW, oH] = o ? dot(o) : [this.cx - 4, this.cy - 4, 8, 8], s = 0.3 + 0.7 * k, w = Math.round(img.width * s), hh = Math.round(img.height * s), X = (ox + oW / 2) * (1 - k) + mid * k, Y = (oy + oH / 2) * (1 - k) + (foot - 1 - th / 2) * k;
+      // It is the middle of the drawing that moves, not of its sheet, which is empty at the top: so it arrives exactly where it stays.
+      const put = (c: HTMLCanvasElement, dx = 0, dy = 0): void => g.drawImage(c, Math.round(X - s * (tx + tw / 2)) + dx, Math.round(Y - s * (ty + th / 2)) + dy, w, hh);
       if (q.away) put(img); else { const c = shape(img, rim); put(c, 1); put(c, -1); put(c, 0, 1); put(c, 0, -1); put(shape(img, night)); }
       if (q.away && go >= 1) { this.guest = null; q.after(); }
       return;

@@ -482,4 +482,10 @@ What was left out on purpose is the near miss: a ring that almost reaches Legend
 
 **The numbers after the gate:** 63 Perfect, 15 Good, none missed. A simulated hand whose taps spread 49 ms around the beat gives exactly that. It holds the gate every time and its light is never in danger, so for such a player the gate is a lap of honour. What is offered instead of a harder gate for everybody are [vows](NIGHT.md#in-wardbound-the-siege), and the screen after it says in words how far the next step was.
 
+**Found along the way**, on photos of the new Rift:
+
+- A creature is painted on a sheet of its own, and what does not fit on it is gone. That happened in 55 of the 186 drawings. For nine creatures, such as Glassmanta, Fathom and Firstseed, you could see it; for the others it was a row of dots under their feet wherever they stand large. The nine are drawn again, a large picture has more room below the ground (`footAt` in `src/ui/creatures.ts`), and `tests/drawn.test.ts` draws everybody in every pose at four sizes.
+- On an iPhone `vh` also counts what lies behind the bars of Safari. Nearly every height was measured with `dvh` already, but a few were not, among them that of whoever comes out of the Rift. They use `--vh` now, and `tests/scroll.test.mjs` finds new ones.
+- With the phone on its side that creature stood small above its words. The words lie beside it now, and it is more than twice as high.
+
 **Checked:** swiping through all pages on six screens, 85 windows, all twelve chapters of the tutorial, the new Rift on 18 screens and at a quarter of the speed, a whole playthrough with each of the four endings, the windows around the gate on 14 screens, and the pc against the version before: the same, except for the Rift and the gate. **Not checked:** on an iPhone, and how the new sounds sound to somebody.

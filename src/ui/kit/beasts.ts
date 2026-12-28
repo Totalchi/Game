@@ -2,7 +2,7 @@ import { REGIONS, RARITIES, RARITY, SP, SPECIES, STAR_COST } from '../../core/da
 import { HOME_OF } from '../../core/bestiary';
 import { formOf, skinOf } from '../../core/calc';
 import * as A from '../../core/actions';
-import { bodyOf, flash, FOOT, frameAt, still, type Skin } from '../creatures';
+import { bodyOf, flash, footAt, frameAt, still, type Skin } from '../creatures';
 import { bounds, h, icon, named, setText, toggle } from '../dom';
 import { big } from '../gear';
 import { creaturesPanel, creatureSheet, face, glyph, starReady, type Panel } from '../panels';
@@ -119,7 +119,7 @@ export function beastsPanel(app: App): Roost {
     roll(a.far, 0.3, 0); roll(a.ground, 1, gy); roll(a.woods, 0.82, 0);
     const [bw, bh] = bodyOf(id, form, skin), most = Math.min(((box[2] - box[0]) * 0.78) / bw, ((foot - box[1]) * 0.96) / bh, 2.1), big = Math.max(0.5, Math.floor(most * [0.78, 0.89, 1][form] * 20) / 20), n = Math.floor(t * 3) % 4, img = frameAt(id, form, skin, big, n), x = Math.round((box[0] + box[2]) / 2);
     g.fillStyle = 'rgba(30,12,40,.36)'; g.beginPath(); g.ellipse(x, foot, bw * big * 0.52, Math.max(3, bw * big * 0.11), 0, 0, 6.3); g.fill();
-    const hop = glad > 0.35 ? Math.round(Math.sin(((0.7 - glad) / 0.35) * Math.PI) * 5) : 0, put = (c: HTMLCanvasElement): void => g.drawImage(c, Math.round(x - c.width / 2), foot + FOOT - c.height - hop);
+    const hop = glad > 0.35 ? Math.round(Math.sin(((0.7 - glad) / 0.35) * Math.PI) * 5) : 0, put = (c: HTMLCanvasElement): void => g.drawImage(c, Math.round(x - c.width / 2), foot + footAt(big) - c.height - hop);
     put(img); if (glad > 0.6) { g.globalAlpha = 0.75; put(flash(img)); g.globalAlpha = 1; }
     for (const b of bits) { g.fillStyle = b.a > 0.4 ? '#fff6c8' : '#ffbe3a'; g.fillRect(Math.round(x + b.x + Math.sin(b.a * 9 + b.w) * 2), Math.round(foot + b.y), b.a > 0.6 ? 2 : 1, 2); }
     // What floats here, and the leaves close by.

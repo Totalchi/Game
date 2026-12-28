@@ -23,3 +23,18 @@ describe('what scrolls listens to a finger', () => {
     expect([...rolls].filter(([q]) => deaf.has(q)).map(([q, at]) => `${q} scrolls in ${at} and is deaf in ${deaf.get(q)}`)).toEqual([]);
   });
 });
+
+describe('a height is measured by what you can see', () => {
+  // On an iPhone vh also counts what lies behind the bars of Safari, so whatever is measured with it comes out too high there, and only there.
+  it('with dvh or --vh, and with vh only for a browser that knows neither', () => {
+    const wrong = [];
+    for (const file of sheets('src')) postcss.parse(readFileSync(file, 'utf8')).walkDecls((d) => {
+      if (!/[\d.]vh/.test(d.value) || d.prop === '--vh') return;
+      const next = d.next(), again = next?.prop === d.prop && /[\d.]dvh/.test(next.value);
+      // A window on a pc has no bars that come and go.
+      const pc = d.parent.selector === 'html' && /min-width: 960px/.test(d.parent.parent.params ?? '');
+      if (!again && !pc) wrong.push(`${file}:${d.source.start.line} ${d.prop}: ${d.value}`);
+    });
+    expect(wrong).toEqual([]);
+  });
+});
