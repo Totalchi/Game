@@ -118,11 +118,16 @@ export function levels(d: Desk): void {
 }
 
 // ------------------------------------------------------------ omens
+/** What the omens you called do, the newest last. On a phone on its side they stand under the name of the night, so that the way on stays in view. */
+export function called(d: Desk, night: number, side = ''): HTMLElement | null {
+  const n = Math.min(d.s.omen, mayOmen(d.s, night));
+  return n ? h('ul', { class: `called ${side}` }, ...Q.OMENS.slice(0, n).map((x) => h('li', {}, h('b', {}, x.name), ` ${x.text}`))) : null;
+}
 /** On the card of a night you have already held. */
 export function omens(d: Desk, night: number, again: () => void): HTMLElement | null {
   const s = d.s, may = mayOmen(s, night), n = Math.min(s.omen, may), done = s.omens[night - 1] - 1;
   if (!may) return null;
   const step = (by: number): HTMLElement => h('button', { class: 'ng-sq', disabled: n + by < 0 || n + by > may, 'aria-label': by < 0 ? 'One omen less' : 'One omen more', onclick: () => { s.omen = n + by; d.save(); d.snd.tap(); again(); } }, icon(by < 0 ? 'chevron-left' : 'chevron-right'));
   return h('div', { class: 'omens' }, h('div', { class: 'dial' }, step(-1), h('span', {}, h('b', {}, n ? `${n} omen${n > 1 ? 's' : ''}` : 'No omens'), h('small', {}, n ? `${Math.round(n * Q.OMEN_PAY * 100)}% more sparks` : done >= Q.OMENS.length ? 'You have held it with all eight' : 'Too easy? Call an omen')), step(1)),
-    n ? h('ul', {}, ...Q.OMENS.slice(0, n).map((x) => h('li', {}, h('b', {}, x.name), ` ${x.text}`))) : null);
+    called(d, night));
 }

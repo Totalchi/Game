@@ -199,7 +199,7 @@ class Night implements Host, P.Desk {
     const x = N.NIGHTS[rule - 1], fresh: Topic[] = x.kinds.filter((k) => !this.knows(k)), basics = !this.knows('basics'), go = (): void => this.go(as, day, night);
     if (rule === 1 && (as || !s.omens[0] || basics)) return go();
     const card = (): void => this.play.show('ng-rule', [...P.halves([
-      h('span', { class: 'moon' }, icon(x.icon)), h('p', { class: 'ng-sub' }, as === 'today' ? 'Tonight, the same for everybody' : `Night ${night} of ${N.NIGHTS.length}`), h('h2', {}, x.name)], [
+      h('span', { class: 'moon' }, icon(x.icon)), h('p', { class: 'ng-sub' }, as === 'today' ? 'Tonight, the same for everybody' : `Night ${night} of ${N.NIGHTS.length}`), h('h2', {}, x.name), as ? null : P.called(this, night, 'side')], [
       h('p', { class: 'hook' }, x.text),
       as ? null : P.omens(this, night, card),
       h('button', { class: 'ng-big', onclick: () => {
