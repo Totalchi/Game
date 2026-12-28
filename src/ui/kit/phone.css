@@ -19,7 +19,8 @@
 
   /* The belt. The two longest words get a little more room than the others. */
   .nav { left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: 0 var(--rim) calc(var(--sab) * .62 + var(--px) * 1.5); display: grid; grid-template-columns: minmax(0, .93fr) repeat(2, minmax(0, 1.07fr)) minmax(0, .93fr) minmax(0, 1fr); gap: calc(var(--px) * 1); }
-  .nav::before { top: calc(var(--px) * 6); height: calc(var(--px) * 15); left: calc(var(--px) * -4); right: calc(var(--px) * -4); }
+  /* The strap goes on to the bottom of the window, so that no words show under the buttons */
+  .nav::before { top: calc(var(--px) * 6); bottom: calc(var(--px) * -6); height: auto; left: calc(var(--px) * -4); right: calc(var(--px) * -4); }
   .nav button { width: auto; min-height: 54px; padding: calc(var(--px) * 1) 0 calc(var(--px) * 3); align-content: center; } .nav button > span:not(.ic) { font-size: 13px; margin-top: 0; } .nav .sel { transform: translateY(calc(var(--px) * -1.5)); }
   .nav em, .nav .dot em { right: calc(var(--px) * 0); top: calc(var(--px) * -1); font-size: 14px; } .nav .dot em:not(:empty) { height: 17px; min-width: 16px; }
 
@@ -39,9 +40,8 @@
 
   /* Every other page is a sheet of paper that lies over the lower part of the world. It slides up over the rest when you swipe. */
   .hall .map { z-index: 0; }
-  .unfold { position: absolute; z-index: 3; left: 0; right: 0; top: calc(var(--hud, 100px) + var(--px) * 1); bottom: calc(var(--belt) - var(--px) * 6); display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; scroll-padding: calc(40px + var(--px) * 10) 0 calc(var(--px) * 9); scrollbar-width: none; pointer-events: none; } .unfold::-webkit-scrollbar { display: none; }
-  .unfold::before { content: ''; flex: none; height: var(--gap, 40%); } .unfold > * { flex: none; pointer-events: auto; }
-  .book { position: static; width: auto; display: contents; } .tabs, .pagebox { pointer-events: auto; }
+  .unfold { position: relative; z-index: 1; display: flex; flex-direction: column; scrollbar-width: none; } .unfold::-webkit-scrollbar { display: none; } .unfold > * { flex: none; }
+  .book { position: static; width: auto; display: contents; }
   .tabs, .homely .tabs { order: 1; position: sticky; top: 0; z-index: 3; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin: 0 calc(var(--px) * -3); padding: calc(var(--px) * 2.5) calc(var(--px) * 5) calc(var(--px) * 3); border: 0 solid transparent; border-image: var(--f-plank) calc(8 * var(--k)) fill / calc(var(--px) * 8) repeat; }
   .tabs button, .homely .tabs button { height: 40px; padding: 0 0 calc(var(--px) * 2); font-size: 15px; gap: 0; } .tabs button::before { content: ''; position: absolute; inset: -3px 0; } .tabs button .ic.drawn { display: none; } .tabs .sel { transform: none; }
   /* One page is no choice: its name stands on the board. */
@@ -50,7 +50,7 @@
   .leaf { overflow: visible; padding: 0; gap: 8px; } .leaf h2 { font-size: 23px; } .leaf h3 { font-size: 19px; }
 
   /* Creatures */
-  .party { left: var(--rim); top: calc(var(--hud, 100px) + var(--px) * 2); } .roost .slot { width: calc(var(--px) * 27); height: min(calc(var(--px) * 29), calc((var(--gap, 200px) - var(--px) * 4) / 3)); min-height: 0; grid-template-rows: minmax(0, 1fr); } .roost .slot b { display: none; } .roost .slot .spr { width: calc(var(--px) * 22); } .roost .slot.empty small { display: none; }
+  .party { left: var(--rim); top: calc(var(--hud, 100px) + var(--px) * 2); } .roost .slot { width: calc(var(--px) * 27); height: min(calc(var(--px) * 29), calc((200px - var(--px) * 4) / 3)); min-height: 0; grid-template-rows: minmax(0, 1fr); } .roost .slot b { display: none; } .roost .slot .spr { width: calc(var(--px) * 22); } .roost .slot.empty small { display: none; }
   .plaque { order: 2; position: sticky; top: calc(40px + var(--px) * 5.5); z-index: 2; left: auto; right: auto; bottom: auto; min-height: 0; margin: 0 calc(var(--px) * -3); padding: calc(var(--px) * 4) calc(var(--px) * 9) calc(var(--px) * 3); grid-template: auto auto auto auto / 70px minmax(0, 1fr) 132px; gap: 2px 9px; filter: none; border-image: var(--f-win) calc(12 * var(--k)) fill / 0 calc(var(--px) * 12) 0 repeat; box-shadow: inset 0 calc(var(--px) * -1) 0 #d8b87c; } .unfold:not([data-on='all']) .plaque { display: none; }
   .plaque .info { display: contents; } .plaque .pic { grid-area: 1 / 1 / 4 / 2; width: 70px; height: 72px; } .plaque .nm { grid-area: 1 / 2; align-self: end; gap: 0 8px; } .plaque .nm b { --fs: 23px; } .plaque .sub { grid-area: 2 / 2; gap: 0 9px; font-size: 15px; } .plaque .sub b { font-size: 16px; } .plaque .sub + .sub { grid-area: 3 / 2; align-self: start; } .plaque .sub small { font-size: 13px; } .plaque .sub small + small + small { display: none; }
   .plaque .qty { grid-area: 1 / 3 / 4 / 4; align-self: center; grid-auto-columns: minmax(0, 1fr); } .plaque .qty button { min-width: 0; min-height: 44px; font-size: 16px; } .plaque .acts { grid-area: 4 / 1 / 5 / 3; margin-top: 4px; } .plaque .acts button { flex: 1; display: grid; place-items: center; min-height: 46px; padding: 0 2px calc(var(--px) * 2.5); font-size: 16px; } .plaque .buy, .plaque .buy.can, .new .plaque .buy, .new .plaque .buy.can { grid-area: 4 / 3; min-height: 46px; margin-top: 4px; padding: 0 2px calc(var(--px) * 2.5); font-size: 16px; } .plaque .buy:has(.price.hide) { font-size: 14.5px; } .plaque .price { font-size: 17px; } .plaque .capnote { grid-area: 1 / 3 / 4 / 4; align-self: end; font-size: 13.5px; line-height: 1; text-align: center; } .plaque:has(.capnote:not(:empty)) .qty { align-self: start; margin-top: 3px; }
@@ -126,6 +126,17 @@
   .pages .pscroll { padding: calc(var(--px) * 15) calc(var(--px) * 12) calc(var(--px) * 34) calc(var(--px) * 14); scrollbar-gutter: auto; } .pages .pline { grid-template-columns: calc(var(--px) * 16) minmax(0, 1fr); gap: 0 10px; padding: calc(var(--px) * 2) calc(var(--px) * 2) calc(var(--px) * 3); } .pages .pline .pface { width: calc(var(--px) * 16); height: calc(var(--px) * 16); } .pages .pline .pface .spr { width: calc(var(--px) * 14); height: calc(var(--px) * 14); } .pages .pline b { font-size: 17px; } .pages .pline .reel { width: calc(100% - var(--px) * 6); } .pages .pline p { font-size: calc(var(--tale, 1.1875rem) * 1.02); } .pages .pagebody h3 { font-size: 21px; }
 }
 
+/* Held upright, the page itself is what scrolls. The world stands still at the back of it and the paper begins further down, so that wherever you put your finger, it moves.
+   (Never make the paper a scroller with pointer-events: none again. Safari on a phone does not move those, and nothing else shows it.) */
+@upright {
+  .roost, .homely, .hall, .shaft { display: grid; grid-template: minmax(min-content, 1fr) / minmax(0, 1fr); overflow: hidden auto; overscroll-behavior: none; scroll-padding: calc(var(--lid, 90px) + 40px + var(--px) * 10) 0 calc(var(--belt) + var(--px) * 3); scrollbar-width: none; } :is(.roost, .homely, .hall, .shaft)::-webkit-scrollbar { display: none; }
+  .back { display: block; grid-area: 1 / 1; align-self: start; position: sticky; top: 0; z-index: 0; height: var(--tall, 100dvh); overflow: hidden; }
+  .unfold { grid-area: 1 / 1; margin: var(--from, 56vh) 0 calc(var(--belt) - var(--px) * 6); }
+  .tabs, .homely .tabs { top: var(--lid, 90px); } .plaque { top: calc(var(--lid, 90px) + 40px + var(--px) * 5.5); }
+  /* What to do next goes up behind the board while the paper is over it */
+  .aims { z-index: 4; transition: transform .2s ease-out; } .lifted .aims { transform: translateY(-112%); visibility: hidden; transition: transform .2s ease-in, visibility 0s .2s; }
+}
+
 /* A tablet held upright: the same page as on a phone, with letters that suit the thicker frames */
 @media (min-width: 600px) and (max-width: 959.98px) and (min-height: 700px) { html { font-size: clamp(18px, 3.05vw, 27px); } .pagebox, .homely .pagebox, .hall .pagebox, .shaft .pagebox { padding-left: calc(var(--px) * 12); padding-right: calc(var(--px) * 12); } }
 
@@ -153,7 +164,7 @@
   .top { left: var(--side); right: auto; width: calc((100vw - var(--side)) * .53); } .aims { left: calc(var(--side) + (100vw - var(--side)) * .53 + 4px); right: calc(var(--far) + var(--rim)); top: calc(var(--px) * 1); }
   .nav { right: auto; top: 0; width: var(--side); padding: calc(var(--px) * 1) calc(var(--px) * 1) calc(var(--px) * 1) env(safe-area-inset-left, 0px); grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: calc(var(--px) * .5); } .nav::before { top: calc(var(--px) * -4); bottom: calc(var(--px) * -4); left: auto; right: calc(var(--px) * 8); width: calc(var(--px) * 15); height: auto; } .nav button { min-height: 0; padding: 0; } .nav button .ic.drawn { width: 30px; height: 30px; } .nav button > span:not(.ic) { font-size: 12px; letter-spacing: -.2px; } .nav .sel { transform: translateX(calc(var(--px) * 1.5)); }
   .stagecard { left: auto; right: calc(var(--far) + var(--rim)); top: calc(46px + var(--px) * 3); bottom: calc(var(--px) * 1); width: 236px; margin: 0; align-self: stretch; grid-template-rows: auto auto minmax(0, 1fr); }
-  .unfold { left: auto; right: calc(var(--far) + var(--rim)); top: calc(46px + var(--px) * 3); bottom: calc(var(--px) * -8); width: min(47vw, 410px); } .unfold::before { height: 0; } .party { left: calc(var(--side) + var(--px) * 1); top: calc(46px + var(--px) * 3); } .roost .slot { height: min(calc(var(--px) * 40), calc((100dvh - 46px - var(--px) * 9) / 3)); }
+  .unfold { position: absolute; z-index: 3; left: auto; right: calc(var(--far) + var(--rim)); top: calc(46px + var(--px) * 3); bottom: calc(var(--px) * -8); width: min(47vw, 410px); overflow: hidden auto; overscroll-behavior: contain; scroll-padding: calc(40px + var(--px) * 10) 0 calc(var(--px) * 9); } .party { left: calc(var(--side) + var(--px) * 1); top: calc(46px + var(--px) * 3); } .roost .slot { height: min(calc(var(--px) * 40), calc((100dvh - 46px - var(--px) * 9) / 3)); }
   .schead { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; } .schead .spic { grid-column: 1 / 3; } .srow { display: grid; gap: 9px; } .rules { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 7px; padding: 6px 8px 7px; } .rules span:not(.ic) { white-space: normal; } .rules span:not(.ic) + .ic { margin-left: 0; } .stagecard .goals3 { justify-content: center; gap: 6px; } .sgo { align-self: end; }
 
   /* The fight on its side: as on a big screen, with your team under the left thumb and the moves under the right one */

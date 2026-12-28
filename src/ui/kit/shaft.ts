@@ -180,7 +180,7 @@ export function shaftPanel(app: App): Panel {
   const flat = deepPanel(app, (top, rest) => {
     const pay = rest.filter((x) => x.classList.contains('cash')), more = rest.filter((x) => !pay.includes(x));
     book.replaceChildren(h('div', { class: 'pagebox' }, h('div', { class: 'leaf' }, top, ...more), ...pay));
-    return [pit, page.el];
+    return page.over(pit);
   });
   flat.el.classList.add('shaft');
   const peer = (by: number): void => { const a = aim(); look = Math.max(-Math.round(hud + (low() - hud) * 0.38) - a, Math.min((Math.max(app.s.deep, floorNow()) + 5) * STEP - low() - a, look + by)); };

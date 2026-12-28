@@ -262,7 +262,8 @@ export class App {
     }
     this.e.panel.replaceChildren(this.panels[t].el);
     this.panels[t].show();
-    for (const c of [this.e.panel, ...this.panels[t].el.querySelectorAll('.col')]) c.scrollTop = 0;
+    for (const c of [this.e.panel, this.panels[t].el, ...this.panels[t].el.querySelectorAll('.col, .unfold')]) c.scrollTop = 0;
+    document.body.classList.remove('lifted');
     if (t === 'home') {
       this.tell('base');
       if (lives(this.s, 'rook')) this.tell('folk');

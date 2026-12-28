@@ -15,7 +15,7 @@ import type { Panel } from '../panels';
 import { building, tierOf } from '../world';
 import type { App } from '../app';
 import { art } from './road';
-import { sheet } from './sheet';
+import { sheet, sight } from './sheet';
 import { TONE } from './skin';
 import { Homestead } from './stead';
 
@@ -52,9 +52,9 @@ export function homelyPanel(app: App): Haven {
   function show1(): void {
     if (big() || yard.sel < 0) return;
     requestAnimationFrame(() => {
-      const f = page.el.getBoundingClientRect(), tall = Math.min(f.height * 0.72, leaf.plot.getBoundingClientRect().bottom - book.querySelector('.tabs')!.getBoundingClientRect().top + 12), hud = page.rest().hud;
+      const { room, hud, foot } = page.rest(), low = lying() ? foot : sight(page.el).bottom, tall = Math.min(room * 0.72, leaf.plot.getBoundingClientRect().bottom - book.querySelector('.tabs')!.getBoundingClientRect().top + 12);
       page.lift(tall);
-      if (!lying()) land.scrollTo({ top: yard.row(yard.sel) - (hud + (f.bottom - tall - hud) / 2), behavior: app.s.opts.shake ? 'smooth' : 'auto' });
+      if (!lying()) land.scrollTo({ top: yard.row(yard.sel) - (hud + (low - tall - hud) / 2), behavior: app.s.opts.shake ? 'smooth' : 'auto' });
     });
   }
   const p = homePanel(app, {
@@ -83,7 +83,7 @@ export function homelyPanel(app: App): Haven {
       book.append(h('div', { class: 'tabs', role: 'tablist' }, ...tabs), h('div', { class: 'pagebox' }, ...LEAVES.map(([k]) => leaf[k]), h('div', { class: 'bar purse' }, q.builders, q.all)));
       ground = q.land.querySelector('.ground');
       land = q.land;
-      return [q.land, page.el];
+      return page.over(q.land);
     },
   });
   p.el.classList.add('homely');

@@ -1,5 +1,6 @@
 import { big, unit } from './dom';
 import { gear, lying } from './gear';
+import { noteFoot, roller, sight } from './kit/sheet';
 
 /** Finding something on the screen, and putting light on it with the words next to it. Used by the tours and the lessons. */
 const look = (at: string): HTMLElement | null => { for (const q of at.split(', ')) { const el = [...document.querySelectorAll<HTMLElement>(q)].find((x) => x.offsetWidth > 0 && x.offsetHeight > 0); if (el) return el; } return null; };
@@ -19,17 +20,20 @@ function open(): [number, number, number, number] {
   }
   const page = look('.stagecard, .unfold'), r = page?.getBoundingClientRect();
   if (lying()) return [edge('.nav')?.right ?? 0, edge('.top')?.bottom ?? 0, r?.left ?? innerWidth, innerHeight];
-  return [0, edge('.aims')?.bottom ?? 0, innerWidth, page && r ? r.top + (parseFloat(page.style.getPropertyValue('--gap')) || 0) - page.scrollTop : innerHeight];
+  return [0, noteFoot(), innerWidth, r?.top ?? innerHeight];
 }
 /** Brings into sight what this is about, with enough room next to it for the card. */
 export function show(q: string, card: HTMLElement): void {
   const at = find(q);
   if (!at) return;
+  const down = (): void => { const page = big() ? null : look('.unfold'); if (page) roller(page).scrollTop = 0; };
+  // The note with what to do next is only there while the page is down.
+  if (at.closest('.aims')) down();
   if (world(at)) {
     // The page slides down, and what lies behind it moves to the middle of what you can see.
     gear().seek(q);
-    const page = look('.unfold'), land = at.parentElement?.closest<HTMLElement>('.yardbox');
-    if (page) page.scrollTop = 0;
+    const land = at.parentElement?.closest<HTMLElement>('.yardbox');
+    down();
     if (land) { const r = at.getBoundingClientRect(), [, top, , foot] = open(); land.scrollTop += (r.top + r.bottom - top - foot) / 2; }
     return;
   }
@@ -47,7 +51,7 @@ export function put(hole: HTMLElement, card: HTMLElement, at: HTMLElement | null
   // While something is on its way, everything is dark, nothing can be tapped, and the words stay where they are.
   if (!at) { hole.dataset.off = String(performance.now()); if (walls.length) css(walls[0], 'left:0;right:0;top:0;height:100%'); return css(hole, `left:${W / 2}px;top:-40px;width:0;height:0`); }
   // Never over the bars above and below what scrolls, and of the world only what sticks out from behind the page.
-  const r = at.getBoundingClientRect(), page = at.closest(big() ? '.leaf' : '.unfold'), box = (page ?? at.closest('.panel'))?.getBoundingClientRect(), free = world(at) ? open() : null, rim = page && big() ? pad : 0;
+  const r = at.getBoundingClientRect(), page = at.closest<HTMLElement>(big() ? '.leaf' : '.unfold'), box = page && !big() ? sight(page) : (page ?? at.closest('.panel'))?.getBoundingClientRect(), free = world(at) ? open() : null, rim = page && big() ? pad : 0;
   const least = Math.max(4, (box?.top ?? 0) - rim, free?.[1] ?? 0), most = Math.min(H - 4, (box?.bottom ?? H) + rim, free?.[3] ?? H);
   const top = Math.min(most - 4, Math.max(least, r.top - pad)), bottom = Math.max(top, Math.min(most, r.bottom + pad)), left = Math.max(4, free?.[0] ?? 0, r.left - pad), right = Math.max(left, Math.min(W - 4, free?.[2] ?? W, r.right + pad));
   // Something that has just appeared is lit at once, and followed while it grows. After that the light glides.

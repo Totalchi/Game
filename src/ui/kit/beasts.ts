@@ -86,7 +86,7 @@ export function beastsPanel(app: App): Roost {
       party.append(q.team);
       plaque.append(q.list, q.amount, q.cap);
       book.append(h('div', { class: 'tabs', role: 'tablist' }, ...tabs), h('div', { class: 'pagebox' }, ...LEAVES.map(([k]) => leaf[k])));
-      return [cv, party, page.el];
+      return page.over(cv, party);
     },
   });
   p.el.classList.add('roost');

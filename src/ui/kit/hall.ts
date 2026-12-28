@@ -175,7 +175,7 @@ export function hallPanel(app: App): Panel {
     lay: (q) => {
       q.card.prepend(pic);
       book.append(h('div', { class: 'pagebox' }, h('div', { class: 'leaf' }, q.head, q.sub, q.card, all, q.every), h('div', { class: 'bar purse' }, q.reset)));
-      return [h('div', { class: 'loom' }, cv, q.tabs, q.map), page.el];
+      return page.over(h('div', { class: 'loom' }, cv, q.tabs, q.map));
     },
     drawn: (cur, br) => {
       const moved = br !== branch, s = app.s; now = cur; branch = br;
