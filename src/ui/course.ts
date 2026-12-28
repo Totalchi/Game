@@ -69,19 +69,22 @@ export function chapter(app: App, id: string): void {
     clearInterval(helping);
     const p = x.steps[i], once = (): void => { const at = find(p.tap ?? p.at); if (at && !met) press(at); };
     once();
-    // Some things take more than one press.
-    if (typeof p.do === 'function') helping = window.setInterval(() => { if (met) clearInterval(helping); else once(); }, 420);
+    // Some things take more than one press. Never for ever.
+    let k = 0;
+    if (typeof p.do === 'function') helping = window.setInterval(() => { if (met) clearInterval(helping); else if (++k > 12) go(1); else once(); }, 420);
   }
   const frame = (): void => {
     raf = requestAnimationFrame(frame);
-    const now = performance.now(), p = x.steps[i], at = find(p.at);
+    const now = performance.now(), p = x.steps[i];
+    // Done: from here on the light stays where it is and catches every tap, so that a finger that taps twice does not do the next thing before it is explained.
+    if (p.do && !met && isMet()) { met = now; clearInterval(helping); toggle(el, 'yes', true); }
+    const at = find(p.at);
     if (at && !seen) { seen = now; show(p.at, card); }
     if (!met || at) put(hole, card, at, walls);
     // Something is still happening, like a rift that opens: let people watch it.
     toggle(el, 'wait', !at && (!!met || now - start < LATE));
     if (now - told < 90) return;
     told = now;
-    if (p.do && !met && isMet()) { met = now; clearInterval(helping); toggle(el, 'yes', true); }
     if (met && now - met > FLASH) return go(1);
     // Somebody closed the page this is about, or it never came: open it again, and in the end walk on. Nobody gets stuck.
     if (at || met) { if (at) start = now; } else if (now - start > GONE) go(1); else if (now - start > LATE && p.on !== 'sheet') bring();

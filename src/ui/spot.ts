@@ -44,8 +44,8 @@ export const aside = (on: boolean): void => { document.body.classList.toggle('as
 /** Lights up `at` and puts the card where there is most room. `walls` are the four sides that keep fingers off everything else. */
 export function put(hole: HTMLElement, card: HTMLElement, at: HTMLElement | null, walls: HTMLElement[] = []): void {
   const W = innerWidth, H = innerHeight, pad = 5, c = card.offsetHeight;
-  // While something is on its way, everything is dark and the words stay where they are.
-  if (!at) { hole.dataset.off = String(performance.now()); return css(hole, `left:${W / 2}px;top:-40px;width:0;height:0`); }
+  // While something is on its way, everything is dark, nothing can be tapped, and the words stay where they are.
+  if (!at) { hole.dataset.off = String(performance.now()); if (walls.length) css(walls[0], 'left:0;right:0;top:0;height:100%'); return css(hole, `left:${W / 2}px;top:-40px;width:0;height:0`); }
   // Never over the bars above and below what scrolls, and of the world only what sticks out from behind the page.
   const r = at.getBoundingClientRect(), page = at.closest(big() ? '.leaf' : '.unfold'), box = (page ?? at.closest('.panel'))?.getBoundingClientRect(), free = world(at) ? open() : null, rim = page && big() ? pad : 0;
   const least = Math.max(4, (box?.top ?? 0) - rim, free?.[1] ?? 0), most = Math.min(H - 4, (box?.bottom ?? H) + rim, free?.[3] ?? H);

@@ -340,6 +340,8 @@ export class App {
 
   // ------------------------------------------------------------ fights
   private enter(fight: Fight, title: string, land: string, region: number, boss: boolean, done: (won: boolean, f: Fight) => void, more: { lesson?: number; stage?: number; auto?: boolean; pays?: boolean; drill?: Lesson } = {}): void {
+    // Not while Wren is explaining something: it would wait behind the words for ever.
+    if (inCourse()) return;
     clearToasts();
     this.snd.surge();
     this.fightName = title;
