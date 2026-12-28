@@ -56,13 +56,26 @@
 .ng-kin { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--px) * 1); } .ng-kin span:not(.ic) { grid-template-columns: var(--i1) auto minmax(0, 1fr); padding: calc(var(--px) * 3) calc(var(--px) * 4); border-radius: 0; color: #d8c0a8; background: none; border: 0 solid transparent; border-image: var(--f-cell) calc(5 * var(--k)) fill / calc(var(--px) * 5) stretch; } .ng-kin .on:not(.ic) { color: #fff1d2; background: none; border-image-source: var(--f-cellon); } .ng-kin b { font: 400 18px/1 var(--bold); } .ng-kin small { font-size: 14px; line-height: 1.05; }
 
 /* What it came to. */
-.ng-parade { gap: calc(var(--px) * 2); } .ng-parade span { font: 400 17px/1 var(--bold); } .ng-parade .spr { width: calc(var(--px) * 30); height: calc(var(--px) * 26); object-fit: contain; object-position: bottom; } .ng-parade .ng-hero .spr { width: calc(var(--px) * 48); height: calc(var(--px) * 42); } .ng-sheet.ng-won .ng-parade b { color: var(--paper); text-shadow: none; }
+.ng-parade { gap: max(calc(var(--px) * 2), 5px); } .ng-parade span { font: 400 17px/1 var(--bold); } .ng-parade .spr { width: calc(var(--px) * 30); height: calc(var(--px) * 26); object-fit: contain; object-position: bottom; } .ng-parade .ng-hero .spr { width: calc(var(--px) * 48); height: calc(var(--px) * 42); } .ng-sheet.ng-won .ng-parade b { color: var(--paper); text-shadow: none; }
 .ng-stats { gap: calc(var(--px) * 1); } .ng-stats span { padding: calc(var(--px) * 3) calc(var(--px) * 2) calc(var(--px) * 3); border-radius: 0; background: none; border: 0 solid transparent; border-image: var(--f-inset) calc(6 * var(--k)) fill / calc(var(--px) * 6) repeat; } .ng-stats b { font: 400 26px/1 var(--bold); } .ng-stats small { font-size: 15px; }
+.ng-half { display: grid; gap: 12px; align-content: start; } .ng-acts { display: grid; justify-items: center; }
+/* They share the width there is, so that nobody stands in front of anybody. */
+.ng-siege .ng-parade { gap: 6px; } .ng-siege .ng-parade span { flex: 1 1 0; min-width: min-content; max-width: max(calc(var(--px) * 30), 42px); } .ng-siege .ng-parade .ng-hero { flex-grow: 1.5; max-width: calc(var(--px) * 46); } .ng-siege .ng-parade .spr { width: 100%; height: auto; aspect-ratio: 1.1; } .ng-siege .ng-parade b { min-width: max-content; }
+.ng-tally { display: grid; gap: calc(var(--px) * 3); padding: calc(var(--px) * 3) calc(var(--px) * 7) calc(var(--px) * 4); border: 0 solid transparent; border-image: var(--f-inset) calc(6 * var(--k)) fill / calc(var(--px) * 6) repeat; }
+.ng-tally p { margin: 0; font: 400 20px/1 var(--bold); } .ng-tally p b { font-size: 30px; }
+.ng-row { position: relative; display: flex; gap: var(--px); height: calc(var(--px) * 7); margin: 0 var(--px); background: #2a1a2e; box-shadow: 0 0 0 var(--px) #2a1a2e; } .ng-row .p { background: linear-gradient(#ffe99c 30%, #ffbe3a 30% 72%, #c8761a 72%); } .ng-row .g { background: linear-gradient(#cbe8ff 30%, #7fbdf2 30% 72%, #4680bd 72%); } .ng-row .m { background: linear-gradient(#ff9a72 30%, #dc5038 30% 72%, #9c2c30 72%); }
+.ng-row u { position: absolute; top: 0; bottom: calc(var(--px) * -3); width: var(--px); margin-left: calc(var(--px) * -.5); background: #2a1a2e; }
+.ng-marks { position: relative; height: 19px; margin: calc(var(--px) * 1) var(--px) 0; } .ng-marks small { position: absolute; left: 0; line-height: 19px; color: var(--soft); } .ng-marks b { position: absolute; transform: translateX(-50%); padding: 0 calc(var(--px) * 1.5); font: 400 17px/19px var(--bold); color: var(--soft); } .ng-marks .on { color: #3b1d08; background: #ffbe3a; box-shadow: 0 0 0 var(--px) #2a1a2e; }
+.ng-rest { display: flex; flex-wrap: wrap; gap: calc(var(--px) * 1) calc(var(--px) * 7); font: 400 17px/1 var(--bold); color: var(--soft); } .ng-rest .g::before, .ng-rest .m::before { content: ''; display: inline-block; width: calc(var(--px) * 3); height: calc(var(--px) * 3); margin: 0 calc(var(--px) * 3) 0 var(--px); background: #7fbdf2; box-shadow: 0 0 0 var(--px) #2a1a2e; } .ng-rest .m::before { background: #dc5038; }
 .ng-drain { gap: calc(var(--px) * 1); } .ng-drain > span { grid-template-columns: var(--i2) 1fr auto; padding: calc(var(--px) * 2) calc(var(--px) * 5); border-radius: 0; background: none; font-size: 18px; border: 0 solid transparent; border-image: var(--f-inset) calc(6 * var(--k)) fill / calc(var(--px) * 6) repeat; } .ng-drain .ic.drawn { width: var(--i2); height: var(--i2); } .ng-drain b { font: 400 21px/1 var(--bold); color: #982323; }
 .ng-sheet.ng-stop .ng-have { gap: 0; padding: calc(var(--px) * 3) calc(var(--px) * 5); border: 0 solid transparent; border-image: var(--f-inset) calc(6 * var(--k)) fill / calc(var(--px) * 6) repeat; } .ng-sheet.ng-stop .ng-have span:not(.ic) { grid-template-columns: var(--i1) auto minmax(0, 1fr); align-items: center; padding: calc(var(--px) * 1) 0; } .ng-sheet.ng-stop .ng-have b { font: 400 18px/1 var(--bold); }
 @media (prefers-reduced-motion: reduce) { .ng-in, .ng-sheet.ng-done .ng-in { animation: none; } .ng-pick, .ng-pick:hover { transform: none; transition: none; } }
 @media (min-width: 960px) and (min-height: 521px) and (max-height: 620px) { .ng-sheet.ng-roads .ng-kin, .ng-sheet.ng-roads .ng-sub { display: none; } .ng-sheet.ng-done .ng-big { position: sticky; bottom: 0; z-index: 2; } }
-@broad { .ng-charm .ng-tx { justify-items: center; } }
+@broad {
+  .ng-charm .ng-tx { justify-items: center; }
+  /* How a siege ended: who stood there beside what it came to. */
+  .ng-sheet.ng-siege .ng-in { width: min(100%, 940px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(var(--px) * 8); align-items: center; } .ng-siege .ng-acts { grid-column: 1 / -1; }
+}
 
 /* ------------------------------------------------------------------ A phone
    The boards keep clear of the notch, and what you touch is as large as a fingertip. */
@@ -78,7 +91,10 @@
   .ng-sheet.ng-pickone, .ng-sheet.ng-roads { padding-top: calc(var(--sat) + var(--px) * 4); } .ng-sheet.ng-pickone .ng-in, .ng-sheet.ng-roads .ng-in { gap: 10px; }
   .ng-side { flex-wrap: nowrap; } .ng-unit { flex: 0 1 calc(var(--px) * 25); width: auto; padding-inline: calc(var(--px) * 1); } .ng-unit .spr { width: 100%; height: calc(var(--px) * 16); }
   .ng-kin span:not(.ic) { padding: calc(var(--px) * 2.5) calc(var(--px) * 3.5); }
+  /* Seven beside each other: the words under them may not touch. */
+  .ng-parade { gap: 6px; } .ng-parade span { font-size: 15px; }
 }
+@media (max-width: 345px), (orientation: landscape) and (max-width: 739.98px) and (max-height: 520.98px) { .ng-parade span:nth-child(n + 7) { display: none; } }
 @upright {
   /* Who it is, how it stands, and how many are still to come: in three rows. */
   .ng-top { width: calc(100% - var(--px) * 8); height: auto; padding: calc(var(--px) * 4) calc(var(--px) * 4) calc(var(--px) * 5) calc(var(--px) * 7); gap: calc(var(--px) * 5); }
@@ -99,4 +115,7 @@
   .ng-sheet.ng-pickone .ng-in { grid-template-columns: auto minmax(0, 1fr); align-items: center; } .ng-pickone .ng-in > * { grid-column: 1 / -1; } .ng-pickone .ng-in > h2:first-child { grid-column: 1; justify-self: start; max-width: none; } .ng-pickone .ng-in > .ng-side { grid-area: 1 / 2; justify-content: flex-end; }
   .ng-sheet.ng-roads .ng-kin, .ng-sheet.ng-roads .ng-sub { display: none; }
   .ng-parade { gap: calc(var(--px) * 4); }
+  /* The way on stands under the shorter half, so that everything is seen at once. */
+  .ng-sheet.ng-siege .ng-in { width: min(100%, 780px); gap: 8px calc(var(--px) * 6); grid-template-rows: auto auto; } .ng-half { gap: 8px; }
+  .ng-won .ng-half + .ng-half, .ng-siege:not(.ng-won) .ng-half:not(.ng-half + .ng-half) { grid-row: 1 / 3; } .ng-won .ng-half + .ng-half { grid-column: 2; } .ng-siege .ng-acts { grid-area: 2 / 2; } .ng-won .ng-acts { grid-area: 2 / 1; }
 }

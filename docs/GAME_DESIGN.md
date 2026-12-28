@@ -179,13 +179,15 @@ On average a stage costs half a loss to nearly three. After a week of an hour a 
 
 From stage 5 you may swear up to three things before a fight on the road (`src/core/vows.ts`): Wraiths hit harder, live longer or have more guard, healing does half, or you get less focus. Each pays 10% to 15% more. Winning with three leaves a seal on the stage, and every fifth seal is worth a key. No Auto while a vow holds. The estimate on the stage counts them in, and nothing ever asks for one.
 
+**At the gate** there are four others (`OATHS`), because there your own hands do the warding: they come a quarter faster, your moment is a quarter shorter, you begin with a third of your light and only a third comes back, or their leaders can take a third more. Whoever has held the gate once may swear them, as many as they like. They pay 15% to 25% more essence each, and nothing else. Holding it with all four leaves a seal, which counts together with those of the road. How hard they are for which hands is in [NIGHT.md](NIGHT.md#in-wardbound-the-siege).
+
 ## Keepsakes
 
 Every boss gives back a memory of the old days (`src/core/olddays.ts`). You live through it with borrowed creatures, so everyone has the same fight, and each has one idea of its own: only Perfects count, hold for six rounds, whoever waits hits back. It leaves a keepsake with the same idea for your own team, always with a price. You carry one, or two after stage 90, and can change them at any time.
 
 ## Story and people
 
-People gather around the campfire at the bottom of the sanctuary. They have a name, a tool and something to do with their hands. The list "By the fire" says in one line what each of them does for you. A yellow mark is something new to say, a white one a favour to ask, a green one a favour that is done. Talks live in `src/core/tale.ts`, favours in `src/core/folk.ts`.
+People gather around the campfire, right below your plots. On a phone the first three of them look over the tab **People** for as long as the village itself is out of sight, so nobody has to guess that there is more below. They have a name, a tool and something to do with their hands. The list "By the fire" says in one line what each of them does for you. A yellow mark is something new to say, a white one a favour to ask, a green one a favour that is done. Talks live in `src/core/tale.ts`, favours in `src/core/folk.ts`.
 
 They come one or two in every chapter (`src/core/arrive.ts`), so everybody has a moment of their own. Before, seven people stood there at the end of the first chapter, and nobody could tell them apart. Under the list you read who is on the road, without a name: *Somebody with a hammer*. Whoever lives in an older save stays.
 
@@ -310,7 +312,7 @@ Twenty plots that open with the Hearth: five at first, eight after an evening, a
 - **Sieges:** every six hours, from stage 10. The Watchtower helps. You choose how to meet one:
   - **Hold the gate:** three waves of [Beatstiary](NIGHT.md#in-wardbound-the-siege), about two minutes in time with the music, the last one with a boss. Your team stands at the gate, the Hearth gives light, the Watchtower shoots every bar. Whoever you ward off perfectly five times or more may stay afterwards: you choose one, as a new creature or a copy. Until you have held it once, a loss costs no waiting.
   - **Fight them:** turn by turn, as before, with a chance of a charm.
-  - Both pay the same: two rift keys, essence, timber and stone. More Perfects give up to double essence, as Resonance does in a fight.
+  - Both pay the same: two rift keys, essence, timber and stone. More Perfects give up to double essence, as Resonance does in a fight. Whoever finds the gate easy can swear [vows](#vows) before it.
 - **Expeditions:** creatures travel for hours and bring back goods, keys and charms.
 
 ### Homes
@@ -446,6 +448,16 @@ A page is the same page everywhere: the panel in `src/ui/panels.ts` or `home.ts`
 - **Album:** six regions of ten (`KIN`). A full page pays 5 rift keys once and +5% damage and health for good.
 - **Wish:** with 16 commons a certain one would take very long, so the player may name one. When its rarity comes up, half the time it is that one. The odds sheet says so.
 - The bonus per kind counts in full for the first 18 and for a third after that, so a big collection helps but never decides a fight.
+
+## Opening the Rift
+
+`src/ui/rift.ts` decides what happens when, `src/ui/kit/rift.ts` draws it. The result is known and saved before anything moves, so closing the game loses nothing.
+
+- **The ring climbs.** It lights once for every rarity, and stops at the best one you have. With one key a Common stands there after 0.7 seconds, an Epic after 2.9, a Legendary after 4.2 and a Mythic after 5.9.
+- **Ten cards** are dealt out of the ring and turn from the most common to the rarest.
+- **From Epic on** somebody comes through: first a shape in the light, then the creature, large, with its name and what it is. It waits for you. With Legendary and Mythic the ring breaks and gold rains down.
+- **It never pretends.** The ring does not climb past what you have, does not stop just short of something better, and says nothing about what you nearly had. That is the difference between a surprise and a slot machine.
+- **It is yours to hurry.** Every tap or Enter goes one step further. With reduced motion there is no shaking and no flashing.
 
 ## Jory’s dice
 

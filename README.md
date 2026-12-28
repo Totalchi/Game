@@ -14,6 +14,7 @@ A turn-based creature RPG for phone and desktop. You choose who does what, and y
 - **Break:** hits a Wraith fears remove its guard. Without guard it loses its turn and takes double damage.
 - **Vary:** light moves build up strength, heavy moves spend it, and each creature has a trick for the right moment. Some Wraiths have a trait, such as Plated or Nimble, that needs another answer.
 - **Build:** tap a plot in the sanctuary. Neighbours and workers change what a building gives.
+- **Hold the gate:** every few hours somebody stands before the sanctuary. Ward them off in time with the music, or fight them turn by turn. When the gate gets easy, swear a vow: harder, and worth more.
 - **Catch:** some Wraiths still have their colour. They look out of the grass beside the road: tap there to see at which stage they wait. Bring one low, then time three rings to bind it.
 - **Meet people:** the campfire in the sanctuary is where they talk, trade and hand out work. Creatures you fight beside remember who they were.
 - **Learn:** behind the question mark is a full tutorial in twelve short chapters that teaches everything in a practice game. It also explains every screen, has ten exercises, and lets you look things up.

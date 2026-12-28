@@ -124,6 +124,7 @@ From stage 10 the sanctuary is attacked every six hours. Wardbound asks how you 
 
 - **Playing well is enough.** A leader has to be driven off before its song ends, and how fast that goes used to depend on the team: somebody who warded nearly everything perfectly still lost with a weak one, and could not see why. Now a leader never has more health than hands of 80% Perfect take off it with the team that stands there (`FAIR` in `src/night/core.ts`), with a little time to spare. A test plays 60 random weak teams with such hands, and none of them may lose. In exchange a missed note costs a little more light.
 - **You can see how it stands.** Two bars run down side by side at the top: the leader and the song. The first has to be empty before the second. If the light does go out, the screen adds up where it went: how many you missed, what leaders did who were still standing, and what helps.
+- **The result is one row.** Everybody who came stands in it: gold for Perfect, blue for Good, red for who got past. Below it are the places where the essence goes up, at 50, 70 and 85% Perfect, and in words how many Perfects the next one was away. Before, there were three loose numbers: 63 Perfects, 81%, best row 78. They did not say that nobody had got past, nor that four Perfects more would have been worth double.
 
 Measured with simulated sieges on saves of 1 to 28 days (an hour a day):
 
@@ -133,6 +134,22 @@ Measured with simulated sieges on saves of 1 to 28 days (an hour a day):
 | Beginner, 36% Perfect | about 55% |
 | Getting there, 50% Perfect | 95 to 100% |
 | From 62% Perfect | 100% |
+
+**Vows.** Hands of 80% Perfect always hold the gate, on purpose, and their light is never in danger. For them there are four things to swear before it (`OATHS` in `src/core/vows.ts`), as many as they like and never asked for: *Quick feet* (+15% essence), *A narrow ward* (+25%), *A dry lantern* (+25%) and *Broad shoulders* (+20%). With all four you leave a seal, and every fifth seal, together with those of the road, is a rift key. They do not count for the short gates before stage 10, nor when you fight them turn by turn.
+
+Measured with 48 sieges each, for hands whose taps spread so many milliseconds around the beat. The middle one is a real player: 63 Perfect, 15 Good and none missed is what a spread of 49 ms gives.
+
+| | 32 ms | 49 ms | 60 ms | 73 ms |
+|---|---|---|---|---|
+| Perfect without vows | 96% | 83% | 74% | 62% |
+| Held without vows | 100% | 100% | 100% | 100% |
+| A dry lantern | 100% | 100% | 100% | 73% |
+| A dry lantern and broad shoulders | 100% | 100% | 96% | 42% |
+| Those two and a narrow ward | 100% | 100% | 54% | 8% |
+| All four | 100% | 81% | 23% | 2% |
+| Light left at the lowest point, all four | 23 | 11 | 0 | 0 |
+
+The first try, with half the light and a shorter moment for Perfect only, was no danger at all to the player in the middle: menders and pauses gave the light back as fast as it went. So it is a third now, and a third of what comes back.
 
 Beginners have the ordinary fight, relaxed timing, and as many tries as they like until the first time they hold it. The long road does not get shorter: three guests a day who may stay leave a simulated player at 216 stars after 60 days, against 217 without.
 

@@ -1,5 +1,5 @@
 import { HARD, MOON, MOONS_PER_KEY, hardLimit, hardUp, moons, twistsOf } from './hard';
-import { SEAL, SEALS_PER_KEY, VOW_AT, VOW_MAX, seals, type VowId } from './vows';
+import { OATHS, SEAL, SEALS_PER_KEY, VOW_AT, VOW_MAX, oathPay, seals, type OathId, type VowId } from './vows';
 import { HOME_OF, KIN } from './bestiary';
 import { earnThrow } from './dice';
 import { cook } from './supper';
@@ -131,7 +131,7 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
     if (kind !== 'fight') l.charms.push(rollCharm(s, rnd));
     s.best = stage;
   } else if (kind !== 'fight' && rnd() < 0.12) l.charms.push(rollCharm(s, rnd));
-  if ((got & SEAL) && !(had & SEAL) && (seals(s.stars) + 1) % SEALS_PER_KEY === 0) l.keys++;
+  if ((got & SEAL) && !(had & SEAL) && (seals(s.stars, s.sealed) + 1) % SEALS_PER_KEY === 0) l.keys++;
   if (moon && (moons(s.stars) + 1) % MOONS_PER_KEY === 0) l.keys++;
   s.stars[stage - 1] = got | had;
   if (s.tries[0] === stage) s.tries = [0, 0];
@@ -631,7 +631,7 @@ export function winSiege(s: State, st: Stats, f: Fight, rnd: () => number = Math
   tally(s, f, true);
   return siegePays(s, st, spoils(f), !strayTime(s) && rnd() < 0.5 ? rollCharm(s, rnd) : null, rnd);
 }
-function siegePays(s: State, st: Stats, pay: number, charm: string | null, rnd: () => number = Math.random): { loot: Loot; hurried: number } {
+function siegePays(s: State, st: Stats, pay: number, charm: string | null, rnd: () => number = Math.random, keys = 2): { loot: Loot; hurried: number } {
   const prize = prizeOf(s);
   if (prize === 'robe') s.robe = 1;
   if (strayTime(s)) {
@@ -643,7 +643,7 @@ function siegePays(s: State, st: Stats, pay: number, charm: string | null, rnd: 
   }
   s.siege = 0;
   s.stats.sieges++;
-  const l = loot({ essence: stageEssence(Math.max(1, s.best)) * IDLE.siege * (1 + (st.mods.essence ?? 0)) * pay, timber: st.cap * 0.25, stone: st.cap * 0.2, keys: 2, xp: (8 + s.best * 2) * 4 });
+  const l = loot({ essence: stageEssence(Math.max(1, s.best)) * IDLE.siege * (1 + (st.mods.essence ?? 0)) * pay, timber: st.cap * 0.25, stone: st.cap * 0.2, keys, xp: (8 + s.best * 2) * 4 });
   if (charm) l.charms.push(charm);
   give(s, st, l);
   return { loot: l, hurried: hurry(s) };
@@ -658,9 +658,9 @@ export function loseSiege(s: State, f: Fight): void {
 }
 /**
  * The other way to meet a siege: hold the gate in time with the music, see src/night/siege.ts. It pays the same, but where
- * a fight may turn up a charm, one of those you won over may stay. `stay` is kept until you have chosen.
+ * a fight may turn up a charm, one of those you won over may stay. `stay` is kept until you have chosen. `sworn`: the vows it was held with.
  */
-export function winGate(s: State, st: Stats, x: { perfects: number; pay: number; stay: string[] }): { loot: Loot; hurried: number } {
+export function winGate(s: State, st: Stats, x: { perfects: number; pay: number; stay: string[]; sworn?: readonly OathId[] }): { loot: Loot; hurried: number } {
   s.stats.wins++;
   earnThrow(s);
   cook(s);
@@ -668,7 +668,15 @@ export function winGate(s: State, st: Stats, x: { perfects: number; pay: number;
   if (s.friend && s.owned[s.friend]) s.owned[s.friend].bond += closer(s);
   s.stats.perfects += x.perfects;
   if (!strayTime(s)) { if (!s.seen.includes('held')) s.seen.push('held'); s.stay = x.stay.slice(0, 5); } else if (prizeOf(s) === 'stay') s.stay = x.stay.slice(0, 5);
-  return siegePays(s, st, x.pay, null);
+  const v = x.sworn ?? [], key = v.length === OATHS.length && seals(s.stars, ++s.sealed) % SEALS_PER_KEY === 0;
+  return siegePays(s, st, x.pay * oathPay(v), null, undefined, key ? 3 : 2);
+}
+/** Vows at the gate are for whoever has held it before. Nobody needs one. */
+export const mayOath = (s: State): boolean => siegeTimed(s) && s.seen.includes('held');
+export function swearGate(s: State, id: OathId): boolean {
+  if (!mayOath(s)) return false;
+  s.oath = s.oath.includes(id) ? s.oath.filter((x) => x !== id) : [...s.oath, id];
+  return true;
 }
 /** Until you have held the gate once, they wait for you to try again. */
 export function loseGate(s: State, perfects: number): boolean {

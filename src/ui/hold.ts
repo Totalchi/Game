@@ -1,6 +1,7 @@
 import { RARITY, SP, STAR_COST } from '../core/data';
 import * as A from '../core/actions';
 import { skinOf } from '../core/calc';
+import { OATHS, oathPay } from '../core/vows';
 import * as N from '../night/core';
 import * as G from '../night/siege';
 import { Play, drain, hands, type Host } from '../night/play';
@@ -8,6 +9,7 @@ import { still, type Skin } from './creatures';
 import { h, icon, sprite } from './dom';
 import { face } from './panels';
 import { boundSheet } from './rift';
+import { oathRow } from './vows';
 import { robeSheet } from './wardrobe';
 import { gear } from './gear';
 import { EL_COLOR } from './theme';
@@ -32,8 +34,9 @@ export function siegeSheet(app: App): void {
     h('div', { class: 'line3' }, ...all.map((id) => sprite(still(id, 0, 'wild')))),
     p ? h('div', { class: 'prizeline' }, icon(p.icon), h('span', {}, h('small', {}, 'To win'), h('b', {}, p.name), h('small', {}, p.text))) : null,
     way('castle', 'Hold the gate', few ? 'A minute, to the music. Ward them off perfectly and they fight for you.' : 'About two minutes, in time with the music. Whoever you ward off perfectly fights for you, and afterwards one of them may stay.', () => hold(app), true),
+    A.mayOath(app.s) ? oathRow(app, () => siegeSheet(app)) : null,
     way('swords', 'Fight them', few ? 'Turn by turn, as on the road.' : 'Turn by turn with your team, as on the road. Afterwards you may find a charm.', () => { app.closeModal(); app.fightSiege(); }),
-    h('p', { class: 'note' }, few ? 'Both pay the same, and they wait until you have time.' : 'Both pay the same keys, essence and goods.'),
+    h('p', { class: 'note' }, few ? 'Both pay the same, and they wait until you have time.' : A.mayOath(app.s) && app.s.oath.length ? 'Your vows count when you hold the gate, not when you fight them.' : 'Both pay the same keys, essence and goods.'),
     h('button', { class: 'link', onclick: () => app.closeModal() }, 'Not now')));
 }
 
@@ -58,15 +61,27 @@ function hold(app: App): void {
     halt: () => [h('button', { class: 'ng-chip', onclick: () => { snd.unlock(); lost(play!.run, true); } }, icon('chevron-left'), 'Give up the gate')],
   };
   const parade = (r: N.Run): HTMLElement => { const v = r.team.slice().sort((a, b) => b.dealt - a.dealt); return h('div', { class: 'ng-parade' }, ...v.slice(0, 7).map((u, i) => h('span', { class: i ? '' : 'ng-hero' }, play!.face(u), h('b', {}, u.own ? 'Yours' : `×${u.n}`)))); };
-  const numbers = (r: N.Run): HTMLElement => h('div', { class: 'ng-stats ng-three' }, ...([['Perfects', r.perfects], ['Of your wards', `${Math.round(G.shareOf(r) * 100)}%`], ['Best row', r.best]] as const).map(([a, b]) => h('span', {}, h('b', {}, String(b)), h('small', {}, a))));
+  /** Everybody who came, as one row: gold is Perfect. Below it the places where the essence goes up, so that you see how far the next one was. */
+  const tally = (r: N.Run): HTMLElement => {
+    const all = Math.max(1, r.hits + r.misses), pay = G.payOf(r), good = r.hits - r.perfects, part = (cls: string, n: number): HTMLElement | null => (n > 0 ? h('i', { class: cls, style: `flex:${n} 0 0` }) : null);
+    return h('div', { class: 'ng-tally' }, h('p', {}, h('b', {}, String(r.perfects)), ` of ${all} Perfect`),
+      h('div', { class: 'ng-row', 'aria-hidden': 'true' }, part('p', r.perfects), part('g', good), part('m', r.misses), ...G.STEPS.map(([x]) => h('u', { style: `left:${x * 100}%` }))),
+      h('div', { class: 'ng-marks', role: 'img', 'aria-label': `Essence ×${pay}` }, h('small', {}, 'Essence'), ...G.STEPS.map(([x, k]) => h('b', { class: k === pay ? 'on' : '', style: `left:${x * 100}%` }, `×${k}`))),
+      h('div', { class: 'ng-rest' }, h('span', { class: 'g' }, `${good} Good`), h('span', { class: r.misses ? 'm' : '' }, r.misses ? `${r.misses} missed` : 'None missed'), r.best < all ? h('span', {}, `${r.best} in a row`) : null));
+  };
+  const more = (r: N.Run): string => { const x = G.nearly(r); return x ? `${x.more} more Perfect${x.more > 1 ? 's' : ''}, and you would have had ${x.pay === 2 ? 'double' : `${x.pay} times`} the essence.` : 'Double the essence. That is the most the gate itself pays.'; };
+  /** Two halves and the way on: side by side on a broad screen, below each other on a phone that stands. */
+  const half = (...v: (HTMLElement | null)[]): HTMLElement => h('div', { class: 'ng-half' }, ...v), acts = (...v: (HTMLElement | null)[]): HTMLElement => h('div', { class: 'ng-acts' }, ...v), say = (text: string): HTMLElement => h('p', { class: 'ng-sub' }, text);
   /** Paid and saved before anything is shown, so that closing the game costs nothing. */
   const won = (r: N.Run): void => {
-    const pay = G.payOf(r), w = A.winGate(s, st, { perfects: r.perfects, pay, stay: G.mayStay(s, r) });
+    const v = r.siege?.vows ?? [], w = A.winGate(s, st, { perfects: r.perfects, pay: G.payOf(r), stay: G.mayStay(s, r), sworn: v }), tell = !v.length && !r.misses && A.mayOath(s) && !s.seen.includes('oath');
+    if (tell) s.seen.push('oath');
     app.persist();
     host.music('unbound'); snd.fanfare(true);
     play!.rest(true);
-    play!.show('ng-done ng-won', [h('h2', {}, 'The gate held'), h('p', { class: 'ng-sub' }, pay > 1 ? `You warded so well that you get ${pay} times the essence.` : 'More than half Perfect gives you more essence.'), parade(r), numbers(r),
-      h('button', { class: 'ng-big', onclick: () => { leave(); app.later(() => app.results('The sanctuary holds', w.loot, 0, w.hurried, null)); prizes(app); } }, s.robe === 1 ? 'Open your prize' : 'Go on')]);
+    play!.show('ng-done ng-won ng-siege', [h('h2', {}, 'The gate held'), half(say(!r.misses ? 'Not one of them got past you.' : r.misses < 6 ? `Only ${r.misses} of them got past you.` : 'Your light is still burning.'), parade(r)),
+      half(tally(r), say(more(r)), v.length ? say(`Your vow${v.length > 1 ? 's add' : ' adds'} ${Math.round((oathPay(v) - 1) * 100)}% on top${v.length === OATHS.length ? ', and you leave a seal at the gate' : ''}.`) : tell ? say('Too easy? From now on you may swear a vow before you hold the gate.') : null),
+      acts(h('button', { class: 'ng-big', onclick: () => { leave(); app.later(() => app.results('The sanctuary holds', w.loot, 0, w.hurried, null)); prizes(app); } }, s.robe === 1 ? 'Open your prize' : 'Go on'))]);
   };
   const lost = (r: N.Run, gaveUp = false): void => {
     const wait = A.loseGate(s, r.perfects);
@@ -74,10 +89,11 @@ function hold(app: App): void {
     host.music('home');
     play!.rest(false);
     const x = drain(r, s.opts.relax, A.strayTime(s) ? '' : 'Your Watchtower helps as well.');
-    play!.show('ng-done', [h('h2', {}, gaveUp ? 'You let them through' : 'The light went out'), gaveUp ? parade(r) : null, hands(r), gaveUp ? null : x.row, gaveUp ? null : h('p', { class: 'ng-sub' }, x.advice),
-      h('p', { class: 'ng-sub' }, wait ? A.strayTime(s) ? 'You lost nothing. Some of them went home, so the next try is a little lighter.' : 'You lost nothing. They wait for you, so you can try again right away.' : 'You lost nothing. They come back in an hour and a half.'),
-      wait ? h('button', { class: 'ng-big', onclick: () => { play!.destroy(); hold(app); } }, icon('rotate-ccw'), 'Once more') : null,
-      h('button', { class: wait ? 'ng-link' : 'ng-big', onclick: leave }, wait ? 'Back' : 'Go on')]);
+    play!.show('ng-done ng-siege', [h('h2', {}, gaveUp ? 'You let them through' : 'The light went out'), half(gaveUp ? parade(r) : null, hands(r), gaveUp ? null : x.row),
+      half(gaveUp ? null : say(x.advice), r.siege?.vows?.length && !gaveUp ? say('Your vows made it harder. You can take them back before the next one.') : null,
+        say(wait ? A.strayTime(s) ? 'You lost nothing. Some of them went home, so the next try is a little lighter.' : 'You lost nothing. They wait for you, so you can try again right away.' : 'You lost nothing. They come back in an hour and a half.')),
+      acts(wait ? h('button', { class: 'ng-big', onclick: () => { play!.destroy(); hold(app); } }, icon('rotate-ccw'), 'Once more') : null,
+        h('button', { class: wait ? 'ng-link' : 'ng-big', onclick: leave }, wait ? 'Back' : 'Go on'))]);
   };
   app.openModal(el);
   play = new Play(el, host, G.openGate(s, st), app.shakeOn, gear().gate);

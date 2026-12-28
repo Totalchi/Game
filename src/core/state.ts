@@ -1,5 +1,5 @@
 import { HARD } from './hard';
-import { VOW, VOW_AT, VOW_MAX, type VowId } from './vows';
+import { OATH, VOW, VOW_AT, VOW_MAX, type OathId, type VowId } from './vows';
 import { DICE_EVERY, DICE_MAX, FACES, LANTERNS, TOP, carryOver, freshDice, type Dice } from './dice';
 import { FOLK, HEARTS } from './folk';
 import { ARRIVE } from './arrive';
@@ -148,6 +148,9 @@ export interface State {
   keep: string[];
   /** What you have sworn for your next fight on the road, see vows.ts. */
   vow: VowId[];
+  /** The same for the gate, and how often you held it with everything sworn: every time leaves a seal. */
+  oath: OathId[];
+  sealed: number;
   /** Whether somebody chose the calm way: stages without a rule of their own, see hard.ts. */
   calm: boolean;
   /** The stage that was lost last, and how many times in a row. */
@@ -193,7 +196,7 @@ export function fresh(now: number): State {
     hand: [0.5, 0.35, 0],
     stats: { wins: 0, perfects: 0, parries: 0, reactions: 0, breaks: 0, pulls: 0, sieges: 0, trips: 0, built: 0, play: 0, bound: 0, losses: 0, kind: 0, bounties: 0, games: 0, brews: 0, buys: 0, met: 0 },
     opts: { shake: true, fast: false, auto: false, relax: false, voice: true, read: true },
-    old: [], keep: [], vow: [], calm: false, tries: [0, 0], set: { music: 0.7, sfx: 0.8, voice: 1, text: 0 },
+    old: [], keep: [], vow: [], oath: [], sealed: 0, calm: false, tries: [0, 0], set: { music: 0.7, sfx: 0.8, voice: 1, text: 0 },
   };
 }
 
@@ -310,6 +313,8 @@ export function sanitize(raw: unknown, now: number): State | null {
   const tries = list(r.tries);
   s.tries = [int(tries[0], 0, 0, s.best + 1), int(tries[1], 0, 0, HARD.tries)];
   s.vow = s.best < VOW_AT ? [] : [...new Set(list(r.vow))].filter((k): k is VowId => has(VOW, k)).slice(0, VOW_MAX);
+  s.oath = s.best < 10 || !s.seen.includes('held') ? [] : [...new Set(list(r.oath))].filter((k): k is OathId => has(OATH, k));
+  s.sealed = int(r.sealed, 0, 0, s.stats.sieges);
   if (int(r.gv, 0) < 2) {
     for (const list of NEW_GOALS.slice(int(r.gv, 0))) for (const at of list) if (s.goal >= at) s.goal++;
     if (s.best) catchUp(s);

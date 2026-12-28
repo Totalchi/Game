@@ -8,6 +8,7 @@ import * as G from '../src/night/siege';
 import * as S from './night.sim';
 import { SKILLS, career, playFight } from './sim';
 import { seeded } from '../src/core/fight';
+import { OATHS, OATH_K, SEAL, oathPay, seals, type OathId } from '../src/core/vows';
 
 /** The siege as a night at the gate: src/night/siege.ts for the rules, winGate and loseGate for what it pays. */
 const snaps: State[] = [];
@@ -181,5 +182,89 @@ describe('the first gates', () => {
   it('a changed save cannot ask for more of them', () => {
     const s = of(5);
     for (const early of [-3, 'x', null, 99, 4.7]) { const n = decode(encode({ ...s, early } as unknown as State), Date.now())!.early; expect(n).toBeGreaterThanOrEqual(0); expect(n).toBeLessThanOrEqual(5); }
+  });
+});
+
+/** Harder for whoever wants it. Nothing in the game asks for a vow, and without one nothing changes. */
+describe('vows at the gate', () => {
+  const ALL = OATHS.map((x) => x.id);
+  const held = (oath: OathId[] = [], i = 1, sieges = 0): State => { const s = at(i, sieges); s.seen = [...s.seen.filter((k) => k !== 'held'), 'held']; s.oath = oath; return s; };
+  const gate = (oath: OathId[] = []): N.Run => { const s = held(oath); return G.openGate(s, calc(s)); };
+  it('are for whoever has held it before, and not for the first few that follow you home', () => {
+    const s = held();
+    expect(A.swearGate(s, 'dry')).toBe(true); expect(A.swearGate(s, 'quick')).toBe(true); expect(s.oath).toEqual(['dry', 'quick']);
+    expect(A.swearGate(s, 'dry')).toBe(true); expect(s.oath).toEqual(['quick']);
+    const early = { ...held(), best: 9 }, never = held();
+    never.seen = never.seen.filter((k) => k !== 'held');
+    for (const x of [early, never]) { expect(A.mayOath(x)).toBe(false); expect(A.swearGate(x, 'dry')).toBe(false); expect(x.oath).toEqual([]); }
+    const e = { ...early, oath: ALL }, r = G.openGate(e, calc(e));
+    expect(r.siege!.vows).toBeUndefined(); expect(r.light).toBe(r.max);
+  });
+  it('do what they say, each of them, and only that', () => {
+    const look = (v: OathId[]): Record<OathId, number> & { good: number; back: number } => {
+      const r = gate(v), light = r.light;
+      N.open(r, r.roads[0]);
+      const quick = N.travel(r), narrow = N.ease(r), good = N.strict(r), stout = r.full;
+      r.hp = 0; r.light = 5; N.close(r);
+      return { quick, narrow, good, stout, dry: light, back: r.light - 5 };
+    };
+    const plain = look([]);
+    expect(plain.good).toBe(1);
+    for (const v of ALL) {
+      const x = look([v]);
+      for (const k of ALL) expect(x[k] / plain[k], `${v} on ${k}`).toBeCloseTo(k === v ? OATH_K[k] : 1, 1);
+      expect(x.good).toBe(v === 'narrow' ? OATH_K.narrow : 1);
+      expect(x.back / plain.back).toBeCloseTo(v === 'dry' ? OATH_K.dry : 1, 5);
+    }
+    // What the player reads is what happens.
+    const say = Object.fromEntries(OATHS.map((x) => [x.id, x.text]));
+    expect(say.quick).toContain('a quarter faster'); expect(1 / OATH_K.quick).toBeCloseTo(1.25);
+    expect(say.narrow).toContain('a quarter shorter'); expect(OATH_K.narrow).toBe(0.75);
+    expect(say.dry).toContain('a third'); expect(OATH_K.dry).toBeCloseTo(1 / 3);
+    expect(say.stout).toContain('a third more'); expect(OATH_K.stout).toBeCloseTo(4 / 3);
+  });
+  it('pay more essence and nothing else', () => {
+    for (const v of [[], ['quick'], ['dry', 'stout'], ALL.slice(1)] as OathId[][]) {
+      const s = held(), a = structuredClone(s), b = structuredClone(s), x = A.winGate(a, calc(a), { perfects: 9, pay: 1.5, stay: [] }), y = A.winGate(b, calc(b), { perfects: 9, pay: 1.5, stay: [], sworn: v });
+      expect(y.loot.essence / x.loot.essence).toBeCloseTo(oathPay(v), 5);
+      expect({ ...y.loot, essence: 0 }).toEqual({ ...x.loot, essence: 0 });
+      expect(b.sealed).toBe(0);
+    }
+    expect(oathPay(ALL)).toBeLessThan(2);
+  });
+  it('all four leave a seal, and every fifth seal is a key, wherever you won it', () => {
+    const s = held();
+    s.stars = s.stars.map((x, i) => (i < 3 ? x | SEAL : x & ~SEAL)); s.sealed = 0;
+    const keys = Array.from({ length: 7 }, () => { s.siege = A.SIEGE_EVERY; return A.winGate(s, calc(s), { perfects: 9, pay: 1, stay: [], sworn: ALL }).loot.keys; });
+    expect(keys).toEqual([2, 3, 2, 2, 2, 2, 3]);
+    expect(s.sealed).toBe(7); expect(seals(s.stars, s.sealed)).toBe(10);
+  });
+  it('good hands can hold it with every one of them, though not always, and ordinary ones seldom', () => {
+    const won = (w: S.Who, v: OathId[]): number => Array.from({ length: 60 }, (_, k) => S.siege(held(v, k % 2, k % 6), w, k + 1).won).filter(Boolean).length / 60;
+    expect(won(S.EXPERT, ALL)).toBeGreaterThan(0.3); expect(won(S.EXPERT, ALL)).toBeLessThan(1);
+    expect(won(S.MIDDLE, ALL)).toBeLessThan(0.4);
+    for (const v of ALL) expect(won(S.EXPERT, [v]), v).toBeGreaterThan(0.9);
+  });
+  it('the result says how many Perfects the next step was away, and that is right', () => {
+    const r = N.empty(1), score = (p: number, hits: number, misses = 0): N.Run => Object.assign(r, { perfects: p, hits, misses });
+    expect(G.nearly(score(63, 78))).toEqual({ more: 4, pay: 2 });
+    expect(G.nearly(score(78, 78))).toBeNull();
+    for (let hits = 20; hits < 100; hits += 7) for (const misses of [0, 3, 12]) for (let p = 0; p <= hits; p++) {
+      const was = G.payOf(score(p, hits, misses)), x = G.nearly(r);
+      if (!x) { expect(was).toBe(2); continue; }
+      expect(x.pay).toBeGreaterThan(was);
+      expect(G.payOf(score(p + x.more, hits, misses))).toBeGreaterThanOrEqual(x.pay); expect(G.payOf(score(p + x.more - 1, hits, misses))).toBeLessThan(x.pay);
+    }
+  });
+  it('a changed save cannot swear what does not exist, or claim seals nobody won', () => {
+    const s = held(['dry']);
+    s.stats.sieges = 6; s.sealed = 4;
+    const back = (x: object): State => decode(encode({ ...s, ...x } as unknown as State), Date.now())!;
+    expect(back({}).oath).toEqual(['dry']); expect(back({}).sealed).toBe(4);
+    expect(back({ oath: ['stout', 'stout', 'never', '__proto__', 'constructor', 5, null] }).oath).toEqual(['stout']);
+    for (const oath of ['dry', { 0: 'dry' }, 7, null, undefined]) expect(back({ oath }).oath).toEqual([]);
+    expect(back({ best: 9 }).oath).toEqual([]); expect(back({ seen: s.seen.filter((k) => k !== 'held') }).oath).toEqual([]);
+    for (const [sealed, now] of [[1e9, 6], [-4, 0], ['x', 0], [null, 0], [2.9, 2]] as const) expect(back({ sealed }).sealed).toBe(now);
+    expect(fresh(0).oath).toEqual([]); expect(fresh(0).sealed).toBe(0);
   });
 });

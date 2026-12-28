@@ -36,7 +36,7 @@ export function wave(r: N.Run, x: N.Road, w: Who, q: () => number, parts = 14): 
   let beats = 0;
   let notes = N.open(r, x), len = N.beatsNow(r);
   // Harder paths, faster nights and the later waves cost everybody some Perfects.
-  const k = HARD[x.twist] * (N.ruleOf(r).bare ? 1.15 : 1) * (N.ruleOf(r).quick ? 1.15 : 1) * (N.ruleOf(r).crowd ? 1.08 : 1) * (1 + N.depth(r) * 0.012) * (N.got(r, 'fast') ? 1.12 : 1) * (N.got(r, 'blindfold') && x.twist !== 'veils' ? 1.3 : 1) * (1 + (r.night - 1) * 0.02);
+  const k = HARD[x.twist] * (N.ruleOf(r).bare ? 1.15 : 1) * (N.ruleOf(r).quick ? 1.15 : 1) * (N.ruleOf(r).crowd ? 1.08 : 1) * (1 + N.depth(r) * 0.012) * (N.got(r, 'fast') ? 1.12 : 1) * (r.siege?.vows?.includes('quick') ? 1.15 : 1) * (N.got(r, 'blindfold') && x.twist !== 'veils' ? 1.3 : 1) * (1 + (r.night - 1) * 0.02);
   for (let part = 0; part < parts; part++) {
     let i = 0;
     for (let b = 0; b < len && !r.over; b++) {

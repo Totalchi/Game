@@ -274,7 +274,7 @@ class Night implements Host, P.Desk {
       h('h2', {}, won ? 'Dawn!' : this.endless ? `You held until hour ${r.wave - N.DAWN} after dawn` : `The light went out in wave ${r.wave}`),
       h('p', { class: 'ng-sub' }, won ? (up ? `The gate held. Night ${s.night} is open now: ${N.NIGHTS[s.night - 1].name}.` : r.night >= N.NIGHTS.length ? 'You held the last night. Nobody can do more.' : 'The gate held.') : lost.advice),
       h('div', { class: 'ng-parade' }, ...team.slice(0, 7).map((u) => h('span', { class: u === hero ? 'ng-hero' : '' }, this.play.face(u), h('b', {}, `×${u.n}`)))),
-      h('div', { class: 'ng-stats' }, ...([['On your side', r.team.reduce((a, u) => a + u.n, 0)], ['Perfects', r.perfects], ['Best row', r.best], ['Hardest hit', fmt(r.top)]] as const).map(([a, b]) => h('span', {}, h('b', {}, String(b)), h('small', {}, a)))),
+      h('div', { class: 'ng-stats' }, ...([['On your side', r.team.reduce((a, u) => a + u.n, 0)], ['Perfects', r.perfects], ['In a row', r.best], ['Hardest hit', fmt(r.top)]] as const).map(([a, b]) => h('span', {}, h('b', {}, String(b)), h('small', {}, a)))),
       won ? null : lost.row,
       h('div', { class: 'tale', role: 'img', 'aria-label': `${r.tale.filter((x) => x === 2).length} waves without losing light, ${r.tale.filter((x) => x === 1).length} with` }, ...r.tale.map((x) => h('i', { class: `t${x}` }))),
       this.stays(news, grit),

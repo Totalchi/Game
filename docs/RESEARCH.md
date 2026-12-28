@@ -448,3 +448,38 @@ So since then:
 - On the title, eyes in the dark shone on the tent instead of between the trees.
 
 **Checked:** all pages, the 83 windows, the gate and all ten nights on the size of that phone, upright and on its side, and the pages on up to 30 other sizes; the same in the engine of Safari at 428 and 375 px wide; and the pc and a tablet against the version that was live, dot by dot: only the strays, that first stage and those eyes are different there. **Not checked:** on the phone itself.
+
+### The second time on that phone
+
+A longer session by the same player, on the same phone, gave five remarks with four photos. Three of them were real faults, and one of those had been in every version for phones since the new look.
+
+**"I cannot scroll down to see my collection, and in other places neither."** The page was a scroller that let taps through (`pointer-events: none`), so that you could still touch the world beside it. Chrome moves such a scroller when you swipe over something in it, and so does the engine of Safari on a computer. Safari on an iPhone does not. Now the page itself scrolls and the world stands still behind it.
+
+- A photo of a page cannot show that it does not move. So there is a program now that swipes with a finger through every page, on six screens, and looks whether the last thing on it comes above the belt.
+- `tests/scroll.test.mjs` reads every style sheet and fails as soon as something scrolls and lets taps through at the same time.
+- No engine that can be run here behaves the way Safari on an iPhone does. That it works now rests on the cause, not on a test on the phone.
+
+**"I had a perfect defence and my champion still died, I think."** That was true. 35% of a heavy blow and of Nova went through a Perfect ward, and the only place that said so was a line in the rules. For very good hands it was 46% of all falls, for ordinary ones 26%, for beginners 10%.
+
+| | Before | Now |
+| --- | --- | --- |
+| Falls on a blow that was warded perfectly | 46%, 26%, 10% | 0 |
+| Stage after ten days: very good hands | 58.3 | 62.0 |
+| Ordinary hands | 53.3 | 55.3 |
+| Beginners | 50.0 | 49.8 |
+
+A Perfect stops everything now. In exchange those two blows leave 30% less time for one, and they show it: their ring is double and orange. When somebody falls the game says to what, under the fight and once more after a defeat.
+
+**"It is not clear that you have to scroll down in the sanctuary to see who lives there."** The village begins right under the plots now, so its tents look over the edge. When too many plots lie in between, three of the people look over the tab *People*.
+
+**"The reward of ten keys may be more epic, most of all gold and better."** What others found, as far as the summaries of their work say:
+
+- Rarer finds are more exciting and more wanted to be opened again ([Larche and others, 2019](https://link.springer.com/article/10.1007/s10899-019-09913-5)). So the difference between them has to be seen, not only read.
+- Medium and much feedback on what a player does are both liked better than none, but too much is as bad as none ([Kao, 2019](https://people.csail.mit.edu/dkao/pdf/kao2019tog.pdf)). So a Common is quick, and only one step is big.
+- The makers of Overwatch built the wait so that the colour tells before the thing itself does ([Kotaku](https://kotaku.com/why-opening-loot-boxes-feels-like-christmas-according-1793446800)); a studio of card games gives every card its own moment, from the least to the best ([N3TWORK](https://medium.com/n3twork/choreographed-emotion-6-steps-to-a-great-card-reveal-ux-a6e6bb8487dd)).
+
+What was left out on purpose is the near miss: a ring that almost reaches Legendary. It works, and it is how slot machines keep people. Here the ring stops where your find is. Ten keys give at least one Epic in 39% of the times, and a Legendary or better in 6%. How it goes is in [GAME_DESIGN.md](GAME_DESIGN.md#opening-the-rift).
+
+**The numbers after the gate:** 63 Perfect, 15 Good, none missed. A simulated hand whose taps spread 49 ms around the beat gives exactly that. It holds the gate every time and its light is never in danger, so for such a player the gate is a lap of honour. What is offered instead of a harder gate for everybody are [vows](NIGHT.md#in-wardbound-the-siege), and the screen after it says in words how far the next step was.
+
+**Checked:** swiping through all pages on six screens, 85 windows, all twelve chapters of the tutorial, the new Rift on 18 screens and at a quarter of the speed, a whole playthrough with each of the four endings, the windows around the gate on 14 screens, and the pc against the version before: the same, except for the Rift and the gate. **Not checked:** on an iPhone, and how the new sounds sound to somebody.

@@ -2,6 +2,7 @@ import { RARITIES, SP, SPECIES, type Rarity } from '../core/data';
 import { canCome, siegeLevel, strayTime } from '../core/actions';
 import { formOf, hearthOf, type Stats } from '../core/calc';
 import { HUM, seeded } from '../core/fight';
+import { OATH_K } from '../core/vows';
 import type { State } from '../core/state';
 import * as N from './core';
 
@@ -66,13 +67,20 @@ export function openGate(s: State, st: Stats): N.Run {
     return r;
   }
   const twist = (['plain', 'pairs', 'feints'] as const)[s.stats.sieges % 3];
-  r.siege = { hp: SIEGE_HP.map((x) => Math.round(x * (1 + SIEGE_UP * Math.min(40, s.stats.sieges)))), beats: BEATS, tower: st.tower * 0.4, room: r.team.length + 5, roads: g.waves.map((sp, i) => ({ sp, twist: i ? (i === 1 ? twist : 'plain') : 'plain', leader: [sp[0], sp[1], g.leader][i], notes: NOTES[i] })) };
+  if (s.oath.includes('dry')) r.light = Math.ceil(r.max * OATH_K.dry);
+  r.siege = { hp: SIEGE_HP.map((x) => Math.round(x * (1 + SIEGE_UP * Math.min(40, s.stats.sieges)))), beats: BEATS, tower: st.tower * 0.4, room: r.team.length + 5, vows: s.oath, roads: g.waves.map((sp, i) => ({ sp, twist: i ? (i === 1 ? twist : 'plain') : 'plain', leader: [sp[0], sp[1], g.leader][i], notes: NOTES[i] })) };
   r.roads = N.paths(r);
   return r;
 }
-/** Share of the wards that were Perfect, and what that does to the spoils: the same steps as Resonance. */
+/** Share of the wards that were Perfect, and from which share on it pays more: the same steps as Resonance. */
 export const shareOf = (r: N.Run): number => r.perfects / Math.max(1, r.hits + r.misses);
-export const payOf = (r: N.Run): number => HUM.pay[[0.5, 0.7, 0.85].filter((x) => shareOf(r) >= x).length];
+export const STEPS: readonly (readonly [share: number, pay: number])[] = [[0.5, HUM.pay[1]], [0.7, HUM.pay[2]], [0.85, HUM.pay[3]]];
+export const payOf = (r: N.Run): number => STEPS.reduce((a, [x, pay]) => (shareOf(r) >= x ? pay : a), HUM.pay[0]);
+/** How many Perfects more would have paid more, and how much. */
+export function nearly(r: N.Run): { more: number; pay: number } | null {
+  const next = STEPS.find(([x]) => shareOf(r) < x);
+  return next ? { more: Math.max(1, Math.ceil(next[0] * (r.hits + r.misses) - 1e-9) - r.perfects), pay: next[1] } : null;
+}
 /** Who was won over often enough to stay for good, rarest first. */
 export function mayStay(s: State, r: N.Run): string[] {
   const all = new Set(guests(s).waves.flat()), few = strayTime(s) && ![...all].some((id) => r.caught[id]);

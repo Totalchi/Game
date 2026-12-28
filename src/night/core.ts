@@ -1,5 +1,6 @@
 import { RARITIES, REGIONS, SP, SPECIES, WARDS, type Rarity, type Role, type Ward } from '../core/data';
 import { seeded, type Grade } from '../core/fight';
+import { OATH_K, type OathId } from '../core/vows';
 import { GRIT, GRIT_MISS, NOKIT, OMEN_PAY, quickPay, rareStep, SONG, UP, type Kit, type Song, type UpId } from './keep';
 
 /**
@@ -123,7 +124,8 @@ export const CHARM = Object.fromEntries(CHARMS.map((c) => [c.id, c])) as Record<
 /** `own` came along from your sanctuary: it has its own name and looks, keeps its seat and does not grow by copies. */
 export interface Unit { sp: string; n: number; lv: number; grow: number; rest: number; dealt: number; own?: string }
 /** A siege of the sanctuary in the big game: fixed waves, the last of which has to be beaten. See siege.ts. */
-export interface Siege { roads: Road[]; hp: number[]; beats: number[]; tower: number; room: number }
+/** `vows`: what was sworn before this siege, see core/vows.ts. */
+export interface Siege { roads: Road[]; hp: number[]; beats: number[]; tower: number; room: number; vows?: readonly OathId[] }
 /** `then` is the second visit of somebody stubborn, and `first` the way back from there. `long`: beats to keep the ward down. */
 export interface Note { beat: number; sp: string; el: Ward; from: Ward; done?: Grade; kind?: Kind; then?: Note; first?: Note; long?: number }
 export interface Run {
@@ -174,6 +176,7 @@ export const lastWave = (r: Run): number => r.siege?.roads.length ?? DAWN;
 export const songAt = (r: Run, wave = r.wave): Song | null => (r.siege || isBoss(wave) ? null : SONG[r.kit.set[Math.min(2, Math.floor((wave - 1) / BOSS_EVERY)) as 0 | 1 | 2]]);
 const has2 = (r: Run, id: UpId): number => r.kit.house[id] * UP[id].step;
 const omen = (r: Run, n: number): boolean => r.kit.omen >= n;
+const sworn = (r: Run, id: OathId): number => (r.siege?.vows?.includes(id) ? OATH_K[id] : 1);
 export const bossNow = (r: Run): boolean => (r.siege ? r.wave >= r.siege.roads.length : isBoss(r.wave));
 export const depth = (r: Run): number => (r.siege ? r.wave * 2 + 1 : r.wave);
 /** Hollow creatures belong to everybody. */
@@ -204,11 +207,13 @@ export function force(r: Run): number {
   return k;
 }
 /** How much wider the moment for a Perfect is. */
-export const ease = (r: Run): number => (1 + kinOf(r, 'tide') / 100) * (1 + 0.15 * count(r, 'steady')) * (omen(r, 6) ? 0.9 : 1);
+export const ease = (r: Run): number => (1 + kinOf(r, 'tide') / 100) * (1 + 0.15 * count(r, 'steady')) * (omen(r, 6) ? 0.9 : 1) * sworn(r, 'narrow');
+/** And how much shorter the moment that still counts as Good. */
+export const strict = (r: Run): number => sworn(r, 'narrow');
 /** Milliseconds between the first glimpse of a creature and the gate. */
 export function travel(r: Run): number {
   const t = 1750 - Math.min(depth(r), 20) * 32 - (r.night - 1) * 18;
-  return Math.max(760, t * (r.road?.twist === 'rush' ? 0.76 : 1) * (got(r, 'fast') ? 0.85 : 1) * (ruleOf(r).quick ?? 1) * (omen(r, 1) ? 0.92 : 1));
+  return Math.max(760, t * (r.road?.twist === 'rush' ? 0.76 : 1) * (got(r, 'fast') ? 0.85 : 1) * (ruleOf(r).quick ?? 1) * (omen(r, 1) ? 0.92 : 1) * sworn(r, 'quick'));
 }
 export const hidden = (r: Run): boolean => r.road?.twist === 'veils' || got(r, 'blindfold');
 /** Light lost by a miss (and per wave), regained after a wave (and in a siege), lost when the night is still standing (and per wave). */
@@ -366,7 +371,7 @@ export function open(r: Run, road: Road): Note[] {
   for (const u of r.team) u.rest = 0;
   const notes = phrase(r, road, beatsNow(r), road.notes);
   // Whoever you brought along: good hands always hold the gate.
-  if (r.siege) r.full = r.hp = Math.max(1, Math.min(r.full, Math.round(reach(r) * FAIR.room)));
+  if (r.siege) r.full = r.hp = Math.max(1, Math.round(Math.min(r.full, reach(r) * FAIR.room) * sworn(r, 'stout')));
   return notes;
 }
 /** At the gate of the sanctuary nobody is stronger than what this many Perfects (the rest Good) can drive off with a little time to spare. */
@@ -419,7 +424,7 @@ function volley(r: Run, why: string, ev: Ev[]): void {
   for (const u of r.team) strike(r, u, 1.4, ev);
 }
 function heal(r: Run, n: number, ev: Ev[], u?: Unit): void {
-  const v = Math.min(n, r.max - r.light);
+  const v = Math.min(n * sworn(r, 'dry'), r.max - r.light);
   if (v > 0) { r.light += v; ev.push({ t: 'heal', n: v, u }); }
 }
 function hurt(r: Run, n: number, ev: Ev[], sure = false): void {

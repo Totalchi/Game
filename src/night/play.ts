@@ -1,5 +1,6 @@
 import { RARITY, SP, WARDS, type Role, type Ward } from '../core/data';
 import type { Grade } from '../core/fight';
+import { OATH } from '../core/vows';
 import { SCORE, type Sound } from '../ui/audio';
 import { still, type Skin } from '../ui/creatures';
 import { big, h, icon, keyed, setText, sprite, toggle, said } from '../ui/dom';
@@ -224,7 +225,7 @@ export class Play {
   // ------------------------------------------------------------ hands
   private span(): [number, number] {
     const k = this.host.relax ? 1.45 : 1, p = Math.min(165, PERFECT * N.ease(this.run) * k);
-    return [p, Math.max(GOOD * k, p + 45)];
+    return [p, Math.max(GOOD * k * N.strict(this.run), p + 45)];
   }
   private get live(): boolean { return this.mode === 'wave' || this.mode === 'lesson'; }
   tap(lane: number, stamp = performance.now(), by = -1): void {
@@ -440,10 +441,11 @@ export class Play {
   }
   /** The pause itself, drawn again when a button on it changes something. */
   halted(): void {
+    const have = [...(this.run.siege?.vows ?? []).map((v) => OATH[v]), ...[...new Set(this.run.charms)].map((c) => N.CHARM[c])];
     this.show('ng-stop', [
       h('h2', {}, 'Paused'), this.side(),
       h('button', { class: 'ng-big', onclick: () => this.resume() }, icon('play'), 'Go on'),
-      this.run.charms.length ? h('div', { class: 'ng-have' }, ...[...new Set(this.run.charms)].map((c) => h('span', {}, icon(N.CHARM[c].icon), h('b', {}, N.CHARM[c].name), h('small', {}, N.CHARM[c].text)))) : null,
+      have.length ? h('div', { class: 'ng-have' }, ...have.map((x) => h('span', {}, icon(x.icon), h('b', {}, x.name), h('small', {}, x.text)))) : null,
       h('div', { class: 'ng-mini' }, ...this.host.halt()),
     ]);
   }

@@ -144,6 +144,9 @@ describe('vows', () => {
     expect(A.winStage(s, st, x, 1, seeded(1)).loot.keys).toBe(0);
     expect(A.totalStars(s)).toBe(60);
     expect(s.stars[0] & SEAL).toBe(SEAL);
+    // Seals from the gate count along: after four of those the first stage gives the key.
+    const g = at(20); g.stars = g.stars.map((n) => n | MOON); g.sealed = SEALS_PER_KEY - 1;
+    expect(A.winStage(g, st, x, 1, seeded(1)).loot.keys).toBe(1);
   });
   it('can be three at most, and survive a save code', () => {
     const s = at(20);
