@@ -221,8 +221,8 @@ export class Field extends Scene {
     // Beside a boss that stands alone it ends before your team: if the name does not fit there, the number says enough.
     const team = lone ? this.actors.reduce((m, q) => (q.u.hero && q.u.hp > 0 ? Math.max(m, ((q.x + q.wide / 2) * this.z) / K) : m), 0) + 3 : 0, text = say(full && (!lone || long(say(true)) < X - wide - 2 - team));
     const w = long(text), h = 15, bob = danger ? Math.floor(this.t * 6) % 2 : 0, y = Math.max(Math.round(this.roof * (this.z / K)) - 4, lone ? head : head - h - 5) - bob;
-    // On a phone it makes way for the bar of whoever stands behind.
-    const wall = this.slim ? this.actors.reduce((m, b) => { if (b === a || b.u.hero || b.dead || b.u.hp <= 0 || b.x < a.x) return m; const [bx, by] = this.rack(b); return by < y + h + 1 && by + 14 > y ? Math.min(m, bx - 1) : m; }, 1e4) : 1e4;
+    // On a phone it makes way for the bar of whoever stands behind, and for the name of its trait.
+    const wall = this.slim ? this.actors.reduce((m, b) => { if (b === a || b.u.hero || b.dead || b.u.hp <= 0 || b.x < a.x) return m; const [bx, by] = this.rack(b); return by < y + h + 1 && by + (b.u.trait || b.u.stray ? 26 : 14) > y ? Math.min(m, bx - 1) : m; }, 1e4) : 1e4;
     const x = Math.max(this.safe + 3, Math.min(wideMax - this.safe - w - 3, wall - w, Math.round(lone ? Math.max(team, X - wide - 2 - w) : X - w / 2))), tip = Math.max(x + 5, Math.min(x + w - 10, X - 2));
     const c = danger ? TONE.ember : it === null ? '#8d7d98' : TONE.paper, d = danger ? TONE.ember2 : it === null ? '#6d5a78' : TONE.paper3, up = danger ? TONE.ember1 : it === null ? '#b3a4bd' : TONE.paper1;
     const box = (a1: number, b: number, w1: number, h1: number, q: string): void => { g.fillStyle = q; g.fillRect(a1, b, w1, h1); };
