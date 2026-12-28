@@ -71,16 +71,18 @@ export class Rampart extends Stage {
   constructor(cv: HTMLCanvasElement) { super(cv); this.top = this.g; this.g = this.lg; }
 
   resize(): void {
-    const cv = this.cv, w = Math.max(1, cv.clientWidth), h = Math.max(1, cv.clientHeight), dpr = Math.min(this.sharp, window.devicePixelRatio || 1), Z = Math.max(1, Math.round((K / (window.devicePixelRatio || 1)) * dpr));
+    const cv = this.cv, w = Math.max(1, cv.clientWidth), h = Math.max(1, cv.clientHeight), dpr = window.devicePixelRatio || 1;
+    // A slow phone gets fewer pixels per dot. The dots stay as large as they were, so nothing in the picture moves.
+    const Z = Math.max(1, Math.min(K, Math.round((K * this.sharp) / dpr))), wide = Math.round((w * dpr * Z) / K), high = Math.round((h * dpr * Z) / K);
+    if (cv.width !== wide || cv.height !== high) { cv.width = wide; cv.height = high; this.Z = Z; }
     // The page says in its own pixels how far the board at the top comes down, and how much it covers below.
-    const dots = (v: number): number => Math.ceil((v * dpr) / Z), [above, , , aside] = this.hem.map(dots);
+    const dots = (v: number): number => Math.ceil((v * dpr) / K), [above, , , aside] = this.hem.map(dots);
     this.roof = dots(this.roof); this.floor = dots(this.floor);
-    const key = `${w}|${h}|${dpr}|${Z}|${this.roof}|${this.floor}|${above}|${aside}|${this.mute}|${this.mid}`;
+    const key = `${w}|${h}|${dpr}|${K}|${this.roof}|${this.floor}|${above}|${aside}|${this.mute}|${this.mid}`;
     if (key === this.size) return;
     this.size = key;
-    this.Z = Z; this.ratio = dpr / Z;
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    this.w = this.low.width = Math.ceil(cv.width / Z); this.h = this.low.height = Math.ceil(cv.height / Z);
+    this.ratio = dpr / K;
+    this.w = this.low.width = Math.ceil(Math.round(w * dpr) / K); this.h = this.low.height = Math.ceil(Math.round(h * dpr) / K);
     this.z = 1; this.dpr = 1;
     const tall = (this.tall = this.h > this.w), thumbs = !this.mute && matchMedia('(pointer: coarse)').matches, all = this.name.join(''), under = this.mute && !!all;
     // Behind the title of a phone on its side the night lies between two columns.
@@ -92,7 +94,7 @@ export class Rampart extends Stage {
       this.brass = []; this.brow = above;
       this.high = tall ? clamp((this.w - 14 - all.length * 2) / [...all].reduce((q, ch) => q + LETTER[ch].w, 0), 0.8, 1.6) : clamp(this.h / 190, 1, 1.4);
       const low = above + 13 + (tall ? 1 : this.name.length) * (Math.round(24 * this.high) + 4);
-      this.cv.parentElement?.style.setProperty('--below', `${(low * Z) / dpr}px`);
+      this.cv.parentElement?.style.setProperty('--below', `${(low * K) / dpr}px`);
       if (under && tall) this.roof = low + 6;
     }
     this.wardY = this.h - this.floor - (!this.mute ? 43 : tall ? this.R + 5 : 30);
