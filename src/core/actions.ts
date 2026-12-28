@@ -115,7 +115,7 @@ export const countStars = (v: number | undefined): number => (v ? [1, 2, 4].filt
 export const totalStars = (s: State): number => s.stars.reduce((a, x) => a + countStars(x), 0);
 
 /** Book a won stage. Every victory also pushes the building work forward. */
-export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () => number = Math.random): { loot: Loot; first: boolean; stars: number; hurried: number; guest: Pull | null; moon: boolean } {
+export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () => number = Math.random): { loot: Loot; first: boolean; stars: number; hurried: number; guest: Pull | null; moon: boolean; stray: Stray | null } {
   const first = stage > s.best, kind = kindOf(stage), step = stepOf(stage);
   // Auto gathers, but it does not impress anyone.
   const got = f.auto ? 1 : starsFor(f, stage), had = s.stars[stage - 1] ?? 0, fresh = countStars(got | had) - countStars(had);
@@ -136,13 +136,13 @@ export function winStage(s: State, st: Stats, f: Fight, stage: number, rnd: () =
   s.stars[stage - 1] = got | had;
   if (s.tries[0] === stage) s.tries = [0, 0];
   tally(s, f, true);
-  smell(s, st, rnd);
+  const stray = smell(s, st, rnd);
   split(s, stage, first, rnd);
   const after = calc(s);
   give(s, after, l);
   // At the end of the second night the First Bell comes home with you.
   const guest = first && stage === 120 ? welcome(s, 'knellkeeper', false) : null;
-  return { loot: l, first, stars: got, hurried: hurry(s), guest, moon };
+  return { loot: l, first, stars: got, hurried: hurry(s), guest, moon, stray };
 }
 export function tally(s: State, f: Fight, won: boolean): void {
   if (won) { s.stats.wins++; earnThrow(s); cook(s); }
@@ -170,13 +170,13 @@ function split(s: State, stage: number, first: boolean, rnd: () => number): void
 // ---------------------------------------------------------------- strays
 export const strayAt = (s: State, stage: number): Stray | undefined => s.strays.find((x) => x.st === stage);
 /** After enough wins a stray is seen near one of the stages you cleared. The first one comes early and is always someone new. */
-function smell(s: State, st: Stats, rnd: () => number): void {
+function smell(s: State, st: Stats, rnd: () => number): Stray | null {
   s.scent++;
   const first = s.stats.bound === 0 && !s.strays.length;
-  if (s.best < 4 || (first ? false : s.scent < STRAY_EVERY / (1 + (st.mods.stray ?? 0)))) return;
+  if (s.best < 4 || (first ? false : s.scent < STRAY_EVERY / (1 + (st.mods.stray ?? 0)))) return null;
   const free: number[] = [];
   for (let q = s.best; q > Math.max(0, s.best - 14); q--) if (kindOf(q) === 'fight' && !strayAt(s, q)) free.push(q);
-  if (!free.length) return;
+  if (!free.length) return null;
   s.scent = 0;
   const at = first ? free[0] : free[Math.floor(rnd() * free.length)];
   // Mostly who lives there, now and then a visitor from far away.
@@ -184,8 +184,10 @@ function smell(s: State, st: Stats, rnd: () => number): void {
   const from = pool.length ? pool : SPECIES.filter((x) => local.includes(x.id));
   let q = rnd() * from.reduce((a, x) => a + STRAY_WEIGHT[x.rarity], 0), sp = from[0];
   for (const x of from) { q -= STRAY_WEIGHT[x.rarity]; sp = x; if (q < 0) break; }
-  s.strays.push({ st: at, sp: sp.id, shiny: rnd() < SHINY_ODDS * 2 + (st.mods.shiny ?? 0) });
+  const came: Stray = { st: at, sp: sp.id, shiny: rnd() < SHINY_ODDS * 2 + (st.mods.shiny ?? 0) };
+  s.strays.push(came);
   while (s.strays.length > STRAY_MAX) s.strays.shift();
+  return came;
 }
 /** One last lesson, always as hard as you are far. */
 export const startEcho = (s: State, st: Stats, rnd?: () => number): Fight => new Fight({ heroes: heroUnits(s, st.mods), waves: echoWaves(stageLevel(Math.max(62, s.best + 2))), flasks: st.flasks, rnd });

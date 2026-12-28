@@ -49,6 +49,7 @@ import { settle } from '../core/homes';
 import { lives } from '../core/arrive';
 import { newcomer } from './village';
 import { big, gear, type Trim } from './gear';
+import { strayRow } from './road';
 import { boundSheet, pathSheet, face, lootRow, spoilsRow, type Panel } from './panels';
 
 const KEY = 'wardbound.v6', SPARE = 'wardbound.spare';
@@ -381,7 +382,7 @@ export class App {
       this.snd.fanfare(true);
       const last = stage % PER_REGION === 0;
       // Whatever is still to be told comes first, then the next fight.
-      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, w.first ? (last || stage === 2 || stage === 3 ? null : () => this.later(() => this.fightStage(stage + 1))) : () => this.later(() => this.fightStage(w.moon ? stage + 1 : stage)), '', f, !w.first && !w.moon, moonRow(this, w.moon) ?? (w.first && stage > 2 ? this.followed() : null)));
+      this.later(() => this.results(kindOf(stage) === 'boss' ? 'The way is clear' : 'Victory', w.loot, w.stars, w.hurried, w.first ? (last || stage === 2 || stage === 3 ? null : () => this.later(() => this.fightStage(stage + 1))) : () => this.later(() => this.fightStage(w.moon ? stage + 1 : stage)), '', f, !w.first && !w.moon, [moonRow(this, w.moon), w.stray ? strayRow(this, w.stray) : !w.moon && w.first && stage > 2 ? this.followed() : null]));
       if (w.first && last) {
         const n = stage / PER_REGION;
         this.tell(`b${n - 1}`);
@@ -533,7 +534,7 @@ export class App {
     this.later(() => this.results(fell ? `You fell on floor ${r.floors + 1}` : 'Back in the light', r.loot, 0, 0, null, r.record && r.floors ? `New record: floor ${r.floors}` : `Floors cleared: ${r.floors}`));
     if (this.tab === 'deep') this.panels.deep.show();
   }
-  results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = '', f: Fight | null = null, same = false, extra: HTMLElement | null = null): void {
+  results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = '', f: Fight | null = null, same = false, extra: (HTMLElement | null)[] = []): void {
     this.openModal(this.sheet('results', h('h2', {}, title),
       stars ? h('div', { class: 'bigstars' }, ...[1, 2, 4].map((b, i) => h('span', { class: stars & b ? 'on' : '', style: `animation-delay:${0.15 + i * 0.18}s` }, icon('star')))) : null,
       stars && !f?.auto ? h('p', { class: 'note' }, [stars & 2 ? '' : 'let nobody faint', stars & 4 ? '' : 'be faster'].filter(Boolean).join(' and ').replace(/^(?=.)/, 'For the missing stars: ') || 'All three stars!') : null,
@@ -541,7 +542,7 @@ export class App {
       ...l.charms.map((c) => h('div', { class: 'charm won' }, icon(CHARM[c].icon), h('b', {}, CHARM[c].name), h('small', {}, 'Charm'))),
       l.levels ? h('p', { class: 'keyline' }, icon('sparkles'), `Warden level ${this.s.lvl}`) : null,
       hurried ? h('p', { class: 'note' }, `Your builders got ${dur(hurried)} ahead.`) : null,
-      extra, this.after(again, same)));
+      ...extra, this.after(again, same)));
   }
   /** Somebody came after you: said once, on the page of the win. */
   private followed(): HTMLElement | null {

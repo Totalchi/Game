@@ -89,11 +89,11 @@ export const HALF: Record<Prop, number> = { tree: 13, pine: 11, bare: 9, palm: 1
 // ---------------------------------------------------------------- the road
 export interface Field { w: number; h: number; left: number; right: number; top: number; bottom: number; /** Where the things beside the road stand: left, top, right, bottom. */ camp: [number, number, number, number]; /** A phone held upright. */ tall?: boolean }
 /** Ten stops in shares of the free part of the window: from the lower left up to the lair at the top. */
-const STOPS: Pt[] = [[0.05, 0.9], [0.24, 0.98], [0.43, 0.86], [0.64, 0.97], [0.86, 0.88], [0.95, 0.6], [0.73, 0.56], [0.5, 0.62], [0.28, 0.52], [0.36, 0.17]];
+const STOPS: Pt[] = [[0.1, 0.9], [0.26, 0.98], [0.43, 0.86], [0.64, 0.97], [0.86, 0.88], [0.95, 0.6], [0.73, 0.56], [0.5, 0.62], [0.28, 0.52], [0.36, 0.17]];
 /** The same on a phone: three bends, one above the other. */
-const TALL: Pt[] = [[0.03, 0.93], [0.33, 1], [0.64, 0.91], [0.95, 0.98], [0.99, 0.6], [0.7, 0.53], [0.4, 0.62], [0.09, 0.56], [0.17, 0.2], [0.82, 0.08]];
+const TALL: Pt[] = [[0.16, 0.93], [0.42, 1], [0.68, 0.91], [0.93, 0.98], [0.97, 0.6], [0.7, 0.53], [0.4, 0.62], [0.09, 0.56], [0.17, 0.2], [0.82, 0.08]];
 /** The road goes on a little before the first stop and past the last one. */
-export function route(f: Field): { stops: Pt[]; line: Pt[] } {
+export function route(f: Field): { stops: Pt[]; line: Pt[]; /** The first point of the line where somebody stands whole on the screen. */ from: number } {
   const at = ([x, y]: Pt): Pt => [Math.round(f.left + (f.right - f.left) * x), Math.round(f.top + (f.bottom - f.top) * y)], stops = (f.tall ? TALL : STOPS).map(at);
   const [a, b] = [stops[0], stops[9]], P: Pt[] = [[-30, a[1] - 26], [a[0] - 26, a[1] - 14], ...stops.slice(0, 9), ...(f.tall ? [at([0.5, 0.25])] : [at([0.07, 0.4]), at([0.13, 0.2])]), [b[0] - 24, b[1] + 6], b], line: Pt[] = [];
   for (let i = 1; i < P.length - 1; i++) {
@@ -101,16 +101,16 @@ export function route(f: Field): { stops: Pt[]; line: Pt[] } {
     for (let k = 0; k < n; k++) { const t = k / n, q = (u: 0 | 1): number => 0.5 * (2 * p1[u] + (p2[u] - p0[u]) * t + (2 * p0[u] - 5 * p1[u] + 4 * p2[u] - p3[u]) * t * t + (3 * p1[u] - p0[u] - 3 * p2[u] + p3[u]) * t ** 3); line.push([q(0), q(1)]); }
   }
   line.push(b);
-  return { stops, line };
+  return { stops, line, from: Math.max(0, line.findIndex((p) => p[0] >= f.left - 3)) };
 }
 
-export interface Map1 { cv: HTMLCanvasElement; stops: Pt[]; line: Pt[]; mote: string; low: Pt[]; glint: string; night: boolean; camp: Field['camp'] }
+export interface Map1 { cv: HTMLCanvasElement; stops: Pt[]; line: Pt[]; from: number; /** How far to the right somebody can stand. */ right: number; mote: string; low: Pt[]; glint: string; night: boolean; camp: Field['camp'] }
 const maps = new Map<string, Map1>();
 export function overworld(id: string, f: Field): Map1 {
   const key = `${id}|${Object.values(f)}`;
   let m = maps.get(key);
   if (m) return m;
-  const { look, night } = lookOf(id), { w: W, h: H } = f, seed = id.charCodeAt(0) * 31 + id.length * 7, r = seeded(seed), n1 = field(seed + 1), n2 = field(seed + 2), n3 = field(seed + 3), { stops, line } = route(f);
+  const { look, night } = lookOf(id), { w: W, h: H } = f, seed = id.charCodeAt(0) * 31 + id.length * 7, r = seeded(seed), n1 = field(seed + 1), n2 = field(seed + 2), n3 = field(seed + 3), { stops, line, from } = route(f);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d')!, im = g.createImageData(W, H), dist = new Float32Array(W * H).fill(99);
   // How far every pixel is from the road.
@@ -156,7 +156,7 @@ export function overworld(id: string, f: Field): Map1 {
   }
   spots.sort((a, b) => a.y - b.y);
   for (const q of spots) { const img = thing(id, q.kind, q.v), x = Math.round(q.x), y = Math.round(q.y); g.fillStyle = night ? 'rgba(6,8,30,.4)' : 'rgba(42,20,50,.3)'; g.beginPath(); g.ellipse(x + 2, y, q.hw * 0.95, 3.4, 0, 0, 6.3); g.fill(); g.drawImage(img, x - 24, y - 57); }
-  m = { cv, stops, line, mote: look.mote, low: calm, glint: look.low[2], night, camp: f.camp };
+  m = { cv, stops, line, from, right: f.right + 3, mote: look.mote, low: calm, glint: look.low[2], night, camp: f.camp };
   if (maps.size > 5) maps.delete(maps.keys().next().value as string);
   maps.set(key, m);
   return m;

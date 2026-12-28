@@ -26,6 +26,7 @@ export const kit: Gear = {
   scene: (cv, top, ends) => new Field(cv, top, ends),
   timing: (cv) => new Rings(cv),
   seek: (at) => { trail?.seek(at); roost?.seek(at); haven?.seek(at); },
+  visit: (stage) => trail?.visit(stage),
   // What Wren explains fits what you play with, and where everything stands on this screen.
   panels: (app) => (atDesk(big() ? keyed() : null), void look(), steer(app), warm(app), { road: (trail = roadPanel(app)), creatures: (roost = beastsPanel(app)), home: (haven = homelyPanel(app)), skills: hallPanel(app), deep: shaftPanel(app) }),
 };

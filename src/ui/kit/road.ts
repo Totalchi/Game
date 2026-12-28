@@ -1,11 +1,11 @@
-import { bossOf, PER_REGION, RARITY, REGIONS, SP, kindOf, nightOf, regionOf } from '../../core/data';
+import { bossOf, PER_REGION, RARITIES, REGIONS, SP, kindOf, nightOf, regionOf } from '../../core/data';
 import * as A from '../../core/actions';
 import { formOf, skinOf } from '../../core/calc';
 import { HARD, TWIST } from '../../core/hard';
 import { LAW } from '../../core/laws';
 import { clamp } from '../../core/num';
-import { frameAt, still, FOOT } from '../creatures';
-import { h, icon, setText, sprite, toast, toggle } from '../dom';
+import { bodyOf, frameAt, still, FOOT } from '../creatures';
+import { h, icon, setText, toast, toggle } from '../dom';
 import { big, lying } from '../gear';
 import type { Panel } from '../panels';
 import { silhouette } from '../pixel';
@@ -13,7 +13,7 @@ import { about, asides, besides, roadBadge, stageSheet, type Aside } from '../ro
 import { forkCard, helpers } from '../wayside';
 import { TILE, land, seeded } from '../world';
 import type { App } from '../app';
-import { CAMP_H, CAMP_W, campArt } from './camp';
+import { CAMP_H, CAMP_W, campArt, grassArt } from './camp';
 import { overworld, type Field, type Map1 } from './map';
 import { PX } from './skin';
 
@@ -22,7 +22,7 @@ const SMALL = 0.52, LAIR = 0.86;
 /** How many things beside the road stand in one row on a phone. */
 const ROW = 5;
 /** The first of its names says what it is. */
-const kin = (x: Aside): string => x.cls.split(' ')[0];
+const kin = (x: { cls: string }): string => x.cls.split(' ')[0];
 /** A picture whose dots are as large as all the others: made as large as it is, and shown that many times larger. */
 export function art(src: HTMLCanvasElement, cls = ''): HTMLCanvasElement {
   const c = h('canvas', { class: `art ${cls}`, width: src.width, height: src.height, style: `width:${src.width * PX}px;height:${src.height * PX}px` });
@@ -33,12 +33,12 @@ const shade = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 const dark = (src: HTMLCanvasElement): HTMLCanvasElement => { let c = shade.get(src); if (!c) shade.set(src, (c = silhouette(src, '#2a1430'))); return c; };
 
 /** The road: the land itself, with everything on it where it stands. `seek` brings something forward that stands behind More on a phone. */
-export interface Trail extends Panel { seek(at: string): void }
+export interface Trail extends Panel { seek(at: string): void; /** Shows a stage on the map. */ visit(stage: number): void }
 export function roadPanel(app: App): Trail {
-  const cv = h('canvas', { class: 'regioncv', 'aria-hidden': 'true' }), g = cv.getContext('2d')!, nodes = h('div', { class: 'nodes' }), camp = h('div', { class: 'extras camp' }), strays = h('div', { class: 'strays' }), aid = h('p', { class: 'aid' }), signs = h('div', { class: 'extras signs' }), card = h('div', { class: 'stagecard' });
+  const cv = h('canvas', { class: 'regioncv', 'aria-hidden': 'true' }), g = cv.getContext('2d')!, nodes = h('div', { class: 'nodes' }), camp = h('div', { class: 'extras camp' }), aid = h('p', { class: 'aid' }), signs = h('div', { class: 'extras signs' }), card = h('div', { class: 'stagecard' });
   const name = h('b', {}), sub = h('small', {}), back = h('button', { class: 'step', 'aria-label': 'Previous region', onclick: () => turn(-1) }, icon('chevron-right', 'flip')), next = h('button', { class: 'step', 'aria-label': 'Next region', onclick: () => turn(1) }, icon('chevron-right'));
   const head = h('div', { class: 'rhead' }, back, h('div', { class: 'ribbon' }, name, sub), next);
-  const el = h('div', { class: 'pane road' }, h('div', { class: 'region' }, cv, nodes, camp, head, h('div', { class: 'under' }, strays, aid, signs)), card);
+  const el = h('div', { class: 'pane road' }, h('div', { class: 'region' }, cv, nodes, camp, head, h('div', { class: 'under' }, aid, signs)), card);
   let page = 0, sel = 1, sig = '', row = '', want = '', m: Map1 | null = null, W = 0, H = 0, t = 0, wait = 0;
   /** Where the team is on the road, counted in points of its line, and where it is going. */
   let pos = 0, goal = 0, flip = false, first = 1;
@@ -119,13 +119,9 @@ export function roadPanel(app: App): Trail {
     toggle(next, 'hide', page >= last());
     nodes.replaceChildren(...stops.map(([x, y], i) => {
       const st = first + i, kind = kindOf(st), open = st <= lead(), c = A.countStars(s.stars[st - 1]), stray = A.strayAt(s, st);
-      return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''}`, style: `left:${x * PX}px;top:${y * PX}px`, 'aria-label': `Stage ${st}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } if (st === sel && st === lead()) { app.fightStage(st); return; } pick(st); } },
+      return h('button', { class: `stop ${kind} ${open ? 'open' : ''} ${st === lead() ? 'here' : ''} ${st === sel ? 'sel' : ''}`, style: `left:${x * PX}px;top:${y * PX}px`, 'aria-label': `Stage ${st}${stray ? `, ${SP[stray.sp].name} waits here` : ''}`, onclick: () => { if (!open) { app.snd.deny(); toast('Clear the stage before it first'); return; } if (st === sel && st === lead()) { app.fightStage(st); return; } pick(st); } },
         h('b', {}, String(st)), c ? h('i', { class: `st${c}` }) : null, stray ? h('i', { class: 'paw' }, icon('paw-print')) : null);
     }));
-    // Strays in another region wait at the edge of the map: a tap takes you there.
-    const away = s.strays.filter((x) => Math.floor((x.st - 1) / PER_REGION) !== page);
-    toggle(strays, 'none', !away.length);
-    strays.replaceChildren(...away.map((x) => h('button', { style: `--c:${RARITY[SP[x.sp].rarity].color}`, 'aria-label': `${x.shiny ? 'Gilded ' : ''}${SP[x.sp].name}, a stray at stage ${x.st}`, onclick: () => pick(x.st) }, sprite(still(x.sp, 0, x.shiny ? 'gild' : 'own')), h('small', {}, `Stage ${x.st}`))));
     setText(aid, helpers(app));
     toggle(aid, 'none', !s.bless);
     row = '';
@@ -140,7 +136,7 @@ export function roadPanel(app: App): Trail {
     // On a phone it says no more than you can take in at a glance. The rest is one tap away.
     if (!big()) return card.replaceChildren(
       h('button', { class: 'schead', 'aria-label': `About stage ${sel}`, onclick: open }, scenery(sel, x.foes.slice(0, 3)), h('span', { class: 'stitle' }, h('b', {}, x.title), h('small', {}, x.wins ? `First win: ${x.wins}` : x.waves > 1 ? `${x.waves} waves` : '1 wave')), h('span', { class: `odds ${x.cls}` }, x.odds)),
-      h('div', { class: 'srow' }, h('button', { class: 'rules', onclick: open }, ...(stray ? [icon('paw-print'), h('span', {}, `${SP[stray.sp].name} waits here`)] : rules.length > 2 ? [...rules.map((q) => icon(q.icon)), h('span', {}, `${rules.length} rules`)] : rules.length ? rules.flatMap((q) => [icon(q.icon), h('span', {}, q.name)]) : s.calm && sel >= HARD.from ? [icon('leaf'), h('span', {}, 'Calm')] : [h('span', {}, 'No special rule')])),
+      h('div', { class: 'srow' }, h('button', { class: 'rules', onclick: open }, ...(stray ? [icon('paw-print'), h('span', {}, `Bind ${SP[stray.sp].name} here`)] : rules.length > 2 ? [...rules.map((q) => icon(q.icon)), h('span', {}, `${rules.length} rules`)] : rules.length ? rules.flatMap((q) => [icon(q.icon), h('span', {}, q.name)]) : s.calm && sel >= HARD.from ? [icon('leaf'), h('span', {}, 'Calm')] : [h('span', {}, 'No special rule')])),
         h('div', { class: 'goals3', role: 'img', 'aria-label': `${A.countStars(have)} of 3 stars` }, ...[1, 2, 4].map((k) => h('span', { class: have & k ? 'on' : '' }, icon('star'))))),
       h('div', { class: 'sgo' }, h('button', { class: 'btn can fightbtn', onclick: () => app.fightStage(sel) }, icon('swords'), sel > s.best ? 'Fight' : 'Fight again'), h('button', { class: 'btn ghost aboutbtn', 'aria-label': 'More about this stage', onclick: open }, icon('search'))));
     card.replaceChildren(
@@ -164,6 +160,13 @@ export function roadPanel(app: App): Trail {
     return c;
   }
 
+  /** How something beside the road looks. For the strays the rarest one looks out of the grass, and the mark says how many there are. */
+  const looks = (x: { cls: string; hot: boolean }): HTMLCanvasElement => {
+    const q = kin(x) === 'straybtn' ? app.s.strays.reduce((a, b) => (RARITIES.indexOf(SP[b.sp].rarity) > RARITIES.indexOf(SP[a.sp].rarity) ? b : a)) : null, skin = q?.shiny ? 'gild' : 'own';
+    if (!q) return art(campArt(kin(x), x.hot));
+    return art(grassArt(q.sp + skin, () => { const [w, high] = bodyOf(q.sp, 0, skin); return still(q.sp, 0, skin, Math.min(0.7, (CAMP_W - 1) / w, (CAMP_H - 3) / high)); }, FOOT));
+  };
+  const mark = (x: Pick<Aside, 'hot' | 'mark'>): HTMLElement | null => (x.hot ? h('em', {}, x.mark ?? '!') : null);
   /** What stands beside the road, two rows deep in its own clearing. */
   function beside(): void {
     const post = forkCard(app, () => draw())[0], all: Aside[] = [...(post ? [{ cls: 'post', icon: 'signpost', name: post.textContent ?? '', title: post.textContent ?? '', sub: 'You can take one of the two', hot: true, act: () => post.click() }] : []), ...asides(app)], now = JSON.stringify(all.map((x) => [x.cls, x.title, x.sub, x.hot]));
@@ -172,22 +175,24 @@ export function roadPanel(app: App): Trail {
     if (!big()) return beneath(all);
     const [x0, y0, x1, y1] = m.camp, most = Math.max(1, Math.floor((x1 - x0) / CAMP_W)), deep = Math.max(1, Math.floor((y1 - y0 + 22) / (CAMP_H + 10))), shown = all.slice(0, most * deep), rows = Math.min(deep, Math.max(shown.length > 4 ? 2 : 1, Math.ceil(shown.length / most)));
     const cols = Math.min(most, Math.ceil(shown.length / rows)), dx = Math.min(CAMP_W + 13, (x1 - x0) / cols), dy = Math.min(CAMP_H + 11, (y1 - y0 - CAMP_H - 4) / Math.max(1, rows - 1)), r = seeded(first), from = x0 + (x1 - x0 - dx * cols) / 2, low = y0 + CAMP_H + (y1 - y0 - (rows - 1) * dy - CAMP_H - 6) / 2;
-    const tip = (x: Aside): HTMLElement => h('span', { class: 'tip' }, h('b', {}, x.title), h('small', {}, x.sub)), base = (x: Aside): Record<string, unknown> => ({ class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, 'aria-label': `${x.title}. ${x.sub}`, onclick: x.act }), mark = (x: Aside): HTMLElement | null => (x.hot ? h('em', {}, '!') : null);
+    const tip = (x: Aside): HTMLElement => h('span', { class: 'tip' }, h('b', {}, x.title), h('small', {}, x.sub)), base = (x: Aside): Record<string, unknown> => ({ class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, 'aria-label': `${x.title}. ${x.sub}`, onclick: x.act });
     camp.replaceChildren(...shown.map((x, i) => {
       const k = Math.floor(i / cols), on = Math.min(cols, shown.length - k * cols), X = Math.round(from + (cols - on) * dx / 2 + dx * (i % cols + 0.5) + (r() - 0.5) * 3), Y = Math.round(low + k * dy + (r() - 0.5) * 3);
-      return h('button', { ...base(x), style: `left:${X * PX}px;top:${Y * PX}px` }, art(campArt(kin(x), x.hot)), h('span', { class: 'tag' }, x.name), mark(x), tip(x));
+      return h('button', { ...base(x), style: `left:${X * PX}px;top:${Y * PX}px` }, looks(x), h('span', { class: 'tag' }, x.name), mark(x), tip(x));
     }));
     // In a low window not everything has a place of its own: the rest becomes signs at the side.
     signs.replaceChildren(...all.slice(most * deep).map((x) => h('button', base(x), icon(x.icon), h('span', { class: 'tag' }, x.name), mark(x), tip(x))));
   }
   /** On a phone they stand in one row along the bottom of the land, and the last one is for whatever is left. */
   function beneath(all: Aside[]): void {
-    const fits = all.length <= ROW, on = fits ? all : all.slice(0, ROW - 1);
+    const fits = all.length <= ROW, wild = all.find((x) => kin(x) === 'straybtn'), four = all.filter((x) => x !== wild).slice(0, ROW - 1);
+    // Strays come and go. While there are any, they stand in for whatever is quiet, so everything else keeps its place.
+    const out = wild && (four.slice().reverse().find((x) => !x.hot && kin(x) !== 'patrol') ?? four[ROW - 2]), on = fits ? all : all.filter((x) => x === wild || (four.includes(x) && x !== out));
     // The way to the last pages of the story is never hidden behind it, and neither is what somebody explains right now.
     for (const x of [all.find((q) => kin(q) === 'stairbtn' && q.hot), all.find((q) => kin(q) === want)]) if (x && !on.includes(x)) on[on.length - 1] = x;
     const [x0, y0, x1] = m!.camp, rest = all.filter((x) => !on.includes(x)), n = rest.filter((x) => x.hot).length, dx = Math.min(CAMP_W + 8, (x1 - x0) / (on.length + (fits ? 0 : 1))), from = (x0 + x1 - dx * (on.length + (fits ? 0 : 1))) / 2;
-    const put = (i: number, cls: string, label: string, name: string, hot: boolean, act: () => void): HTMLElement => h('button', { class: `chest ${cls} ${hot ? 'can' : ''}`, 'aria-label': label, onclick: act, style: `left:${Math.round(from + dx * (i + 0.5)) * PX}px;top:${(y0 + CAMP_H) * PX}px;width:${Math.round(dx) * PX}px` }, art(campArt(cls.split(' ')[0], hot)), h('span', { class: 'tag' }, name), hot ? h('em', {}, '!') : null);
-    camp.replaceChildren(...on.map((x, i) => put(i, x.cls, `${x.title}. ${x.sub}`, x.cls === 'post' ? 'Choose' : x.name, x.hot, x.act)), ...(fits ? [] : [put(on.length, 'morebtn', `More beside the road${n ? `, ${n} waiting` : ''}`, 'More', n > 0, () => besides(app, rest))]));
+    const put = (i: number, x: Pick<Aside, 'cls' | 'name' | 'hot' | 'mark' | 'act'>, label: string): HTMLElement => h('button', { class: `chest ${x.cls} ${x.hot ? 'can' : ''}`, 'aria-label': label, onclick: x.act, style: `left:${Math.round(from + dx * (i + 0.5)) * PX}px;top:${(y0 + CAMP_H) * PX}px;width:${Math.round(dx) * PX}px` }, looks(x), h('span', { class: 'tag' }, x.name), mark(x));
+    camp.replaceChildren(...on.map((x, i) => put(i, x.cls === 'post' ? { ...x, name: 'Choose' } : x, `${x.title}. ${x.sub}`)), ...(fits ? [] : [put(on.length, { cls: 'morebtn', name: 'More', hot: n > 0, act: () => besides(app, rest) }, `More beside the road${n ? `, ${n} waiting` : ''}`)]));
     signs.replaceChildren();
   }
   function update(): void {
@@ -212,11 +217,12 @@ export function roadPanel(app: App): Trail {
       const st = first + i, kind = kindOf(st), n = Math.floor(t * 3 + i) % 4, stray = s.strays.find((q) => q.st === st);
       if (kind === 'boss') { const b = bossOf(st), img = frameAt(b.species, 2, night ? 'night' : 'wild', LAIR, st <= lead() ? n : 0); add(x, y - 8, st <= lead() ? img : dark(still(b.species, 2, night ? 'night' : 'wild', LAIR)), false, 17); }
       else if (st === lead()) { const f = foe(st); if (f) add(x + 3, y - 9, frameAt(f.sp, Math.min(1, f.rank), f.night ? 'night' : 'wild', SMALL, n), true, 10); }
-      if (stray) add(x + 20, y + 4, frameAt(stray.sp, 0, stray.shiny ? 'gild' : 'own', SMALL, n), true, 9);
+      if (stray) add(Math.min(x + 20, m!.right), y + 4, frameAt(stray.sp, 0, stray.shiny ? 'gild' : 'own', SMALL, n), true, 9);
     });
     const go = Math.abs(goal - pos) > 0.5;
     s.team.forEach((id, k) => {
-      const o = s.owned[id], at = clamp(pos - k * (small ? 7 : 10), 0, m!.line.length - 1), [x, y] = m!.line[Math.floor(at)], img = frameAt(id, formOf(o.lv), skinOf(o), SMALL, Math.floor(t * (go ? 8 : 3) + k) % 4);
+      // At the start of a region they close up, so that nobody waits outside the picture.
+      const o = s.owned[id], at = clamp(Math.max(pos - k * (small ? 7 : 10), m!.from + (s.team.length - 1 - k) * 4), 0, m!.line.length - 1), [x, y] = m!.line[Math.floor(at)], img = frameAt(id, formOf(o.lv), skinOf(o), SMALL, Math.floor(t * (go ? 8 : 3) + k) % 4);
       add(x, y + 3 + (k % 2 ? 2 : -1) - (go ? Math.abs(Math.sin(t * 11 + k)) * 2.4 : 0), img, flip, 9);
     });
     all.sort((a, b) => a.y - b.y);
@@ -239,5 +245,5 @@ export function roadPanel(app: App): Trail {
     wait = 0;
     paint();
   }
-  return { el, show, update, frame, seek, reset: () => { m = null; foes.clear(); }, badge: () => roadBadge(app) };
+  return { el, show, update, frame, seek, visit: (stage) => { if (stage <= lead()) pick(stage); }, reset: () => { m = null; foes.clear(); }, badge: () => roadBadge(app) };
 }

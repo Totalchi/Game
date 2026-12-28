@@ -2,14 +2,16 @@ import { lawBox, twistBox } from './battle';
 import { PRIZES, WATCH_AT, sync } from '../core/weekly';
 import { letterbox, lettersOpen, post, postLine } from './letters';
 import { watchSheet } from './watch';
-import { bossOf, SP, TRAIT, type Trait, kindOf, stepOf } from '../core/data';
+import { bossOf, RARITY, SP, TRAIT, type Trait, kindOf, stepOf } from '../core/data';
 import * as A from '../core/actions';
 import { rehearse, seeded, stageWaves } from '../core/fight';
 import { dur, fmt } from '../core/num';
 import { still } from './creatures';
 import { lives } from '../core/arrive';
 import { diceLine, diceSheet } from './dice';
-import { h, icon, sprite, toast } from './dom';
+import type { Stray } from '../core/state';
+import { h, icon, said, sprite, toast } from './dom';
+import { gear } from './gear';
 import { glyph } from './panels';
 import { VOW_AT } from '../core/vows';
 import { HARD, hardHands, twistsOf, type TwistId } from '../core/hard';
@@ -27,7 +29,7 @@ import { reportSheet } from './report';
 import type { App } from './app';
 
 /** One thing beside the road: something that stands there, or a line behind More when there are many. */
-export interface Aside { cls: string; icon: string; name: string; title: string; sub: string; hot: boolean; act: () => void }
+export interface Aside { cls: string; icon: string; name: string; title: string; sub: string; hot: boolean; act: () => void; /** What the red mark says, if it is more than that something waits. */ mark?: string }
 
 /** Somebody or something at the gate wants an answer. */
 const waiting = (app: App): boolean => A.siegeReady(app.s) || app.s.stay.length > 0 || app.s.robe === 1;
@@ -38,6 +40,7 @@ export function asides(app: App): Aside[] {
   const s = app.s, st = app.st, own = !app.practising, r = A.patrolRate(s, st), hrs = s.patrol / 3600, full = s.patrol >= st.hours * 3600 - 1, timed = A.siegeTimed(s), out: (Aside | null)[] = [];
   out.push({ cls: 'patrol adv', icon: 'gift', name: 'Chest', title: 'Patrol chest', sub: !s.best ? 'Win a fight first' : full ? 'Full!' : s.patrol < 60 ? `Fills for ${dur(st.hours * 3600)}` : `${fmt(r.essence * hrs)} essence so far`, hot: s.patrol >= 600, act: () => app.claimPatrol() });
   if (A.siegeOpen(s) && (timed || own)) out.push({ cls: 'siege', icon: 'castle', name: timed ? 'Siege' : 'Your gate', title: timed ? 'Siege' : 'Your gate', sub: s.robe === 1 ? 'Your prize!' : s.stay.length ? 'Who may stay?' : A.siegeReady(s) ? (timed ? 'At the gate!' : 'Wraiths outside!') : timed ? `In ${dur(A.SIEGE_EVERY - s.siege)}` : 'Quiet for now', hot: waiting(app), act: () => app.siege() });
+  if (s.strays.length) out.push({ cls: 'straybtn', icon: 'paw-print', name: s.strays.length > 1 ? 'Strays' : 'Stray', title: s.strays.length > 1 ? 'Strays you can bind' : 'A stray you can bind', sub: inOrder(s.strays).map((x) => `${callIt(x)} at stage ${x.st}`).join(', '), hot: true, mark: String(s.strays.length), act: () => straySheet(app) });
   if (gateOpen(s) && own) { const x = gateLine(app); out.push({ cls: 'gatebtn', icon: 'paw-print', name: 'Guest', title: x.title, sub: x.sub, hot: gateCalls(s), act: () => { app.snd.tap(); app.atGate(); } }); }
   if (lives(s, 'jory')) out.push({ cls: 'dicebtn', icon: 'dices', name: 'Dice', title: 'Jory’s dice', sub: diceLine(app), hot: s.dice.left > 0 || s.dice.on, act: () => diceSheet(app) });
   if (lettersOpen(app) && own) out.push({ cls: 'mail', icon: 'mail', name: 'Letters', title: 'Letters', sub: postLine(app), hot: post(app) > 0, act: () => { app.snd.tap(); letterbox(app); } });
@@ -50,6 +53,23 @@ export function asides(app: App): Aside[] {
   if (s.log.test && s.best && own) out.push({ cls: 'tellbtn', icon: 'message-square', name: 'Tell us', title: 'Tell how it goes', sub: 'You are testing this game. Send what you found', hot: false, act: () => reportSheet(app) });
   return out.filter((x): x is Aside => !!x);
 }
+
+const callIt = (x: Stray): string => `${x.shiny ? 'Gilded ' : ''}${SP[x.sp].name}`;
+const inOrder = (all: readonly Stray[]): Stray[] => all.slice().sort((a, b) => a.st - b.st);
+/** Who still has its colour, where it waits, and how it becomes yours. A tap on one of them shows its stage on the map. */
+export function straySheet(app: App): void {
+  const all = inOrder(app.s.strays), step = (n: number, text: string): HTMLElement => h('li', {}, h('i', {}, String(n)), h('span', {}, said(text)));
+  app.snd.tap();
+  app.openModal(app.sheet('straylist', h('h2', {}, all.length > 1 ? 'Strays' : 'A stray'),
+    h('p', {}, all.length > 1 ? 'Most Wraiths have lost their colour. These have not, so they can join your team.' : 'Most Wraiths have lost their colour. This one has not, so it can join your team.'),
+    ...all.map((x) => h('button', { class: 'mailrow strayrow', style: `--c:${RARITY[SP[x.sp].rarity].color}`, onclick: () => { app.closeModal(); gear().visit(x.st); } },
+      sprite(still(x.sp, 0, x.shiny ? 'gild' : 'own')), h('span', {}, h('b', {}, callIt(x)), h('small', {}, `${RARITY[SP[x.sp].rarity].name}. ${app.s.owned[x.sp] ? 'One more copy for you' : 'New for you'}`)), h('em', {}, `Stage ${x.st}`))),
+    h('ol', { class: 'steps' }, step(1, all.length > 1 ? 'Tap one to go to its stage, and fight there again.' : 'Tap it to go to its stage, and fight there again.'), step(2, 'Hit it until it breaks. It cannot fall.'), step(3, 'Tap Bind and hit three rings. Then it is yours.')),
+    h('p', { class: 'note' }, 'If it slips away, it waits at the same stage again.'),
+    h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
+}
+/** On the page of the win after which it turned up. */
+export const strayRow = (app: App, x: Stray): HTMLElement => h('button', { class: 'wishrow strayed', onclick: () => { app.closeModal(); app.later(() => straySheet(app)); } }, sprite(still(x.sp, 0, x.shiny ? 'gild' : 'own')), h('span', {}, h('b', {}, 'A stray turned up'), h('small', {}, `${callIt(x)} waits at stage ${x.st}. You can win it for your team`)));
 
 /** What has no place of its own in the row on a phone. */
 export function besides(app: App, rest: readonly Aside[]): void {

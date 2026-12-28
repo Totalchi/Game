@@ -41,6 +41,28 @@ export function cast(m: Uint8Array, W: number, H: number, top: number, high: num
   g.putImageData(im, 0, 0);
   return c;
 }
+/** A name on one or more lines, `k` times as large as the shapes: for every line a sheet with a 1 for each dot of it, and where its letters stand. A * is the ring you strike in. */
+export const RING = 14, HOLE = 8.4, PAD = 5;
+export interface Spelled { W: number; H: number; high: number; /** The middle of the ring. */ ring: Pt; lines: { m: Uint8Array; top: number; spots: { ch: string; x: number; w: number }[] }[] }
+export function spell(words: string[], k: number): Spelled {
+  const gap = Math.round(2 * k), O = Math.round(RING * k), high = Math.round(24 * k), room = (c: string): number => (c === '*' ? O * 2 : Math.round(LETTER[c].w * k)), wide = words.map((t) => [...t].reduce((a, c) => a + room(c) + gap, -gap));
+  const W = Math.max(...wide) + PAD * 2, step = high + Math.round(8 * k), H = O * 2 + PAD * 2 + 3 + step * (words.length - 1);
+  let ring: Pt = [0, 0];
+  const lines = words.map((word, n) => {
+    // Whole dots only. Half a row down is half a sheet to the right, and then the letters stand anywhere but in their place.
+    const m = new Uint8Array(W * H), mid = PAD + O + n * step, top = mid - (high >> 1), spots: { ch: string; x: number; w: number }[] = [];
+    let x0 = Math.round((W - wide[n]) / 2);
+    for (const ch of word) {
+      const w = room(ch);
+      if (ch === '*') { ring = [x0 + O, mid]; for (let y = 0; y < H; y++) for (let x = x0; x < x0 + w; x++) { const d = Math.hypot(x + 0.5 - ring[0], y + 0.5 - mid); if (d <= RING * k && d > HOLE * k) m[y * W + x] = 1; } }
+      else for (let y = 0; y < high; y++) for (let x = 0; x < w; x++) if (within(LETTER[ch], (x + 0.5) / k, (y + 0.5) / k)) m[(y + top) * W + x + x0] = 1;
+      spots.push({ ch, x: x0, w });
+      x0 += w + gap;
+    }
+    return { m, top, spots };
+  });
+  return { W, H, high, ring, lines };
+}
 /** One letter by itself, `k` times as large, with EDGE empty dots around it. */
 export const EDGE = 5;
 export function letter(ch: string, k: number, metal: Metal): HTMLCanvasElement {

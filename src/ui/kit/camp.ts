@@ -51,6 +51,9 @@ const DRAW: Record<string, (p: Pix, hot: boolean) => void> = {
     p.limb(6, -8, 15, -13, 2, 1.8, W, { d: 1 }); p.limb(11, 0, 9, -7, 1.8, 1.8, W, { d: -1 }); p.ell(-7, -15, 5, 5.4, P); p.ell(1, -16, 5.6, 6, T); p.limb(1, -21, 1, -23.4, 2.4, 1.6, T, { d: 1 }); p.poly([[-14, -13], [-14, -20], [-9, -22], [-9, -13]], B); p.ell(-7, -13, 6, 2, P, { d: -1 });
     p.poly([[-15, -14], [9, -14], [7, -5], [-12, -5]], W); p.limb(-14, -11, 8, -11, 1, 1, W, { t: 1, soft: true }); p.limb(-13, -8, 7, -8, 1, 1, W, { t: 1, soft: true }); p.ell(-5, -4, 5.4, 5.4, W, { d: -1 }); p.ell(-5, -4, 3.4, 3.4, D, { t: 1 }); p.limb(-5, -8.6, -5, 0.6, 1.4, 1.4, W, { d: 1 }); p.limb(-9.6, -4, -0.4, -4, 1.4, 1.4, W, { d: 1 }); p.ell(-5, -4, 1.6, 1.6, G);
   },
+  // Tall grass, behind and in front of whoever sits in it.
+  grass1: (p) => { p.ell(0, -2, 13, 2.6, L, { d: -1 }); for (const [x, q, k, t] of [[-10, 19, -5, 1], [-7, 14, -4, 2], [-12, 12, -3, 2], [10, 20, 5, 1], [7, 15, 5, 2], [12, 12, 4, 2]]) p.limb(x, -2, x + k, -q, 2.8, 0.8, L, { t }); },
+  grass2: (p) => { for (const [x, q, k, t] of [[-13, 7, -2, 2], [-10, 10, -2, 3], [-8, 6, 1, 1], [-4, 4, -1, 3], [0, 3, 1, 2], [4, 4, 1, 3], [8, 7, -1, 1], [10, 10, 3, 3], [13, 7, 2, 2]]) p.limb(x, -1, x + k, -q, 2.6, 0.8, L, { t }); },
   post: (p) => {
     p.limb(0, 0, 0, -26, 3.6, 3.4, W); p.poly([[1, -14], [1, -21], [12, -21], [16, -17.5], [12, -14]], T); p.poly([[-1, -20], [-1, -27], [-12, -27], [-16, -23.5], [-12, -20]], T, { d: 1 }); p.limb(3, -17.5, 11, -17.5, 1, 1, D, { t: 2, soft: true }); p.limb(-11, -23.5, -3, -23.5, 1, 1, D, { t: 2, soft: true }); p.ell(-4, -1, 5, 2.4, L); p.ell(5, -1, 4, 2, L);
   },
@@ -62,5 +65,17 @@ export function campArt(cls: string, hot: boolean): HTMLCanvasElement {
   const key = `${cls}${hot}`;
   let c = made.get(key);
   if (!c) { const p = new Pix(CAMP_W, CAMP_H, PAL.map(ramp)); p.view(CAMP_W / 2, CAMP_H - 2, 1); (DRAW[cls] ?? DRAW.tellbtn)(p, hot); made.set(key, (c = p.bake([42, 26, 46]))); }
+  return c;
+}
+/** A stray looks out of the tall grass. */
+export function grassArt(key: string, who: () => HTMLCanvasElement, foot: number): HTMLCanvasElement {
+  let c = made.get(key);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = CAMP_W; c.height = CAMP_H;
+  const g = c.getContext('2d')!, img = who();
+  g.drawImage(campArt('grass1', false), 0, 0);
+  g.drawImage(img, Math.round((CAMP_W - img.width) / 2), CAMP_H - 4 + foot - img.height);
+  g.drawImage(campArt('grass2', false), 0, 0);
+  made.set(key, c);
   return c;
 }

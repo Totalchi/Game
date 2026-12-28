@@ -39,6 +39,8 @@ export interface Gear extends Basics {
   panels(app: App): Record<Where, Panel>;
   /** Brings up whatever a tour is about to point at, when it is on another page of a book. Nothing means the first page. */
   seek(at: string): void;
+  /** Shows this stage on the map. */
+  visit(stage: number): void;
   /** What goes into the frame around the pages besides the buttons. */
   trim(app: App, parts: Parts): Trim | null;
 }

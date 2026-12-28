@@ -6,7 +6,7 @@ import { FOOT, bodyOf, frameAt } from '../creatures';
 import { h } from '../dom';
 import { lying } from '../gear';
 import { Pix, ramp, type Pt } from '../pixel';
-import { LETTER, cast, within } from './letters';
+import { HOLE, RING, cast, spell } from './letters';
 import { figure } from '../portraits';
 import { flame } from '../flame';
 import { landOf } from '../story';
@@ -19,27 +19,14 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 const paper = (w: number, hgt: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = hgt; return [c, c.getContext('2d')!]; };
 
 // ---------------------------------------------------------------- the name, cut out of brass
-const RING = 14, HOLE = 8.4, PAD = 5;
 export interface Name { img: HTMLCanvasElement; /** The middle of the ring, where the flame burns. */ ring: Pt }
 const names = new Map<string, Name>();
 /** WARDBOUND, with the ring you strike in for its O. Where there is no room for one line it stands in two, `k` times as large. */
 export function wordmark(lines: string[] = ['WARDB*UND'], k = 1): Name {
   const key = `${lines.join()}${k}`, had = names.get(key);
   if (had) return had;
-  const gap = Math.round(2 * k), O = Math.round(RING * k), high = Math.round(24 * k), room = (c: string): number => (c === '*' ? O * 2 : Math.round(LETTER[c].w * k)), wide = lines.map((t) => [...t].reduce((a, c) => a + room(c) + gap, -gap));
-  const W = Math.max(...wide) + PAD * 2, step = high + Math.round(8 * k), H = O * 2 + PAD * 2 + 3 + step * (lines.length - 1), [img, g] = paper(W, H);
-  let ring: Pt = [0, 0];
-  lines.forEach((word, n) => {
-    const m = new Uint8Array(W * H), top = PAD + (O - high / 2) + n * step;
-    let x0 = Math.round((W - wide[n]) / 2);
-    for (const ch of word) {
-      if (ch === '*') { const cx = x0 + O, cy = top + high / 2; ring = [cx, cy]; for (let y = 0; y < H; y++) for (let x = x0; x < x0 + O * 2; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d <= RING * k && d > HOLE * k) m[y * W + x] = 1; } }
-      else for (let y = 0; y < high; y++) for (let x = 0; x < room(ch); x++) if (within(LETTER[ch], (x + 0.5) / k, (y + 0.5) / k)) m[(y + top) * W + x + x0] = 1;
-      x0 += room(ch) + gap;
-    }
-    g.drawImage(cast(m, W, H, top, high + 3), 0, 0);
-  });
-  const out = { img, ring };
+  const x = spell(lines, k), [img, g] = paper(x.W, x.H), out = { img, ring: x.ring };
+  for (const { m, top } of x.lines) g.drawImage(cast(m, x.W, x.H, top, x.high + 3), 0, 0);
   names.set(key, out);
   return out;
 }
@@ -78,10 +65,12 @@ export function nightCamp(app: App): HTMLCanvasElement {
     // The words under the name know where it ends.
     const css = document.documentElement.style; css.setProperty('--name-x', `${(nx * z) / q}px`); css.setProperty('--name-w', `${(name.img.width * z) / q}px`); css.setProperty('--name-b', `${((ny + name.img.height) * z) / q}px`);
     // The moon hangs beside the name instead of behind it.
-    const moon = Math.round(((tall ? 0.9 : 0.945) - (land(id).theme.sun?.x ?? 0.6)) * W / 4) * 4; for (const k of [moon - W + (W % 4), moon]) b.drawImage(a.sky, k, Math.round(H * -0.1)); b.drawImage(a.sky, 0, a.sky.height - 14, W, 14, 0, a.sky.height - 14, W, 14);
+    const up = Math.round(H * 0.1), moon = Math.round(((tall ? 0.9 : 0.945) - (land(id).theme.sun?.x ?? 0.6)) * W / 4) * 4; for (const k of [moon - W + (W % 4), moon]) b.drawImage(a.sky, k, -up);
+    // The sky hangs a little higher here, so its last row goes on down to the ground. Otherwise the fire shines through the gap between the trees.
+    b.drawImage(a.sky, 0, a.sky.height - 1, W, 1, 0, a.sky.height - up, W, up); b.drawImage(a.sky, 0, a.sky.height - 14, W, 14, 0, a.sky.height - 14, W, 14);
     land(id).layers.forEach((x, i) => { for (let k = -60 - i * 50; k < W; k += x.width) b.drawImage(x, k, gy - 100); });
     b.drawImage(a.far, -20, 0); b.drawImage(a.ground, 0, gy); b.drawImage(a.woods, -8, 0);
-    b.drawImage(parts.tent, Math.round(tent[0] - 37), Math.round(tent[1]) - 54); b.drawImage(parts.post, Math.round(post[0] - 12), Math.round(post[1]) - 57);
+    const [camp, p] = paper(W, H); p.drawImage(parts.tent, Math.round(tent[0] - 37), Math.round(tent[1]) - 54); p.drawImage(parts.post, Math.round(post[0] - 12), Math.round(post[1]) - 57); b.drawImage(camp, 0, 0);
     base = c;
     // The light of the fire, in steps, with the lantern as a second, smaller one.
     const lx = post[0] - 4, ly = post[1] - 35, R = tall ? 92 : flat ? 100 : Math.min(W * 0.36, 104);
@@ -95,7 +84,13 @@ export function nightCamp(app: App): HTMLCanvasElement {
       g1.putImageData(i1, 0, 0); g2.putImageData(i2, 0, 0); all[0].push(d1); all[1].push(d2);
       return all;
     }, [[], []]);
-    eyes = Array.from({ length: 9 }, (_, i) => [Math.round(((i < 5 ? 0.02 + i * 0.055 : 0.76 + (i - 5) * 0.058) + r() * 0.03) * W), Math.round(gy - 6 + r() * 14), r() * 9, ['#ff7a8c', '#ffd98a', '#9ff0d8'][i % 3]]);
+    // They look out from between the trees on both sides, never from the tent or from the post of the lantern.
+    const taken = p.getImageData(0, 0, W, H).data, free = (x: number, y: number): boolean => x >= 0 && x + 7 <= W && [0, 1, 2, 3, 4, 5, 6].every((d) => !taken[(y * W + x + d) * 4 + 3]);
+    eyes = [];
+    for (let i = 0; i < 9; i++) for (let n = 0; n < 30; n++) {
+      const x = Math.round((n ? (i < 5 ? 0 : 0.7) + r() * 0.3 : (i < 5 ? 0.02 + i * 0.055 : 0.76 + (i - 5) * 0.058) + r() * 0.03) * W), y = Math.round(n ? gy - 32 + r() * 38 : gy - 6 + r() * 14);
+      if (free(x, y) && eyes.every((q) => Math.abs(q[0] - x) > 9 || Math.abs(q[1] - y) > 3)) { eyes.push([x, y, r() * 9, ['#ff7a8c', '#ffd98a', '#9ff0d8'][i % 3]]); break; }
+    }
   }
   const pose = (img: HTMLCanvasElement, x: number, y: number, flip: boolean): void => { g.save(); g.translate(Math.round(x), Math.round(y)); if (flip) g.scale(-1, 1); g.drawImage(img, -Math.round(img.width / 2), -img.height); g.restore(); };
   const shade = (x: number, y: number, w: number): void => { g.fillStyle = 'rgba(16,6,30,.45)'; g.beginPath(); g.ellipse(Math.round(x), Math.round(y), w, Math.max(2, w * 0.26), 0, 0, 6.3); g.fill(); };
