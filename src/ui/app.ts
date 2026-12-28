@@ -19,7 +19,7 @@ import * as A from '../core/actions';
 import * as R from '../core/roadside';
 import { guide, lacking } from './guide';
 import { claimGoal, goalAt, goalOf, guided, type Where } from '../core/goals';
-import { debrief, type Fight } from '../core/fight';
+import { debrief, fellTo, type Fight } from '../core/fight';
 import { decode, encode, fresh, sanitize, type State } from '../core/state';
 import { clamp, dur, fmt } from '../core/num';
 import { clearToasts, h, icon, leaving, said, setText, sprite, toast, toggle } from './dom';
@@ -562,7 +562,7 @@ export class App {
     const kind = comfort(this.s), d = debrief(f, this.s.opts.relax);
     // With borrowed creatures nobody can say: come back stronger.
     if (idea && d.tip.startsWith('You played this well')) d.tip = idea;
-    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), text ? h('p', {}, text) : null, h('p', { class: 'near' }, d.near), h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), h('p', { class: 'note' }, note),
+    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), text ? h('p', {}, text) : null, h('p', { class: 'near' }, d.near), f.fallen.length ? h('p', { class: 'fell' }, fellTo(f.fallen)) : null, h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), h('p', { class: 'note' }, note),
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Back' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => this.close(again) }, 'Try again') : null), other ? h('button', { class: 'link', onclick: () => this.close(other.go) }, other.text) : null)));
   }
   haul(title: string, l: A.Loot): void {

@@ -315,10 +315,12 @@ export class Rings extends Timing {
     this.marks = this.marks.filter((m) => m.t < 1);
   }
   private close(el: El, now: number, show: number): void {
-    const c = this.cue!, total = c.land - c.born, left = c.land - now, q = 1 - left / total, [x, y, R] = this.place(el), near = Math.abs(left + this.lag) < this.span[0] * this.ease;
+    const c = this.cue!, total = c.land - c.born, left = c.land - now, q = 1 - left / total, [x, y, R] = this.place(el), near = Math.abs(left + this.lag) < this.span[0] * this.ease * c.keen, hard = c.keen < 1;
     const r = (R + Math.max(-2 * PX, (left / 900) * 38 * PX)) / PX, l = this.lg;
     l.globalAlpha = Math.min(1, q * 5) * (left < 0 ? Math.max(0, 1 + left / (260 * this.ease)) : 1) * show;
-    this.hoopAt(x, y, r + 2, near ? 6 : 5, TONE.ink); this.hoopAt(x, y, r + 1, near ? 4 : 3, near ? '#ffffff' : '#fff1c4'); if (!near) this.hoopAt(x, y, r + 1, 1, SIGN[el][1]);
+    // The hardest blows come as a double ring of fire: from far off you see that this one asks for more.
+    if (hard) { this.hoopAt(x, y, r + 7, 4, TONE.ink); this.hoopAt(x, y, r + 6, 2, near ? '#ffffff' : '#ff7a3c'); }
+    this.hoopAt(x, y, r + 2, near ? 6 : 5, TONE.ink); this.hoopAt(x, y, r + 1, near ? 4 : 3, near ? '#ffffff' : hard ? '#ffd25a' : '#fff1c4'); if (!near) this.hoopAt(x, y, r + 1, 1, hard ? '#ff7a3c' : SIGN[el][1]);
     if (this.held && Math.floor(now / 220) % 2) { this.hoopAt(x, y, r + 6, 2, '#ffffff'); }
     l.globalAlpha = 1;
   }

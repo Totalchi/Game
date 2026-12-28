@@ -213,14 +213,14 @@ export const TRAITS: readonly Trait[][] = [['plated', 'volatile', 'nimble'], ['s
 
 // ---------------------------------------------------------------- Wraith intents
 export type Intent = 'hit' | 'heavy' | 'sweep' | 'flurry' | 'charge' | 'nova' | 'mend' | 'wall' | 'hex' | 'scorch' | 'summon';
-/** `pierce` is what goes through even a Perfect ward. Those blows ask for a choice: break it first, or decide who stands there. */
-export const INTENT: Record<Intent, { name: string; pow: number; hits: number; all: boolean; text: string; pierce?: number }> = {
+/** `keen` is what is left of the moment that counts for a Perfect. Those blows ask for a choice: break it first, decide who stands there, or trust your hands. A Perfect stops every blow whole. */
+export const INTENT: Record<Intent, { name: string; pow: number; hits: number; all: boolean; text: string; keen?: number }> = {
   hit: { name: 'Attack', pow: 1, hits: 1, all: false, text: 'An attack' },
-  heavy: { name: 'Heavy blow', pow: 1.75, hits: 1, all: false, pierce: 0.35, text: 'A hard blow. A Perfect stops two thirds' },
+  heavy: { name: 'Heavy blow', pow: 2.2, hits: 1, all: false, keen: 0.7, text: 'A hard blow. The moment for a Perfect is short' },
   sweep: { name: 'Sweep', pow: 0.7, hits: 1, all: true, text: 'Hits your whole team' },
   flurry: { name: 'Flurry', pow: 0.45, hits: 3, all: false, text: 'Three quick hits' },
   charge: { name: 'Gathering power', pow: 0, hits: 0, all: false, text: 'Break its guard to stop the Nova' },
-  nova: { name: 'Nova', pow: 1.7, hits: 1, all: true, pierce: 0.35, text: 'A huge blast. A Perfect stops two thirds' },
+  nova: { name: 'Nova', pow: 2.2, hits: 1, all: true, keen: 0.7, text: 'A huge blast. The moment for a Perfect is short' },
   mend: { name: 'Mend', pow: 0, hits: 0, all: false, text: 'Heals the most wounded Wraith' },
   wall: { name: 'Wall', pow: 0, hits: 0, all: true, text: 'Shields every Wraith' },
   hex: { name: 'Hex', pow: 0.6, hits: 1, all: false, text: 'Attacks and weakens' },

@@ -3,7 +3,7 @@ import * as G from '../src/core/gate';
 import { TOP, rungOf, takePot, throwDice } from '../src/core/dice';
 import { REGIONS, BUILDINGS, FEARS, INTENT, TREE, type BuildId, type Ward } from '../src/core/data';
 import { calc, hearthOf, levelCap, powerOf } from '../src/core/calc';
-import { Fight, autoPick, seeded, type Grade } from '../src/core/fight';
+import { Fight, autoPick, seeded, sharp, type Grade } from '../src/core/fight';
 import * as R from '../src/core/roadside';
 import { TRACKS, claimBounty, claimTier, fillBounties } from '../src/core/book';
 import { claimGoal } from '../src/core/goals';
@@ -25,7 +25,7 @@ export const SKILLS: Record<'pro' | 'mid' | 'new' | 'auto' | 'afk', Skill> = { p
 export function playFight(f: Fight, hands: Skill, r: () => number): number {
   // A rule of its own and sharper rings cost everybody some Perfects.
   const [perfect, good] = f.hard ? hardHands(hands.perfect, hands.good, f.twists) : [hands.perfect, hands.good], k = { perfect, good };
-  const g = (): Grade => { const x = r(); return x < k.perfect ? 'perfect' : x < k.perfect + k.good ? 'good' : 'miss'; };
+  const g = (p = k.perfect): Grade => { const x = r(); return x < p ? 'perfect' : x < k.perfect + k.good ? 'good' : 'miss'; };
   let secs = 2;
   for (let guard = 0; guard < 400 && (f.phase === 'player' || f.phase === 'enemy'); guard++) {
     if (f.phase === 'player') {
@@ -40,7 +40,7 @@ export function playFight(f: Fight, hands: Skill, r: () => number): number {
       secs += 2.4;
     } else {
       const b = f.next();
-      if (b && b !== 'quiet') { for (let i = 0; i < b.hits.length && f.blow; i++) f.land(i, g()); secs += 1.6 + b.hits.length * 0.5; } else secs += 0.6;
+      if (b && b !== 'quiet') { for (let i = 0; i < b.hits.length && f.blow; i++) f.land(i, g(sharp(k.perfect, b.intent, i))); secs += 1.6 + b.hits.length * 0.5; } else secs += 0.6;
     }
     if (f.round > 60) break;
     f.ev.length = 0;

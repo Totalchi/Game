@@ -1,6 +1,6 @@
 import { isRegalia } from '../core/regalia';
 import { EL_NAME, FEARS, FLOW, FLOW_MAX, INTENT, REACTION, SP, TRAIT, ULTIMATE_LEVEL, WARDS, type Fx, type Move, type Ward } from '../core/data';
-import { autoPick, HUM, humTier, RULES, type Ev, type Fight, type Grade, type Unit } from '../core/fight';
+import { autoPick, fellTo, HUM, humTier, keenOf, RULES, type Ev, type Fight, type Grade, type Unit } from '../core/fight';
 import { feel, late } from '../core/actions';
 import { TWIST, twistLine, twistTag, type TwistId } from '../core/hard';
 import type { Happening, Lesson } from '../core/lessons';
@@ -70,6 +70,8 @@ export class BattleView {
   private sel = 0;
   private target = 0;
   private busy = false;
+  /** How many falls the line under the fight has told of. */
+  private fell = 0;
   private taught = new Set<string>();
   /** Where you are in an exercise, how often you did what it asks, and whether that was all. */
   private step = 0;
@@ -259,6 +261,7 @@ export class BattleView {
     this.coach('');
     this.scene.shakeOn = this.app.shakeOn;
     this.timing.ease = this.app.s.opts.relax ? 1.7 : 1;
+    this.fell = 0;
     this.timing.span = windows(job.drill ? 1 : job.stage, job.region, f.hard);
     this.timing.lag = this.app.s.hand[2];
     this.caps();
@@ -541,7 +544,7 @@ export class BattleView {
       if (b === 'quiet') { yield* this.play(); yield 0.25; continue; }
       this.scene.attacker = b.by.uid;
       const all = INTENT[b.intent].all;
-      setText(this.e.hint, `${b.by.name}: ${INTENT[b.intent].name}${all ? ' on your whole team' : b.hits[0].targets[0] ? ` on your ${b.hits[0].targets[0].name}` : ''}`);
+      setText(this.e.hint, `${b.by.name}: ${INTENT[b.intent].name}${all ? ' on your whole team' : b.hits[0].targets[0] ? ` on your ${b.hits[0].targets[0].name}` : ''}${keenOf(b.intent, 0) < 1 ? '. A Perfect stops it, but the moment is short.' : ''}`);
       if (b.intent === 'nova') { this.scene.dim(true); this.banner('Nova', 'boss'); this.app.snd.surge(); yield 0.5; }
       const lesson = this.job!.lesson === 1 && !this.auto && !this.taught.has('ward');
       const base = Math.max(720, 1000 - this.job!.region * 45), feint = f.twists.includes('feint') && !this.auto;
@@ -552,7 +555,7 @@ export class BattleView {
         if (lesson) this.coach(said(`Now it attacks with ${EL_NAME[x.ward]}. Tap the sign inside the ring when the ring lands.`));
         this.timing.auto = this.auto ? () => (Math.random() < 0.5 ? 'good' : 'miss') : null;
         const ms = (i ? (feint ? 660 : 520) : base) * this.sway * (this.auto && o.fast ? 0.6 : 1) * this.slow;
-        this.timing.start(x.ward, ms, (q) => { g = q; }, feint ? other(x.ward) : null);
+        this.timing.start(x.ward, ms, (q) => { g = q; }, feint ? other(x.ward) : null, keenOf(b.intent, i));
         yield ms / 1000 - 0.17;
         const t = x.targets.find((q) => q.hp > 0);
         if (t) this.scene.lungeAt(b.by.uid, all ? b.by.uid : t.uid);
@@ -598,7 +601,7 @@ export class BattleView {
       case 'counter': snd.hit(1, true); return 0.2;
       case 'react': snd.reaction(); return 0.32;
       case 'break': snd.shatter(); return 0.5;
-      case 'faint': { const u = f.unit(e.u); snd.kill((u?.rank ?? 0) > 0); return u?.rank === 2 ? 0.9 : 0.22; }
+      case 'faint': { const u = f.unit(e.u); snd.kill((u?.rank ?? 0) > 0); if (u?.hero && f.fallen.length > this.fell) { setText(this.e.hint, fellTo(f.fallen.slice(this.fell))); this.fell = f.fallen.length; return 0.8; } return u?.rank === 2 ? 0.9 : 0.22; }
       case 'tick': snd.good(); return 0.16;
       case 'heal': return 0.08;
       case 'summon': return 0.4;
@@ -667,6 +670,8 @@ export class BattleView {
     if (best > 1 && best < 12 && f.hum >= 12 && !f.auto && say('hum', `Perfects, reactions and breaks build Resonance, the bar ${big() || lying() ? 'in the top left corner' : 'below the fight'}. The higher it stands when you win, the more you earn: up to double.`)) return;
     if (best > 2 && f.round > 1 && u.flow > 0 && !s.seen.includes('t' + SP[u.sp].role)) { say(SP[u.sp].role, `${u.name} is building ${FLOW[SP[u.sp].role].name}. ${FLOW[SP[u.sp].role].text}`); return; }
     if (best > 1 && f.round > 1 && f.canUse(u, 3) && say('trick', `${f.moveOf(u, 3).name} is a trick: ${moveText(f.moveOf(u, 3)) || 'a different kind of move'}. Tricks rest for a few rounds, so save them for the right moment.`)) return;
+    const hard = f.up.find((x) => x.intent && keenOf(x.intent, 0) < 1);
+    if (hard && best > 1 && say('keen', `${hard.name} is about to strike with a ${INTENT[hard.intent!].name}: a double ring, and less time for a Perfect. A Perfect still stops all of it. Or break its guard first.`)) return;
     if (f.up.some((x) => x.intent === 'charge')) say('charge', 'It is gathering power for a Nova. Break its guard to stop it!');
     else if (p.react) say('react', `It still carries ${EL_NAME[t.mark!]} from your last hit. Add ${EL_NAME[u.el]} for a reaction: ${REACTION[p.react].name}.`);
     else if (p.weak) say('weak', `Weak: it fears ${EL_NAME[u.el]}. Each hit takes a diamond. With none left it is Broken, loses its turn and takes double damage.`);

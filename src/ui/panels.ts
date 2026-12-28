@@ -311,7 +311,7 @@ const BASICS = [
   'Your turn: pick a creature, then a move. The bubble above a Wraith shows what it will do next.',
   'Tap the button again when the ring lands. The better your timing, the harder the hit.',
   'Blue dots are focus. Moves cost 1 or 2, and every creature gives you 1 each round.',
-  'Their turn: tap the sign of their element when the ring lands. A Perfect takes no damage. Only of a heavy blow or a Nova a third still gets through.',
+  'Their turn: tap the sign of their element when the ring lands. A Perfect takes no damage, whatever the blow. A heavy blow and a Nova come with a double ring: for those the moment is shorter.',
   'You do not have to use everyone. A creature that waits steps in front of the others and takes less than half of a blow.',
   'Perfects, reactions and breaks build Resonance, the bar under the fight. It sinks a little every round, and falls when you miss or lose a creature. Where it stands when you win decides the spoils: up to double.',
   'Auto can gather for you on stages you have won yourself. It earns no stars and no Resonance.',

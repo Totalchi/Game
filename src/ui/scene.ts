@@ -209,7 +209,12 @@ export abstract class Scene {
       case 'block': {
         const a = this.of(e.u);
         if (!a) break;
-        if (e.grade === 'perfect') { this.rings.push({ x: a.x + 8, y: a.y - 20, t: 0, color: '#fff3b0', r: 34 }); this.burst(a.x + 12, a.y - 20, 14, EL_COLOR[e.el], 90); this.num(a.x, a.y - 44, 'Blocked!', 7.5, '#fff07a'); }
+        if (e.grade === 'perfect' && e.hard) {
+          // Stopping the hardest blows is the best thing hands can do here, so it looks like it.
+          this.rings.push({ x: a.x + 6, y: a.y - 20, t: 0, color: '#ffffff', r: 62 }, { x: a.x + 6, y: a.y - 20, t: -0.1, color: '#ffe45e', r: 48 }, { x: a.x + 6, y: a.y - 20, t: -0.2, color: EL_COLOR[e.el], r: 36 });
+          this.burst(a.x + 12, a.y - 20, 26, '#ffe45e', 150); this.num(a.x, a.y - 46, 'Stopped!', 10, '#ffe45e', 1.2);
+          this.shake = Math.max(this.shake, 7); this.white = Math.max(this.white, 0.2); this.stop(0.1);
+        } else if (e.grade === 'perfect') { this.rings.push({ x: a.x + 8, y: a.y - 20, t: 0, color: '#fff3b0', r: 34 }); this.burst(a.x + 12, a.y - 20, 14, EL_COLOR[e.el], 90); this.num(a.x, a.y - 44, 'Blocked!', 7.5, '#fff07a'); }
         else if (e.grade === 'good') this.rings.push({ x: a.x + 8, y: a.y - 20, t: 0, color: EL_COLOR[e.el], r: 22 });
         break;
       }
@@ -271,6 +276,7 @@ export abstract class Scene {
         if (!a) break;
         a.dead = Math.max(a.dead, 0.001);
         this.burst(a.x, a.y - 18, a.u.rank ? 36 : 16, a.u.hero ? '#cdb8c9' : '#c9b2ff', a.u.rank ? 150 : 90);
+        if (a.u.hero) this.num(a.x, a.y - 14 * a.size, 'Fainted', 9, '#ff9a8a', 1.5);
         if (a.u.rank === 2) { this.shake = 12; this.white = 0.7; this.rings.push({ x: a.x, y: a.y - 24, t: 0, color: '#fff', r: 130 }); this.stop(0.25); }
         break;
       }

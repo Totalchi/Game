@@ -90,7 +90,8 @@ export type Ev =
   | { k: 'wave'; n: number }
   | { k: 'act'; u: number; name: string; ult: boolean }
   | { k: 'hit'; u: number; from: number; dmg: number; grade: Grade; weak: boolean; el: El; shielded: boolean }
-  | { k: 'block'; u: number; grade: Grade; el: Ward }
+  /** `hard`: a heavy blow or a Nova, for which the moment is shorter. */
+  | { k: 'block'; u: number; grade: Grade; el: Ward; hard: boolean }
   | { k: 'counter'; u: number; from: number; dmg: number }
   | { k: 'react'; u: number; r: Reaction }
   | { k: 'tick'; u: number; dmg: number; why: 'burn' | 'thorns' | 'shock' | 'tower' | 'blast' | 'spikes' }
@@ -306,6 +307,8 @@ export class Fight {
   phase: 'player' | 'enemy' | 'won' | 'lost' = 'player';
   flasks: number;
   fainted = 0;
+  /** Who of yours fell, and to what. */
+  fallen: { name: string; by: string }[] = [];
   ev: Ev[] = [];
   /** Whether Auto had a hand in this fight. */
   auto = false;
@@ -772,7 +775,8 @@ export class Fight {
     this.ev.push({ k: 'hit', u: f.uid, from: h.uid, dmg, grade, weak, el: h.el, shielded });
     this.lose(f, dmg);
   }
-  private lose(u: Unit, dmg: number): void {
+  /** `by` says what it was, for whoever falls to it. */
+  private lose(u: Unit, dmg: number, by = ''): void {
     if (u.hp <= 0) return;
     if (dmg > 0) u.struck = true;
     const s = Math.min(u.shield, dmg);
@@ -796,7 +800,7 @@ export class Fight {
     }
     u.hp = 0;
     u.shield = 0;
-    if (u.hero) this.fainted++;
+    if (u.hero) { this.fainted++; this.fallen.push({ name: u.name, by }); }
     this.stir(u.hero ? HUM.faint : HUM.kill);
     this.ev.push({ k: 'faint', u: u.uid });
     if (u.hero) return;
@@ -815,7 +819,7 @@ export class Fight {
   private tick(u: Unit, dmg: number, why: 'burn' | 'thorns' | 'shock' | 'tower' | 'blast' | 'spikes'): void {
     if (u.hp <= 0) return;
     this.ev.push({ k: 'tick', u: u.uid, dmg, why });
-    this.lose(u, dmg);
+    this.lose(u, dmg, why === 'burn' ? 'burning' : why);
   }
   private crack(f: Unit, n: number): void {
     if (f.hp <= 0 || f.broken || n <= 0) return;
@@ -1002,16 +1006,16 @@ export class Fight {
     if (i === 0 && !d.all) { this.log.blows++; if (targets[0]?.acted) this.log.open++; }
     for (const t of targets) {
       if (t.hp <= 0 || this.holds(t)) continue;
-      this.ev.push({ k: 'block', u: t.uid, grade: g, el: ward });
+      this.ev.push({ k: 'block', u: t.uid, grade: g, el: ward, hard: keenOf(b.intent, i) < 1 });
       if (i === 0 && SP[t.sp].role === 'Guardian') this.build(t, 1);
-      const through = g === 'perfect' ? d.pierce ?? 0 : BLOCK[g];
+      const through = BLOCK[g], by = `${i >= d.hits ? 'the echo of ' : ''}${b.intent === 'hit' ? 'an attack' : `a ${d.name}`}`;
       if (through > 0) {
         let dmg = this.might(f) * d.pow * this.weight(b.intent, i) * through * (0.94 + this.r() * 0.12) * (1 - Math.min(0.6, t.mods.armor ?? 0));
         if (f.st.weak) dmg *= 0.7;
         if (t.st.expose) dmg *= 1.25;
         dmg *= this.brace(t, ward);
         this.ev.push({ k: 'hit', u: t.uid, from: f.uid, dmg, grade: 'miss', weak: false, el: ward, shielded: t.shield > 0 });
-        this.lose(t, dmg);
+        this.lose(t, dmg, by);
         if (t.mods.thorns) this.tick(f, dmg * t.mods.thorns, 'thorns');
         if (g === 'miss' && b.intent === 'hex') this.give(t, 'weak', 2);
         if (g === 'miss' && b.intent === 'scorch') { t.burnDmg = f.atk * 0.25; this.give(t, 'burn', 2); }
@@ -1059,6 +1063,17 @@ export class Fight {
     this.check();
     if (this.phase === 'enemy') this.startRound();
   }
+}
+
+/** What is left of the moment for a Perfect on the i-th hit of a blow. An echo is an ordinary one. */
+export const keenOf = (it: Intent, i: number): number => (i < INTENT[it].hits ? INTENT[it].keen ?? 1 : 1);
+/** Out of the share of Perfects somebody usually makes, how many are left on that hit. The others become a Good. Whoever is hardly ever off loses less. */
+export const sharp = (perfect: number, it: Intent, i: number): number => { const k = keenOf(it, i); return perfect * (k + (1 - k) * perfect ** 6); };
+
+/** "Ashling and Drippet fell to a Nova, Zephyrkin to burning." */
+export function fellTo(list: Fight['fallen']): string {
+  const by = [...new Set(list.map((x) => x.by))].map((w) => ({ w, who: [...new Set(list.filter((x) => x.by === w).map((x) => x.name))] }));
+  return by.length ? `${by.map(({ w, who }, i) => `${who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}` : who[0]}${i ? '' : ' fell'} to ${w}`).join(', ')}.` : '';
 }
 
 /** After a defeat: how close it was, and the one thing that would have helped most. Read from the fight itself, never a guess. */
@@ -1129,7 +1144,7 @@ export function autoPick(f: Fight, allow: (h: Unit, i: number, t: Unit | null) =
 
 /** Let the simple player above fight to the end with ordinary timing. */
 export function rehearse(f: Fight, r: () => number, perfect = 0.25, good = 0.5): boolean {
-  const g = (): Grade => { const x = r(); return x < perfect ? 'perfect' : x < perfect + good ? 'good' : 'miss'; };
+  const g = (p = perfect): Grade => { const x = r(); return x < p ? 'perfect' : x < perfect + good ? 'good' : 'miss'; };
   for (let n = 0; n < 600 && f.round < 45; n++) {
     if (f.phase === 'player') {
       const low = f.live.find((h) => h.hp < h.max * 0.3);
@@ -1141,7 +1156,7 @@ export function rehearse(f: Fight, r: () => number, perfect = 0.25, good = 0.5):
       else for (let i = f.begin(p.h, p.i, p.t); i > 0; i--) f.strike(g());
     } else if (f.phase === 'enemy') {
       const b = f.next();
-      if (b && b !== 'quiet') for (let i = 0; i < b.hits.length && f.blow === b; i++) f.land(i, g());
+      if (b && b !== 'quiet') for (let i = 0; i < b.hits.length && f.blow === b; i++) f.land(i, g(sharp(perfect, b.intent, i)));
     } else break;
     f.ev.length = 0;
   }

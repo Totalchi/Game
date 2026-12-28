@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as A from '../src/core/actions';
 import { calc } from '../src/core/calc';
-import { INTENT } from '../src/core/data';
-import { EASE, Fight, HUM, heroUnits, humTier, seeded, spoils, stageLevel, stageWaves } from '../src/core/fight';
+import { INTENT, type Intent } from '../src/core/data';
+import { EASE, fellTo, Fight, HUM, heroUnits, humTier, keenOf, seeded, sharp, spoils, stageLevel, stageWaves, type Grade } from '../src/core/fight';
 import { fresh, sanitize } from '../src/core/state';
-import { MOON } from '../src/core/hard';
+import { MOON, type TwistId } from '../src/core/hard';
 import { SKILLS, manage, playFight, type Skill } from './sim';
 
 const NOW = 1_700_000_000_000;
@@ -46,18 +46,43 @@ describe('danger', () => {
   it('climbs without a gap', () => {
     for (let n = 1; n < 130; n++) { const d = stageLevel(n + 1) - stageLevel(n); expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(5); }
   });
-  it('lets a third of a heavy blow and a Nova through a Perfect, and nothing of the others', () => {
-    for (const intent of ['heavy', 'nova', 'sweep', 'flurry'] as const) {
-      const s = fresh(NOW), f = new Fight({ heroes: heroUnits(s, calc(s).mods), waves: stageWaves(12), flasks: 0, rnd: seeded(2) });
-      for (const x of f.foes) { x.intent = intent; x.wards = Array(INTENT[intent].hits).fill('ember'); }
-      f.endTurn();
-      const b = f.next();
-      if (!b || b === 'quiet') throw new Error('no blow');
-      const before = f.heroes.map((h) => h.hp + h.shield);
-      for (let i = 0; i < b.hits.length && f.blow === b; i++) f.land(i, 'perfect');
-      const lost = f.heroes.reduce((a, h, i) => a + before[i] - h.hp - h.shield, 0);
-      if (INTENT[intent].pierce) expect(lost, intent).toBeGreaterThan(0); else expect(lost, intent).toBe(0);
+  /** One foe strikes with this blow at a team that is nearly down. */
+  const blow = (intent: Intent, g: Grade, hp = 1, twists: TwistId[] = []): Fight => {
+    const s = fresh(NOW), f = new Fight({ heroes: heroUnits(s, calc(s).mods), waves: stageWaves(12), flasks: 0, twists, rnd: seeded(2) });
+    f.foes.forEach((x, i) => { x.intent = i ? null : intent; x.wards = i ? [] : Array(INTENT[intent].hits + twists.length).fill('ember'); });
+    for (const h of f.heroes) { h.hp = Math.max(1, h.max * hp); h.shield = 0; }
+    f.endTurn();
+    const b = f.next();
+    if (!b || b === 'quiet') throw new Error('no blow');
+    for (let i = 0; i < b.hits.length && f.blow === b; i++) f.land(i, i < INTENT[intent].hits ? g : 'miss');
+    return f;
+  };
+  it('lets nothing through a Perfect, whatever the blow: nobody falls with "Perfect" on the screen', () => {
+    for (const intent of ['hit', 'heavy', 'nova', 'sweep', 'flurry', 'hex', 'scorch'] as const) {
+      const f = blow(intent, 'perfect', 0.01);
+      expect(f.heroes.every((h) => h.hp > 0), intent).toBe(true);
+      expect(f.heroes.map((h) => h.hp), intent).toEqual(f.heroes.map((h) => Math.max(1, h.max * 0.01)));
+      expect(f.fallen, intent).toEqual([]);
+      const seen = f.take().filter((e) => e.k === 'block');
+      expect(seen.length, intent).toBeGreaterThan(0);
+      for (const e of seen) if (e.k === 'block') expect(e.hard, intent).toBe(intent === 'heavy' || intent === 'nova');
     }
+  });
+  it('asks a sharper eye for the hardest blows instead, and an echo of one is an ordinary ring', () => {
+    for (const k of Object.keys(INTENT) as Intent[]) { expect(keenOf(k, 0), k).toBe(k === 'heavy' || k === 'nova' ? 0.7 : 1); expect(keenOf(k, INTENT[k].hits), k).toBe(1); }
+    // Out of hands that are off by a bell curve: the share of Perfects that is left when the moment is this much shorter.
+    const share = (w: number): number => { let n = 0; const r = seeded(5); for (let i = 0; i < 20000; i++) if (Math.abs(Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r())) < w) n++; return n / 20000; };
+    for (const w of [0.5, 0.9, 1.3, 1.8]) expect(sharp(share(w), 'nova', 0)).toBeCloseTo(share(w * 0.7), 1);
+    expect(sharp(0.8, 'hit', 0)).toBe(0.8);
+  });
+  it('says what somebody fell to', () => {
+    const f = blow('nova', 'miss', 0.01), names = f.heroes.map((h) => h.name);
+    expect(f.fallen.map((x) => x.name)).toEqual(names);
+    expect(fellTo(f.fallen)).toBe(names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} fell to a Nova.` : `${names[0]} fell to a Nova.`);
+    const e = blow('heavy', 'perfect', 0.01, ['echo']);
+    expect(fellTo(e.fallen)).toMatch(/^\w+ fell to the echo of a Heavy blow\.$/);
+    expect(fellTo([])).toBe('');
+    expect(fellTo([{ name: 'Ashling', by: 'a Nova' }, { name: 'Drippet', by: 'a Nova' }, { name: 'Zephyrkin', by: 'burning' }])).toBe('Ashling and Drippet fell to a Nova, Zephyrkin to burning.');
   });
 });
 

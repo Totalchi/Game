@@ -1,5 +1,5 @@
 import { hardHands, type TwistId } from './hard';
-import { autoPick, Fight, heroUnits, seeded } from './fight';
+import { autoPick, Fight, heroUnits, seeded, sharp } from './fight';
 import type { State } from './state';
 import { calc, skinOf } from './calc';
 import type { Card, Mark } from './letters';
@@ -35,10 +35,10 @@ function weigh(s: State, team: readonly string[], foes: readonly Card[], rule: T
   return sum / DUEL.tries;
 }
 function run(f: Fight, r: () => number, p: number, g: number): void {
-  const grade = (): 'perfect' | 'good' | 'miss' => { const x = r(); return x < p ? 'perfect' : x < p + g ? 'good' : 'miss'; };
+  const grade = (q = p): 'perfect' | 'good' | 'miss' => { const x = r(); return x < q ? 'perfect' : x < p + g ? 'good' : 'miss'; };
   for (let n = 0; n < 400 && f.round < 30; n++) {
     if (f.phase === 'player') { const a = autoPick(f); if (!a) f.endTurn(); else for (let i = f.begin(a.h, a.i, a.t); i > 0; i--) f.strike(grade()); }
-    else if (f.phase === 'enemy') { const b = f.next(); if (b && b !== 'quiet') for (let i = 0; i < b.hits.length && f.blow === b; i++) f.land(i, grade()); }
+    else if (f.phase === 'enemy') { const b = f.next(); if (b && b !== 'quiet') for (let i = 0; i < b.hits.length && f.blow === b; i++) f.land(i, grade(sharp(p, b.intent, i))); }
     else break;
     f.ev.length = 0;
   }

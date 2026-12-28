@@ -10,7 +10,7 @@
 import { INTENT, SPECIES, type Ward } from '../src/core/data';
 import { calc } from '../src/core/calc';
 import { LAWS, pricks } from '../src/core/laws';
-import { autoPick, echoWaves, Fight, firstWaves, heroUnits, RULES, seeded, stageLevel, stageWaves, type Grade, type Unit } from '../src/core/fight';
+import { autoPick, echoWaves, Fight, firstWaves, heroUnits, RULES, seeded, sharp, stageLevel, stageWaves, type Grade, type Unit } from '../src/core/fight';
 import { fresh, own } from '../src/core/state';
 
 export interface Act { h: Unit; i: number; t: Unit | null }
@@ -18,18 +18,18 @@ export type Policy = (f: Fight, r: () => number, k: Timing) => Act | null;
 /** `ward` is set when defending goes better or worse than attacking. */
 export interface Timing { perfect: number; good: number; ward?: Timing }
 export const TIMING: Record<string, Timing> = { none: { perfect: 0, good: 0 }, good: { perfect: 0, good: 1 }, new: { perfect: 0.15, good: 0.45 }, mid: { perfect: 0.4, good: 0.45 }, pro: { perfect: 0.75, good: 0.22 }, all: { perfect: 1, good: 0 } };
-const grade = (k: Timing, r: () => number): Grade => { const x = r(); return x < k.perfect ? 'perfect' : x < k.perfect + k.good ? 'good' : 'miss'; };
+const grade = (k: Timing, r: () => number, p = k.perfect): Grade => { const x = r(); return x < p ? 'perfect' : x < k.perfect + k.good ? 'good' : 'miss'; };
 
 /** A copy that can be played on without touching the original. */
 export function clone(f: Fight, r: () => number): Fight {
   const c = Object.create(Fight.prototype) as Record<string, unknown>, o = f as unknown as Record<string, unknown>, seen = new Map<Unit, Unit>();
   const u = (x: Unit): Unit => { let y = seen.get(x); if (!y) seen.set(x, (y = { ...x, st: { ...x.st }, fears: x.fears.slice(), wards: x.wards.slice() })); return y; };
   Object.assign(c, o);
-  c.heroes = f.heroes.map(u); c.foes = f.foes.map(u); c.queue = (o.queue as Unit[]).map(u); c.ev = []; c.counts = { ...f.counts }; c.log = { ...f.log }; c.r = r; c.blow = null; c.cur = null; c.got = null;
+  c.heroes = f.heroes.map(u); c.foes = f.foes.map(u); c.queue = (o.queue as Unit[]).map(u); c.ev = []; c.fallen = []; c.counts = { ...f.counts }; c.log = { ...f.log }; c.r = r; c.blow = null; c.cur = null; c.got = null;
   return c as unknown as Fight;
 }
 const play = (f: Fight, a: Act | null, r: () => number, k: Timing): void => { if (!a) { f.endTurn(); return; } for (let n = f.begin(a.h, a.i, a.t); n > 0; n--) f.strike(grade(k, r)); f.ev.length = 0; };
-const defend = (f: Fight, r: () => number, k: Timing): void => { const b = f.next(); if (b && b !== 'quiet') for (let i = 0; i < b.hits.length && f.blow === b; i++) f.land(i, grade(k.ward ?? k, r)); f.ev.length = 0; };
+const defend = (f: Fight, r: () => number, k: Timing): void => { const b = f.next(); if (b && b !== 'quiet') for (let i = 0; i < b.hits.length && f.blow === b; i++) f.land(i, grade(k.ward ?? k, r, sharp((k.ward ?? k).perfect, b.intent, i))); f.ev.length = 0; };
 
 /** Every sensible thing to do now. */
 export function options(f: Fight): Act[] {

@@ -16,7 +16,9 @@ Why these numbers: [RESEARCH.md](RESEARCH.md).
 | --- | --- |
 | Focus | One per creature each round. Moves cost 1 or 2. Two unused focus carry over. |
 | Attack timing | Miss ×1, Good ×1.2, Perfect ×1.5. |
-| Ward timing | Miss takes everything, Good half, Perfect nothing plus a counter, 1 focus and 1 guard. Of a heavy blow and a Nova 35% goes through even a Perfect, so those ask for a choice: break it first, or decide who stands there. |
+| Ward timing | Miss takes everything, Good half, Perfect nothing plus a counter, 1 focus and 1 guard. That goes for every blow: nobody falls while the screen says Perfect. |
+| Heavy blow and Nova | The hardest hits (×2.2). They come with a double ring, and the moment for a Perfect is 30% shorter (`keen` in `data.ts`). So they still ask for a choice: break it first, decide who stands there, or trust your hands. |
+| A fall | The game says what it was: under the fight, and again on the page after a defeat (`fellTo`). |
 | Guard | Only feared elements, reactions and Perfect wards remove it. At 0 the Wraith is Broken: it loses its turn and takes double damage. |
 | Marks | Each hit leaves its element. A second element sets off one of seven reactions. |
 | Intentions | Always shown before you choose, with element, target and damage. |

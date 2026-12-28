@@ -16,7 +16,8 @@ const IDLE_MS = 330;
 export interface Decoy { el: Ward; out: number }
 /** A false ring is gone by half way, and never later than this before the real one lands. */
 export const FEINT_MS = 330;
-export interface Cue { el: El; born: number; land: number; done: (g: Grade) => void; ward: boolean; decoy: Decoy | null }
+/** `keen` is what is left of the moment for a Perfect: less than 1 for the hardest blows. */
+export interface Cue { el: El; born: number; land: number; done: (g: Grade) => void; ward: boolean; decoy: Decoy | null; keen: number }
 export interface Mark { x: number; y: number; r: number; t: number; g: Grade; text: string }
 
 /**
@@ -76,9 +77,9 @@ export abstract class Timing {
     const W = Math.round(this.w * this.dpr), H = Math.round(this.h * this.dpr);
     if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
   }
-  start(el: El, ms: number, done: (g: Grade) => void, decoy: Ward | null = null): void {
+  start(el: El, ms: number, done: (g: Grade) => void, decoy: Ward | null = null, keen = 1): void {
     const now = performance.now();
-    this.cue = { el, born: now, land: now + ms, done, ward: this.mode === 'ward', decoy: decoy && decoy !== el ? { el: decoy, out: now + Math.min(ms * 0.5, Math.max(0, ms - FEINT_MS)) } : null };
+    this.cue = { el, born: now, land: now + ms, done, ward: this.mode === 'ward', decoy: decoy && decoy !== el ? { el: decoy, out: now + Math.min(ms * 0.5, Math.max(0, ms - FEINT_MS)) } : null, keen };
     this.held = false;
   }
   get busy(): boolean {
@@ -102,7 +103,7 @@ export abstract class Timing {
     }
     if (off < -IDLE_MS * this.ease) return;
     if (c.ward && ward !== c.el) return this.finish('miss', ward, 'Wrong ward');
-    const a = Math.abs(off), [p, q] = this.span;
+    const a = Math.abs(off), p = this.span[0] * c.keen, q = this.span[1];
     if (a <= q * this.ease) this.onOff(off);
     this.finish(a <= p * this.ease ? 'perfect' : a <= q * this.ease ? 'good' : 'miss', ward, a > q * this.ease ? (off < 0 ? 'Too early' : 'Too late') : a > p * this.ease ? (off < 0 ? 'Good, early' : 'Good, late') : '');
   }
