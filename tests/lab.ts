@@ -25,7 +25,7 @@ export function clone(f: Fight, r: () => number): Fight {
   const c = Object.create(Fight.prototype) as Record<string, unknown>, o = f as unknown as Record<string, unknown>, seen = new Map<Unit, Unit>();
   const u = (x: Unit): Unit => { let y = seen.get(x); if (!y) seen.set(x, (y = { ...x, st: { ...x.st }, fears: x.fears.slice(), wards: x.wards.slice() })); return y; };
   Object.assign(c, o);
-  c.heroes = f.heroes.map(u); c.foes = f.foes.map(u); c.queue = (o.queue as Unit[]).map(u); c.ev = []; c.fallen = []; c.counts = { ...f.counts }; c.log = { ...f.log }; c.r = r; c.blow = null; c.cur = null; c.got = null;
+  c.heroes = f.heroes.map(u); c.foes = f.foes.map(u); c.queue = (o.queue as Unit[]).map(u); c.down = f.down.map(u); c.ev = []; c.did = {}; c.fallen = []; c.counts = { ...f.counts }; c.log = { ...f.log }; c.r = r; c.blow = null; c.cur = null; c.got = null;
   return c as unknown as Fight;
 }
 const play = (f: Fight, a: Act | null, r: () => number, k: Timing): void => { if (!a) { f.endTurn(); return; } for (let n = f.begin(a.h, a.i, a.t); n > 0; n--) f.strike(grade(k, r)); f.ev.length = 0; };

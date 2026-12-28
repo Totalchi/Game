@@ -1,5 +1,5 @@
 import { CHARM, CHARMS, FEARS, RARITIES, SPECIES, WARDS, kindOf, type Ward } from './data';
-import { gainCharm, hurrySecs, rollCharm, stageEssence, stageGoods, strayAt, tally } from './actions';
+import { gainCharm, hurrySecs, kept, rollCharm, stageEssence, stageGoods, strayAt, tally } from './actions';
 import type { Stats } from './calc';
 import { discount } from './folk';
 import { Fight, heroUnits, seeded, shortcutWaves, spoils } from './fight';
@@ -62,7 +62,8 @@ export function openDoor(s: State, w: Ward, rnd: () => number = Math.random): { 
 
 // ---------------------------------------------------------------- the shortcut
 export function startShort(s: State, st: Stats, rnd?: () => number): Fight {
-  return new Fight({ heroes: heroUnits(s, st.mods), waves: shortcutWaves(at(s), s.fork?.seed ?? 1), flasks: st.flasks, rnd });
+  const waves = shortcutWaves(at(s), s.fork?.seed ?? 1);
+  return new Fight({ heroes: heroUnits(s, st.mods), waves, flasks: st.flasks, ...kept(s, waves[0][0].lv), rnd });
 }
 export function winShort(s: State, f: Fight, rnd: () => number = Math.random): { charm: string; essence: number } | null {
   if (!on(s, 'short') || f.phase !== 'won') return null;

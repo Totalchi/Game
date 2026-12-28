@@ -544,7 +544,7 @@ export class BattleView {
       if (b === 'quiet') { yield* this.play(); yield 0.25; continue; }
       this.scene.attacker = b.by.uid;
       const all = INTENT[b.intent].all;
-      setText(this.e.hint, `${b.by.name}: ${INTENT[b.intent].name}${all ? ' on your whole team' : b.hits[0].targets[0] ? ` on your ${b.hits[0].targets[0].name}` : ''}${keenOf(b.intent, 0) < 1 ? '. A Perfect stops it, but the moment is short.' : ''}`);
+      setText(this.e.hint, `${b.by.name}: ${INTENT[b.intent].name}${all ? ' on your whole team' : b.hits[0].targets[0] ? ` on your ${b.hits[0].targets[0].name}` : ''}${keenOf(b.intent, 0) < 1 ? '. The moment for a Perfect is short.' : ''}`);
       if (b.intent === 'nova') { this.scene.dim(true); this.banner('Nova', 'boss'); this.app.snd.surge(); yield 0.5; }
       const lesson = this.job!.lesson === 1 && !this.auto && !this.taught.has('ward');
       const base = Math.max(720, 1000 - this.job!.region * 45), feint = f.twists.includes('feint') && !this.auto;
@@ -597,7 +597,11 @@ export class BattleView {
   private after(e: Ev): number {
     const f = this.job!.fight, snd = this.app.snd;
     switch (e.k) {
-      case 'hit': snd.hit(e.grade === 'perfect' ? 1 : e.grade === 'good' ? 0.7 : 0.45, e.weak); return 0.05;
+      case 'hit':
+        // On your own side it is the other way round: a miss is the loud one, and the scratch behind a Perfect makes no sound.
+        if (f.unit(e.u)?.hero) { if (e.grade !== 'perfect') snd.hit(e.grade === 'good' ? 0.3 : 0.6, false); }
+        else snd.hit(e.grade === 'perfect' ? 1 : e.grade === 'good' ? 0.7 : 0.45, e.weak);
+        return 0.05;
       case 'counter': snd.hit(1, true); return 0.2;
       case 'react': snd.reaction(); return 0.32;
       case 'break': snd.shatter(); return 0.5;
@@ -661,6 +665,8 @@ export class BattleView {
     const p = f.preview(u, 0, t), best = s.best;
     if (f.up.length > 1 && best < 6 && say('aim', said('Tap a Wraith to choose who you attack.'))) return;
     if (best < 6 && say('intent', 'The bubble above a Wraith shows its next attack and how hard it hits.')) return;
+    // The first scratch is worth a word: from here on nobody stays whole by itself.
+    if (f.graze && f.round > 1 && f.counts.parries && f.live.some((x) => x.hp < x.max * 0.97) && say('graze', 'A scratch gets past every Perfect here. It never ends anybody, but it adds up. Heal, shield, or let somebody else wait in front.')) return;
     const y = f.up.find((x) => x.stray);
     if (y && say('stray', `This ${y.name} is a stray. It still has its colour and it cannot fall. Break it or wear it out, then bind it.`)) return;
     if (this.stray() && say('bind', said('Now! Tap Bind and hit three rings. Perfect gives 2 points, Good gives 1.'))) return;
@@ -671,7 +677,7 @@ export class BattleView {
     if (best > 2 && f.round > 1 && u.flow > 0 && !s.seen.includes('t' + SP[u.sp].role)) { say(SP[u.sp].role, `${u.name} is building ${FLOW[SP[u.sp].role].name}. ${FLOW[SP[u.sp].role].text}`); return; }
     if (best > 1 && f.round > 1 && f.canUse(u, 3) && say('trick', `${f.moveOf(u, 3).name} is a trick: ${moveText(f.moveOf(u, 3)) || 'a different kind of move'}. Tricks rest for a few rounds, so save them for the right moment.`)) return;
     const hard = f.up.find((x) => x.intent && keenOf(x.intent, 0) < 1);
-    if (hard && best > 1 && say('keen', `${hard.name} is about to strike with a ${INTENT[hard.intent!].name}: a double ring, and less time for a Perfect. A Perfect still stops all of it. Or break its guard first.`)) return;
+    if (hard && best > 1 && say('keen', `${hard.name} is about to strike with a ${INTENT[hard.intent!].name}: a double ring, and less time for a Perfect. A Perfect still stops ${f.graze ? 'nearly ' : ''}all of it. Or break its guard first.`)) return;
     if (f.up.some((x) => x.intent === 'charge')) say('charge', 'It is gathering power for a Nova. Break its guard to stop it!');
     else if (p.react) say('react', `It still carries ${EL_NAME[t.mark!]} from your last hit. Add ${EL_NAME[u.el]} for a reaction: ${REACTION[p.react].name}.`);
     else if (p.weak) say('weak', `Weak: it fears ${EL_NAME[u.el]}. Each hit takes a diamond. With none left it is Broken, loses its turn and takes double damage.`);

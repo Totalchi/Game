@@ -1,4 +1,4 @@
-import { HARD, MOON, MOONS_PER_KEY, hardLimit, hardUp, moons, twistsOf } from './hard';
+import { HARD, MOON, MOONS_PER_KEY, beside, hardLimit, hardUp, moons, twistsOf } from './hard';
 import { OATHS, SEAL, SEALS_PER_KEY, VOW_AT, VOW_MAX, oathPay, seals, type OathId, type VowId } from './vows';
 import { HOME_OF, KIN } from './bestiary';
 import { earnThrow } from './dice';
@@ -7,9 +7,9 @@ import {
   BOONS, BOON, BUILD, LAND, CHARM, CHARMS, MAX_BUILD, NODE, PITY, RARITIES, RARITY, SHINY_ODDS, SPECIES, SP, STAR_COST, STRAY_EVERY, STRAY_MAX, STRAY_WEIGHT, REGIONS, TREE, LEARN, TRIPS, kindOf, regionOf, stepOf,
   type BuildId, type Mods, type Rarity,
 } from './data';
-import { IDLE, add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, xpNeed, type Stats } from './calc';
+import { IDLE, add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, plain, PLAIN, xpNeed, type Stats } from './calc';
 import { LAST, fifthOpen, stairOpen } from './acts';
-import { Fight, echoWaves, firstWaves, deepWaves, heroUnits, siegeWaves, spoils, stageLevel, stageWaves, strayWaves, type Limit } from './fight';
+import { Fight, bodies, echoWaves, firstWaves, deepWaves, heroUnits, plainBlow, siegeWaves, spoils, stageLevel, stageWaves, strayWaves, type Limit, type Setup } from './fight';
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREWS } from './tale';
 import { emptyBowl, needOf } from './gate';
@@ -70,21 +70,34 @@ export const stageEssence = (stage: number): number => 10 * Math.pow(1.1, stage 
 /** What a win pays, in `stageEssence`: again, and the first time. */
 export const WAGE = { again: 3, first: 6 };
 export const stageGoods = (stage: number): number => 7 * Math.pow(1.085, stage - 1);
-export const parRounds = (stage: number): number => (kindOf(stage) === 'boss' ? 14 : kindOf(stage) === 'elite' ? 11 : stage < 3 ? 5 : 9);
+/** The rounds in which a stage can be won well. Further up the road the fights are longer. */
+export const parRounds = (stage: number): number => (stage < 3 ? 5 : { boss: 14, elite: 11, fight: 9 }[kindOf(stage)] + (stage > 40 ? 4 : stage > 10 ? 2 : 0));
 
 export function startStage(s: State, st: Stats, stage: number, rnd?: () => number): Fight {
   const waves = stageWaves(stage), x = strayAt(s, stage);
   if (x) { const last = waves[waves.length - 1]; last[0] = { sp: x.sp, lv: last[0].lv, rank: 0, stray: { shiny: x.shiny } }; }
-  if (!onHard(s, stage)) return new Fight({ heroes: heroUnits(s, st.mods), waves, flasks: st.flasks, rnd });
+  const { hit, body } = sizeOf(stage);
+  if (!onHard(s, stage)) return new Fight({ heroes: heroUnits(s, st.mods), waves, flasks: st.flasks, hit, body: Math.min(1, body), rnd });
   // With a rule of its own. Whatever was sworn comes on top of that.
   const up = hardUp(stage);
   for (const f of waves.flat()) f.lv += up;
-  return new Fight({ heroes: heroUnits(s, st.mods, {}, undefined, hasMoon(s, stage) ? null : limitOf(stage, triesAt(s, stage))), waves, flasks: st.flasks, vows: s.vow, twists: twistsOf(stage), rnd });
+  return new Fight({ heroes: heroUnits(s, st.mods, {}, undefined, hasMoon(s, stage) ? null : limitOf(stage, triesAt(s, stage))), waves, flasks: st.flasks, vows: s.vow, twists: twistsOf(stage), hit: hit * HARD.hit, body, rnd });
 }
 export const onHard = (s: State, stage: number): boolean => !s.calm && stage >= HARD.from;
 export const hasMoon = (s: State, stage: number): boolean => !!((s.stars[stage - 1] ?? 0) & MOON);
 /** How strong a creature can be on this stage until it has been won once, and whether that holds this team back. After that it is yours: all your strength counts. */
 export const limitOf = (stage: number, tries = 0): Limit => hardLimit(stage, stageLevel(stage), tries);
+/** How hard Wraiths of a level hit whoever has come to a stage, next to what that level says. See HARD.bite. `more` raises the most they do. */
+export const fitting = (stage: number, lv: number, more = 1): number => Math.min(1, (HARD.bite * PLAIN.hp * plain(limitOf(stage).lv) * beside(stage, HARD.fit) * more) / plainBlow(lv));
+/** What every fight away from the road needs to know about how far somebody is: how hard it hits, and what gets past a Perfect. */
+export const kept = (s: State, lv: number, more = 1): Pick<Setup, 'hit' | 'graze'> => ({ hit: fitting(s.best + 1, lv, more), graze: s.calm || s.best < HARD.from - 1 ? 0 : HARD.graze });
+/** How hard the Wraiths of a stage hit and how much they can take, next to what their level says. */
+export function sizeOf(stage: number): { hit: number; body: number } {
+  const up = hardUp(stage), at = limitOf(stage), k = plain(at.lv), all = bodies(stageWaves(stage).map((w) => w.map((f) => ({ ...f, lv: f.lv + up }))));
+  // The first day comes to it slowly, and a boss takes long enough as it is.
+  const most = kindOf(stage) === 'boss' ? 1 : 1 + (HARD.body - 1) * Math.min(1, Math.max(0, stage - HARD.from) / HARD.grown);
+  return { hit: fitting(stage, stageLevel(stage) + up), body: Math.min(most, (HARD.long * PLAIN.atk * k * at.extra) / all) };
+}
 export const triesAt = (s: State, stage: number): number => (s.tries[0] === stage ? s.tries[1] : 0);
 /** A stage was lost: next time a little more of the team counts. */
 export function learn(s: State, stage: number): void { s.tries = [stage, Math.min(HARD.tries, triesAt(s, stage) + 1)]; }
@@ -190,7 +203,7 @@ function smell(s: State, st: Stats, rnd: () => number): Stray | null {
   return came;
 }
 /** One last lesson, always as hard as you are far. */
-export const startEcho = (s: State, st: Stats, rnd?: () => number): Fight => new Fight({ heroes: heroUnits(s, st.mods), waves: echoWaves(stageLevel(Math.max(62, s.best + 2))), flasks: st.flasks, rnd });
+export const startEcho = (s: State, st: Stats, rnd?: () => number): Fight => { const lv = stageLevel(Math.max(62, s.best + 2)); return new Fight({ heroes: heroUnits(s, st.mods), waves: echoWaves(lv), flasks: st.flasks, ...kept(s, lv), rnd }); };
 /** A memory of the old days: borrowed creatures, the same for everybody. */
 export function startOld(id: string, rnd?: () => number): Fight {
   const x = OLD[id], s = fresh(0);
@@ -220,7 +233,7 @@ export function winEcho(s: State, f: Fight): boolean {
   return true;
 }
 /** Down the stair. */
-export const startFirst = (s: State, st: Stats, rnd?: () => number): Fight => new Fight({ heroes: heroUnits(s, st.mods), waves: firstWaves(), flasks: st.flasks, rnd });
+export const startFirst = (s: State, st: Stats, rnd?: () => number): Fight => new Fight({ heroes: heroUnits(s, st.mods), waves: firstWaves(), flasks: st.flasks, ...kept(s, stageLevel(121), HARD.boss), rnd });
 /** What the bell will do from now on. The first time you also bring something back up. */
 export function decide(s: State, n: number): boolean {
   if (!LAST[n - 1] || !stairOpen(s) || (n === 4 && !fifthOpen(s))) return false;
@@ -623,7 +636,8 @@ const STRAY_PRIZE: readonly Prize[] = ['stay', 'key', 'stay', 'key', 'stay', 'ch
 export const prizeOf = (s: State): Prize | null => (!s.robe ? 'robe' : strayTime(s) ? STRAY_PRIZE[s.best - 2] : null);
 export const siegeLevel = (s: State): number => Math.max(1, stageLevel(s.best) * 0.93 - 2);
 export function startSiege(s: State, st: Stats, rnd?: () => number): Fight {
-  return new Fight({ heroes: heroUnits(s, st.mods), waves: strayTime(s) ? strayWaves(siegeLevel(s), s.best) : siegeWaves(siegeLevel(s), s.stats.sieges), flasks: st.flasks, tower: st.tower, rnd });
+  const lv = siegeLevel(s);
+  return new Fight({ heroes: heroUnits(s, st.mods), waves: strayTime(s) ? strayWaves(lv, s.best) : siegeWaves(lv, s.stats.sieges), flasks: st.flasks, tower: st.tower, ...kept(s, lv), rnd });
 }
 /** `guests` are those who may stay when that is what there is to win. */
 export function winSiege(s: State, st: Stats, f: Fight, rnd: () => number = Math.random, guests: string[] = []): { loot: Loot; hurried: number } {
@@ -699,16 +713,21 @@ export function letStay(s: State, id: string): Pull | null {
 export const deepOpen = (s: State): boolean => levelOf(s, 'loom') >= 1;
 export function enterDeep(s: State, st: Stats): boolean {
   if (s.run || !deepOpen(s)) return false;
-  s.run = { floor: 1, lv: Math.max(1, stageLevel(s.best) * 0.78 - 3), hp: Object.fromEntries(s.team.map((id) => [id, 1])), boons: [], offer: [], flasks: st.flasks };
+  s.run = { floor: 1, lv: deepStart(s.best), hp: Object.fromEntries(s.team.map((id) => [id, 1])), boons: [], offer: [], flasks: st.flasks };
   return true;
 }
-/** Levels the Wraiths gain per floor. */
-const DEEP_STEP = 2.4;
-export const deepLevel = (s: State): number => (s.run ? s.run.lv + s.run.floor * DEEP_STEP : 1);
+/** Levels the Wraiths gain per floor, how much harder that makes them hit than on the road, and the health of a boss, who would be a wall without the rest of a road behind you. */
+export const DEEP = { step: 2.4, more: 0.05, boss: 0.6, flat: [46, 70] };
+/** Where it begins for whoever has come that far. It follows the road, but goes straight on where that climbs faster than anybody grows: nobody gets less deep by getting further. */
+export function deepStart(best: number): number {
+  const at = (n: number): number => stageLevel(n) * 0.78 - 3, [a, b] = DEEP.flat;
+  return Math.max(1, best > a && best < b ? at(a) + ((at(b) - at(a)) * (best - a)) / (b - a) : at(best));
+}
+export const deepLevel = (s: State): number => (s.run ? s.run.lv + s.run.floor * DEEP.step : 1);
 export const boonMods = (s: State): Mods => (s.run?.boons ?? []).reduce<Mods>((a, id) => add(a, BOON[id].mods), {});
 export function startDeep(s: State, st: Stats, rnd?: () => number): Fight {
-  const run = s.run!, m = boonMods(s);
-  return new Fight({ heroes: heroUnits(s, st.mods, m, run.hp), waves: deepWaves(run.floor, deepLevel(s), Math.floor(run.lv * 977) + s.stats.pulls), flasks: run.flasks, rnd });
+  const run = s.run!, m = boonMods(s), lv = deepLevel(s);
+  return new Fight({ heroes: heroUnits(s, st.mods, m, run.hp), waves: deepWaves(run.floor, lv, Math.floor(run.lv * 977) + s.stats.pulls), flasks: run.flasks, ...kept(s, lv, 1 + DEEP.more * (run.floor - 1)), body: run.floor % 10 ? 1 : DEEP.boss, rnd });
 }
 /** What the Descent pays when you come back up. */
 export function deepLoot(s: State, st: Stats): Loot {

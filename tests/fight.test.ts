@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FEARS, FLOW_MAX, INTENT, TRAIT, type Trait, REACTION, REGIONS, SP, SPECIES, WARDS, reactionOf } from '../src/core/data';
 import { ALT, BIND_NEED, LEARN, PATHS, RARITIES } from '../src/core/data';
 import { calc, heroMods } from '../src/core/calc';
-import { BLOCK, Fight, PATIENCE, RULES, debrief, TRICK_REST, deepWaves, heroUnits, rehearse, seeded, siegeWaves, stageWaves } from '../src/core/fight';
+import { BLOCK, Fight, PATIENCE, RULES, debrief, deeds, TRICK_REST, deepWaves, heroUnits, rehearse, seeded, siegeWaves, stageWaves } from '../src/core/fight';
 import { fresh, own, type State } from '../src/core/state';
 
 const team = (ids: string[], lv = 20): State => {
@@ -315,14 +315,49 @@ describe('growing', () => {
   });
 });
 
+describe('what each of them did', () => {
+  const sum = (f: Fight, k: 'dealt' | 'healed' | 'held'): number => Object.values(f.did).reduce((a, d) => a + d[k], 0);
+  it('adds up to what the Wraiths lost, whatever took it: strikes, counters, fire or shocks', () => {
+    for (let n = 0; n < 24; n++) {
+      const r = seeded(n + 1), ids = ['ashling', 'drippet', 'sporeling', 'zephyrkin', 'mossback'].filter((id) => SP[id]).slice(n % 3, (n % 3) + 3), f = new Fight({ heroes: heroUnits(team(ids, 30), n % 2 ? { thorns: 0.3, leech: 0.05 } : {}), waves: stageWaves(12 + n), flasks: 1, rnd: r });
+      let lost = 0; const lose = (f as unknown as { lose(u: { hero: boolean; hp: number; shield: number }, n: number, ...x: unknown[]): void });
+      const real = lose.lose.bind(f); lose.lose = (u, dmg, ...x) => { const had = u.hp + u.shield; real(u, dmg, ...x); if (!u.hero) lost += Math.max(0, had - Math.max(0, u.hp) - u.shield); };
+      rehearse(f, r, 0.7, 0.2); expect(lost).toBeGreaterThan(0); expect(sum(f, 'dealt') / lost, `fight ${n}`).toBeGreaterThan(0.97); expect(sum(f, 'dealt') / lost, `fight ${n}`).toBeLessThan(1.03);
+    }
+  });
+  it('thanks whoever gave the shield, whoever healed, and whoever stood in for somebody else', () => {
+    const f = duel(['ashling', 'drippet', 'sporeling'], 'sporeling'), [a, b, c] = f.heroes, foe = f.foes[0];
+    a.shield = a.max; a.shieldBy = c.uid; foe.aim = a.uid; a.acted = b.acted = c.acted = true;
+    const blow = (g: 'good' | 'miss'): void => { foe.broken = 0; f.phase = 'enemy'; (f as unknown as { queue: unknown[] }).queue = [foe]; foe.intent = 'hit'; foe.wards = ['bloom']; const q = f.next(); if (!q || q === 'quiet') throw new Error('no blow'); f.land(0, g); };
+    blow('miss'); expect(f.did[c.uid].held).toBeGreaterThan(0); expect(f.did[a.uid]?.held ?? 0).toBe(0); expect(a.hp).toBe(a.max);
+    // Drippet waits, steps in front and takes less than Ashling would have.
+    a.shield = 0; b.acted = false; const had = b.hp; blow('miss'); expect(f.did[b.uid].held).toBeGreaterThan(had - b.hp);
+    b.regenBy = c.uid; b.st.regen = 2; b.hp = b.max / 2; const was = f.did[c.uid].healed; (f as unknown as { endEnemy(): void }).endEnemy(); expect(f.did[c.uid].healed).toBeGreaterThan(was);
+    expect(f.did[foe.uid]).toBeUndefined();
+  });
+  it('shows at most two things for everybody, the most important first', () => {
+    const f = duel(['ashling', 'drippet', 'sporeling'], 'sporeling'), [a, b, c] = f.heroes, all = f.heroes.reduce((x, h) => x + h.max, 0);
+    expect(deeds(f).map((x) => x.did)).toEqual([[], [], []]);
+    f.did = { [a.uid]: { dealt: 900, healed: 0, held: all * 0.01 }, [b.uid]: { dealt: 80, healed: all * 0.4, held: all * 0.2 }, [c.uid]: { dealt: 20, healed: 0, held: all * 0.3 } };
+    expect(deeds(f).map((x) => x.did.map((d) => d.what))).toEqual([['dealt'], ['healed', 'held'], ['held']]);
+  });
+});
+
 describe('after a defeat', () => {
-  const lose = (log: Partial<Fight['log']>): ReturnType<typeof debrief> => { const f = duel(['ashling', 'drippet'], 'sporeling'); Object.assign(f.log, { hits: 20, weak: 9, dull: 2, wards: 20, missed: 4, blows: 10, open: 5 }, log); return debrief(f); };
+  const lose = (log: Partial<Fight['log']>): ReturnType<typeof debrief> => { const f = duel(['ashling', 'drippet'], 'sporeling'); f.flasks = 0; Object.assign(f.log, { hits: 20, weak: 9, dull: 2, wards: 20, missed: 4, blows: 10, open: 5 }, log); return debrief(f); };
   it('names the one thing that would have helped most', () => {
     expect(lose({ missed: 14 }).tip).toMatch(/14 of 20 wards/);
     expect(lose({ dull: 12, weak: 6 }).tip).toMatch(/resisted/);
     expect(lose({ weak: 1 }).tip).toMatch(/weakness.*fears/);
     expect(lose({ open: 10 }).tip).toMatch(/in front/);
     expect(lose({}).tip).toMatch(/played this well/);
+    // Wards that were good, and nobody who gave anything back.
+    expect(lose({ worn: 90, lost: 100 }).tip).toMatch(/Healing, shields/);
+  });
+  it('remembers a flask that was never used, and who healed', () => {
+    const f = duel(['ashling', 'drippet'], 'sporeling'), team = f.heroes.reduce((a, h) => a + h.max, 0); Object.assign(f.log, { hits: 20, weak: 9, dull: 2, wards: 20, missed: 4, blows: 10, open: 6, worn: 90, lost: 100 });
+    f.did[f.heroes[0].uid] = { dealt: 0, healed: team, held: 0 }; expect(debrief(f).tip).toMatch(/still had a flask/);
+    f.flasks = 0; expect(debrief(f).tip).toMatch(/played this well/);
   });
   it('mentions relaxed timing only to someone who does not use it yet', () => {
     const f = duel(['ashling'], 'sporeling'); Object.assign(f.log, { wards: 20, missed: 15 });

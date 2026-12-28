@@ -50,7 +50,7 @@ import { lives } from '../core/arrive';
 import { newcomer } from './village';
 import { big, gear, type Trim } from './gear';
 import { strayRow } from './road';
-import { pathSheet, face, lootRow, spoilsRow, type Panel } from './panels';
+import { deedRow, pathSheet, face, lootRow, spoilsRow, type Panel } from './panels';
 import { boundSheet } from './rift';
 
 const KEY = 'wardbound.v6', SPARE = 'wardbound.spare';
@@ -525,22 +525,22 @@ export class App {
     if (!run || run.offer.length || this.battle.active) return;
     const land = REGIONS[Math.floor((run.floor - 1) / 5 + 5) % REGIONS.length].id;
     this.enter(A.startDeep(this.s, this.st), `Floor ${run.floor}`, land, 5, run.floor % 10 === 0, (won, f) => {
-      if (won) { A.winDeep(this.s, f); this.snd.fanfare(); this.panels.deep.show(); } else { A.tally(this.s, f, false); this.endDeep(true); }
+      if (won) { A.winDeep(this.s, f); this.snd.fanfare(); this.panels.deep.show(); } else { A.tally(this.s, f, false); this.endDeep(true, f); }
     }, { auto: run.floor <= this.s.deep });
   }
-  endDeep(fell: boolean): void {
+  endDeep(fell: boolean, f: Fight | null = null): void {
     if (!this.s.run) return;
-    const r = A.leaveDeep(this.s, this.st);
+    const r = A.leaveDeep(this.s, this.st), d = f && debrief(f, this.s.opts.relax);
     this.refresh();
     this.snd.fanfare(r.record);
-    this.later(() => this.results(fell ? `You fell on floor ${r.floors + 1}` : 'Back in the light', r.loot, 0, 0, null, r.record && r.floors ? `New record: floor ${r.floors}` : `Floors cleared: ${r.floors}`));
+    this.later(() => this.results(fell ? `You fell on floor ${r.floors + 1}` : 'Back in the light', r.loot, 0, 0, null, r.record && r.floors ? `New record: floor ${r.floors}` : `Floors cleared: ${r.floors}`, null, false, d ? [d.near.startsWith('So') ? h('p', { class: 'near' }, d.near) : null, h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), deedRow(f!)] : []));
     if (this.tab === 'deep') this.panels.deep.show();
   }
   results(title: string, l: A.Loot, stars: number, hurried: number, again: (() => void) | null, note = '', f: Fight | null = null, same = false, extra: (HTMLElement | null)[] = []): void {
     this.openModal(this.sheet('results', h('h2', {}, title),
       stars ? h('div', { class: 'bigstars' }, ...[1, 2, 4].map((b, i) => h('span', { class: stars & b ? 'on' : '', style: `animation-delay:${0.15 + i * 0.18}s` }, icon('star')))) : null,
       stars && !f?.auto ? h('p', { class: 'note' }, [stars & 2 ? '' : 'let nobody faint', stars & 4 ? '' : 'be faster'].filter(Boolean).join(' and ').replace(/^(?=.)/, 'For the missing stars: ') || 'All three stars!') : null,
-      note ? h('p', {}, note) : null, lootRow(l), f && this.s.best > 1 ? spoilsRow(f) : null,
+      note ? h('p', {}, note) : null, lootRow(l), f && this.s.best > 1 ? h('div', { class: 'feats' }, spoilsRow(f), deedRow(f)) : null,
       ...l.charms.map((c) => h('div', { class: 'charm won' }, icon(CHARM[c].icon), h('b', {}, CHARM[c].name), h('small', {}, 'Charm'))),
       l.levels ? h('p', { class: 'keyline' }, icon('sparkles'), `Warden level ${this.s.lvl}`) : null,
       hurried ? h('p', { class: 'note' }, `Your builders got ${dur(hurried)} ahead.`) : null,
@@ -563,7 +563,7 @@ export class App {
     const kind = comfort(this.s), d = debrief(f, this.s.opts.relax);
     // With borrowed creatures nobody can say: come back stronger.
     if (idea && d.tip.startsWith('You played this well')) d.tip = idea;
-    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), text ? h('p', {}, text) : null, h('p', { class: 'near' }, d.near), f.fallen.length ? h('p', { class: 'fell' }, fellTo(f.fallen)) : null, h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), h('p', { class: 'note' }, note),
+    this.later(() => this.openModal(this.sheet('results', h('h2', {}, 'Your team fainted'), kind && quote(kind), text ? h('p', {}, text) : null, h('p', { class: 'near' }, d.near), f.fallen.length ? h('p', { class: 'fell' }, fellTo(f.fallen)) : null, h('p', { class: 'debrief' }, icon('telescope'), h('span', {}, d.tip)), deedRow(f), h('p', { class: 'note' }, note),
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': !again, onclick: () => this.closeModal() }, again ? 'Back' : 'Continue'), again ? h('button', { class: 'btn', 'data-go': true, onclick: () => this.close(again) }, 'Try again') : null), other ? h('button', { class: 'link', onclick: () => this.close(other.go) }, other.text) : null)));
   }
   haul(title: string, l: A.Loot): void {

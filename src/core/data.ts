@@ -213,7 +213,7 @@ export const TRAITS: readonly Trait[][] = [['plated', 'volatile', 'nimble'], ['s
 
 // ---------------------------------------------------------------- Wraith intents
 export type Intent = 'hit' | 'heavy' | 'sweep' | 'flurry' | 'charge' | 'nova' | 'mend' | 'wall' | 'hex' | 'scorch' | 'summon';
-/** `keen` is what is left of the moment that counts for a Perfect. Those blows ask for a choice: break it first, decide who stands there, or trust your hands. A Perfect stops every blow whole. */
+/** `keen` is what is left of the moment that counts for a Perfect. Those blows ask for a choice: break it first, decide who stands there, or trust your hands. What gets past a Perfect is a scratch at most (HARD.graze), whatever the blow. */
 export const INTENT: Record<Intent, { name: string; pow: number; hits: number; all: boolean; text: string; keen?: number }> = {
   hit: { name: 'Attack', pow: 1, hits: 1, all: false, text: 'An attack' },
   heavy: { name: 'Heavy blow', pow: 2.2, hits: 1, all: false, keen: 0.7, text: 'A hard blow. The moment for a Perfect is short' },

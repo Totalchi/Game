@@ -185,6 +185,8 @@ export abstract class Scene {
         const a = this.of(e.u);
         if (!a) break;
         const foe = !a.u.hero, p = e.grade === 'perfect', w = foe ? (p ? 1.5 : e.grade === 'good' ? 1.15 : 0.9) : 1.2;
+        // What gets past a Perfect is a scratch, and looks like one: a small number beside them, under the word that praises.
+        if (!foe && p) { this.num(a.x - 17, a.y - 24 * a.size, `-${fmt(Math.max(1, e.dmg))}`, 6.5, '#ffc4b0'); break; }
         a.hit = 0.16;
         a.kick = (foe ? 1 : -1) * 7 * w;
         const y = a.y - 22 * a.size;
@@ -212,7 +214,7 @@ export abstract class Scene {
         if (e.grade === 'perfect' && e.hard) {
           // Stopping the hardest blows is the best thing hands can do here, so it looks like it.
           this.rings.push({ x: a.x + 6, y: a.y - 20, t: 0, color: '#ffffff', r: 62 }, { x: a.x + 6, y: a.y - 20, t: -0.1, color: '#ffe45e', r: 48 }, { x: a.x + 6, y: a.y - 20, t: -0.2, color: EL_COLOR[e.el], r: 36 });
-          this.burst(a.x + 12, a.y - 20, 26, '#ffe45e', 150); this.num(a.x, a.y - 46, 'Stopped!', 10, '#ffe45e', 1.2);
+          this.burst(a.x + 12, a.y - 20, 26, '#ffe45e', 150); this.num(a.x, a.y - 46, 'Held!', 10, '#ffe45e', 1.2);
           this.shake = Math.max(this.shake, 7); this.white = Math.max(this.white, 0.2); this.stop(0.1);
         } else if (e.grade === 'perfect') { this.rings.push({ x: a.x + 8, y: a.y - 20, t: 0, color: '#fff3b0', r: 34 }); this.burst(a.x + 12, a.y - 20, 14, EL_COLOR[e.el], 90); this.num(a.x, a.y - 44, 'Blocked!', 7.5, '#fff07a'); }
         else if (e.grade === 'good') this.rings.push({ x: a.x + 8, y: a.y - 20, t: 0, color: EL_COLOR[e.el], r: 22 });

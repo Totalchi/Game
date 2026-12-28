@@ -1,6 +1,7 @@
 import { SPECIES, REGIONS, type Mods, type Role, type Trait } from './data';
 import { gainCharm, rollCharm, tally } from './actions';
 import { Fight, heroUnits, seeded, type Foe } from './fight';
+import { HARD } from './hard';
 import { fresh, own, type State } from './state';
 
 /** The Long Watch: every week the same three-creature puzzle for everybody. Creatures are lent out, so nobody needs a collection. */
@@ -39,7 +40,7 @@ export function startWatch(week: number, team: string[], rnd?: () => number): Fi
   const s = fresh(0);
   s.owned = Object.fromEntries(team.map((id) => [id, { ...own(WATCH_LV, false), star: 2 }]));
   s.team = team.slice();
-  return new Fight({ heroes: heroUnits(s, twistOf(week).mods), waves: watchWaves(week), flasks: 2, rnd });
+  return new Fight({ heroes: heroUnits(s, twistOf(week).mods), waves: watchWaves(week), flasks: 2, graze: HARD.graze, rnd });
 }
 export const PRIZES: readonly { at: number; text: string }[] = [{ at: 5, text: '1 rift key' }, { at: 9, text: '1 rift key and 2 insight' }, { at: 13, text: '2 rift keys and a charm' }];
 /** Turn the page when a new week has begun. */

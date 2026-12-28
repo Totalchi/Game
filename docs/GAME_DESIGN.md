@@ -16,7 +16,8 @@ Why these numbers: [RESEARCH.md](RESEARCH.md).
 | --- | --- |
 | Focus | One per creature each round. Moves cost 1 or 2. Two unused focus carry over. |
 | Attack timing | Miss ×1, Good ×1.2, Perfect ×1.5. |
-| Ward timing | Miss takes everything, Good half, Perfect nothing plus a counter, 1 focus and 1 guard. That goes for every blow: nobody falls while the screen says Perfect. |
+| Ward timing | Miss takes everything, Good half, Perfect stops the blow and gives a counter, 1 focus and 1 guard. |
+| A scratch | From stage 4 on 5% of every blow gets past a Perfect (`graze`). It never ends anybody, so nobody falls while the screen says Perfect, but it adds up: that is what healing, shields and taking turns in front are for. Not on Calm, not in the yard and not in memories. |
 | Heavy blow and Nova | The hardest hits (×2.2). They come with a double ring, and the moment for a Perfect is 30% shorter (`keen` in `data.ts`). So they still ask for a choice: break it first, decide who stands there, or trust your hands. |
 | A fall | The game says what it was: under the fight, and again on the page after a defeat (`fellTo`). |
 | Guard | Only feared elements, reactions and Perfect wards remove it. At 0 the Wraith is Broken: it loses its turn and takes double damage. |
@@ -26,7 +27,8 @@ Why these numbers: [RESEARCH.md](RESEARCH.md).
 | Elements | Hitting a weakness ×1.5, your own element ×0.5. Taking a blow of your own element ×0.5, of the element that beats you ×1.3. |
 | Forecast | The health at stake blinks before you choose, red when it is fatal. |
 | Relaxed timing | A setting: slower rings and 70% more room, without a penalty. |
-| Defeat | The game names the one thing in that fight that would have helped most. |
+| Defeat | The game names the one thing in that fight that would have helped most (`debrief`). |
+| Who did what | The page after a fight shows for every creature what it was worth: damage, health it gave back, and what it kept from the others by a shield, a taunt or waiting (`deeds`). At most two things each, the most important first. Damage by burning, shocks and counters counts for whoever caused it. |
 | Ultimate | From level 5, when its spirit bar is full. Costs no focus. |
 
 ### Why the same move never works for long
@@ -49,16 +51,19 @@ A fight has to be able to go wrong. These are the targets, for hands that hit 70
 | Where | Won at the first try | Wins in which someone faints |
 | --- | --- | --- |
 | Stages 1 to 3 | nearly always | nearly never |
-| Stages 4 to 6 | nearly always | one in five |
-| Stages 7 to 9 | about 80% | one in three |
-| The first boss | about half | one in three |
-| After that | 30 to 75%, lowest in the fifth and sixth region | a third to two thirds |
+| Stages 4 to 6 | two in three | one in four |
+| Stages 7 to 9 | a little over half | one in three |
+| The first boss | about half | more than half |
+| Stages 11 to 59 | about half, best from 21 to 39 | about half |
+| Stages 61 to 99 | one in three | about half |
 
-Measured with eight careers of three visits of a quarter of an hour a day, ten tries at every stage. Hands that hit 48% Perfect win stages 7 to 9 half the time, hands that hit 88% nearly always.
+Measured in December 2026 at the first visit to every stage of a simulated career, ten tries each, by a player who takes the obvious move every time. Whoever plans two rounds ahead wins about 85 to 95% of the same fights. Hands that hit 48% Perfect win stages 7 to 9 one time in three, hands that hit 78% four times in five.
 
 - **The road** (`ROAD`): 1.6 levels per stage, and a first climb on top of that: 9 levels at stage 6, 16 at the first boss, highest at the second boss. The first boss stands seven levels lower.
 - **No walls** (`EASE`): a few stages whose companions fit together too well took good hands 5 to 20 tries, between neighbours that fell in one. They stand a few levels lower.
 - **Wraiths** (`BODY`): health and attack per rank. The first levels are softer.
+- **One blow against one creature** (`HARD.bite`, `fitting` in `actions.ts`): levels climb faster than anybody grows, so by level alone one blow that came through took everything. It is capped now by what somebody has who fits the place: a plain blow that nobody wards takes about two healths of the creatures people bring at the first visit (1.5 at stage 5, 2.0 at stage 60, 2.8 at stage 100), a boss 30% more. One thing done right (a Good, or waiting) is meant to leave a healthy creature standing, just, and two things leave it well. This goes for the road, sieges, the shortcut, Echoes, the First Bell and the Descent.
+- **Longer fights** (`HARD.body`): on the road Wraiths have up to 60% more health, growing from stage 4 to 16, so that somebody who is hurt has time to do something about it. The star for speed gives two rounds more after stage 10 and four after stage 40.
 - **The rings** (`windows` in `timing.ts`): a Perfect is ±78 ms in the first three stages, ±60 after that and ±48 from the sixth region. Relaxed timing makes that 1.7 times as long. No two rings take equally long, so counting does not work.
 - **Slow screens** cost nothing. The game measures how late a player taps on average and moves the landing along, by at most 70 ms. It is kept in the save as `hand`, together with the share of Perfects. The stage card uses that share to say how hard a stage is *for you*.
 - Nothing adapts in secret: Wraiths do not get weaker when you lose.
@@ -156,24 +161,25 @@ From stage 4 every stage has a rule of its own and the rings ask for a sharper e
 | Left alone | Who is not hurt for a round recovers | Leave nobody alone |
 
 - **Sharper timing.** The ring counts 15% shorter. Relaxed timing still works, and costs nothing.
-- **It stays a fight.** Wraiths stand up to two and a half levels higher on the first stages and hit 12% harder, but have no more health. Until a stage is won, levels, stars, skills and charms count up to what fits the stage.
+- **It stays a fight.** Wraiths stand up to two and a half levels higher on the first stages, and nothing hits harder than fits the place (see [Danger](#danger)). Until a stage is won, levels, stars, skills and charms count up to what fits the stage.
+- **A scratch gets past every Perfect:** 5% of the blow. Where that number comes from: see [RESEARCH.md](RESEARCH.md#a-scratch-past-every-perfect-december-2026).
 - **Nobody stays stuck.** Every lost try makes a place more familiar: four levels and 13% of everything else count more the next time, up to six times. After the second loss the game offers the same stage on Calm.
 - **What a first win gives.** Three times the essence, a moon on the stage, and Auto on that stage from then on. Every third moon is a rift key, twelve are the Moonlit Water regalia.
-- **Calm.** No rules, the wide rings, all of your own strength. It pays a third less, leaves no moons and misses no story and no creature. It is behind the magnifying glass on the stage card and in Settings, holds until you switch it off, and nobody remarks on it.
+- **Calm.** No rules, no scratches, the wide rings, all of your own strength. It pays a third less, leaves no moons and misses no story and no creature. It is behind the magnifying glass on the stage card and in Settings, holds until you switch it off, and nobody remarks on it.
 - **Older saves** hear about the change once. Stages they won before can be won again for their moon, as if they were new.
 
-Won at the first try in 75 minutes from the start, 24 simulated careers, for hands that hit 48, 70 and 88% Perfect:
+Won at the first try in 75 minutes from the start, 24 simulated careers, for hands that hit 48, 70, 78 and 88% Perfect:
 
 | Stages | Won at the first try |
 | --- | --- |
-| 4 | 92, 100, 100 |
-| 5 | 71, 75, 83 |
-| 6 and 7 | 50, 85, 98 |
-| 8 and 9 | 31, 46, 79 |
-| 10 (boss) | 39, 38, 50 |
-| 11 to 19 | 31, 41, 58 |
+| 4 | 92, 100, 100, 100 |
+| 5 | 38, 88, 83, 96 |
+| 6 and 7 | 52, 77, 96, 100 |
+| 8 and 9 | 44, 65, 69, 90 |
+| 10 (boss) | 67, 50, 67, 50 |
+| 11 to 19 | 26, 52, 68, 79 |
 
-On average a stage costs half a loss to nearly three. After a week of an hour a day these players stand at stage 42 to 54, on Calm at 45 to 59. Where the rules come from: see [RESEARCH.md](RESEARCH.md#normal-or-hard-december-2026).
+From stage 11 on a stage costs beginners two losses on average, and the best hands one in three stages. After a week of an hour a day these players stand at stage 46 to 67, on Calm at 57 to 74. Where the rules come from: see [RESEARCH.md](RESEARCH.md#normal-or-hard-december-2026).
 
 ## Vows
 
@@ -328,12 +334,12 @@ Every ten wins you decide who sits next to whom (`src/core/supper.ts`). There ar
 ## Long-term
 
 - 60 story stages in six regions, then the same road at night, without end.
-- The Descent: floors without end, one gift out of three after each floor, wounds stay.
+- The Descent: floors without end, one gift out of three after each floor, wounds stay. Every floor stands 2.4 levels higher and its blows reach 5% further; the boss on every tenth floor has 60% of the health it would have on the road (`DEEP`). It begins where the road is, except around stage 60, where the road climbs faster than anybody grows (`deepStart`). In the middle, simulated players get to floor 11 to 19 between stage 20 and 66, and to floor 18 to 26 after that. After a fall you read what would have helped.
 - 60 creatures in five rarities (16, 16, 12, 10, 6), stars from copies, Gilded colours. See “Sixty creatures”.
 - Jory’s dice: a press-your-luck game without stakes. See “Jory’s dice”.
 - 16 charms, 36 skills, 45 goals followed by endless ones.
 
-Simulated players (three sessions of 20 minutes a day) beat the first boss in 7 to 22 minutes of play and finish the story after 14 to 25 days.
+Simulated players (three sessions of 20 minutes a day) beat the first boss within an hour, and after four weeks they stand between stage 83 and 126. The story ends under the First Bell, after stage 120.
 
 ## Reasons to come back
 

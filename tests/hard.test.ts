@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as A from '../src/core/actions';
-import { calc } from '../src/core/calc';
+import { calc, plain, PLAIN } from '../src/core/calc';
 import { INTENT, kindOf, WARDS } from '../src/core/data';
-import { Fight, heroUnits, seeded, spoils, stageWaves, type Unit } from '../src/core/fight';
-import { HARD, hardHands, MOON, MOONS_PER_KEY, moons, TWISTS, twistLine, twistsOf, type TwistId } from '../src/core/hard';
+import { bodies, Fight, heroUnits, plainBlow, seeded, spoils, stageLevel, stageWaves, type Unit } from '../src/core/fight';
+import { beside, HARD, hardHands, hardUp, MOON, MOONS_PER_KEY, moons, TWISTS, twistLine, twistsOf, type TwistId } from '../src/core/hard';
 import { canWear } from '../src/core/regalia';
+import { startShort } from '../src/core/roadside';
 import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
 import { FEINT_MS, windows } from '../src/ui/timing';
 
@@ -114,6 +115,91 @@ describe('hard', () => {
     // Once the moon is won all of you counts.
     old.stars[6] |= MOON; expect(A.startStage(old, calc(old), 7, seeded(1)).heroes[0].atk).toBeGreaterThan(g.heroes[0].atk);
     for (let n = 5; n < 200; n++) { expect(A.limitOf(n).lv).toBeGreaterThanOrEqual(A.limitOf(n - 1).lv - 1); expect(A.limitOf(n).extra).toBeGreaterThan(A.limitOf(n - 1).extra); }
+  });
+  /** What one ordinary blow takes, as a share of all it has, from somebody who has already acted. */
+  const taken = (g: 'perfect' | 'good' | 'miss', twists: TwistId[] = ['air'], tweak: (h: Unit, f: Fight) => void = () => undefined): { lost: number; h: Unit; f: Fight } => {
+    const f = fight(twists), h = f.heroes[2];
+    f.foes.forEach((x, i) => { x.intent = i ? null : 'hit'; x.wards = i ? [] : ['ember']; x.trait = null; x.aim = h.uid; });
+    for (const x of f.heroes) { x.hp = x.max = 1e6; x.mods = {}; x.shield = 0; x.acted = x === h; x.st.taunt = x === h ? 1 : 0; x.el = 'hollow'; }
+    tweak(h, f);
+    const had = h.hp + h.shield, by = f.might(f.foes[0]);
+    f.endTurn(); const b = f.next(); if (!b || b === 'quiet') throw new Error('no blow');
+    f.land(0, g);
+    return { lost: (had - h.hp - h.shield) / by, h, f };
+  };
+  it('lets a scratch past a Perfect, and only where the road has rules', () => {
+    expect(taken('perfect', []).lost).toBe(0);
+    for (const [g, share] of [['perfect', HARD.graze], ['good', 0.5], ['miss', 1]] as const) { const x = taken(g).lost / share; expect(x, g).toBeGreaterThan(0.93); expect(x, g).toBeLessThan(1.07); }
+    expect(taken('good', []).lost).toBeGreaterThan(0.46);
+    const s = at(20), st = calc(s); for (const n of [1, 2, 3]) expect(A.startStage(s, st, n, seeded(1)).graze).toBe(0);
+    for (const n of [4, 10, 20]) expect(A.startStage(s, st, n, seeded(1)).graze).toBe(HARD.graze);
+    s.calm = true; for (const n of [4, 10, 20]) expect(A.startStage(s, st, n, seeded(1)).graze).toBe(0);
+  });
+  it('so whoever waits, knows the element, wears armour or has a shield loses less of it', () => {
+    const plain = taken('perfect').lost, near = (x: number, share: number): void => { expect(x / plain / share).toBeGreaterThan(0.87); expect(x / plain / share).toBeLessThan(1.14); };
+    near(taken('perfect', ['air'], (h) => { h.acted = false; }).lost, 0.45);
+    near(taken('perfect', ['air'], (h) => { h.el = 'ember'; }).lost, 0.5);
+    near(taken('perfect', ['air'], (h) => { h.mods = { armor: 0.4 }; }).lost, 0.6);
+    const x = taken('perfect', ['air'], (h) => { h.shield = h.max; }); expect(x.h.hp).toBe(x.h.max); expect(x.h.shield).toBeLessThan(x.h.max);
+  });
+  it('a scratch never ends anybody, and the game can tell it from a real blow', () => {
+    for (const hp of [1, 0.4, 3]) {
+      const { h, f } = taken('perfect', ['air'], (u, g) => { u.hp = hp; g.foes[0].atk *= 1000; });
+      expect(h.hp).toBeGreaterThan(0); expect(h.hp).toBeLessThanOrEqual(Math.max(1, hp)); expect(f.fallen).toEqual([]);
+      expect(f.take().filter((e) => e.k === 'hit').map((e) => e.k === 'hit' && e.grade)).toEqual(['perfect']);
+    }
+    expect(taken('miss', ['air'], (u, g) => { u.hp = 1; g.foes[0].atk *= 1000; }).h.hp).toBe(0);
+  });
+  it('sizes every blow to the place: one thing done right keeps whoever is whole on their feet, all the way up the road', () => {
+    // A Good, or waiting. In both cases somebody who was hurt before may still fall.
+    expect(HARD.bite * HARD.hit * 0.5).toBeLessThan(1); expect(HARD.bite * HARD.hit * 0.45).toBeLessThan(1); expect(HARD.bite).toBeGreaterThan(1.2);
+    for (let n = 1; n <= 240; n++) {
+      const { hit, body } = A.sizeOf(n), at = A.limitOf(n), up = hardUp(n), hp = PLAIN.hp * plain(at.lv) * at.extra, blow = plainBlow(stageLevel(n) + up) * hit;
+      expect(hit, `stage ${n}`).toBeGreaterThan(0); expect(hit).toBeLessThanOrEqual(1);
+      expect(blow / hp, `stage ${n}`).toBeLessThanOrEqual(HARD.bite + 1e-9);
+      if (n < HARD.from) expect(hit).toBe(1);
+      // No stage takes for ever, and a boss takes no longer than before.
+      const all = bodies(stageWaves(n).map((w) => w.map((f) => ({ ...f, lv: f.lv + up })))) * body;
+      expect(all / (PLAIN.atk * plain(at.lv) * at.extra), `stage ${n}`).toBeLessThanOrEqual(HARD.long + 1e-6);
+      expect(body).toBeLessThanOrEqual(kindOf(n) === 'boss' ? 1 : HARD.body); if (n <= HARD.from) expect(body).toBeLessThanOrEqual(1);
+    }
+  });
+  it('and away from the road as well, from the first siege to under the First Bell', () => {
+    for (const best of [4, 9, 20, 45, 60, 61, 80, 99, 119, 160, 239]) {
+      const s = at(best, 20); s.fork = { at: best, seed: 5, pick: 0, k: 0 } as unknown as State['fork'];
+      const st = calc(s), hp = PLAIN.hp * plain(A.limitOf(best + 1).lv) * beside(best + 1, HARD.fit), r = seeded(best);
+      const list: [string, Fight, number][] = [['siege', A.startSiege(s, st, r), 1], ['shortcut', startShort(s, st, r), 1], ['Echo', A.startEcho(s, st, r), 1], ['First Bell', A.startFirst(s, st, r), HARD.boss]];
+      for (const [name, f, more] of list) {
+        const lv = Math.min(...f.waves.flat().map((x) => x.lv));
+        expect(plainBlow(lv) * f.hit, `${name} at ${best}`).toBeLessThanOrEqual(HARD.bite * hp * more * (name === 'First Bell' ? 1.5 : 1.0001)); expect(f.hit).toBeLessThanOrEqual(1);
+        expect(f.graze, name).toBe(HARD.graze);
+      }
+      s.calm = true; for (const f of [A.startSiege(s, st, r), startShort(s, st, r), A.startEcho(s, st, r), A.startFirst(s, st, r)]) expect(f.graze).toBe(0);
+    }
+    const s = at(2), st = calc(s); expect(A.startSiege(s, st, seeded(1)).graze).toBe(0);
+  });
+  it('the Descent hits a little harder with every floor, not many times as hard, and its bosses are no wall', () => {
+    const s = at(40, 30), st = calc(s); s.base.push({ b: 'loom', lv: 1, x: 0, y: 0, left: 0, bank: 0 } as unknown as State['base'][number]);
+    s.run = { floor: 1, lv: A.deepStart(40), hp: Object.fromEntries(s.team.map((id) => [id, 1])), boons: [], offer: [], flasks: 1 };
+    const hp = PLAIN.hp * plain(A.limitOf(41).lv) * beside(41, HARD.fit); let was = 0;
+    for (let n = 1; n <= 60; n++) {
+      s.run.floor = n; const f = A.startDeep(s, st, seeded(n)), blow = (plainBlow(A.deepLevel(s)) * f.hit) / hp;
+      expect(blow, `floor ${n}`).toBeGreaterThanOrEqual(was * 0.999); expect(blow, `floor ${n}`).toBeLessThanOrEqual(HARD.bite * (1 + A.DEEP.more * (n - 1)) * 1.0001); was = blow;
+      expect(f.body).toBe(n % 10 ? 1 : A.DEEP.boss); expect(f.graze).toBe(HARD.graze);
+    }
+    expect(was).toBeGreaterThan(HARD.bite * 3);
+  });
+  it('the Descent begins a little higher with every stage, and never runs ahead of the road', () => {
+    for (let n = 1; n <= 240; n++) {
+      expect(A.deepStart(n + 1), `${n}`).toBeGreaterThanOrEqual(A.deepStart(n));
+      expect(A.deepStart(n)).toBeLessThanOrEqual(Math.max(1, stageLevel(n) * 0.78 - 3) + 1e-9);
+      // Where the road climbs fastest, the Descent takes at most a level a stage.
+      if (n >= 46 && n < 70) expect(A.deepStart(n + 1) - A.deepStart(n)).toBeLessThan(1);
+    }
+  });
+  it('is never longer than it was for whoever chose Calm', () => {
+    const s = at(60, 50), st = calc(s); s.calm = true;
+    for (const n of [5, 14, 33, 47, 61]) { const f = A.startStage(s, st, n, seeded(2)), bare = new Fight({ heroes: heroUnits(s, st.mods), waves: stageWaves(n), flasks: 0, rnd: seeded(2) }); f.foes.forEach((u, i) => { expect(u.max).toBeLessThanOrEqual(bare.foes[i].max * 1.0001); expect(u.atk).toBeLessThanOrEqual(bare.foes[i].atk * 1.0001); }); }
   });
   it('leaves a moon once, a key for every third, regalia for twelve, and pays more', () => {
     const s = at(20), st = calc(s);

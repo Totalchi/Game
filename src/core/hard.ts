@@ -13,8 +13,21 @@ export const HARD = {
   from: 4,
   /** What is left of the moment that counts for a Perfect or a Good. */
   ring: 0.85,
-  /** Attack of the Wraiths. Their health stays as it was: a longer fight is not a better one. */
-  hit: 1.12,
+  /** Attack of the Wraiths, and what a boss adds to that. */
+  hit: 1.12, boss: 1.3,
+  /**
+   * The most a plain blow does, in healths of an ordinary creature that fits the place. The levels of the road climb far faster
+   * than anybody grows, so by level alone a blow went from one health to ten: whoever missed was gone, whoever did not was
+   * untouched, and nobody ever had anything to heal. This is as big as a blow can get while whoever is healthy still survives
+   * a Good, or a miss while waiting. Whoever is hurt does not.
+   */
+  bite: 1.7,
+  /** What goes through a Perfect ward: enough to make healing, guarding and waiting worth something, never enough to end anybody. */
+  graze: 0.05,
+  /** How much more health the Wraiths have than their levels say, that many stages after the first with a rule, and the most a whole stage holds, in plain strikes of such a creature. */
+  body: 1.6, grown: 12, long: 160,
+  /** What every stage of the second night adds to what counts of a team, and to what a blow is measured by. So there is always something to grow for, and one blow does not decide it. */
+  count: 0.5, fit: 0.15,
   /** Levels the Wraiths stand higher on the first stages. It grows until `full` and runs out by `out`, where the road itself is steep enough. */
   up: 2.5, full: 10, out: 24,
   /** What every try that failed adds to what counts of a team: levels, and a share of everything else. Nobody stays stuck. */
@@ -34,7 +47,9 @@ export const HARD = {
  * How strong a creature can be on a stage whose Wraiths have level `lv`: a little above where most people are when they first
  * get there, in levels and in everything else (stars, skills, charms, memories). So Hard stays a fight from the second region on, however long you have played; the first ten stages do get easy.
  */
-export const hardLimit = (stage: number, lv: number, tries = 0): { lv: number; extra: number } => ({ lv: Math.round(lv * (0.42 + 0.1 * Math.min(1, stage / 40)) + 1.5) + HARD.learn * tries, extra: 1.12 + 0.045 * Math.min(stage, 60) + 0.02 * Math.max(0, stage - 60) + HARD.more * tries });
+export const hardLimit = (stage: number, lv: number, tries = 0): { lv: number; extra: number } => ({ lv: Math.round(lv * (0.42 + 0.1 * Math.min(1, stage / 40)) + 1.5) + HARD.learn * tries, extra: beside(stage, HARD.count) + HARD.more * tries });
+/** What a creature has besides its level, as a factor. */
+export const beside = (stage: number, late: number): number => 1.12 + 0.045 * Math.min(stage, 60) + late * Math.max(0, stage - 60);
 export const hardUp = (stage: number): number => HARD.up * (stage < HARD.full ? (stage - 2) / (HARD.full - 2) : Math.max(0, 1 - (stage - HARD.full) / (HARD.out - HARD.full)));
 const pct = (k: number): string => `${Math.round(Math.abs(k - 1) * 100)}%`;
 export const TWISTS: readonly Twist[] = [

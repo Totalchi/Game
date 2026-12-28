@@ -5,7 +5,8 @@ import {
 } from '../core/data';
 import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, nextForm, passiveMods, powerOf, skinOf } from '../core/calc';
 import * as A from '../core/actions';
-import { HUM, deepWaves, humTier, movesOf, type Fight } from '../core/fight';
+import { HUM, deeds, deepWaves, humTier, movesOf, type Deed, type Fight } from '../core/fight';
+import { HARD } from '../core/hard';
 import { dur, fmt, pct } from '../core/num';
 import { big, h, hold, icon, named, said, setText, sprite, toast, toggle } from './dom';
 import { basic, lying } from './gear';
@@ -299,8 +300,9 @@ const BASICS = [
   'Your turn: pick a creature, then a move. The bubble above a Wraith shows what it will do next.',
   'Tap the button again when the ring lands. The better your timing, the harder the hit.',
   'Blue dots are focus. Moves cost 1 or 2, and every creature gives you 1 each round.',
-  'Their turn: tap the sign of their element when the ring lands. A Perfect takes no damage, whatever the blow. A heavy blow and a Nova come with a double ring: for those the moment is shorter.',
+  'Their turn: tap the sign of their element when the ring lands. A Perfect stops the blow, however hard it is. A heavy blow and a Nova come with a double ring: for those the moment is shorter.',
   'You do not have to use everyone. A creature that waits steps in front of the others and takes less than half of a blow.',
+  `From stage ${HARD.from} on a scratch gets past every Perfect: ${Math.round(HARD.graze * 100)}% of the blow. It never ends anybody, but it adds up. That is what healing, shields and taking turns in front are for.`,
   'Perfects, reactions and breaks build Resonance, the bar under the fight. It sinks a little every round, and falls when you miss or lose a creature. Where it stands when you win decides the spoils: up to double.',
   'Auto can gather for you on stages you have won yourself. It earns no stars and no Resonance.',
   'Creatures shrug off half of a blow of their own element, and take 30% more from the element that beats them. So choose who waits.',
@@ -440,6 +442,13 @@ export function spoilsRow(f: Fight): HTMLElement {
   if (f.auto) return h('p', { class: 'note' }, 'Auto gathered this for you. Fight it yourself for stars, and for up to double with Resonance.');
   const t = humTier(f.hum), c = f.counts, bits = ([[c.perfects + c.parries, 'Perfect'], [c.reactions, 'reaction'], [c.breaks, 'break']] as const).filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`);
   return h('div', { class: `spoils t${t}` }, h('b', {}, `×${HUM.pay[t]}`), h('span', {}, h('strong', {}, t === 3 ? 'Full resonance' : t ? 'Resonance' : 'No Resonance'), h('small', {}, `${bits.join(', ')}${bits.length ? '. ' : ''}${t === 3 ? 'Double spoils!' : `Finish with a fuller bar for ×${HUM.pay[t + 1]}.`}`)));
+}
+const DEED: Record<keyof Deed, string> = { dealt: 'damage', healed: 'healed', held: 'blocked' };
+/** What each of them did, so whoever heals or stands in front is seen as well. */
+export function deedRow(f: Fight): HTMLElement | null {
+  if (f.auto || f.heroes.length < 2) return null;
+  const list = deeds(f);
+  return list.some((x) => x.did.length) ? h('div', { class: 'deeds' }, ...list.map(({ u, did }) => h('div', { title: u.name }, sprite(still(u.sp, u.form, u.skin)), ...(did.length ? did : [{ what: 'dealt' as const, n: 0 }]).map(({ what, n }, i) => h(i ? 'small' : 'b', {}, `${fmt(n)} ${DEED[what]}`))))) : null;
 }
 export function deepPanel(app: App, lay: (top: HTMLElement, rest: HTMLElement[]) => HTMLElement[]): Panel {
   const el = h('div', { class: 'pane deep' });

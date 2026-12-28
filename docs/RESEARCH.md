@@ -468,7 +468,7 @@ A longer session by the same player, on the same phone, gave five remarks with f
 | Ordinary hands | 53.3 | 55.3 |
 | Beginners | 50.0 | 49.8 |
 
-A Perfect stops everything now. In exchange those two blows leave 30% less time for one, and they show it: their ring is double and orange. When somebody falls the game says to what, under the fight and once more after a defeat.
+A Perfect stopped everything from then on (since then 5% gets past again, for [another reason](#a-scratch-past-every-perfect-december-2026)). In exchange those two blows leave 30% less time for one, and they show it: their ring is double and orange. When somebody falls the game says to what, under the fight and once more after a defeat.
 
 **"It is not clear that you have to scroll down in the sanctuary to see who lives there."** The village begins right under the plots now, so its tents look over the edge. When too many plots lie in between, three of the people look over the tab *People*.
 
@@ -489,3 +489,69 @@ What was left out on purpose is the near miss: a ring that almost reaches Legend
 - With the phone on its side that creature stood small above its words. The words lie beside it now, and it is more than twice as high.
 
 **Checked:** swiping through all pages on six screens, 85 windows, all twelve chapters of the tutorial, the new Rift on 18 screens and at a quarter of the speed, a whole playthrough with each of the four endings, the windows around the gate on 14 screens, and the pc against the version before: the same, except for the Rift and the gate. **Not checked:** on an iPhone, and how the new sounds sound to somebody.
+
+## A scratch past every Perfect (December 2026)
+
+The same player, a day later: maybe a little damage *should* get past a Perfect, because "if all the champions simply stay at full health, the game is not that hard", and healing, support and taunting have nothing to do. But 35% was far too much. Perhaps 5%, or is that still too much, or too little?
+
+**What others did.** This rests on summaries of a search; the pages themselves were not all opened.
+
+| Game | What gets past a good defence | What came of it |
+| --- | --- | --- |
+| Clair Obscur: Expedition 33 | Nothing: a parry or a dodge [takes away all of it](https://www.gamesradar.com/games/rpg/clair-obscur-expedition-33s-brilliant-parry-system-solves-a-classic-jrpg-problem-i-can-win-any-match-up-on-skill-alone-so-being-under-leveled-is-just-a-state-of-mind) | Loved for it, and also told that it [neglects a part of what turn-based fights are about](https://www.vice.com/en/article/clair-obscur-expedition-33-has-phenomenal-turn-based-combat-but-we-cannot-make-it-the-new-standard-for-turn-based-rpgs/?nb=1): damage that has to be dealt with |
+| Old School RuneScape | Nothing on most bosses; on those of the raids since 2017 [a quarter to half](https://oldschool.runescape.wiki/w/Prayer_penetration) | There food and health count again, next to the right prayer |
+| Street Fighter 6 | Nothing on an ordinary block, [a quarter of a special move](https://www.hotspawn.com/street-fighter/guide/street-fighter-6-drive-system) once somebody has run out of drive | A price for only defending |
+| Street Fighter V | A little that comes back, and that [cannot end a round](https://www.giantbomb.com/wiki/Games/Street_Fighter_V) | Nobody loses by a blocked blow |
+| World of Warcraft | Too much damage nobody can avoid [feels as if skill does not count](https://us.forums.blizzard.com/en/wow/t/persistant-unavoidable-damage-has-to-go/1158043) | For Cataclysm everybody got [far more health next to what a blow does](https://www.engadget.com/2009-12-04-gc-on-big-heals-and-health-in-cataclysm.html), so that healers had something to decide |
+
+Two things follow from that. What gets past has to be small and may never end anybody. And the last row is not about a percentage at all: it is about how large a blow is next to a health bar.
+
+**What was really wrong.** The player was right, and it went deeper than the Perfect. Levels on the road climb faster than anybody grows, so one plain blow that nobody warded took this many healths of the creatures people bring there (the middle of four simulated careers, at the first visit):
+
+| Stage | 4 to 6 | 20 | 40 | 60 | 80 | 100 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before | 1.5 | 2.7 | 3.4 | 7.6 | 9.4 | 15.3 |
+| Now | 1.5 | 1.6 | 1.8 | 2.0 | 2.3 | 2.8 |
+
+So everybody was whole or gone. There was no moment in which somebody was hurt, and nothing for a healer to do. A scratch of 5% on top of that would have been more than a third of a health bar at stage 60 and three quarters of it at stage 100. So the blows were measured first, and the scratch after that.
+
+**Which percentage.** How low the weakest creature sinks when a player wards everything perfectly, in percent of its health, at every stage of two simulated careers:
+
+| Gets past | Stage 4 to 9 | 10 | 11 to 20 | 21 to 40 | 41 to 60 | 61 to 100 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nothing | 100 | 100 | 100 | 100 | 100 | 98 |
+| 3% | 90 | 78 | 82 | 86 | 86 | 80 |
+| **5%** | 84 | 64 | 70 | 75 | 74 | 66 |
+| 8% | 74 | 41 | 54 | 59 | 55 | 46 |
+
+At 3% you can ignore it. At 8% somebody who does everything right stands at half health, and that no longer feels like a Perfect. At 5% it costs the whole team a fifth to three fifths of its health over a fight: something to heal, never a punishment. The chance to win hardly moves between nothing and 8%. It is a matter of what a fight is about, not of how hard it is.
+
+**What came of it.** Players who look two rounds ahead, at the same places, with two attackers and one more:
+
+| Hands | The third is an attacker | a Guardian | a Mender |
+| --- | --- | --- | --- |
+| 78% Perfect, before | 69% won | 76% | 60% |
+| now | 85% | 96% | 91% |
+| 70% Perfect, before | 74% | 64% | 63% |
+| now | 86% | 94% | 86% |
+
+Bringing a Mender used to cost wins. Now support is worth a place, and it does not have to be there. For strong hands the fights in which nothing happens became rarer (53, 25, 31 and 16% of all wins before, 28, 17, 15 and 7% now, for stages 4 to 9, 11 to 19, 21 to 39 and 41 to 59) and close ones more frequent (24, 41, 27 and 26%, now 38, 43, 43 and 47%). The first day goes as fast as before.
+
+**The same fault in other places.** Once it was known what to look for, it was everywhere that levels decide how hard something hits:
+
+| | Before | Now |
+| --- | --- | --- |
+| The Drowned Choir (stage 80), won by a player who thinks | 0 to 13% | 54 to 63% |
+| The First Bell, one blow in healths | 6.7 to 7.8 | 1.4 to 1.6 |
+| A siege, the shortcut and an Echo at stage 61, 78% Perfect | 38, 21 and 8% won | 67, 46 and 46% |
+| The Descent | everybody stopped at the boss of floor 10, beginner or master | floor 11 to 26, deeper the further you are |
+
+The goals of the game asked for floor 15 and 20 of the Descent, which hardly anybody could have reached.
+
+**Also changed**
+
+- The page after a fight shows for each creature what it did: damage, what it gave back, what it kept from the others. Who shields or stands in front was invisible until then.
+- Two new things the game can say after a defeat: that most of what you lost came through wards that *were* good, and that there still was a flask.
+- A scratch looks and sounds small, and the first time the game says what it is. Calm has none.
+
+**What this does not prove.** All numbers come from simulated players: one that takes the obvious move, and one that tries every move a few rounds ahead. Nobody has played it for an hour yet. Whether 5% feels right is a question for hands, not for tables; `HARD.graze` is the one number to turn.

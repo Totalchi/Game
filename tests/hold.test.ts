@@ -12,7 +12,8 @@ import { OATHS, OATH_K, SEAL, oathPay, seals, type OathId } from '../src/core/vo
 
 /** The siege as a night at the gate: src/night/siege.ts for the rules, winGate and loseGate for what it pays. */
 const snaps: State[] = [];
-beforeAll(() => { career(7, 3, 20, SKILLS.mid, 3, undefined, (d, s) => { if (d === 1 || d === 7) snaps.push(structuredClone(s)); }); });
+/** The first and the seventh day of somebody, and then of somebody else, who has other creatures. */
+beforeAll(() => { for (const seed of [3, 4]) career(7, 3, 20, SKILLS.mid, seed, undefined, (d, s) => { if (d === 1 || d === 7) snaps.push(structuredClone(s)); }); });
 const at = (i: number, sieges = 0): State => { const s = structuredClone(snaps[i]); s.stats.sieges += sieges; s.siege = A.SIEGE_EVERY; return s; };
 
 describe('Hold the gate', () => {
@@ -240,7 +241,7 @@ describe('vows at the gate', () => {
     expect(s.sealed).toBe(7); expect(seals(s.stars, s.sealed)).toBe(10);
   });
   it('good hands can hold it with every one of them, though not always, and ordinary ones seldom', () => {
-    const won = (w: S.Who, v: OathId[]): number => Array.from({ length: 60 }, (_, k) => S.siege(held(v, k % 2, k % 6), w, k + 1).won).filter(Boolean).length / 60;
+    const won = (w: S.Who, v: OathId[]): number => Array.from({ length: 60 }, (_, k) => S.siege(held(v, k % 4, k % 6), w, k + 1).won).filter(Boolean).length / 60;
     expect(won(S.EXPERT, ALL)).toBeGreaterThan(0.3); expect(won(S.EXPERT, ALL)).toBeLessThan(1);
     expect(won(S.MIDDLE, ALL)).toBeLessThan(0.4);
     for (const v of ALL) expect(won(S.EXPERT, [v]), v).toBeGreaterThan(0.9);

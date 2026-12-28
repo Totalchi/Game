@@ -16,6 +16,10 @@ import { LAST } from './acts';
 /** Every level, for you and for the Wraiths, multiplies health and attack by this. */
 export const GROWTH = 1.075;
 export const grow = (lv: number): number => Math.pow(GROWTH, lv - 1);
+/** Health and attack of a common creature at level 1. */
+export const PLAIN = { hp: 100, atk: 20 };
+/** How much of that an ordinary creature has at a level: no stars, no role, nothing learnt. */
+export const plain = (lv: number): number => grow(lv) * Math.pow(EVOLVE_MULT, formOf(lv));
 
 export function add(to: Mods, m: Mods, k = 1): Mods {
   for (const key of Object.keys(m) as Mod[]) to[key] = (to[key] ?? 0) + m[key]! * k;
@@ -168,7 +172,7 @@ export function heroMods(s: State, id: string, team: string[], global: Mods, boo
 export function baseStats(s: State, id: string): { hp: number; atk: number } {
   const o = s.owned[id], sp = SP[id];
   const k = grow(o.lv) * RARITY[sp.rarity].stat * Math.pow(EVOLVE_MULT, formOf(o.lv)) * (1 + STAR_BONUS * o.star) * (o.shiny ? 1.1 : 1) * (TUNE[id] ?? 1);
-  return { hp: 100 * k * ROLE[sp.role].hp, atk: 20 * k * ROLE[sp.role].atk };
+  return { hp: PLAIN.hp * k * ROLE[sp.role].hp, atk: PLAIN.atk * k * ROLE[sp.role].atk };
 }
 export function heroStats(s: State, id: string, m: Mods): { hp: number; atk: number } {
   const b = baseStats(s, id);

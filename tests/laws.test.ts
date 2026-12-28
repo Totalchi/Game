@@ -102,7 +102,10 @@ describe('the laws of the bosses', () => {
     expect(f.bent(h[0], b, 0)).toBe(1);
     b.intent = 'summon'; b.wards = []; theirs(f); expect(f.up.length).toBe(2);
     expect(f.bent(h[0], b, 0)).toBe(LAWS.choir); expect(lawTag(f, h[0], 0, b)?.good).toBe(false);
-    const singer = f.up.find((x) => x !== b)!, g = b.guard; singer.hp = 1; act(f, h[0], 0, singer);
+    const singer = f.up.find((x) => x !== b)!, g = b.guard;
+    // Half of what one of its kind has: without that nobody could hurt the Choir half of the time.
+    expect(singer.hp).toBe(singer.max); expect(singer.max / b.max).toBeLessThan(0.16);
+    singer.hp = 1; act(f, h[0], 0, singer);
     expect(f.up).toEqual([b]); expect(b.guard).toBe(g - LAWS.tune); expect(f.bent(h[1], b, 0)).toBe(1);
   });
   it('pricks light moves and tricks on Grandmother Bramble, not heavy ones', () => {

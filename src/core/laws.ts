@@ -17,7 +17,9 @@ export const LAWS = {
   /** Part of the damage before the first reaction of a round that Antlered Quiet grows back. */
   close: 1,
   tail: 1.8, head: 0.7,
-  again: 0.35, choir: 0.2,
+  again: 0.35,
+  /** What the Choir still feels while a singer stands, and the health of a singer next to that of others. */
+  choir: 0.2, singer: 0.5,
   /** What the last to act gains on Mourne, who takes its next turn for it. */
   word: 1.6,
   /** How hard a Perfect ward of the opponent hits back in the duel. */

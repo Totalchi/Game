@@ -30,6 +30,10 @@ export interface Unit {
   st: Record<Status, number>;
   /** Burn damage per round. */
   burnDmg: number;
+  /** Who lit the fire, gave the shield and cast the healing, by uid. For `did`. */
+  burnBy?: number;
+  shieldBy?: number;
+  regenBy?: number;
   mods: Mods;
   // heroes
   spirit: number;
@@ -124,7 +128,7 @@ export const HUM = { strike: 5, ward: 7, react: 5, break: 12, kill: 5, miss: -5,
 export const humTier = (v: number): number => HUM.tiers.filter((t) => v >= t).length;
 /** What the spoils of a won fight are multiplied by. */
 export const spoils = (f: Fight): number => (f.auto ? 1 : HUM.pay[humTier(f.hum)] * vowPay(f.vows) * (f.hard ? HARD.pay : 1));
-/** Bonus on a strike, and what is left of a blow, by how well it was timed. */
+/** Bonus on a strike, and what is left of a blow, by how well it was timed. On the road HARD.graze gets past a Perfect. */
 export const STRIKE: Record<Grade, number> = { perfect: 1.5, good: 1.2, miss: 1 };
 export const BLOCK: Record<Grade, number> = { perfect: 0, good: 0.5, miss: 1 };
 /**
@@ -253,6 +257,11 @@ export interface Setup {
   vows?: readonly VowId[];
   /** The rules of a stage on Hard. */
   twists?: readonly TwistId[];
+  /** How hard the Wraiths hit and how much they can take, next to what their level says. */
+  hit?: number;
+  body?: number;
+  /** What gets past a Perfect, as a share of the blow. */
+  graze?: number;
   rnd?: () => number;
 }
 let uid = 1;
@@ -274,19 +283,33 @@ export function heroUnits(s: State, global: Mods, boons: Mods = {}, hp?: Record<
 }
 /** Health and attack at level 1 of an ordinary Wraith, an elite and a boss. The first levels are gentler: `soft` of that at level 1, all of it from level `hard`. */
 export const BODY = { hp: [210, 560, 1050], atk: [70, 66, 48], soft: 0.55, hard: 14 };
+const force = (lv: number): number => grow(lv) * Math.min(1, BODY.soft + ((1 - BODY.soft) * (lv - 1)) / (BODY.hard - 1));
+/** An ordinary blow of an ordinary Wraith. */
+export const plainBlow = (lv: number): number => BODY.atk[0] * RULES.fierce * force(lv);
+/** What a Wraith can take. */
+const bodyOf = (f: Foe): number => BODY.hp[f.rank] * RULES.tough * force(f.lv) * (SP[f.sp].role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1) * (f.boss?.heft ?? 1);
+/** What all of them can take together. */
+export const bodies = (waves: Foe[][]): number => waves.flat().reduce((t, f) => t + bodyOf(f), 0);
 function foeUnit(f: Foe, r: () => number): Unit {
-  const sp = SP[f.sp], k = grow(f.lv) * Math.min(1, BODY.soft + ((1 - BODY.soft) * (f.lv - 1)) / (BODY.hard - 1));
+  const sp = SP[f.sp], k = force(f.lv);
   const el = sp.el;
   const others = WARDS.filter((w) => w !== el && (el === 'hollow' || w !== FEARS[el]));
   const second = others[Math.floor(r() * others.length)];
   const fears: Ward[] = el === 'hollow' ? [second, others.filter((w) => w !== second)[Math.floor(r() * (others.length - 1))]] : [FEARS[el], second];
   const guard = f.boss?.guard ?? (f.rank === 2 ? 8 : f.rank === 1 ? 5 : f.stray ? 4 : f.lv < 3 ? 2 : 3);
-  const hp = BODY.hp[f.rank] * RULES.tough * k * (sp.role === 'Guardian' ? 1.2 : 1) * (f.stray ? 1.5 : 1) * (f.boss?.heft ?? 1);
+  const hp = bodyOf(f);
   return {
     ...blank(), hero: false, sp: f.sp, name: f.boss?.name ?? sp.name, form: f.rank === 2 ? 2 : f.rank === 1 ? 1 : f.lv > 30 ? 1 : 0, el, lv: f.lv, hp, max: hp,
     atk: BODY.atk[f.rank] * RULES.fierce * k * (f.boss?.heft ?? 1), guard, guardMax: guard, fears, rank: f.rank, pattern: f.boss?.pattern ?? HABIT[sp.habit], step: f.boss ? 0 : Math.floor(r() * 2), law: f.boss?.law ?? null, calls: f.boss?.calls ?? null, trait: f.boss?.traits[0] ?? f.trait ?? null, next: f.boss?.traits[1] ?? f.next ?? null, ...(f.night ? { skin: 'night' as const } : f.guise ? { skin: f.guise, form: f.form ?? 2, shiny: f.guise === 'gild' } : {}),
     ...(f.stray ? { stray: true, tries: 2, shiny: f.stray.shiny, skin: f.stray.shiny ? 'gild' as const : 'own' as const } : {}),
   };
+}
+
+/** What one of yours did in a fight, in health: taken from the Wraiths, given back to your side, and kept off it by a shield or by standing in front. */
+export interface Deed {
+  dealt: number;
+  healed: number;
+  held: number;
 }
 
 /** The blow a Wraith is about to land. */
@@ -318,13 +341,18 @@ export class Fight {
   got: Unit | null = null;
   counts = { perfects: 0, parries: 0, reactions: 0, breaks: 0 };
   /** What `debrief` looks at: strikes, those that hit a weakness or were resisted, wards, those that were missed, and single blows nobody stepped in front of. */
-  log = { hits: 0, weak: 0, dull: 0, wards: 0, missed: 0, blows: 0, open: 0, law: 0, lawOf: 0 };
+  log = { hits: 0, weak: 0, dull: 0, wards: 0, missed: 0, blows: 0, open: 0, law: 0, lawOf: 0, worn: 0, lost: 0 };
+  /** What each of yours did, by uid. */
+  did: Record<number, Deed> = {};
   readonly waves: Foe[][];
   readonly tower: number;
   readonly hold: number;
   readonly yard: 'calm' | 'spar' | null;
   readonly vows: readonly VowId[];
   readonly twists: readonly TwistId[];
+  readonly hit: number;
+  readonly body: number;
+  readonly graze: number;
   /** On Hard: those that fell this round and will stand up again. */
   down: Unit[] = [];
   private r: () => number;
@@ -352,6 +380,9 @@ export class Fight {
     this.waves = x.waves;
     this.vows = x.vows ?? [];
     this.twists = x.twists ?? [];
+    this.hit = x.hit ?? (this.hard ? HARD.hit : 1);
+    this.body = x.body ?? 1;
+    this.graze = x.graze ?? (this.hard ? HARD.graze : 0);
     this.flasks = this.vows.includes('dry') ? 0 : x.flasks;
     this.tower = x.tower ?? 0;
     this.hold = x.hold ?? 0;
@@ -446,7 +477,8 @@ export class Fight {
   }
   private sworn(f: Unit): Unit {
     const v = this.vows;
-    if (this.hard) f.atk *= HARD.hit;
+    f.atk *= this.hit * (this.hard && f.rank === 2 ? HARD.boss : 1);
+    f.hp = f.max *= this.body;
     if (v.includes('open')) f.atk *= VOW_K.hit;
     if (v.includes('long')) f.hp = f.max *= VOW_K.hp;
     if (v.includes('wary')) f.guard = f.guardMax = Math.ceil(f.guardMax * VOW_K.guard);
@@ -766,20 +798,26 @@ export class Fight {
       if (react === 'wildfire') for (const x of this.up) this.burn(h, x, 2);
       if (react === 'renewal') for (const x of this.live) this.heal(x, x.max * 0.1 * rk, h);
       if (react === 'quicken') this.addFocus(1);
-      if (react === 'conduct') for (const x of this.up) { this.tick(x, h.atk * 0.5 * rk, 'shock'); this.crack(x, 1); }
+      if (react === 'conduct') for (const x of this.up) { this.tick(x, h.atk * 0.5 * rk, 'shock', h); this.crack(x, 1); }
     } else if (h.el !== 'hollow' && f.hp > 0) f.mark = h.el;
-    if (h.mods.leech) this.heal(h, Math.min(dmg, f.max) * h.mods.leech, null);
+    if (h.mods.leech) this.heal(h, Math.min(dmg, f.max) * h.mods.leech, null, h);
   }
   private hurtFoe(h: Unit, f: Unit, dmg: number, grade: Grade, weak: boolean): void {
     const shielded = f.shield > 0;
     this.ev.push({ k: 'hit', u: f.uid, from: h.uid, dmg, grade, weak, el: h.el, shielded });
-    this.lose(f, dmg);
+    this.lose(f, dmg, '', h);
+  }
+  /** Remember who did it, if it was one of yours. */
+  private credit(u: Unit | undefined, what: keyof Deed, v: number): void {
+    if (u?.hero && v > 0) (this.did[u.uid] ??= { dealt: 0, healed: 0, held: 0 })[what] += v;
   }
   /** `by` says what it was, for whoever falls to it. */
-  private lose(u: Unit, dmg: number, by = ''): void {
+  private lose(u: Unit, dmg: number, by = '', from?: Unit): void {
     if (u.hp <= 0) return;
     if (dmg > 0) u.struck = true;
     const s = Math.min(u.shield, dmg);
+    if (u.hero) { if (s > 0) this.credit(this.unit(u.shieldBy ?? 0), 'held', s); this.log.lost += Math.min(u.hp, dmg - s); }
+    else this.credit(from, 'dealt', Math.min(dmg, u.hp + s));
     u.shield -= s;
     u.hp -= dmg - s;
     if (u.law && !this.sealed) this.wound += dmg - s;
@@ -816,10 +854,10 @@ export class Fight {
   private build(h: Unit, n: number): void {
     h.flow = Math.min(FLOW_MAX, h.flow + n);
   }
-  private tick(u: Unit, dmg: number, why: 'burn' | 'thorns' | 'shock' | 'tower' | 'blast' | 'spikes'): void {
+  private tick(u: Unit, dmg: number, why: 'burn' | 'thorns' | 'shock' | 'tower' | 'blast' | 'spikes', from = why === 'burn' ? this.unit(u.burnBy ?? 0) : undefined): void {
     if (u.hp <= 0) return;
     this.ev.push({ k: 'tick', u: u.uid, dmg, why });
-    this.lose(u, dmg, why === 'burn' ? 'burning' : why);
+    this.lose(u, dmg, why === 'burn' ? 'burning' : why, from);
   }
   private crack(f: Unit, n: number): void {
     if (f.hp <= 0 || f.broken || n <= 0) return;
@@ -846,16 +884,23 @@ export class Fight {
   private burn(h: Unit, f: Unit, n: number): void {
     if (f.hp <= 0) return;
     f.burnDmg = Math.max(f.st.burn ? f.burnDmg : 0, h.atk * 0.3 * (1 + (h.mods.burn ?? 0)));
+    f.burnBy = h.uid;
     this.give(f, 'burn', n);
   }
   private get balm(): number {
     return this.vows.includes('dry') ? VOW_K.heal : 1;
   }
-  private heal(u: Unit, v: number, by: Unit | null): void {
+  /** Give a shield, unless there is a better one already. `by`: nobody, if it comes from the whole team. */
+  private wall(u: Unit, v: number, by?: Unit): void {
+    if (v > u.shield) { u.shield = v; u.shieldBy = by?.uid; }
+    this.ev.push({ k: 'shield', u: u.uid });
+  }
+  private heal(u: Unit, v: number, by: Unit | null, thanks: Unit | undefined = by ?? undefined): void {
     if (u.hp <= 0) return;
     const x = Math.min(u.max - u.hp, v * (1 + (by?.mods.heal ?? 0)) * (u.hero ? this.balm : 1));
     if (x < 0.5) return;
     u.hp += x;
+    if (u.hero) this.credit(thanks, 'healed', x);
     this.ev.push({ k: 'heal', u: u.uid, v: x });
   }
   private addFocus(v: number): void {
@@ -873,14 +918,14 @@ export class Fight {
       case 'burn': for (const f of foes) this.burn(h, f, v); break;
       case 'weak': case 'expose': for (const f of foes) this.give(f, k, v); break;
       case 'break': for (const f of foes) this.crack(f, v); break;
-      case 'regen': for (const a of allies) this.give(a, 'regen', v); break;
+      case 'regen': for (const a of allies) { this.give(a, 'regen', v); a.regenBy = h.uid; } break;
       case 'taunt': this.give(h, 'taunt', v); break;
-      case 'shield': for (const a of allies) { a.shield = Math.max(a.shield, a.max * v * q * RULES.shield * (1 + (h.mods.heal ?? 0)) * this.balm); this.ev.push({ k: 'shield', u: a.uid }); } break;
+      case 'shield': for (const a of allies) this.wall(a, a.max * v * q * RULES.shield * (1 + (h.mods.heal ?? 0)) * this.balm, h); break;
       case 'heal': for (const a of allies) this.heal(a, a.max * v * q * RULES.heal, h); break;
       case 'leech': this.heal(h, h.max * v, h); break;
       case 'focus': this.addFocus(v); break;
       case 'spirit': for (const a of this.live) if (a !== h) this.gain(a, v * q); break;
-      case 'detonate': for (const f of foes) if (f.st.burn > 0) { const d = f.burnDmg * f.st.burn * v; f.st.burn = 0; this.tick(f, d, 'blast'); } break;
+      case 'detonate': for (const f of foes) if (f.st.burn > 0) { const d = f.burnDmg * f.st.burn * v; f.st.burn = 0; this.tick(f, d, 'blast', h); } break;
       case 'strip': for (const f of foes) if (f.trait) { f.bare = Math.max(f.bare, v); this.say(f, 'Stripped!', '#ffffff'); } break;
       case 'stagger': for (const f of foes) {
         // Bosses only stumble.
@@ -978,9 +1023,10 @@ export class Fight {
       const t = this.up.reduce((a, x) => (x.hp / x.max < a.hp / a.max ? x : a));
       this.heal(t, t.max * (t.rank === 2 ? 0.08 : 0.25), null);
     } else if (it === 'wall') {
-      for (const x of this.up) { x.shield = Math.max(x.shield, x.max * (x.rank ? 0.08 : 0.2)); this.ev.push({ k: 'shield', u: x.uid }); }
+      for (const x of this.up) this.wall(x, x.max * (x.rank ? 0.08 : 0.2));
     } else if (it === 'summon') {
       const n = this.sworn(foeUnit({ sp: f.calls ?? f.sp, lv: f.lv, rank: 0, night: f.skin === 'night' }, this.r));
+      if (f.law === 'choir') n.hp = n.max *= LAWS.singer;
       this.foes = [...this.up, n];
       this.ev.push({ k: 'summon', u: n.uid });
     }
@@ -1008,33 +1054,40 @@ export class Fight {
       if (t.hp <= 0 || this.holds(t)) continue;
       this.ev.push({ k: 'block', u: t.uid, grade: g, el: ward, hard: keenOf(b.intent, i) < 1 });
       if (i === 0 && SP[t.sp].role === 'Guardian') this.build(t, 1);
-      const through = BLOCK[g], by = `${i >= d.hits ? 'the echo of ' : ''}${b.intent === 'hit' ? 'an attack' : `a ${d.name}`}`;
+      const through = g === 'perfect' ? this.graze : BLOCK[g], by = `${i >= d.hits ? 'the echo of ' : ''}${b.intent === 'hit' ? 'an attack' : `a ${d.name}`}`;
       if (through > 0) {
         let dmg = this.might(f) * d.pow * this.weight(b.intent, i) * through * (0.94 + this.r() * 0.12) * (1 - Math.min(0.6, t.mods.armor ?? 0));
         if (f.st.weak) dmg *= 0.7;
         if (t.st.expose) dmg *= 1.25;
+        // Whoever steps in for somebody else keeps the whole blow off them, and whoever waits keeps off what waiting saves.
+        const spared = d.all ? undefined : this.live.find((x) => x.uid === f.aim && x !== t);
+        this.credit(t, 'held', Math.min((spared ?? t).max, spared ? dmg * this.brace(spared, ward) : dmg * Math.max(0, 1 - this.brace(t, ward))));
         dmg *= this.brace(t, ward);
-        this.ev.push({ k: 'hit', u: t.uid, from: f.uid, dmg, grade: 'miss', weak: false, el: ward, shielded: t.shield > 0 });
+        // A scratch never ends anybody: whoever wards perfectly stays on their feet.
+        if (g === 'perfect') dmg = Math.min(dmg, t.shield + t.hp - 1);
+        if (g !== 'miss') this.log.worn += Math.min(t.hp, Math.max(0, dmg - t.shield));
+        // For whoever stands on your side 'perfect' means a scratch, and anything else a real blow.
+        this.ev.push({ k: 'hit', u: t.uid, from: f.uid, dmg, grade: g, weak: false, el: ward, shielded: t.shield > 0 });
         this.lose(t, dmg, by);
-        if (t.mods.thorns) this.tick(f, dmg * t.mods.thorns, 'thorns');
+        if (t.mods.thorns) this.tick(f, dmg * t.mods.thorns, 'thorns', t);
         if (g === 'miss' && b.intent === 'hex') this.give(t, 'weak', 2);
         if (g === 'miss' && b.intent === 'scorch') { t.burnDmg = f.atk * 0.25; this.give(t, 'burn', 2); }
       }
       this.gain(t, g === 'perfect' ? 12 : 6);
       // Whoever stands in the doorway hits back, once per blow.
-      if (t.mods.bulwark && !t.acted && !d.all && i === 0 && t.hp > 0 && f.hp > 0 && this.live.some((x) => x.acted)) { const dmg = t.atk * KEEPS.bulwark; this.ev.push({ k: 'counter', u: f.uid, from: t.uid, dmg }); this.lose(f, dmg); }
+      if (t.mods.bulwark && !t.acted && !d.all && i === 0 && t.hp > 0 && f.hp > 0 && this.live.some((x) => x.acted)) { const dmg = t.atk * KEEPS.bulwark; this.ev.push({ k: 'counter', u: f.uid, from: t.uid, dmg }); this.lose(f, dmg, '', t); }
     }
     if (g === 'perfect' && f.hp > 0) {
       const t = targets.filter((x) => x.hp > 0).reduce<Unit | null>((a, x) => (!a || x.atk * (1 + (x.mods.counter ?? 0)) > a.atk * (1 + (a.mods.counter ?? 0)) ? x : a), null);
       if (t) {
         const dmg = t.atk * RULES.counter * (1 + (t.mods.counter ?? 0)) * (b.hits.length > 1 ? 0.6 : 1) * (f.broken ? 1.5 : 1) * (f.law && t === this.duellist ? LAWS.riposte : 1);
         this.ev.push({ k: 'counter', u: f.uid, from: t.uid, dmg });
-        this.lose(f, dmg);
+        this.lose(f, dmg, '', t);
         if (!this.parried) {
           this.crack(f, RULES.crack);
           this.carry = Math.min(this.focusMax, this.carry + RULES.focus);
           if (RULES.focus) this.ev.push({ k: 'focus', v: 1 });
-          if (this.any('aegis')) for (const x of this.live) { x.shield = Math.max(x.shield, x.max * 0.08); this.ev.push({ k: 'shield', u: x.uid }); }
+          if (this.any('aegis')) for (const x of this.live) this.wall(x, x.max * 0.08);
         }
         this.parried = true;
       }
@@ -1046,7 +1099,7 @@ export class Fight {
     for (const h of this.live) {
       if (h.st.burn > 0) this.tick(h, h.burnDmg, 'burn');
       const back = (h.mods.regen ?? 0) + (h.st.regen > 0 ? 0.08 : 0);
-      if (back > 0) this.heal(h, h.max * back, h);
+      if (back > 0) this.heal(h, h.max * back, h, h.st.regen > 0 ? this.unit(h.regenBy ?? 0) : h);
     }
     for (const u of [...this.heroes, ...this.foes]) for (const k of Object.keys(u.st) as Status[]) if (u.st[k] > 0 && !(k === 'burn' && !u.hero)) u.st[k]--;
     for (const f of this.foes) f.bare = Math.max(0, f.bare - 1);
@@ -1076,9 +1129,19 @@ export function fellTo(list: Fight['fallen']): string {
   return by.length ? `${by.map(({ w, who }, i) => `${who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}` : who[0]}${i ? '' : ' fell'} to ${w}`).join(', ')}.` : '';
 }
 
+/** What each of yours did in a fight, the most important first and at most two things, measured against what the whole team did or can take. Damage counts for more: it is what most of them are there for. */
+export function deeds(f: Fight): { u: Unit; did: { what: keyof Deed; n: number }[] }[] {
+  const all = f.heroes.map((u) => f.did[u.uid] ?? { dealt: 0, healed: 0, held: 0 }), hurt = Math.max(1, all.reduce((a, d) => a + d.dealt, 0)), team = Math.max(1, f.heroes.reduce((a, u) => a + u.max, 0));
+  return f.heroes.map((u, i) => {
+    const d = all[i], share = { dealt: d.dealt / hurt, healed: d.healed / team, held: d.held / team };
+    return { u, did: (['dealt', 'healed', 'held'] as const).filter((k) => share[k] > 0.02).sort((a, b) => share[b] * (b === 'dealt' ? 1.5 : 1) - share[a] * (a === 'dealt' ? 1.5 : 1)).slice(0, 2).map((what) => ({ what, n: d[what] })) };
+  });
+}
+
 /** After a defeat: how close it was, and the one thing that would have helped most. Read from the fight itself, never a guess. */
 export function debrief(f: Fight, relaxed = false): { near: string; tip: string } {
-  const { hits, weak, dull, wards, missed, blows, open, law, lawOf } = f.log, boss = f.foes.find((x) => x.law), one = (n: number, of: number): string => `${n} of ${of}`;
+  const { hits, weak, dull, wards, missed, blows, open, law, lawOf, worn, lost } = f.log, boss = f.foes.find((x) => x.law), one = (n: number, of: number): string => `${n} of ${of}`;
+  const back = Object.values(f.did).reduce((a, d) => a + d.healed + d.held, 0) / Math.max(1, f.heroes.reduce((a, h) => a + h.max, 0));
   const left = f.up.reduce((a, x) => a + x.hp, 0) / Math.max(1, f.foes.reduce((a, x) => a + x.max, 0)), last = f.wave === f.waves.length - 1;
   const count = WARDS.map((w) => [w, f.up.filter((x) => x.fears.includes(w)).length] as const).sort((a, b) => b[1] - a[1]), fear = count[0][1] ? EL_NAME[count[0][0]] : '';
   // How far each part was from good play, on one scale.
@@ -1087,6 +1150,8 @@ export function debrief(f: Fight, relaxed = false): { near: string; tip: string 
     [hits < 5 ? 0 : (dull / hits - 0.15) * 1.5, `${one(dull, hits)} strikes were resisted. A red tag on a move means it does little: try another creature, move or target.`],
     [hits < 5 ? 0 : 0.42 - weak / hits, `Only ${one(weak, hits)} strikes hit a weakness.${fear ? ` Whoever is left here fears ${fear}.` : ''} The signs under its health show what it fears.`],
     [!boss?.law || lawOf < 4 ? 0 : (law / lawOf - 0.35) * 1.4, boss?.law ? LAW[boss.law].lost(one(law, lawOf)) : ''],
+    [wards < 8 || back > 0.35 ? 0 : (worn / Math.max(1, lost) - 0.45) * 0.7, 'Most of what you lost slipped past wards that were good. Healing, shields and taking turns in front make up for that.'],
+    [f.flasks > 0 ? 0.2 : 0, 'You still had a flask. It gives 40% health back, wakes whoever fainted and costs no turn.'],
     [blows < 4 ? 0 : (open / blows - 0.6) * 0.8, `Nobody stood in front for ${one(open, blows)} blows. A creature that waits steps in front and takes less than half.`],
   ];
   const [score, tip] = list.reduce((a, b) => (b[0] > a[0] ? b : a));
