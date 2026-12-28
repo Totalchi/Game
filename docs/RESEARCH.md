@@ -381,3 +381,44 @@ The first pc version was the phone version with more room: tabs on the left, car
 | Contrast of words | At least 4.5. In a few large letters on buttons that are locked or used up it is 3 to 4.4 |
 
 **What this does not prove.** That somebody who plays on a pc likes it. It was looked at in Chromium and in WebKit, the engine of Safari, on a computer without a screen. Not on a real pc.
+
+## The same look on a phone (December 2026)
+
+The second pc version was received with *beautiful*, and with the question to do the same on a phone. The phone version was already liked, but for how it plays, not for how it looks: everything of the Road on one screen, words that can be read, buttons for thumbs. So where things stand stayed the starting point, and what they are made of was replaced. How it is laid out now is in `docs/GAME_DESIGN.md`, under "How it looks, on a phone and on a pc".
+
+**Before and after**
+
+| | Before | Now | How it was measured |
+| --- | --- | --- | --- |
+| Creatures in a fight, iPhone on its side, with the address bar of Safari in sight | 8 to 38 px high | 51 to 106 | From where the fight puts them, at 844 by 340 |
+| Drawing one picture at the gate, on a processor four times slower | up to 60 ms | 9 at most | Every picture of a wave. There are 16.7 ms for each |
+| The same in a fight and in the sanctuary | not measured | 6 and 13 | 95 of 100 pictures take less |
+| Opening the Sanctuary for the first time, on that processor | 0.5 s | 0.6 to 0.9 s, after that 0.1 | From the tap until the page stands there |
+| Opening Skills for the first time | 0.03 s | 0.3 s, after that 0.1 | The same |
+| What a phone downloads before you can play | 433 kB | 493 kB. A pc 501, now 493 | Everything that is fetched before the title stands there, squeezed |
+| Ways of drawing in the code | 2 | 1 | The old layer is gone |
+
+So a first visit to two pages takes longer than it did, because there is more to draw. While nothing goes on they are drawn ahead, and then you do not notice.
+
+**What came up while testing, and was repaired**
+
+- A finger that taps twice could get the big tutorial stuck. A program now goes through all twelve chapters tapping everything twice, upright and on its side.
+- Whoever left an exercise at once got an error in the next fight.
+- In Beatstiary the button that starts a night lay below the edge, on every phone on its side, as soon as omens had been called.
+- Three small windows hid their button on a phone on its side.
+- On a phone that is slow or saves its battery, the gate is drawn with fewer pixels. The dots changed size with it and the picture jumped. Now they stay as large as they were: before, something moved on 9 of 16 screens, now on none.
+
+**What was checked**
+
+| | Result |
+| --- | --- |
+| The five pages, all 80 windows and the 18 pages of Beatstiary, on an iPhone upright and on its side, on an iPhone SE on its side and at 320 px wide | The main button is in sight, no word is wider than its box, nothing lies over something else |
+| What you touch | At least 44 px, except for a few of 35 to 41 at 320 px wide |
+| The engine of Safari next to that of Chrome, every page and every window | The same |
+| Without internet, in the engine of Safari | Everything is on the phone after three seconds, and the story, voices and music play |
+| 2537 taps at random | No errors |
+| Two whole playthroughs, to an ending | Can be finished |
+| Contrast of words on 72 photos | At least 4.5, large letters at least 3 |
+| The pc, against the version that was live | The same |
+
+**What this does not prove.** That it feels the same in a hand. It was looked at in the engines of Chrome and Safari with the measures of an iPhone, and slowed down on purpose, but not on an iPhone. How long a real one takes, and whether somebody finds it beautiful, only players can tell.

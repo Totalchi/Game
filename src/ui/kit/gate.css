@@ -1,6 +1,6 @@
 /* The gate. The field itself is painted in gate.ts; these are the boards around it and the sheets in front of it, and at the end what a phone does differently.
    Both games use it, so everything it needs from the frames comes from skin.ts and nothing from the pages of Wardbound. */
-.ng, .modal.ng { --ink: #2a1a2e; --ink2: #3d2430; --ink3: #5c3628; --line: #7d4c30; --paper: #fff1d2; --soft: #f0d6ab; --gold: #ffbe3a; --gold-d: #87440f; --good: #a9d06a; background: #1d1220; color: var(--paper); font: 400 17px/1.16 'Ward', 'Baloo 2', system-ui, sans-serif; }
+.ng, .modal.ng { --ink: #2a1a2e; --ink2: #3d2430; --ink3: #5c3628; --line: #7d4c30; --paper: #fff1d2; --soft: #f0d6ab; --gold: #ffbe3a; --gold-d: #87440f; --good: #a9d06a; background: #1d1220; color: var(--paper); font: 400 17px/1.16 'Ward', system-ui, sans-serif; }
 .modal.ng { display: block; padding: 0; }
 .ng small { font-size: 15px; } .ng b { font-family: var(--bold); font-weight: 400; } .ng-cv { image-rendering: pixelated; }
 
