@@ -407,6 +407,8 @@ So a first visit to two pages takes longer than it did, because there is more to
 - In Beatstiary the button that starts a night lay below the edge, on every phone on its side, as soon as omens had been called.
 - Three small windows hid their button on a phone on its side.
 - On a phone that is slow or saves its battery, the gate is drawn with fewer pixels. The dots changed size with it and the picture jumped. Now they stay as large as they were: before, something moved on 9 of 16 screens, now on none.
+- On an iPhone on its side the lowest two tiles of the title of Beatstiary fell 10 px short, on the smallest phone 27. All six are in view now, on eight sizes of phone.
+- Whoever turned the phone in Beatstiary during a pause got a stretched field, and after a night a part of the screen stayed black. The field is drawn anew now.
 
 **What was checked**
 
@@ -416,7 +418,8 @@ So a first visit to two pages takes longer than it did, because there is more to
 | What you touch | At least 44 px, except for a few of 35 to 41 at 320 px wide |
 | The engine of Safari next to that of Chrome, every page and every window | The same |
 | Without internet, in the engine of Safari | Everything is on the phone after three seconds, and the story, voices and music play |
-| 2537 taps at random | No errors |
+| Turning the phone, on every page, in every window and in the middle of a fight, both ways | The same as when it is opened that way |
+| More than 3000 taps at random, some of them while the phone turns | No errors |
 | Two whole playthroughs, to an ending | Can be finished |
 | Contrast of words on 72 photos | At least 4.5, large letters at least 3 |
 | The pc, against the version that was live | The same |
