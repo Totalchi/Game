@@ -7,7 +7,7 @@ import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, next
 import * as A from '../core/actions';
 import { HUM, deepWaves, humTier, movesOf, type Fight } from '../core/fight';
 import { dur, fmt, pct } from '../core/num';
-import { big, h, hold, icon, said, setText, sprite, toast, toggle } from './dom';
+import { big, h, hold, icon, named, said, setText, sprite, toast, toggle } from './dom';
 import { basic, lying } from './gear';
 import { still } from './creatures';
 import { EL_COLOR, EL_DARK } from './theme';
@@ -189,7 +189,7 @@ export function creaturesPanel(app: App, desk: Desk): Panel {
         buy.set(full ? (levelCap(s) >= 100 ? 'Max level' : 'Raise the Hearth') : `+${p.n} level${p.n > 1 ? 's' : ''}`, full ? 0 : p.cost, !full && s.essence >= p.cost);
       });
       return h('article', { class: `row creature ${busy === 'team' ? 'on' : ''}`, 'data-id': id }, pic,
-        h('div', { class: 'info' }, h('div', { class: 'nm' }, h('b', {}, sp.name), h('span', { class: 'stars' }, stars(o.star))), h('div', { class: 'sub' }, lv, power), h('div', { class: 'sub' }, h('small', {}, sp.role), next),
+        h('div', { class: 'info' }, h('div', { class: 'nm' }, named('b', sp.name), h('span', { class: 'stars' }, stars(o.star))), h('div', { class: 'sub' }, lv, power), h('div', { class: 'sub' }, h('small', {}, sp.role), next),
           h('div', { class: 'acts' }, join, h('button', { class: can || A.needsPath(s, id) || A.memoryReady(s, id) ? 'star can' : 'star', onclick: () => (A.needsPath(s, id) ? pathSheet(app, id) : creatureSheet(app, id)) }, A.needsPath(s, id) ? 'New path!' : can ? 'Star up!' : A.memoryReady(s, id) ? 'A memory!' : 'Details'))), buy.el);
     }));
     desk.grid(match, list.firstElementChild as HTMLElement);
@@ -207,7 +207,7 @@ export function creaturesPanel(app: App, desk: Desk): Panel {
       ready ? h('button', { class: 'btn', onclick: () => { if (!A.claimSet(s, here)) return; app.snd.fanfare(true); toast(`${REGIONS[page].name}: page complete!`, 'gold'); app.refresh(); app.persist(); } }, 'Claim') : '');
     dex.replaceChildren(...KIN[here].map((id) => {
       const sp = SP[id], o = s.owned[id];
-      return h('button', { class: `cell ${o ? '' : 'unk'}`, style: `--c:${RARITY[sp.rarity].color}`, 'aria-label': o ? sp.name : `Undiscovered ${RARITY[sp.rarity].name} creature`, onclick: () => creatureSheet(app, sp.id) }, face(app, sp.id), h('small', {}, o ? sp.name : RARITY[sp.rarity].name), s.wish === id ? h('i', { class: 'wished' }, icon('wand-sparkles')) : null);
+      return h('button', { class: `cell ${o ? '' : 'unk'}`, style: `--c:${RARITY[sp.rarity].color}`, 'aria-label': o ? sp.name : `Undiscovered ${RARITY[sp.rarity].name} creature`, onclick: () => creatureSheet(app, sp.id) }, face(app, sp.id), named('small', o ? sp.name : RARITY[sp.rarity].name), s.wish === id ? h('i', { class: 'wished' }, icon('wand-sparkles')) : null);
     }));
     update();
   }
@@ -353,7 +353,7 @@ function rift(app: App, n: number): void {
     step = 1;
     clearTimeout(timer);
     app.snd.fanfare(RARITIES.indexOf(top.rarity) >= 2);
-    const cards = got.map((p, i) => h('div', { class: `pull ${n > 1 ? 'sm' : ''} ${RARITIES.indexOf(p.rarity) >= 2 ? 'hot' : ''}`, style: `--c:${RARITY[p.rarity].color};animation-delay:${i * 90}ms` }, h('div', { class: 'rays' }), sprite(still(p.id, 0, p.shiny ? 'gild' : 'own')), h('b', {}, SP[p.id].name), h('small', {}, `${p.shiny ? 'Gilded ' : ''}${RARITY[p.rarity].name}`), n > 1 ? null : h('p', {}, `${EL_NAME[SP[p.id].el]} ${SP[p.id].role}. ${ROLE[SP[p.id].role].note}.`), h('em', { class: p.isNew ? 'new' : '' }, p.isNew ? 'New!' : n > 1 ? 'Copy' : copyText(app, p.id))));
+    const cards = got.map((p, i) => h('div', { class: `pull ${n > 1 ? 'sm' : ''} ${RARITIES.indexOf(p.rarity) >= 2 ? 'hot' : ''}`, style: `--c:${RARITY[p.rarity].color};animation-delay:${i * 90}ms` }, h('div', { class: 'rays' }), sprite(still(p.id, 0, p.shiny ? 'gild' : 'own')), named('b', SP[p.id].name), h('small', {}, `${p.shiny ? 'Gilded ' : ''}${RARITY[p.rarity].name}`), n > 1 ? null : h('p', {}, `${EL_NAME[SP[p.id].el]} ${SP[p.id].role}. ${ROLE[SP[p.id].role].note}.`), h('em', { class: p.isNew ? 'new' : '' }, p.isNew ? 'New!' : n > 1 ? 'Copy' : copyText(app, p.id))));
     const free = app.s.team.length < app.st.slots ? got.find((p) => p.isNew) : null;
     const extra = free ? h('button', { class: 'btn ghost', onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); app.later(() => app.join(free.id)); } }, 'Add to team') : app.s.keys >= n ? h('button', { class: 'btn ghost', onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); app.later(() => rift(app, n)); } }, n > 1 ? 'Open 10 more' : 'Open another') : null;
     stage.replaceChildren(h('div', { class: `pulls ${n > 1 ? 'many' : ''}` }, ...cards), h('div', { class: 'two' }, extra, h('button', { class: 'btn', 'data-go': true, onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); } }, 'Continue')));

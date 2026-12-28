@@ -15,7 +15,7 @@ import { TILE, land, seeded } from '../world';
 import type { App } from '../app';
 import { CAMP_H, CAMP_W, campArt, grassArt } from './camp';
 import { overworld, type Field, type Map1 } from './map';
-import { PX } from './skin';
+import { PX, RIB } from './skin';
 
 /** How large somebody is on the map, against how large they are in a fight. */
 const SMALL = 0.52, LAIR = 0.86;
@@ -86,7 +86,7 @@ export function roadPanel(app: App): Trail {
     const row = CAMP_H + 2 + Math.ceil((21 * parseFloat(getComputedStyle(document.documentElement).fontSize)) / 16 / PX);
     // The name of the region hangs at the left, so the lair has the right-hand corner to itself.
     head.style.left = `${(x0 + 2) * PX}px`; head.style.top = `${(hud + 2) * PX}px`;
-    const f: Field = { w: W, h: H, left: x0 + 15, right: x1 - 15, top: hud + (flat ? 34 : 45), bottom: foot - row - 13, camp: [x0 + 3, foot - row, x1 - 3, foot], tall: true }, reg = REGIONS[regionOf(first)];
+    const f: Field = { w: W, h: H, left: x0 + 15, right: x1 - 15, top: hud + RIB + (flat ? 12 : 23), bottom: foot - row - 13, camp: [x0 + 3, foot - row, x1 - 3, foot], tall: true }, reg = REGIONS[regionOf(first)];
     spread(f, reg.id + (nightOf(first) % 2 ? '2' : ''));
     el.style.setProperty('--hud', `${note.bottom - box.top}px`);
   }

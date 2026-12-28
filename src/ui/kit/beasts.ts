@@ -3,7 +3,7 @@ import { HOME_OF } from '../../core/bestiary';
 import { formOf, skinOf } from '../../core/calc';
 import * as A from '../../core/actions';
 import { bodyOf, flash, FOOT, frameAt, still, type Skin } from '../creatures';
-import { bounds, h, icon, setText, toggle } from '../dom';
+import { bounds, h, icon, named, setText, toggle } from '../dom';
 import { big } from '../gear';
 import { creaturesPanel, creatureSheet, face, glyph, starReady, type Panel } from '../panels';
 import { land } from '../world';
@@ -55,7 +55,7 @@ export function beastsPanel(app: App): Roost {
     const s = app.s, sp = SP[id], o = s.owned[id], busy = A.busyWith(s, id), lv = h('small', {}), star = starReady(app, id), path = A.needsPath(s, id), mem = A.memoryReady(s, id);
     levels.push(() => setText(lv, `Lv ${o.lv}`));
     return h('button', { class: `tile ${busy === 'team' ? 'on' : busy ? 'away' : ''}`, 'data-id': id, style: `--c:${RARITY[sp.rarity].color}`, 'aria-label': `${sp.name}, ${RARITY[sp.rarity].name}, level ${o.lv}${busy === 'team' ? ', on the team' : ''}`, onclick: () => pick(id) },
-      h('span', { class: 'stand' }, mini(id, formOf(o.lv), skinOf(o), 30, 25)), h('span', { class: 'who1' }, h('b', {}, sp.name), lv), glyph(sp.el), o.star ? h('span', { class: 'pips', 'aria-hidden': 'true' }, ...STAR_COST.slice(0, o.star).map(() => h('i', {}))) : null,
+      h('span', { class: 'stand' }, mini(id, formOf(o.lv), skinOf(o), 30, 25)), h('span', { class: 'who1' }, named('b', sp.name), lv), glyph(sp.el), o.star ? h('span', { class: 'pips', 'aria-hidden': 'true' }, ...STAR_COST.slice(0, o.star).map(() => h('i', {}))) : null,
       star || path || mem ? h('em', { title: star ? 'A star is ready' : path ? 'It can choose a path' : 'It remembers something' }, icon(star ? 'star' : path ? 'signpost' : 'heart')) : busy === 'work' || busy === 'trip' ? h('em', { class: 'busy', title: busy === 'work' ? 'Working in the sanctuary' : 'On an expedition' }, icon(busy === 'work' ? 'hammer' : 'map')) : null);
   };
   /** Kinds that could come out of the Rift today, and never have. */

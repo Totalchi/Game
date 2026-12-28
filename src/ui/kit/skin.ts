@@ -25,6 +25,8 @@ export const dotOf = (w: number, h: number): number => Math.max(1, Math.floor(h 
 /** How many real pixels one drawn pixel takes on this screen, and the same in css pixels. */
 export let K = 3;
 export let PX = 3;
+/** How high the ribbon with the name of the region is, in dots. */
+export let RIB = 22;
 const cache = new Map<string, string>();
 
 /** A picture drawn by asking for every pixel, blown up to whole screen pixels. */
@@ -237,7 +239,7 @@ const point = (x: number, y: number): Px => { const c = HAND[y]?.[x]; return !c 
 
 const PRESS: Kind[] = ['gold', 'leaf', 'wood', 'ember', 'pale', 'off', 'lit', 'fine', 'warn', 'mEmber', 'mTide', 'mBloom', 'mStorm', 'mHollow'];
 export const frameOf = (kind: Kind, pressed = false): string => {
-  const key = `${kind}${pressed}${K}`;
+  const key = `${kind}${pressed}${K}/${BOX[kind].h}`;
   let v = cache.get(key);
   if (!v) { const b = BOX[kind]; v = shot(b.w, b.h, pressed ? down(kind) : (x, y) => DRAW[kind](x, y, b)); cache.set(key, v); }
   return v;
@@ -265,7 +267,9 @@ export function dress(): void {
   large = wide;
   K = k;
   PX = k / dpr;
-  const vars = [`--px:${PX}px`, `--k:${K}`];
+  // Two lines stand on the ribbon, 34 px together. Where the dots are small, it needs more of them.
+  RIB = BOX.ribbon.h = wide ? 22 : Math.max(22, Math.ceil(((34 * rem) / 16 + 1) / PX + 4.4));
+  const vars = [`--px:${PX}px`, `--k:${K}`, `--rib:${RIB}`];
   for (const kind of Object.keys(BOX) as Kind[]) vars.push(`--f-${kind}:${frameOf(kind)}`);
   for (const kind of PRESS) vars.push(`--p-${kind}:${frameOf(kind, true)}`);
   for (const k of Object.keys(DISC)) vars.push(`--s-${k}:${shot(DW, DH, disc(k))}`);

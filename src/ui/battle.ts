@@ -7,7 +7,7 @@ import type { Happening, Lesson } from '../core/lessons';
 import { LAW, lawLine, lawMark, lawTag, type Law } from '../core/laws';
 import { fmt } from '../core/num';
 import { still } from './creatures';
-import { big, h, icon, keyed, said, setText, sprite, toggle, unit } from './dom';
+import { big, h, icon, keyed, named, said, setText, sprite, toggle, unit } from './dom';
 import { figure, finger, first, learn, letter } from './keyboard';
 import { Scene } from './scene';
 import { EL_COLOR, EL_DARK } from './theme';
@@ -252,7 +252,7 @@ export class BattleView {
     this.heroCards = f.heroes.map((u, i) => {
       const hp = h('i', {}), num = h('small', {}), sp = h('i', {}), tag = h('em', {}), guard = h('span', { class: 'gmark' }, icon('shield')), mark = h('span', { class: 'lmark' }), flow = h('span', { class: 'flow', title: FLOW[SP[u.sp].role].name }, ...Array.from({ length: FLOW_MAX }, () => h('i', {})));
       const el = h('button', { class: 'hero', style: `--c:${EL_COLOR[u.el]};--d:${EL_DARK[u.el]}`, 'aria-label': u.name, onclick: () => { if (u.hp > 0 && !this.busy) { this.sel = i; this.app.snd.tap(); this.refresh(); } } },
-        h('span', { class: 'hpic' }, sprite(still(u.sp, u.form, u.skin)), guard), h('span', { class: 'hinfo' }, h('b', {}, u.name), h('span', { class: 'bar hpbar' }, hp), h('span', { class: 'bar spbar' }, sp), num), flow, tag, mark);
+        h('span', { class: 'hpic' }, sprite(still(u.sp, u.form, u.skin)), guard), h('span', { class: 'hinfo' }, named('b', u.name), h('span', { class: 'bar hpbar' }, hp), h('span', { class: 'bar spbar' }, sp), num), flow, tag, mark);
       return { u, el, hp, num, sp, tag, flow, mark };
     });
     e.heroes.replaceChildren(...this.heroCards.map((c) => c.el));

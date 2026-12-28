@@ -334,7 +334,10 @@ export class Rampart extends Stage {
     const b = this.boss;
     void r;
     if (!b || this.bossGone >= 1) return;
-    const form = b.big ? 2 : 1, [w, h] = bodyOf(b.sp, form, 'wild'), room = this.topY - this.roof - 3, size = Math.round(Math.min(b.big ? 1.25 : 1, room / h, 74 / w) * 20) / 20, y = this.topY - Math.round((1 - this.bossIn) ** 2 * 34), im = frameAt(b.sp, form, 'wild', size, Math.floor(this.t * 5));
+    const form = b.big ? 2 : 1, [w, h] = bodyOf(b.sp, form, 'wild'), room = this.topY - this.roof - 3;
+    // Behind the page before a night a low phone has no room for him, and that page would lie over him anyway.
+    if (room < 12) return;
+    const size = Math.round(Math.min(b.big ? 1.25 : 1, room / h, 74 / w) * 20) / 20, y = this.topY - Math.round((1 - this.bossIn) ** 2 * 34), im = frameAt(b.sp, form, 'wild', size, Math.floor(this.t * 5));
     if (this.bossGone > 0) { g.globalAlpha = 1 - this.bossGone; this.put(flash(im), this.cx, y - this.bossGone * 14, 1 + this.bossGone * 0.4); g.globalAlpha = 1; return; }
     g.globalAlpha = this.bossIn;
     this.shadow(this.cx, y, w * size * 0.42);

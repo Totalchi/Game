@@ -32,6 +32,14 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
   for (const c of kids) if (c) el.append(c);
   return el;
 }
+const widths = new Map<string, string>();
+let ruler: CanvasRenderingContext2D | null = null;
+/** The name of a creature in a narrow frame. `--w` says how wide it is, counted in its own letter size, so that phone.css can make the few long ones a little smaller. */
+export function named(tag: 'b' | 'small' | 'span', name: string): HTMLElement {
+  let w = widths.get(name);
+  if (!w) { ruler ??= document.createElement('canvas').getContext('2d')!; ruler.font = "100px 'Ward'"; widths.set(name, (w = (ruler.measureText(name).width / 100).toFixed(2))); }
+  return h(tag, { style: `--w:${w}` }, name);
+}
 /** A small drawing out of kit/icons.ts, on a canvas of its own. */
 export function icon(name: string, cls = ''): HTMLElement {
   const s = h('span', { class: `ic drawn ${cls}`, 'aria-hidden': 'true' }), pic = basic().picture(name);

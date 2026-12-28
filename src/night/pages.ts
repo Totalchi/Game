@@ -1,7 +1,7 @@
 import { RARITY, SP, SPECIES } from '../core/data';
 import type { Sound } from '../ui/audio';
 import { still } from '../ui/creatures';
-import { big, h, icon, said, sprite, toast } from '../ui/dom';
+import { big, h, icon, named, said, sprite, toast } from '../ui/dom';
 import { EL_COLOR } from '../ui/theme';
 import * as Q from './keep';
 import { ROLE, type Play } from './play';
@@ -77,7 +77,7 @@ export function bestiary(d: Desk): void {
     h('div', { class: 'grid' }, ...SPECIES.map((x) => {
       const n = wonOf(s, x.id), k = rankIn(s, x.id), friend = s.friends.includes(x.id), known = n > 0 || friend, who = s.friend === x.id ? '1' : s.house.bench && s.second === x.id ? '2' : '';
       return h('button', { class: `cell r${k}${who ? ' on' : ''}${known ? '' : ' no'}`, 'data-sp': x.id, disabled: !known, 'aria-label': known ? `${x.name}, ${Q.RANK[k]}` : 'Not met yet', style: `--c:${EL_COLOR[x.el]}`, onclick: () => { d.snd.tap(); creature(d, x.id); } },
-        known ? sprite(still(x.id, 0, friend ? 'own' : 'wild')) : h('b', {}, '?'), h('span', {}, known ? x.name : '???'), known ? pips(k, 4) : null, who ? h('em', {}, who === '1' ? 'First' : 'Second') : null);
+        known ? sprite(still(x.id, 0, friend ? 'own' : 'wild')) : h('b', {}, '?'), named('span', known ? x.name : '???'), known ? pips(k, 4) : null, who ? h('em', {}, who === '1' ? 'First' : 'Second') : null);
     })),
     back(d),
   ]);

@@ -68,11 +68,12 @@
    The boards keep clear of the notch, and what you touch is as large as a fingertip. */
 @small {
   .ng-top { top: calc(var(--sat) + var(--px) * 3); } .ng-top::before, .ng-top::after { height: calc(var(--sat) + var(--px) * 6); }
-  .ng-sq { position: relative; width: calc(var(--px) * 22); height: calc(var(--px) * 22); } .ng-sq::after { content: ''; position: absolute; inset: calc(var(--px) * -4); }
+  .ng-sq { position: relative; width: calc(var(--px) * 22); height: calc(var(--px) * 22); } .ng-sq::after { content: ''; position: absolute; inset: min(calc(var(--px) * -4), calc(var(--px) * 11 - 16.5pt)); }
   .ng-low { bottom: calc(var(--sab) + var(--px) * 1); width: min(calc(var(--px) * 184), calc(100% - var(--px) * 8)); }
   .ng-word { padding: 0 calc(var(--px) * 6); } .ng-word b { text-wrap: balance; } .ng-word span { font-size: 21px; text-wrap: balance; }
   .ng-sheet, .ng-sheet.ng-done, .ng-sheet.ng-won { padding: calc(var(--sat) + var(--px) * 11) calc(var(--sar) + var(--px) * 4) calc(var(--sab) * .7 + var(--px) * 5) calc(var(--sal) + var(--px) * 4); }
-  .ng-in, .ng-sheet.ng-done .ng-in { gap: 12px; padding: calc(var(--px) * 15) calc(var(--px) * 10) calc(var(--px) * 11); }
+  /* On the smallest screens the title is higher than its board was drawn, and what is below it moves along. */
+  .ng-in, .ng-sheet.ng-done .ng-in { --hang: calc(var(--t1) * .9 - var(--px) * 5 + 4px); gap: 12px; padding: max(calc(var(--px) * 15), var(--hang)) calc(var(--px) * 10) calc(var(--px) * 11); }
   .ng-chip { min-height: 44px; } .ng-link { min-height: 44px; } .ng-big { min-height: 54px; }
   .ng-sheet.ng-pickone, .ng-sheet.ng-roads { padding-top: calc(var(--sat) + var(--px) * 4); } .ng-sheet.ng-pickone .ng-in, .ng-sheet.ng-roads .ng-in { gap: 10px; }
   .ng-side { flex-wrap: nowrap; } .ng-unit { flex: 0 1 calc(var(--px) * 25); width: auto; padding-inline: calc(var(--px) * 1); } .ng-unit .spr { width: 100%; height: calc(var(--px) * 16); }
@@ -91,10 +92,11 @@
 }
 @media (max-width: 959.98px) and (max-height: 700px) and (orientation: portrait) { .ng-sheet.ng-roads .ng-kin { display: none; } }
 @lying {
-  .ng-top { width: min(calc(var(--px) * 316), calc(100% - var(--sal) - var(--sar) - var(--px) * 12)); } .ng-sq { width: calc(var(--px) * 20); height: calc(var(--px) * 17); } .ng-sq::after { inset: calc(var(--px) * -7) calc(var(--px) * -5); } .ng-top { padding-block: calc(var(--px) * 2) calc(var(--px) * 3); }
+  .ng-top { width: min(calc(var(--px) * 316), calc(100% - var(--sal) - var(--sar) - var(--px) * 12)); } .ng-sq { width: calc(var(--px) * 20); height: calc(var(--px) * 17); } .ng-sq::after { inset: min(calc(var(--px) * -7), calc(var(--px) * 8.5 - 16.5pt)) min(calc(var(--px) * -5), calc(var(--px) * 10 - 16.5pt)); } .ng-top { padding-block: calc(var(--px) * 2) calc(var(--px) * 3); }
   .ng-word { top: 36%; } .ng-word.high { top: 27%; }
   .ng-in { width: min(100%, 620px); } .ng-pick { padding: calc(var(--px) * 7) calc(var(--px) * 7); } .ng-opts { gap: calc(var(--px) * 3); } .ng-charm { min-height: 0; gap: 6px; } .ng-med { width: calc(var(--px) * 22); height: calc(var(--px) * 22); } .ng-med .ic.drawn { width: var(--i2); height: var(--i2); } .ng-charm b { font-size: 20px; } .ng-charm small { font-size: 16px; } .ng-charm em { top: calc(var(--px) * 6); font-size: 15px; }
   /* What you choose from needs the height: who is on your side stands beside the title. */
   .ng-sheet.ng-pickone .ng-in { grid-template-columns: auto minmax(0, 1fr); align-items: center; } .ng-pickone .ng-in > * { grid-column: 1 / -1; } .ng-pickone .ng-in > h2:first-child { grid-column: 1; justify-self: start; max-width: none; } .ng-pickone .ng-in > .ng-side { grid-area: 1 / 2; justify-content: flex-end; }
   .ng-sheet.ng-roads .ng-kin, .ng-sheet.ng-roads .ng-sub { display: none; }
+  .ng-parade { gap: calc(var(--px) * 4); }
 }

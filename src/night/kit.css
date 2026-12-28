@@ -64,9 +64,11 @@ button:focus-visible, a:focus-visible { outline: var(--px) solid #fff1d2; outlin
   .toasts { top: calc(var(--sat) + var(--px) * 28); }
   .ng-sheet.ng-book .ng-in { gap: 10px; padding-bottom: calc(var(--px) * 6); } 
   .rows > .ng-sub { padding: calc(var(--px) * 3) 0; grid-column: 1 / -1; }
-  :is(.ng-sheet.track, .ng-sheet.one, .ng-sheet.ng-rule) { overflow: hidden; grid-template-rows: minmax(0, 1fr); } :is(.ng-sheet.track, .ng-sheet.one, .ng-sheet.ng-rule) .ng-in { max-height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: calc(var(--px) * 12) calc(var(--px) * 10) calc(var(--px) * 7); }
+  :is(.ng-sheet.track, .ng-sheet.one, .ng-sheet.ng-rule) { overflow: hidden; grid-template-rows: minmax(0, 1fr); } :is(.ng-sheet.track, .ng-sheet.one, .ng-sheet.ng-rule) .ng-in { max-height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: calc(var(--px) * 12) calc(var(--px) * 10) calc(var(--px) * 7); } .ng-sheet.track .ng-in { padding-top: max(calc(var(--px) * 12), var(--hang)); }
   .both, .both > * { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; } .ng-in > .both.both { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; } .both .rows { overflow: visible; grid-template-columns: minmax(0, 1fr); margin: 0; } .ng-in > .both ~ .ng-link { flex: none; align-self: center; } .both .ng-sub[style] { justify-self: center; } .track h3 { margin: calc(var(--px) * 2) 0 0; }
-  .row { min-height: 54px; } .cell { min-height: calc(var(--px) * 38); } .today, .today.me { min-height: 48px; } .ng-book .ng-sub { text-wrap: balance; }
+  .row { min-height: 54px; } .row:has(> .num) { grid-template-columns: max(calc(var(--px) * 22), 32px) minmax(0, 1fr) auto; } .row .num { width: max(calc(var(--px) * 22), 32px); height: max(calc(var(--px) * 22), 32px); } .lvl { grid-template-columns: max(calc(var(--px) * 18), 32px) minmax(0, 1fr); } .lvl .num { width: max(calc(var(--px) * 18), 32px); height: max(calc(var(--px) * 18), 32px); }
+  /* The name of a creature always fits between the edges of its frame, see the end of phone.css. */
+  .cell { min-height: calc(var(--px) * 38); padding-left: calc(var(--px) * 3); padding-right: calc(var(--px) * 3); container-type: inline-size; } .cell > span[style] { font-size: 13px; } .today, .today.me { min-height: 48px; } .ng-book .ng-sub { text-wrap: balance; }
   .dial { grid-template-columns: calc(var(--px) * 22) minmax(0, 1fr) calc(var(--px) * 22); }
 }
 /* Upright: the name lies over the night, and what you can do hangs on the gate itself, below the wards. */
@@ -78,7 +80,7 @@ button:focus-visible, a:focus-visible { outline: var(--px) solid #fff1d2; outlin
   .rows { grid-template-columns: minmax(0, 1fr); } .track .ng-sub { text-align: center; } .track h3, .track .ng-mini { justify-self: center; } .track .ng-mini { justify-content: center; }
   .shown { gap: 14px; } .shown .spr { width: calc(var(--px) * 30); height: calc(var(--px) * 28); } .shown .spr:last-child { width: calc(var(--px) * 42); height: calc(var(--px) * 38); }
   .ng-sheet.ng-done .ng-in { display: flex; flex-direction: column; align-items: stretch; } .ng-done .ng-in > :is(.ng-big, .ng-parade) { align-self: center; } .ng-done .stays { width: 100%; }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--px) * 34), 1fr)); }
+  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* However many omens you call, the way on stays in view. */
   .ng-rule .both .ng-big { position: sticky; bottom: 0; z-index: 1; }
 }
@@ -91,10 +93,11 @@ button:focus-visible, a:focus-visible { outline: var(--px) solid #fff1d2; outlin
   /* What the night came to: the two ways on lie next to each other. */
   .ng-sheet.ng-done .ng-in { width: min(100%, 780px); gap: 8px calc(var(--px) * 6); } .ng-done .ng-in > .ng-big { grid-area: 6 / 1 / 7 / 2; } .ng-done .ng-in > .ng-mini { grid-area: 6 / 2 / 7 / 3; align-self: center; } .ng-done .ng-in > .ng-mini .ng-chip { padding-inline: calc(var(--px) * 5); }
   .ng-done .ng-parade .spr { width: calc(var(--px) * 20); height: calc(var(--px) * 18); } .ng-done .ng-parade .ng-hero .spr { width: calc(var(--px) * 30); height: calc(var(--px) * 26); } .stays { padding-block: calc(var(--px) * 2); }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--px) * 41), 72px), 1fr)); }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--px) * 46), 88px), 1fr)); }
   /* Two halves side by side: who or what it is on the left, what you can do with it on the right. */
   .ng-in > .both.both { overflow: hidden; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(var(--px) * 7); } .both > * { min-height: 0; overflow-y: auto; scrollbar-width: thin; align-content: safe center; gap: 8px; } .track .both > * { align-content: start; } .both > * > h3:first-child { margin: 0; }
   :is(.ng-sheet.one, .ng-sheet.ng-rule) .ng-in { width: min(100%, 780px); } .shown { gap: 10px; padding: calc(var(--px) * 4) calc(var(--px) * 3); } .shown .spr { width: calc(var(--px) * 28); height: calc(var(--px) * 26); } .shown .spr:last-child { width: calc(var(--px) * 40); height: calc(var(--px) * 36); } .one .ng-mini { gap: 6px; } .one .ng-mini .ng-chip { padding-inline: calc(var(--px) * 5); }
   .moon { width: calc(var(--px) * 30); height: calc(var(--px) * 30); }
   .ng-rule .hook { font-size: clamp(18px, 5.9dvh, 21px); } .omens .called { display: none; } .called.side { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; text-align: center; font-size: 15px; line-height: 1.1; } .both:has(.side li:nth-child(4)) .moon { display: none; }
 }
+@supports (width: 1cqw) { @small { .cell > span[style] { font-size: min(15px, 3.6vw, calc(100cqw / var(--w, 5))); } } }
