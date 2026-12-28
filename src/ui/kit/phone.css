@@ -132,6 +132,11 @@
   .roost, .homely, .hall, .shaft { display: grid; grid-template: minmax(min-content, 1fr) / minmax(0, 1fr); overflow: hidden auto; overscroll-behavior: none; scroll-padding: calc(var(--lid, 90px) + 40px + var(--px) * 10) 0 calc(var(--belt) + var(--px) * 3); scrollbar-width: none; } :is(.roost, .homely, .hall, .shaft)::-webkit-scrollbar { display: none; }
   .back { display: block; grid-area: 1 / 1; align-self: start; position: sticky; top: 0; z-index: 0; height: var(--tall, 100dvh); overflow: hidden; }
   .unfold { grid-area: 1 / 1; margin: var(--from, 56vh) 0 calc(var(--belt) - var(--px) * 6); }
+  /* The residents look over the edge of the board, above the page about them, while the village is out of sight */
+  .homely .tabs .peek:not(.none) { position: absolute; left: 50%; bottom: calc(100% + var(--px) * 2.5); display: flex; height: calc(var(--px) * 15); overflow: hidden; transform: translateX(-50%); } .peek i { flex: none; width: calc(var(--px) * 18); height: calc(var(--px) * 15); margin: 0 calc(var(--px) * -2); animation: peek .4s steps(5) calc(var(--i) * .14s) both; } .peek canvas { width: 100%; height: 100%; image-rendering: pixelated; animation: nod 3.2s steps(1) calc(var(--i) * -1.1s) infinite; }
+  .lifted .homely .tabs .peek { visibility: hidden; }
+  /* What to do comes first, how it works below it */
+  .homely .plotcard > .estate ~ .note, .homely .plotcard:has(> .estate) > .note { order: 3; }
   .tabs, .homely .tabs { top: var(--lid, 90px); } .plaque { top: calc(var(--lid, 90px) + 40px + var(--px) * 5.5); }
   /* What to do next goes up behind the board while the paper is over it */
   .aims { z-index: 4; transition: transform .2s ease-out; } .lifted .aims { transform: translateY(-112%); visibility: hidden; transition: transform .2s ease-in, visibility 0s .2s; }

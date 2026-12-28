@@ -2,13 +2,15 @@ import * as A from '../../core/actions';
 import { trophyLv, TROPHIES } from '../../core/book';
 import { BUILD, LAND, REGIONS, WHO } from '../../core/data';
 import { hearthOf, landCount, levelOf } from '../../core/calc';
-import { waiting } from '../../core/folk';
+import { newsOf, waiting } from '../../core/folk';
 import { big, lying } from '../gear';
 import { canRaise, HOME_NAME, homeLv, homeReady, residents } from '../../core/homes';
 import { newPairs, suppers } from '../../core/supper';
 import { FOOT, still } from '../creatures';
 import { h, icon, setText, sprite, toggle } from '../dom';
+import { peopleHere } from '../../core/tale';
 import { doing, NAME } from '../fireside';
+import { figure } from '../portraits';
 import { homePanel } from '../home';
 import { trophySheet } from '../ledger';
 import type { Panel } from '../panels';
@@ -35,11 +37,21 @@ function plinth(i: number, n: number): HTMLCanvasElement {
 
 /** The sanctuary: the land itself, and a book for what you build, who lives here, and who is away. */
 export function homelyPanel(app: App): Haven {
-  const tab = {} as Record<Leaf, HTMLElement>, count = {} as Record<Leaf, HTMLElement>, leaf = {} as Record<Leaf, HTMLElement>, shelf = h('div', { class: 'shelf' }), won = h('div', { class: 'won' }, h('h3', {}, 'Trophies'), shelf), book = h('section', { class: 'book' }), page = sheet((room) => Math.min(0.52, Math.max(0.43, 212 / room)), book);
-  let yard!: Homestead, land!: HTMLElement, on: Leaf = 'plot', ground: HTMLElement | null = null, sig = '', size = '';
+  const tab = {} as Record<Leaf, HTMLElement>, count = {} as Record<Leaf, HTMLElement>, leaf = {} as Record<Leaf, HTMLElement>, shelf = h('div', { class: 'shelf' }), won = h('div', { class: 'won' }, h('h3', {}, 'Trophies'), shelf), book = h('section', { class: 'book' }), page = sheet((room) => Math.min(0.52, Math.max(0.36, 212 / room)), book);
+  /** Whoever lives here looks over the edge of the board, above the page about them, for as long as the village itself is out of sight. */
+  const peek = h('span', { class: 'peek', 'aria-hidden': 'true' });
+  let yard!: Homestead, land!: HTMLElement, on: Leaf = 'plot', ground: HTMLElement | null = null, sig = '', size = '', edgeOf = 0, faces = '';
   const edge = (q: string, k: 'bottom' | 'top' | 'left' | 'right'): number => document.querySelector(q)?.getBoundingClientRect()[k] ?? 0;
   /** The plots stand on the right of the land and the village on the left. In a narrow window it slides to what the book is about. */
   const slide = (): void => { if (!big()) land.scrollTo({ top: on === 'plot' || on === 'trips' ? 0 : yard.village - page.rest().hud, behavior: app.s.opts.shake ? 'smooth' : 'auto' }); else if (ground) ground.style.transform = yard.over ? `translateX(${on === 'plot' || on === 'trips' ? -yard.over : 0}px)` : ''; };
+  const look = (): void => { toggle(peek, 'none', !edgeOf || land.scrollTop + edgeOf >= yard.faces); };
+  /** The three to look over the edge: whoever has something to say comes first. */
+  function heads(): void {
+    const s = app.s, who = peopleHere(s).map((p) => p.id).filter((w) => w !== 'journal' && w !== 'lantern').sort((a, b) => Number(!!newsOf(s, b)) - Number(!!newsOf(s, a))).slice(0, 3), now = who.join();
+    if (now === faces) return;
+    faces = now;
+    peek.replaceChildren(...who.map((w, i) => { const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 18; c.height = 15; g.drawImage(figure(w, 0), -4, w === 'pim' ? -8 : -3); return h('i', { style: `--i:${i}` }, c); }));
+  }
   function turn(to: Leaf, loud = false): void {
     if (loud) app.snd.tap();
     const same = on === to;
@@ -58,7 +70,7 @@ export function homelyPanel(app: App): Haven {
     });
   }
   const p = homePanel(app, {
-    yard: (cv, tap) => (yard = new Homestead(cv, tap, () => { const free = page.rest(); return !big() ? { right: free.right, foot: free.foot, hud: [0, free.hud], belt: lying() ? edge('.nav', 'right') : 0, tall: true } : { right: edge('.homely .book', 'left') || innerWidth, foot: edge('.nav', 'top') || innerHeight, hud: [edge('.top', 'right'), edge('.top', 'bottom')], belt: edge('.nav', 'left') }; })),
+    yard: (cv, tap) => (yard = new Homestead(cv, tap, () => { const free = page.rest(); edgeOf = big() || lying() ? 0 : free.foot; return !big() ? { right: free.right, foot: free.foot, hud: [0, free.hud], belt: lying() ? edge('.nav', 'right') : 0, tall: true } : { right: edge('.homely .book', 'left') || innerWidth, foot: edge('.nav', 'top') || innerHeight, hud: [edge('.top', 'right'), edge('.top', 'bottom')], belt: edge('.nav', 'left') }; })),
     picked: () => { if (on !== 'plot') turn('plot'); show1(); },
     tip: (who, home) => {
       const s = app.s, lv = home ? homeLv(s, who) : 0, better = home && canRaise(s, app.st, who) === 'ok';
@@ -81,8 +93,10 @@ export function homelyPanel(app: App): Haven {
       leaf.trips = h('div', { class: 'leaf away1' }, q.trips);
       const tabs = LEAVES.map(([k, ic, name]) => (tab[k] = h('button', { role: 'tab', onclick: () => turn(k, true) }, icon(ic), h('span', {}, name), (count[k] = h('em', {})))));
       book.append(h('div', { class: 'tabs', role: 'tablist' }, ...tabs), h('div', { class: 'pagebox' }, ...LEAVES.map(([k]) => leaf[k]), h('div', { class: 'bar purse' }, q.builders, q.all)));
+      tab.folk.append(peek);
       ground = q.land.querySelector('.ground');
       land = q.land;
+      land.addEventListener('scroll', look, { passive: true });
       return page.over(q.land);
     },
   });
@@ -99,6 +113,7 @@ export function homelyPanel(app: App): Haven {
   const update = (): void => {
     const now = `${innerWidth}|${innerHeight}|${window.devicePixelRatio}`;
     if (p.el.isConnected && now !== size) { size = now; p.show(); slide(); }
+    if (!big() && p.el.isConnected) { heads(); look(); }
     p.update();
     const s = app.s, st = app.st, free = A.busyBuilders(s) < st.builders, n: Record<Leaf, number> = {
       plot: free ? s.base.filter((q, i) => q && A.canUpgrade(s, st, i) === 'ok').length : 0,

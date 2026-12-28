@@ -2,7 +2,7 @@ import { bestTile, canUpgrade, landOpen, nearFor } from '../../core/actions';
 import { bankCap, landCount, neighbours, type Stats } from '../../core/calc';
 import { BUILD, COLS, LAND, landAt } from '../../core/data';
 import { type News } from '../../core/folk';
-import { hasStep, homeReady, residents } from '../../core/homes';
+import { hasStep, homeLv, homeReady, residents } from '../../core/homes';
 import { fmt } from '../../core/num';
 import type { State } from '../../core/state';
 import { peopleHere } from '../../core/tale';
@@ -60,6 +60,8 @@ export class Homestead extends Yard {
   private glints: [number, number][] = [];
   private motes: [number, number, number, number][] = [];
   private tall = false;
+  /** Dots of open air that the highest roof of the village leaves in its tile. */
+  private sky = 0;
   private words = new Map<string, HTMLCanvasElement>();
 
   constructor(cv: HTMLCanvasElement, onTile: (i: number) => void, private room: () => Room) {
@@ -98,11 +100,16 @@ export class Homestead extends Yard {
     this.W = Math.ceil(d(innerWidth));
     this.ox = this.fx = Math.floor(d(r.belt) + (d(r.right - r.belt) - VW) / 2);
     this.top = Math.ceil(d(r.hud[1])) + HEAD - 3;
-    this.base = this.top + n * TH + (this.bottom > this.camp ? 20 : 14) + this.bottom;
+    // The village begins right below the plots, so that its roofs look over the edge of the book and you see that somebody lives there.
+    const town = this.bottom > this.camp, best = Math.max(0, ...residents(s).map((w) => homeLv(s, w)));
+    this.sky = !town || s.raise ? 0 : hasStep(s, 'lights') ? -1 : HOME_H - (best > 3 ? 30 : best > 2 ? 23 : 20);
+    this.base = this.top + n * TH + (town ? 6 - this.sky : 8) + this.bottom;
     this.fit(s, Math.max(Math.ceil(d(innerHeight)), this.base + 17 + Math.ceil(d(innerHeight - r.foot))));
   }
   /** Where the village begins, in css pixels from the top of the land. */
-  get village(): number { return ((this.base - this.bottom - 14) * this.z) / this.dpr; }
+  get village(): number { return ((this.base - this.bottom + this.sky - 9) * this.z) / this.dpr; }
+  /** From this line down you see that people live here: the foot of their homes, or their faces by the fire. */
+  get faces(): number { return ((this.base - (this.bottom > this.camp ? this.camp + KERB : 32)) * this.z) / this.dpr; }
   /** The middle of a plot, the same way. */
   row(i: number): number { return ((this.at(i)[1] - TH / 2) * this.z) / this.dpr; }
   private fit(s: State, vh: number): void {
