@@ -81,7 +81,9 @@ export function roadPanel(app: App): Trail {
   function fold(): void {
     const box = el.getBoundingClientRect(), at = (q: string): DOMRect => (document.querySelector(q) ?? el).getBoundingClientRect(), d = (v: number): number => Math.round(v / PX), flat = lying(), note = at('.aims'), post = at('.stagecard'), belt = at('.nav');
     W = Math.ceil(box.width / PX); H = Math.ceil(box.height / PX);
-    const hud = d(note.bottom - box.top), x0 = flat ? d(belt.right) : 0, x1 = flat ? d(post.left) : W, foot = flat ? H : d(post.top - box.top), row = CAMP_H + 13;
+    const hud = d(note.bottom - box.top), x0 = flat ? d(belt.right) : 0, x1 = flat ? d(post.left) : W, foot = flat ? H : d(post.top - box.top);
+    // Under each thing beside the road stands its name, 21 px high.
+    const row = CAMP_H + 2 + Math.ceil((21 * parseFloat(getComputedStyle(document.documentElement).fontSize)) / 16 / PX);
     // The name of the region hangs at the left, so the lair has the right-hand corner to itself.
     head.style.left = `${(x0 + 2) * PX}px`; head.style.top = `${(hud + 2) * PX}px`;
     const f: Field = { w: W, h: H, left: x0 + 15, right: x1 - 15, top: hud + (flat ? 34 : 45), bottom: foot - row - 13, camp: [x0 + 3, foot - row, x1 - 3, foot], tall: true }, reg = REGIONS[regionOf(first)];

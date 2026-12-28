@@ -63,7 +63,7 @@ export function straySheet(app: App): void {
   app.openModal(app.sheet('straylist', h('h2', {}, all.length > 1 ? 'Strays' : 'A stray'),
     h('p', {}, all.length > 1 ? 'Most Wraiths have lost their colour. These have not, so they can join your team.' : 'Most Wraiths have lost their colour. This one has not, so it can join your team.'),
     ...all.map((x) => h('button', { class: 'mailrow strayrow', style: `--c:${RARITY[SP[x.sp].rarity].color}`, onclick: () => { app.closeModal(); gear().visit(x.st); } },
-      sprite(still(x.sp, 0, x.shiny ? 'gild' : 'own')), h('span', {}, h('b', {}, callIt(x)), h('small', {}, `${RARITY[SP[x.sp].rarity].name}. ${app.s.owned[x.sp] ? 'One more copy for you' : 'New for you'}`)), h('em', {}, `Stage ${x.st}`))),
+      sprite(still(x.sp, 0, x.shiny ? 'gild' : 'own')), h('span', {}, h('b', {}, callIt(x)), h('small', {}, `${RARITY[SP[x.sp].rarity].name}. ${app.s.owned[x.sp] ? 'One more copy' : 'New for you'}`)), h('em', {}, `Stage ${x.st}`))),
     h('ol', { class: 'steps' }, step(1, all.length > 1 ? 'Tap one to go to its stage, and fight there again.' : 'Tap it to go to its stage, and fight there again.'), step(2, 'Hit it until it breaks. It cannot fall.'), step(3, 'Tap Bind and hit three rings. Then it is yours.')),
     h('p', { class: 'note' }, 'If it slips away, it waits at the same stage again.'),
     h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
