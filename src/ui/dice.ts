@@ -4,7 +4,7 @@ import { diceEvery } from '../core/folk';
 import { fmt } from '../core/num';
 import { diceTable } from './die';
 import { h, icon, setText, toast, toggle } from './dom';
-import { boundSheet } from './panels';
+import { boundSheet } from './rift';
 import type { App } from './app';
 
 const FACE_NAME = ['a skull', '2', '3', '4', '5', '6'];

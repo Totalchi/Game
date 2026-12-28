@@ -50,7 +50,8 @@ import { lives } from '../core/arrive';
 import { newcomer } from './village';
 import { big, gear, type Trim } from './gear';
 import { strayRow } from './road';
-import { boundSheet, pathSheet, face, lootRow, spoilsRow, type Panel } from './panels';
+import { pathSheet, face, lootRow, spoilsRow, type Panel } from './panels';
+import { boundSheet } from './rift';
 
 const KEY = 'wardbound.v6', SPARE = 'wardbound.spare';
 const OLD_KEYS = ['wardbound.v5', 'wardbound.save.v4'];

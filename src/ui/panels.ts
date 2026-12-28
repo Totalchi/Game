@@ -1,6 +1,6 @@
 import {
   ALT, FLOW, LEARN, PATHS, TRAIT, type Trait,
-  BOON, BRANCH, CHARM, CHARMS, EL_NAME, FEARS, MAX_BUILD, MOD_TEXT, NODE, PITY, RARITIES, RARITY, REACTION, REGIONS, ROLE, SHINY_ODDS, SP, SPECIES, STAR_BONUS, STAR_COST, TREE, WARDS,
+  BOON, BRANCH, CHARM, CHARMS, EL_NAME, FEARS, MAX_BUILD, MOD_TEXT, NODE, PITY, RARITIES, RARITY, REACTION, REGIONS, SHINY_ODDS, SP, SPECIES, STAR_BONUS, STAR_COST, TREE, WARDS,
   type El, type Mod, type Mods, type Move, type Node as TreeNode, type Reaction, type Ward,
 } from '../core/data';
 import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, nextForm, passiveMods, powerOf, skinOf } from '../core/calc';
@@ -21,6 +21,7 @@ import { memorySheet } from './fireside';
 import { dressing, wardrobe } from './wardrobe';
 import { keepSheet, owned } from './olddays';
 import { KEEP } from '../core/olddays';
+import { rift } from './rift';
 import { tour } from './help';
 import type { App } from './app';
 
@@ -64,11 +65,6 @@ const stars = (n: number): string => (n ? '★'.repeat(n) : '');
 const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const starGain = `+${pct(STAR_BONUS)} health and damage, a stronger talent, and it works harder at home`;
 export const starReady = (app: App, id: string): boolean => app.s.owned[id].copies >= (STAR_COST[app.s.owned[id].star] ?? Infinity);
-/** What the copy you just got is good for. */
-function copyText(app: App, id: string): string {
-  const o = app.s.owned[id], need = STAR_COST[o.star];
-  return need === undefined ? 'Another copy. It has all its stars' : o.copies >= need ? `A copy! Star ${o.star + 1} is ready` : `Copy ${o.copies} of ${need} for star ${o.star + 1}`;
-}
 function giveStar(app: App, id: string): void {
   if (!A.starUp(app.s, id)) { app.snd.deny(); return; }
   app.snd.fanfare(true);
@@ -284,14 +280,6 @@ export function pathSheet(app: App, id: string): void {
     } }, sprite(still(id, f, o.shiny ? 'gild' : i ? 'alt' : 'own')), h('b', {}, p.name), h('span', {}, p.text), h('small', {}, modText(times(p.mods, f)))))),
     h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, o.path ? 'Keep it' : 'Decide later')));
 }
-/** A stray that came along. */
-export function boundSheet(app: App, p: A.Pull, how = 'follows you home'): void {
-  const r = RARITY[p.rarity], sp = SP[p.id], free = p.isNew && app.s.team.length < app.st.slots && !app.s.run;
-  app.snd.fanfare(true);
-  app.openModal(h('div', { class: 'modal rift', role: 'dialog', 'aria-modal': 'true', style: `--c:${r.color}` }, h('div', { class: 'pulls' }, h('div', { class: 'pull hot', style: `--c:${r.color}` }, h('div', { class: 'rays' }), sprite(still(p.id, 0, p.shiny ? 'gild' : 'own')), h('b', {}, `${sp.name} ${how}`), h('small', {}, `${p.shiny ? 'Gilded ' : ''}${r.name}`), h('p', {}, sp.lore), h('em', { class: p.isNew ? 'new' : '' }, p.isNew ? 'New!' : copyText(app, p.id)))),
-    h('div', { class: 'two' }, free ? h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.later(() => app.join(p.id)); } }, 'Add to team') : null, h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Continue'))));
-  afterPull(app, [p]);
-}
 function pickCharm(app: App, id: string): void {
   const s = app.s, mine = CHARMS.filter((c) => s.charms[c.id]);
   if (!mine.length) { app.snd.deny(); toast('Elites, bosses and expeditions drop charms'); return; }
@@ -334,34 +322,6 @@ function oddsSheet(app: App): void {
   app.openModal(app.sheet('oddsheet', h('h2', {}, 'Rift odds'), ...RARITIES.slice().reverse().map((r) => h('div', { class: 'row' }, h('span', { class: 'tint', style: `--c:${RARITY[r].color}` }, RARITY[r].name), h('b', {}, `${(o[r] * 100).toFixed(o[r] < 0.05 ? 2 : 1)}%`))),
     h('p', {}, `Within every ${PITY} rifts you are sure to get a Legendary or better (Mythic 1 in 25). Any creature has a ${((SHINY_ODDS + (app.st.mods.shiny ?? 0)) * 100).toFixed(1)}% chance to be Gilded, which adds 10% health and damage.`),
     h('p', { class: 'note' }, 'Your first two rifts always bring a new Common and a new Rare, and the third a copy for your team. Commons and Rares come from places you have reached, Epics and better from anywhere. Every creature of one rarity is equally likely, except your wish: when its rarity comes up, half the time it is the one you wished for. Keys come from goals, bosses, sieges, Jory’s dice and time. The same creature again is a copy, and copies become stars. Strays you bind on the road count too. Keys are never sold.'), h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close')));
-}
-function rift(app: App, n: number): void {
-  if (app.s.keys < n) {
-    app.snd.deny();
-    toast(n > 1 ? 'You need 10 keys' : `Next key in ${dur(app.st.keyEvery - app.s.keyT)}`);
-    return;
-  }
-  const got: A.Pull[] = [];
-  for (let i = 0; i < n; i++) { const p = A.openRift(app.s, app.st); if (p) got.push(p); }
-  app.refresh();
-  const top = got.reduce((a, p) => (RARITIES.indexOf(p.rarity) > RARITIES.indexOf(a.rarity) ? p : a));
-  app.snd.charge();
-  const stage = h('div', { class: 'modal rift', role: 'dialog', 'aria-modal': 'true', style: `--c:${RARITY[top.rarity].color}` }, h('div', { class: 'portal big' }, h('i', {}), h('i', {}), h('i', {})));
-  let step = 0;
-  const reveal = (): void => {
-    if (step) return;
-    step = 1;
-    clearTimeout(timer);
-    app.snd.fanfare(RARITIES.indexOf(top.rarity) >= 2);
-    const cards = got.map((p, i) => h('div', { class: `pull ${n > 1 ? 'sm' : ''} ${RARITIES.indexOf(p.rarity) >= 2 ? 'hot' : ''}`, style: `--c:${RARITY[p.rarity].color};animation-delay:${i * 90}ms` }, h('div', { class: 'rays' }), sprite(still(p.id, 0, p.shiny ? 'gild' : 'own')), named('b', SP[p.id].name), h('small', {}, `${p.shiny ? 'Gilded ' : ''}${RARITY[p.rarity].name}`), n > 1 ? null : h('p', {}, `${EL_NAME[SP[p.id].el]} ${SP[p.id].role}. ${ROLE[SP[p.id].role].note}.`), h('em', { class: p.isNew ? 'new' : '' }, p.isNew ? 'New!' : n > 1 ? 'Copy' : copyText(app, p.id))));
-    const free = app.s.team.length < app.st.slots ? got.find((p) => p.isNew) : null;
-    const extra = free ? h('button', { class: 'btn ghost', onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); app.later(() => app.join(free.id)); } }, 'Add to team') : app.s.keys >= n ? h('button', { class: 'btn ghost', onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); app.later(() => rift(app, n)); } }, n > 1 ? 'Open 10 more' : 'Open another') : null;
-    stage.replaceChildren(h('div', { class: `pulls ${n > 1 ? 'many' : ''}` }, ...cards), h('div', { class: 'two' }, extra, h('button', { class: 'btn', 'data-go': true, onclick: (e: Event) => { e.stopPropagation(); app.closeModal(); } }, 'Continue')));
-  };
-  const timer = window.setTimeout(reveal, 1050);
-  stage.addEventListener('click', reveal);
-  app.openModal(stage);
-  afterPull(app, got);
 }
 
 // ---------------------------------------------------------------- skill tree

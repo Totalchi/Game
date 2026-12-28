@@ -1,5 +1,4 @@
 import { h, leaving } from '../dom';
-import { riftStage } from './rift';
 
 /** A click beside the window does the same as these, and only as these. */
 const SHUT = /^(Close|Done|Back|Later|Not now)$/;
@@ -12,7 +11,6 @@ function cross7(): HTMLCanvasElement {
 }
 /** Hangs a sheet in a frame: its title on a board across the top edge, and a cross in the corner. */
 export function hang(el: HTMLElement): void {
-  if (el.classList.contains('rift')) return riftStage(el);
   const card = el.querySelector<HTMLElement>(':scope > .card');
   if (!card) return;
   const board = h('header', { class: 'whead' }), cross = h('button', { class: 'wx', 'aria-label': 'Close', tabindex: -1, onclick: () => way()?.click() }, cross7()), box = h('div', { class: 'dwin' }, board, cross);

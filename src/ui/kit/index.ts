@@ -9,6 +9,7 @@ import { hallPanel } from './hall';
 import { homelyPanel, type Haven } from './homely';
 import { steer } from './keys';
 import { nightCamp } from './night';
+import { RiftOpening, seal } from './rift';
 import { roadPanel, type Trail } from './road';
 import { shaftPanel } from './shaft';
 import { dotOf } from './skin';
@@ -21,6 +22,8 @@ export const kit: Gear = {
   ...basics,
   trim: (app, parts) => (big() ? trim(app, parts) : null),
   hang,
+  rift: (el, ring, shakes) => new RiftOpening(el, ring, shakes),
+  seal,
   camp: nightCamp,
   film: () => { const q = Math.min(3, window.devicePixelRatio || 1), w = Math.round(innerWidth * q), h = Math.round(innerHeight * q), z = dotOf(w, h); return [Math.ceil(w / z), Math.ceil(h / z), z / q]; },
   scene: (cv, top, ends) => new Field(cv, top, ends),

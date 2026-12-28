@@ -100,7 +100,7 @@ export const COURSE: readonly Chapter[] = [
     steps: [
       { on: 'creatures', at: '.gate', title: 'One key, one creature', text: 'A key opens the Rift once. Goals, bosses, sieges and dice give you keys, and one comes by itself every few hours. They are never for sale.' },
       { on: 'creatures', at: '.gate .btn', title: 'Open it', text: 'You have two here. Tap Open one and see who comes.', do: (s, w) => s.stats.pulls > w.stats.pulls },
-      { on: 'sheet', at: '.modal .pull', title: 'Somebody is here', text: 'It can be somebody new, or somebody you already have. The same one again is called a copy. That’s good news, and the next chapter tells you why.' },
+      { on: 'sheet', at: '.modal .pull.here', title: 'Somebody is here', text: 'It can be somebody new, or somebody you already have. The same one again is called a copy. That’s good news, and the next chapter tells you why.' },
       { on: 'creatures', at: '.gate .link', title: 'The chances', text: 'I don’t like secrets about luck. All the chances are written down. Tap here.', do: '.modal.oddsheet' },
       { on: 'sheet', at: '.modal.oddsheet .row', title: 'Rare, and very rare', text: 'Mythic is the rarest there is. You may play for weeks before you see one, and you will remember where you were.' },
       { on: 'sheet', at: '.modal.oddsheet .row ~ p', title: 'A promise', text: 'Within every eighty rifts you are sure to get a Legendary or better. And any creature at all can turn up Gilded: golden, and a tenth stronger.' },
@@ -115,7 +115,7 @@ export const COURSE: readonly Chapter[] = [
     build: (r, n) => { const s = lent(r, n, 12, { ashling: { lv: 14, path: 1 }, drippet: { lv: 13 }, thornhide: { lv: 12 } }, ['ashling', 'drippet', 'thornhide'], [[HEARTH, 'hearth', 3], [WELL, 'well', 3]], { keys: 1 }); s.stats.pulls = 2; return s; },
     steps: [
       { on: 'creatures', at: '.gate .btn', title: 'The same one again', text: 'Let’s see what happens when somebody comes a second time. Open the Rift.', do: (s, w) => s.stats.pulls > w.stats.pulls },
-      { on: 'sheet', at: '.modal .pull', title: 'That is a copy', text: 'You already had this one. So you don’t get a second one to look after. You get a copy, and copies make the first one better.' },
+      { on: 'sheet', at: '.modal .pull.here', title: 'That is a copy', text: 'You already had this one. So you don’t get a second one to look after. You get a copy, and copies make the first one better.' },
       { on: 'creatures', at: '.row .cop.can', title: 'The counter', text: 'On every picture you see how many copies you have, and how many the next star needs. This one is complete, so it turns gold.' },
       { on: 'creatures', at: '.row .star.can', title: 'Star up', text: 'That is why this button now says Star up. Tap it.', do: '.modal .starbox' },
       { on: 'sheet', at: '.modal .starbox .btn', title: 'Its first star', text: 'There it is. Give it the star.', do: (s, w) => stars(s) > stars(w) },

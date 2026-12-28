@@ -352,7 +352,84 @@ export class Sound {
     this.tone(110, t, 0.7, 0.35, 'sawtooth', this.sfx, 6);
     this.hiss(t, 0.5, 0.3, 3000, this.sfx);
   }
-  charge(): void {
-    if (this.on) this.tone(90, this.ac!.currentTime, 1.1, 0.3, 'triangle', this.sfx, 7);
+
+  // ---------------------------------------------------------------- the Rift
+  /** Whatever sounds while it opens goes through a door of its own, so that a tap can cut it short. */
+  private door: GainNode | null = null;
+  private get rite(): GainNode {
+    if (!this.door) { this.door = this.ac!.createGain(); this.door.connect(this.sfx); }
+    return this.door;
+  }
+  cut(): void {
+    const d = this.door;
+    if (!d || !this.ac) return;
+    this.door = null;
+    d.gain.setValueAtTime(1, this.ac.currentTime);
+    d.gain.linearRampToValueAtTime(0.0001, this.ac.currentTime + 0.05);
+    setTimeout(() => d.disconnect(), 120);
+  }
+  /** The music steps back for a while, and comes back by itself, also when the window has gone in the meantime. */
+  private low(secs: number): void {
+    this.dip(0.3, 0.3);
+    clearTimeout(this.lowFor);
+    this.lowFor = window.setTimeout(() => { if (this.ac && !this.talk) this.dip(1, 1.6); }, secs * 1000);
+  }
+  private lowFor = 0;
+  /** Once around the ring: a tick for every stone, higher for every rarity, and then it locks. */
+  lap(rank: number, secs: number): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime, to = this.rite, root = [0, 3, 7, 12, 15][rank], end = t + secs - 0.03;
+    [0, 3, 5, 7, 10, 12, 15, 17, 19].forEach((k, i) => { const at = t + (secs * i) / 9.6; this.tone(N(root + k), at, 0.09, 0.07 + i * 0.012, 'triangle', to); this.hiss(at, 0.02, 0.16, 2400 + i * 160, to); });
+    this.tone(105 + rank * 6, end, 0.24, 0.55, 'sine', to, 0.45);
+    this.hiss(end, 0.06, 0.4, 620, to);
+    for (const k of [0, 7, 12]) this.tone(N(root + k), end, 0.34, 0.1, 'triangle', to);
+  }
+  /** Ten cards on a table. */
+  deal(n: number, gap: number): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime;
+    this.fanfare();
+    for (let i = 0; i < n; i++) this.hiss(t + 0.08 + i * gap, 0.035, 0.34, 1700 + (i % 3) * 260, this.sfx);
+  }
+  /** A card is turned: every next one is a step higher. */
+  flip(k: number, rank: number): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime, note = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22][Math.min(9, k)];
+    this.hiss(t, 0.035, 0.3, 3000, this.sfx);
+    this.tone(N(12 + note), t + 0.04, 0.14, 0.2, 'triangle', this.sfx);
+    if (rank) for (const [i, d] of [0, 7, 12].entries()) this.tone(N(24 + note + d), t + 0.05 + i * 0.05, 0.34, 0.11, 'sine', this.sfx);
+  }
+  /** Something rare is close: a heart that beats faster and faster under a tone that climbs. */
+  omen(rank: number, secs: number): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime, to = this.rite;
+    this.low(secs + 1);
+    for (let at = 0, gap = 0.42; at < secs - 0.08; at += gap, gap *= 0.8) { this.tone(74, t + at, 0.15, 0.75, 'sine', to, 0.6); this.tone(60, t + at + 0.12, 0.16, 0.5, 'sine', to, 0.6); }
+    this.tone(N([0, 0, -5, -3, 0][rank]), t, secs, 0.09, 'sawtooth', to, 2);
+  }
+  /** It stands there, and you do not see yet who it is. */
+  gather(rank: number, secs: number): void {
+    if (!this.on || rank < 2) return;
+    const t = this.ac!.currentTime, to = this.rite, root = [0, 0, 0, 3, -2][rank];
+    this.low(secs + 1);
+    for (const [i, k] of [0, 7, 12, 19].entries()) this.tone(N(root - 12 + k), t + i * 0.03, secs + 0.2, 0.05, 'sawtooth', to, 1.02);
+    const n = Math.round(secs * 15);
+    for (let i = 0; i < n; i++) this.tone(N(root + 24 + (i % 2 ? 7 : 0) + Math.floor((i / n) * 5)), t + (secs * i) / n, 0.07, 0.03 + (i / n) * 0.07, 'sine', to);
+    for (let at = 0, gap = 0.4; at < secs - 0.08; at += gap, gap *= 0.84) this.tone(70, t + at, 0.16, 0.7, 'sine', to, 0.6);
+  }
+  /** And there it is. The rarer, the longer: an Epic gets a choir, a Legendary a second chord, and a Mythic a whole procession. */
+  arrive(rank: number): void {
+    this.cut();
+    if (!this.on) return;
+    if (rank < 2) { this.fanfare(rank > 0); return; }
+    const t = this.ac!.currentTime, to = this.rite;
+    const choir = (at: number, root: number, len: number, minor = false): void => { for (const [i, k] of [0, 7, 12, minor ? 15 : 16, 19].entries()) { this.tone(N(root + k), t + at + i * 0.02, len, 0.085, 'sawtooth', to); this.tone(N(root + 12 + k), t + at + i * 0.03, len * 0.8, 0.055, 'triangle', to); } };
+    const boom = (at: number, v: number): void => { this.tone(88, t + at, 0.7, v, 'sine', to, 0.3); this.hiss(t + at, 0.6, v * 0.5, 3600, to); };
+    const bells = (at: number, root: number, up: number[]): void => up.forEach((k, i) => { this.tone(N(root + k), t + at + i * 0.07, 0.6, 0.13, 'triangle', to); this.tone(N(root + 12 + k), t + at + i * 0.07, 0.3, 0.05, 'sine', to); });
+    boom(0, 0.85);
+    if (rank === 2) { choir(0, 0, 1.3); bells(0.05, 12, [0, 4, 7, 12, 16, 19, 24]); }
+    else if (rank === 3) { choir(0, -2, 0.75); bells(0.04, 10, [0, 4, 7, 12, 16]); boom(0.62, 0.6); choir(0.62, 3, 2.1); bells(0.66, 15, [0, 4, 7, 12, 16, 19, 24, 28]); bells(1.5, 27, [0, 7, 12, 16]); }
+    else { choir(0, 0, 0.6, true); boom(0.55, 0.6); choir(0.55, -4, 0.6); boom(1.1, 0.7); choir(1.1, -2, 0.6); boom(1.65, 0.9); choir(1.65, 0, 2.8); bells(0.05, 12, [0, 3, 7, 12]); bells(0.6, 8, [0, 4, 7, 12, 16]); bells(1.15, 10, [0, 4, 7, 12, 16]); bells(1.7, 12, [0, 4, 7, 12, 16, 19, 24, 28, 31, 36]); bells(2.7, 24, [0, 7, 12, 16, 19]); }
+    this.low([0, 0, 0.9, 2.2, 3.6][rank]);
   }
 }

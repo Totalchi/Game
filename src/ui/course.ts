@@ -82,6 +82,8 @@ export function chapter(app: App, id: string): void {
     if (at && !seen) { seen = now; show(p.at, card); }
     if (!met || at) put(hole, card, at, walls);
     // Something is still happening, like a rift that opens: let people watch it.
+    const busy = !at && !!document.querySelector('.modal.rift .hurry');
+    if (busy) start = now;
     toggle(el, 'wait', !at && (!!met || now - start < LATE));
     if (now - told < 90) return;
     told = now;

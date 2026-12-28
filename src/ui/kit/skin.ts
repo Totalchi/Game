@@ -275,6 +275,8 @@ export function dress(): void {
   for (const k of Object.keys(DISC)) vars.push(`--s-${k}:${shot(DW, DH, disc(k))}`);
   vars.push(`--s-focus:${shot(11, 11, gem(true))}`, `--s-nofocus:${shot(11, 11, gem(false))}`, `--s-pip0:${shot(9, 9, pip('oak1', 'oak0'))}`, `--s-pip1:${shot(9, 9, pip('ember1', 'ember'))}`, `--s-pip2:${shot(9, 9, pip('lamp1', 'lamp'))}`);
   for (const n of [1, 2, 3]) vars.push(`--s-stars${n}:${shot(n * 7, 6, stars(n))}`);
+  // A small diamond, five dots across: next to the name of what is rare.
+  vars.push(`--p-gem:${shot(7, 5, (x, y) => (Math.abs(x - 2) + Math.abs(y - 2) < 3 && x < 5 ? 'paper1' : null))}`);
   vars.push(`--s-point:${shot(10, 10, point)}`, `--c-arrow:${pointer(ARROW, 0, 0, dpr)}`, `--c-glove:${pointer(GLOVE, 5, 0, dpr)}`);
   vars.push(`--i-gem:url(${pixicon('essence')!.toDataURL()})`);
   // Drawings are eighteen dots wide. Small ones between the words, larger ones beside them, and the ones on the belt.
