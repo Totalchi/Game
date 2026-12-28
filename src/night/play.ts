@@ -70,7 +70,7 @@ export class Play {
   private wide = 1;
   private hush = 0;
   /** The window that was measured last, and the part of the title that hangs on the gate. */
-  private window = ''; private deck: HTMLElement | null = null; private foot = 0;
+  private window = ''; private deck: HTMLElement | null = null; private foot = 0; private dawn = false;
   private after: (() => void) | null = null;
   private stop = new AbortController();
   gained = new Map<N.Unit, { from: number }>();
@@ -333,26 +333,32 @@ export class Play {
     requestAnimationFrame((q) => this.loop(q));
     const dt = Math.min(0.05, Math.max(0, (t - this.last) / 1000)), gap = t - this.last;
     this.last = t;
-    if (this.paused) return;
+    // Turned while it waits: lay the field out again and draw this one moment.
+    if (this.paused) { if (this.window !== `${innerWidth}|${innerHeight}`) { this.fit(); this.picture(0, this.paused); } return; }
     // Smooth matters more than sharp here: when a second of play goes too slowly, we draw a little less.
     if (gap < 200) { this.slow += (gap - this.slow) * 0.03; if (this.slow > 24 && this.stage.sharp > 1.5) { this.stage.sharp -= 0.5; this.slow = 16; } }
-    const r = this.run, st = this.stage, now = performance.now();
-    const top = this.bars.firstElementChild as HTMLElement, small = !big(), key = `${innerWidth}|${innerHeight}`;
-    // What the phone keeps for itself: a notch, and the bar you swipe with.
-    if (key !== this.window) { this.window = key; const css = getComputedStyle(this.sheet); st.hem = ['--sat', '--sar', '--sab', '--sal'].map((k) => parseFloat(css.getPropertyValue(k)) || 0); }
-    st.mute = this.demo; st.roof = this.demo ? Math.min(150, innerHeight * 0.12) : top.offsetHeight + (small ? top.offsetTop + 2 : 4);
-    // Upright, the buttons of the title hang on the gate itself, below the wards.
-    if (this.demo && this.deck?.isConnected) this.foot = small && innerHeight > innerWidth ? innerHeight - this.deck.getBoundingClientRect().top : 0;
-    st.floor = !small ? 0 : this.demo ? this.foot : st.hem[2];
-    st.resize(); st.ms = this.ms; st.bare = !!N.ruleOf(r).bare && this.mode === 'wave';
-    if (this.mode !== 'end') st.scenery(...this.host.scene(r));
+    const now = performance.now();
+    this.fit();
     // The page was away for a moment without telling us: do as after a pause.
     if (gap > 400 && this.mode === 'wave' && this.nextBeat > 0) this.align(0, this.beat - gap / this.ms);
     for (const n of this.notes) if (n.hold && !n.done && now > this.at(n)) this.t0 += now - this.at(n);
     if (this.mode === 'wave' || this.demo) this.play(now); else if (this.mode === 'lesson') this.late(now);
-    st.frame(dt, r, this.notes, this.at, now, N.travel(r), N.hidden(r) && this.mode === 'wave', this.beat);
+    this.picture(dt, now);
     if (!this.demo) this.gauges();
   }
+  /** How the field lies in this window, and in which hour. */
+  private fit(): void {
+    const st = this.stage, top = this.bars.firstElementChild as HTMLElement, small = !big(), upright = small && innerHeight > innerWidth, key = `${innerWidth}|${innerHeight}`;
+    // What the phone keeps for itself: a notch, and the bar you swipe with.
+    if (key !== this.window) { this.window = key; const css = getComputedStyle(this.sheet); st.hem = ['--sat', '--sar', '--sab', '--sal'].map((k) => parseFloat(css.getPropertyValue(k)) || 0); }
+    st.mute = this.demo; st.roof = this.demo ? Math.min(150, innerHeight * 0.12) : top.offsetHeight + (small ? top.offsetTop + 2 : 4);
+    // Upright, the buttons of the title hang on the gate itself, below the wards.
+    if (!upright) this.foot = 0; else if (this.demo && this.deck?.isConnected) this.foot = innerHeight - this.deck.getBoundingClientRect().top;
+    st.floor = !small ? 0 : this.demo ? this.foot : st.hem[2];
+    st.resize(); st.ms = this.ms; st.bare = !!N.ruleOf(this.run).bare && this.mode === 'wave';
+    st.scenery(...(this.mode === 'end' && this.dawn ? [1.2, 'home'] as const : this.host.scene(this.run)));
+  }
+  private picture(dt: number, now: number): void { const r = this.run; this.stage.frame(dt, r, this.notes, this.at, now, N.travel(r), N.hidden(r) && this.mode === 'wave', (now - this.t0) / this.ms); }
   private late(now: number): void {
     const [, G] = this.span();
     for (const x of this.downs.slice()) if (now >= this.at(x.n) + x.n.long! * this.ms) this.wake(x, now);
@@ -429,9 +435,8 @@ export class Play {
   }
   /** It is over. After a won night the sun comes up behind your side. */
   rest(won: boolean): void {
-    this.mode = 'end'; this.stage.peace = true; this.hud(false); this.tell('');
+    this.mode = 'end'; this.dawn = won; this.stage.peace = true; this.hud(false); this.tell('');
     if (won) this.stage.leader(null);
-    this.stage.scenery(...(won ? [1.2, 'home'] as const : this.host.scene(this.run)));
   }
   /** The pause itself, drawn again when a button on it changes something. */
   halted(): void {
