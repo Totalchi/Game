@@ -76,19 +76,24 @@ export class Rampart extends Stage {
     const Z = Math.max(1, Math.min(K, Math.round((K * this.sharp) / dpr))), wide = Math.round((w * dpr * Z) / K), high = Math.round((h * dpr * Z) / K);
     if (cv.width !== wide || cv.height !== high) { cv.width = wide; cv.height = high; this.Z = Z; }
     // The page says in its own pixels how far the board at the top comes down, and how much it covers below.
-    const dots = (v: number): number => Math.ceil((v * dpr) / K), [above, , , aside] = this.hem.map(dots);
+    const dots = (v: number): number => Math.ceil((v * dpr) / K), above = dots(this.hem[0]);
     this.roof = dots(this.roof); this.floor = dots(this.floor);
-    const key = `${w}|${h}|${dpr}|${K}|${this.roof}|${this.floor}|${above}|${aside}|${this.mute}|${this.mid}`;
+    const key = `${w}|${h}|${dpr}|${K}|${this.roof}|${this.floor}|${this.hem}|${this.mute}|${this.beside(K / dpr)}`;
     if (key === this.size) return;
     this.size = key;
     this.ratio = dpr / K;
     this.w = this.low.width = Math.ceil(Math.round(w * dpr) / K); this.h = this.low.height = Math.ceil(Math.round(h * dpr) / K);
     this.z = 1; this.dpr = 1;
     const tall = (this.tall = this.h > this.w), thumbs = !this.mute && matchMedia('(pointer: coarse)').matches, all = this.name.join(''), under = this.mute && !!all;
-    // Behind the title of a phone on its side the night lies between two columns.
-    this.cx = Math.round(this.w * (under && !tall && !big() ? this.mid : 0.5));
+    this.cx = Math.round(this.w / 2);
     // For thumbs the wards hang further apart: each in the middle of the part of the screen that belongs to it.
-    this.col = Math.round(tall ? clamp(this.w * 0.225, 36, 84) : thumbs ? clamp(this.w * 0.19, 46, 84) : clamp(this.w * 0.092, 38, 46)); this.path = Math.min(this.col, 48); this.R = MEDAL >> 1;
+    this.col = Math.round(tall ? clamp(this.w * 0.225, 36, 84) : thumbs ? clamp(this.w * 0.19, 46, 84) : clamp(this.w * 0.092, 38, 46)); this.R = MEDAL >> 1;
+    // Behind the title of a phone on its side they lie between two columns, closer together when little is free, and never under the one on the right.
+    if (under && !tall && !big()) {
+      const [left, right] = this.beside(K / dpr), from = (this.hem[3] + left) * this.ratio, to = (w - this.hem[1] - right) * this.ratio;
+      this.col = Math.round(clamp((to - from - MEDAL - 2) / 3, 37, this.col)); this.cx = Math.round(Math.min((from + to) / 2, to - MEDAL / 2 - 1 - this.col * 1.5));
+    }
+    this.path = Math.min(this.col, 48);
     // The page starts below the name, wherever that ends in this window. Upright it is one line, as wide as the screen.
     if (all) {
       this.brass = []; this.brow = above;

@@ -140,8 +140,8 @@ class Night implements Host, P.Desk {
         tile('settings', 'Settings', s.relax ? 'Relaxed' : 'Normal', () => this.options())) : h('div', { class: 'ng-mini' }, ...this.switches(() => this.title())),
       s.runs ? null : h('div', { class: 'links' }, h('a', { class: 'ng-link', href: './' }, 'To the big game, Wardbound')),
     ];
-    // The night stays in sight: between the two, or above both on a phone held upright. Whoever is new has hardly anything on the right.
-    this.play.stage.mid = s.runs ? 0.44 : 0.59;
+    // The night stays in sight: between the two, or above both on a phone held upright. How far they come in is in kit.css. Whoever is new has a wider button, and hardly anything on the right.
+    this.play.stage.beside = (px) => (s.runs ? [px * 100, px * 5 + 285] : [px * 146, px * 55]);
     this.play.show('ng-title', [h('div', { class: 'start' }, ...start), h('div', { class: 'menu' }, ...menu)]);
   }
   private switches(again: () => void): HTMLElement[] {
@@ -163,7 +163,7 @@ class Night implements Host, P.Desk {
   /** The same night for everybody, a new one every day. Missing a day costs nothing. */
   private todayCard(): HTMLElement {
     const s = this.s, day = K.dayOf(Date.now()), t = N.tonight(day), mine = s.today.day === day ? s.today : null, x = N.NIGHTS[t.rule - 1];
-    return h('button', { class: 'today', onclick: () => this.begin('today') }, sprite(still(t.friend, 0)), h('span', { class: 'ng-tx' }, h('b', {}, 'Tonight, the same for everybody'), h('small', {}, `${x.name}, with ${SP[t.friend].name}. ${mine?.tries ? (mine.best ? `You held ${mine.best} wave${mine.best > 1 ? 's' : ''}.` : 'Try again?') : 'The first try pays double.'}`)), icon('chevron-right'));
+    return h('button', { class: 'today', onclick: () => this.begin('today') }, sprite(still(t.friend, 0)), h('span', { class: 'ng-tx' }, h('b', {}, 'Tonight', h('span', { class: 'all' }, ', the same for everybody')), h('small', {}, `${x.name}, with ${SP[t.friend].name}. ${mine?.tries ? (mine.best ? `You held ${mine.best} wave${mine.best > 1 ? 's' : ''}.` : 'Try again?') : 'The first try pays double.'}`)), icon('chevron-right'));
   }
   private back(): HTMLElement { return P.back(this); }
   /** Ten nights. The next one opens when you have seen the dawn of the one before. */
