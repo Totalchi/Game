@@ -96,13 +96,15 @@ Stages give up to three stars: win, nobody faints, within a number of rounds.
 
 ### Strays: catching Wraiths
 
-A few Wraiths still have their colour. After about 8 wins one is seen near a stage you cleared; at most three wait at once and they never expire. A stray cannot fall. Break it or wear it out, then bind it with three rings: Perfect gives 2 points, Good 1.
+A few Wraiths still have their colour. From stage 4 on, about every 11 wins one is seen at a stage you cleared; at most three wait at once and they never expire. The page after the win says so, and shows which one and where. A stray cannot fall. Break it or wear it out, then bind it with three rings: Perfect gives 2 points, Good 1.
 
 | Rarity | Points needed |
 |---|---|
 | Common, Rare, Epic, Legendary, Mythic | 2, 3, 4, 5, 6 (one less when it is exhausted) |
 
 Two tries per fight. A stray that slips away waits at the same stage. Bound strays count as copies, like rift creatures.
+
+**Where you see them.** Beside the road, between the chest and the dice, the rarest one looks out of the grass, with the word Strays and how many there are. A tap opens a list: who it is, whether it is new for you, its stage, and what to do in three steps. A tap on one of them takes you to its stage. Before December 2026 there were small boards on the map with only a picture and "Stage 4", and the first player who saw them had no idea what they meant.
 
 ### Growing
 
@@ -386,7 +388,8 @@ There is one look, made in `src/ui/kit`, and every screen has it: phone, tablet 
 - **A phone held upright.** At the top hang a board with what you own and a note with what to do next, at the bottom lies the belt with the five pages. The page itself is a sheet of paper over the lower part of the world: swipe it up to read on, and the world stays in sight above it (`sheet.ts`). The Road is the exception. Everything you need there fits without scrolling, so it is a card that does not move.
 - **A phone on its side.** The belt stands at the left, the sheet at the right, and the world lies between them. In a fight your team is under the left thumb and the moves are under the right one.
 - **A pc or a tablet on its side**, from 960 px wide and 521 px high. What you need to read lies beside the world, on one board that belongs to that page. A tablet held upright is laid out like a phone, only larger.
-- **One size of dot.** Boards, letters and drawings share one grid, which is always a whole number of the dots of the screen (`dress()` in `skin.ts`). On a phone one dot is about two pixels, so it depends on the screen as well as on the window: look at a phone with its real density. The letters are Jersey 10 and Jersey 20, two free pixel fonts, with only the height of a line changed (`tools/letters`). The names of both games are drawn dot by dot (`letters.ts`), and so is every icon (`icons.ts`).
+- **One size of dot.** Boards, letters and drawings share one grid, which is always a whole number of the dots of the screen (`dress()` in `skin.ts`). On a phone one dot is about two pixels, so it depends on the screen as well as on the window: look at a phone with its real density. The letters are Jersey 10 and Jersey 20, two free pixel fonts, with only the height of a line changed (`tools/letters`). The names of both games are drawn dot by dot (`letters.ts`), and so is every icon (`icons.ts`). `tests/name.test.ts` draws WARDBOUND at every size a screen can ask for and checks that every letter is whole.
+- **The name of a creature** never touches its frame. A long one, such as Willowmother, gets smaller letters, and only that one: `named()` measures how wide a name is and the end of `phone.css` does the rest.
 - **Fingers.** Everything you touch is at least 44 px high, also where the drawing is smaller. At 320 px wide a few are 35 to 41.
 - **Size.** Everything is written in px and shipped in rem (a small plugin in `vite.config.ts`). A phone has 16 px to the rem. On a tablet and on a pc the rem grows with the window, so text and buttons are as large on a wide screen as somebody a metre away from it needs. The same plugin gives the kinds of screen a name for the style sheets: `@wide`, `@small`, `@lying`, `@broad` and `@upright`. In the code they are `big()` and `lying()` (`gear.ts`).
 - **Where the style is.** `base.css` has the letters and colours, `gate.css` the gate, `main.css`, `windows.css`, `tale.css` and `pages.css` what everything is made of and how a pc lays it out, and `phone.css`, the last one, how a phone does.

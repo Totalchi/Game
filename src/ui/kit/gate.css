@@ -74,7 +74,7 @@
   .ng-sheet, .ng-sheet.ng-done, .ng-sheet.ng-won { padding: calc(var(--sat) + var(--px) * 11) calc(var(--sar) + var(--px) * 4) calc(var(--sab) * .7 + var(--px) * 5) calc(var(--sal) + var(--px) * 4); }
   /* On the smallest screens the title is higher than its board was drawn, and what is below it moves along. */
   .ng-in, .ng-sheet.ng-done .ng-in { --hang: calc(var(--t1) * .9 - var(--px) * 5 + 4px); gap: 12px; padding: max(calc(var(--px) * 15), var(--hang)) calc(var(--px) * 10) calc(var(--px) * 11); }
-  .ng-chip { min-height: 44px; } .ng-link { min-height: 44px; } .ng-big { min-height: 54px; }
+  .ng-chip { min-height: max(44px, 33pt); } .ng-link { min-height: max(44px, 33pt); } .ng-big { min-height: max(54px, 33pt); }
   .ng-sheet.ng-pickone, .ng-sheet.ng-roads { padding-top: calc(var(--sat) + var(--px) * 4); } .ng-sheet.ng-pickone .ng-in, .ng-sheet.ng-roads .ng-in { gap: 10px; }
   .ng-side { flex-wrap: nowrap; } .ng-unit { flex: 0 1 calc(var(--px) * 25); width: auto; padding-inline: calc(var(--px) * 1); } .ng-unit .spr { width: 100%; height: calc(var(--px) * 16); }
   .ng-kin span:not(.ic) { padding: calc(var(--px) * 2.5) calc(var(--px) * 3.5); }

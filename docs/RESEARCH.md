@@ -425,3 +425,26 @@ So a first visit to two pages takes longer than it did, because there is more to
 | The pc, against the version that was live | The same |
 
 **What this does not prove.** That it feels the same in a hand. It was looked at in the engines of Chrome and Safari with the measures of an iPhone, and slowed down on purpose, but not on an iPhone. How long a real one takes, and whether somebody finds it beautiful, only players can tell.
+
+### The first time on a real phone
+
+The first player to open it on an iPhone, 428 px wide, saw two things within a minute: the letters of WARDBOUND were in pieces, and two boards on the map said "Stage 4" and "Stage 6" without anybody knowing what that meant. Both had passed everything above.
+
+**Why nobody saw it.** The letters are cut out of a sheet, and at an odd height the cut was half a letter off. That happens on about two out of three phones. The sizes that were tried out happened to be all among the others. The boards were looked at by somebody who knew what they were.
+
+So since then:
+
+- A size is not checked by taking four phones, but by going through all of them: 30 real sizes for what can be touched, and every size of dot for the name, in a test that always runs.
+- What stands on the map says what it is, in words, and explains itself when you tap it.
+
+**What came up when all those sizes were gone through**
+
+- On this phone 47 of the 60 names in the book of Beatstiary were wider than their frame. It has four in a row now instead of five, and so has the Collection.
+- On low phones the picture behind the rules of a night in Beatstiary stood still: the leader had less than no room to stand in, and drawing it failed in every picture.
+- At the first stage of every country the last of your team stood half outside the picture, on a pc too.
+- In a fight the bubble of one Wraith lay over the trait of the one behind it.
+- In a letter from somebody the buttons lay below the edge on several phones. They stay in sight now, however long the letter is.
+- The names under the five pages touched the edge of the belt, and paper had words up to its rim.
+- On the title, eyes in the dark shone on the tent instead of between the trees.
+
+**Checked:** all pages, the 83 windows, the gate and all ten nights on the size of that phone, upright and on its side, and the pages on up to 30 other sizes; the same in the engine of Safari at 428 and 375 px wide; and the pc and a tablet against the version that was live, dot by dot: only the strays, that first stage and those eyes are different there. **Not checked:** on the phone itself.

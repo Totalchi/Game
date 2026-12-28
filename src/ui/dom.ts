@@ -37,7 +37,8 @@ let ruler: CanvasRenderingContext2D | null = null;
 /** The name of a creature in a narrow frame. `--w` says how wide it is, counted in its own letter size, so that phone.css can make the few long ones a little smaller. */
 export function named(tag: 'b' | 'small' | 'span', name: string): HTMLElement {
   let w = widths.get(name);
-  if (!w) { ruler ??= document.createElement('canvas').getContext('2d')!; ruler.font = "100px 'Ward'"; widths.set(name, (w = (ruler.measureText(name).width / 100).toFixed(2))); }
+  // Measured once, unless the letters are still on their way.
+  if (!w) { ruler ??= document.createElement('canvas').getContext('2d')!; ruler.font = "100px 'Ward'"; w = (ruler.measureText(name).width / 100).toFixed(2); if (document.fonts.check(ruler.font)) widths.set(name, w); }
   return h(tag, { style: `--w:${w}` }, name);
 }
 /** A small drawing out of kit/icons.ts, on a canvas of its own. */
