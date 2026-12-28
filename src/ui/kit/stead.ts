@@ -281,6 +281,8 @@ export class Homestead extends Yard {
       }
     });
     const what = this.placing ?? (this.moving >= 0 ? s.base[this.moving]?.b ?? null : null), ghost = this.moving >= 0 ? { ...s, base: s.base.map((p, i) => (i === this.moving ? null : p)) } : s, best = what ? bestTile(ghost, what) : -1;
+    // On the smallest plots a number keeps two digits, so that the plates of neighbours don't cover each other.
+    const slim = TW * this.z < 64 * unit() * this.dpr;
     LAND.slice(0, open).forEach((i) => {
       if (!inRow(i)) return;
       const [x, y] = this.at(i), p = s.base[i];
@@ -296,7 +298,7 @@ export class Homestead extends Yard {
       // One plate at the foot of the plot: what lies ready to collect, and the level.
       const end = p.lv > 0 ? this.board(String(p.lv), x + TW / 2 - 4, y + 3, { size: 15, left: true }) : x + TW / 2 - 4;
       if (p.left > 0) this.board(time(p.left), x, y - 32, { ic: 'hammer' });
-      else if (kind && p.bank >= 1 && p.bank >= cap * 0.04) this.board(fmt(p.bank), end, y + 3, { ic: { essence: 'essence', timber: 'tree-pine', stone: 'mountain' }[kind], hot: p.bank >= cap * 0.98, left: true });
+      else if (kind && p.bank >= 1 && p.bank >= cap * 0.04) this.board(slim ? fmt(p.bank).replace(/^(\d\.\d)\d/, '$1').replace(/^(\d\d)\.\d/, '$1') : fmt(p.bank), end, y + 3, { ic: { essence: 'essence', timber: 'tree-pine', stone: 'mountain' }[kind], hot: p.bank >= cap * 0.98, left: true });
       if (this.ready.has(i) && !what) this.mark('raise', x - TW / 2 + 6, y - TH + 14 + (Math.sin(t * 3 + i) > 0 ? 0 : 1));
     });
     // The name of what you point at.
