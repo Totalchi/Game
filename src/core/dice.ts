@@ -1,7 +1,8 @@
 import { lives } from './arrive';
-import { RARITIES, SPECIES } from './data';
+import { RARITIES, SPECIES, type Species } from './data';
 import { gainCharm, rollCharm, stageEssence, stageGoods, welcome, type Pull } from './actions';
 import { diceEvery } from './folk';
+import { about } from './nightfolk';
 import type { State } from './state';
 
 /**
@@ -81,6 +82,8 @@ export function prizeAt(s: State, rung: number): Prize {
   if (rung === 5) { p.keys = 1; p.goods = Math.round(g * 5); }
   return p;
 }
+/** Whom you have not met and could: 1 for the Rares, 2 for the Epics. Nobody who does not come out yet. */
+export const unmet = (s: State, r: number): Species[] => SPECIES.filter((q) => RARITIES.indexOf(q.rarity) === r && !s.owned[q.id] && about(s, q.id));
 /** Stop and take what the pot is worth. */
 export function takePot(s: State, rnd: () => number = Math.random): Prize | null {
   const d = s.dice, rung = rungOf(d.pts);
@@ -93,7 +96,7 @@ export function takePot(s: State, rnd: () => number = Math.random): Prize | null
   if (rung === RUNGS.length) {
     // Someone you have not met, as long as there is anyone left.
     const x = rnd(), want = x < 0.75 ? 1 : 2;
-    const pools = [want, 3 - want].map((r) => SPECIES.filter((q) => RARITIES.indexOf(q.rarity) === r && !s.owned[q.id])), pool = pools.find((q) => q.length) ?? SPECIES.filter((q) => q.rarity === 'epic');
+    const pools = [want, 3 - want].map((r) => unmet(s, r)), pool = pools.find((q) => q.length) ?? SPECIES.filter((q) => q.rarity === 'epic' && about(s, q.id));
     p.guest = welcome(s, pool[Math.floor(rnd() * pool.length)].id, false);
   }
   return p;

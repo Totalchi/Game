@@ -2,12 +2,12 @@ import type { Pix, Pt } from './pixel';
 import { A, B, C, D, E, flame, type Look } from './look';
 
 /** The other forty-two. Feet first, then p.up(b) so the rest of the body breathes. */
-const legs = (p: Pix, xs: number[], y: number, w: number, mat: number, back = 0): void => xs.forEach((x, i) => { p.limb(x, y, x + (i % 2 ? 0.6 : -0.6), 0, w, w * 0.9, mat, i < back ? { d: -1 } : {}); });
+export const legs = (p: Pix, xs: number[], y: number, w: number, mat: number, back = 0): void => xs.forEach((x, i) => { p.limb(x, y, x + (i % 2 ? 0.6 : -0.6), 0, w, w * 0.9, mat, i < back ? { d: -1 } : {}); });
 /** A small bolt of lightning. */
-const bolt = (p: Pix, x: number, y: number, s: number, dir = 1): void => { p.poly([[x, y], [x + 4 * s * dir, y - 1 * s], [x + 1.6 * s * dir, y + 4 * s], [x + 5 * s * dir, y + 3.4 * s], [x - 1.4 * s * dir, y + 11 * s], [x + 0.6 * s * dir, y + 5.6 * s], [x - 2.4 * s * dir, y + 6 * s]], C, { t: 4 }); };
-const leaf = (p: Pix, x: number, y: number, a: number, len: number, mat = B): void => { const c = Math.cos(a), s = Math.sin(a), k = len * 0.3; p.poly([[x, y], [x + c * len * 0.45 - s * k, y + s * len * 0.45 + c * k], [x + c * len, y + s * len], [x + c * len * 0.45 + s * k, y + s * len * 0.45 - c * k]], mat); };
-const flower = (p: Pix, x: number, y: number, r: number, mat = C): void => { for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * Math.PI * 2) / 5; p.ell(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.72, r * 0.72, mat, { soft: true }); } p.ell(x, y, r * 0.55, r * 0.55, E, { soft: true, t: 4 }); };
-const smile = (p: Pix, x: number, y: number, l = 3): void => { p.limb(x, y, x + l, y - 0.4, 1, 1, D, { t: 0, soft: true }); };
+export const bolt = (p: Pix, x: number, y: number, s: number, dir = 1): void => { p.poly([[x, y], [x + 4 * s * dir, y - 1 * s], [x + 1.6 * s * dir, y + 4 * s], [x + 5 * s * dir, y + 3.4 * s], [x - 1.4 * s * dir, y + 11 * s], [x + 0.6 * s * dir, y + 5.6 * s], [x - 2.4 * s * dir, y + 6 * s]], C, { t: 4 }); };
+export const leaf = (p: Pix, x: number, y: number, a: number, len: number, mat = B): void => { const c = Math.cos(a), s = Math.sin(a), k = len * 0.3; p.poly([[x, y], [x + c * len * 0.45 - s * k, y + s * len * 0.45 + c * k], [x + c * len, y + s * len], [x + c * len * 0.45 + s * k, y + s * len * 0.45 - c * k]], mat); };
+export const flower = (p: Pix, x: number, y: number, r: number, mat = C): void => { for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * Math.PI * 2) / 5; p.ell(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.72, r * 0.72, mat, { soft: true }); } p.ell(x, y, r * 0.55, r * 0.55, E, { soft: true, t: 4 }); };
+export const smile = (p: Pix, x: number, y: number, l = 3): void => { p.limb(x, y, x + l, y - 0.4, 1, 1, D, { t: 0, soft: true }); };
 
 export const MORE_LOOK: Record<string, Look> = {
   // ------------------------------------------------ Ember

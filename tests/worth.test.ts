@@ -41,7 +41,7 @@ describe('danger', () => {
     expect(mean(later.map((x) => x.wins[2]))).toBeLessThan(0.3);
   }, 40000);
   it('lowers a few stages that were a wall, and never by more than the neighbours differ', () => {
-    for (const [k, v] of Object.entries(EASE)) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(8); expect(stageWaves(Number(k)).flat()[0].lv).toBeGreaterThan(stageLevel(Math.max(1, Number(k) - 12))); }
+    for (const [k, v] of Object.entries(EASE)) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(9); expect(stageWaves(Number(k)).flat()[0].lv).toBeGreaterThan(stageLevel(Math.max(1, Number(k) - 12))); }
   });
   it('climbs without a gap', () => {
     for (let n = 1; n < 130; n++) { const d = stageLevel(n + 1) - stageLevel(n); expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(5); }

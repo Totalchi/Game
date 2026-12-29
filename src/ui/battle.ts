@@ -180,7 +180,7 @@ export class BattleView {
   private opt(k: 'auto' | 'fast'): void {
     if (k === 'auto' && this.job && !this.job.auto) {
       this.app.snd.deny();
-      this.coach(this.job.fight.hard ? 'The first win with its rule is yours to do. After that Auto may fight here.' : this.job.stage > 0 && this.job.stage <= this.app.s.best ? 'A stray wants to be bound by hand. No Auto here.' : this.job.stage > 0 ? 'Win this stage yourself first. After that Auto can gather here for you.' : 'This one is yours to fight. Auto only gathers where you have won before.');
+      this.coach(this.job.fight.hard ? 'The first win with its rule is yours to do. After that Auto may fight here.' : (this.job.stage > 0 && this.job.stage <= this.app.s.best) || (!this.job.stage && this.job.fight.foes.some((x) => x.stray)) ? 'A stray wants to be bound by hand. No Auto here.' : this.job.stage > 0 ? 'Win this stage yourself first. After that Auto can gather here for you.' : 'This one is yours to fight. Auto only gathers where you have won before.');
       return;
     }
     this.app.s.opts[k] = !this.app.s.opts[k];

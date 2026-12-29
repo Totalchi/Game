@@ -1,4 +1,4 @@
-import { RARITY, SP, SPECIES } from '../core/data';
+import { RARITY, SP, DAYFOLK } from '../core/data';
 import type { Sound } from '../ui/audio';
 import { still } from '../ui/creatures';
 import { big, h, icon, named, said, sprite, toast } from '../ui/dom';
@@ -70,11 +70,11 @@ export function songbook(d: Desk, part = 0): void {
 
 // ------------------------------------------------------------ the Beatstiary
 export function bestiary(d: Desk): void {
-  const s = d.s, met = SPECIES.filter((x) => wonOf(s, x.id)).length, ranks = SPECIES.reduce((a, x) => a + rankIn(s, x.id), 0);
+  const s = d.s, met = DAYFOLK.filter((x) => wonOf(s, x.id)).length, ranks = DAYFOLK.reduce((a, x) => a + rankIn(s, x.id), 0);
   d.play.show('ng-book', [
     h('h2', {}, 'Your Beatstiary'),
-    h('p', { class: 'ng-sub' }, said(`${met} of ${SPECIES.length} met, ${ranks} of ${Q.ALL_RANKS} ranks. Tap somebody to see how well it knows you.`)),
-    h('div', { class: 'grid' }, ...SPECIES.map((x) => {
+    h('p', { class: 'ng-sub' }, said(`${met} of ${DAYFOLK.length} met, ${ranks} of ${Q.ALL_RANKS} ranks. Tap somebody to see how well it knows you.`)),
+    h('div', { class: 'grid' }, ...DAYFOLK.map((x) => {
       const n = wonOf(s, x.id), k = rankIn(s, x.id), friend = s.friends.includes(x.id), known = n > 0 || friend, who = s.friend === x.id ? '1' : s.house.bench && s.second === x.id ? '2' : '';
       return h('button', { class: `cell r${k}${who ? ' on' : ''}${known ? '' : ' no'}`, 'data-sp': x.id, disabled: !known, 'aria-label': known ? `${x.name}, ${Q.RANK[k]}` : 'Not met yet', style: `--c:${EL_COLOR[x.el]}`, onclick: () => { d.snd.tap(); creature(d, x.id); } },
         known ? sprite(still(x.id, 0, friend ? 'own' : 'wild')) : h('b', {}, '?'), named('span', known ? x.name : '???'), known ? pips(k, 4) : null, who ? h('em', {}, who === '1' ? 'First' : 'Second') : null);

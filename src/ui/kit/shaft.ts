@@ -1,7 +1,7 @@
 import * as A from '../../core/actions';
 import { formOf, levelOf, skinOf } from '../../core/calc';
 import { REGIONS, SP } from '../../core/data';
-import { deepWaves } from '../../core/fight';
+import { DEEP_AT, DEEP_KIN } from '../../core/nightfolk';
 import { FOOT, still } from '../creatures';
 import { h, icon, toggle } from '../dom';
 import { big, lying } from '../gear';
@@ -32,6 +32,8 @@ export function shaftPanel(app: App): Panel {
   const cuts = new Map<number, HTMLCanvasElement>(), tags = new Map<number, HTMLElement>();
   let W = 0, H = 0, free = 0, left = 9, hud = 27, bottom = 0, sky: HTMLCanvasElement | null = null, halo: HTMLCanvasElement | null = null, cam = NaN, look = 0, t = 0, wait = 0, size = '', on = -1, walk = 1, told = '';
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), low = (): number => bottom, right = (): number => free - 9;
+  /** On a phone there is just enough room for everybody. */
+  const narrow = (): boolean => right() - left < 270;
   const ladder = (f: number): number => (f === 0 || side(f) < 0 ? left + 16 : right() - 16);
   const floorNow = (): number => app.s.run?.floor ?? 0;
   /** How far the picture has to hang down to show what matters now. */
@@ -123,10 +125,18 @@ export function shaftPanel(app: App): Panel {
     for (let y = 0; y < 36; y++) for (let x = 0; x < 101; x++) { const v = (1 - Math.hypot((x - 50) * 0.72, y - 13) / 36) * 5, e = Math.floor(v) + (v % 1 > bayer(x, y) ? 1 : 0); if (v <= 0 || e <= 0) continue; q.fillStyle = `rgba(255,166,72,${Math.min(5, e) * 0.058})`; q.fillRect(x, y, 1, 1); }
     return halo;
   }
+  /** Somebody who lives here and whom you have never met: a shape in front of its own light. */
+  const shapes = new Map<string, HTMLCanvasElement>(), home = (f: number): string | undefined => DEEP_KIN.find((k) => DEEP_AT[k] === f && !app.s.owned[k]);
+  function shape(id: string): HTMLCanvasElement {
+    let c = shapes.get(id);
+    if (!c) { const p = still(id, 0, 'own', SMALL), q = (c = document.createElement('canvas')).getContext('2d')!; c.width = p.width; c.height = p.height; q.drawImage(p, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#1a0f22'; q.fillRect(0, 0, c.width, c.height); shapes.set(id, c); }
+    return c;
+  }
+  const shine = (x: number, y: number, k: number): void => { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.8 + k * 0.2; for (let i = 0; i < 2; i++) g.drawImage(glow(), Math.round(x - 50), Math.round(y - 24)); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
   /** What waits in the dark: only its eyes. */
   function eyes(f: number, y: number): void {
     const big = f % 10 === 0 ? 3 : f % 5 === 0 ? 2 : 1, n = big > 1 ? 1 : f < 3 ? 2 : 3, r = seeded(f * 53), dir = side(f), x0 = dir > 0 ? right() - 52 : left + 52;
-    for (let i = 0; i < n; i++) {
+    for (let i = home(f) ? 1 : 0; i < n; i++) {
       const x = Math.round(x0 - dir * i * 26 + (r() - 0.5) * 8), up = Math.round(9 + r() * 6 + big * 3), shut = (t * 0.6 + r() * 5) % 4 < 0.16; if (shut) continue;
       const col = big > 1 ? '#ff6a4a' : ['#ffe08a', '#ff9cc0', '#9fe8ff'][Math.floor(r() * 3)], w = big + 1, gap = big * 2 + 3;
       for (const s of [0, gap]) { px(x + s, y - up, w, w, col); px(x + s + (dir > 0 ? 0 : w - 1), y - up, 1, big > 1 ? w : 1, '#fff3c4'); }
@@ -145,22 +155,24 @@ export function shaftPanel(app: App): Panel {
       const x = ladder(f - 1); px(x - 8, y - SLAB, 17, SLAB + 5, '#160e1c'); rungs(x, y - SLAB - 4, feet);
       const lamp = Math.round((left + right()) / 2); lantern(lamp, y + 14, here || known, k); if (f % 5 === 0) { lantern(lamp - 26, y + 14, here || known, k); lantern(lamp + 26, y + 14, here || known, k); }
       if (!here && !known) eyes(f, feet);
-      if (f === s.deep) { const X = side(f) > 0 ? left + 58 : right() - 58; px(X - 1, feet - 28, 4, 28, TONE.ink); px(X, feet - 27, 2, 27, TONE.oak4); px(X + 2, feet - 26, 15 - Math.round(k * 2), 9, TONE.ink); px(X + 2, feet - 25, 13 - Math.round(k * 2), 7, '#dc5038'); px(X + 2, feet - 25, 13 - Math.round(k * 2), 2, '#ff9a72'); }
+      const who = f === now ? undefined : home(f); if (who) { const X = side(f) > 0 ? right() - 38 : left + 38, p = shape(who); shine(X, feet, k); g.drawImage(p, Math.round(X - p.width / 2), Math.round(feet - p.height + FOOT * SMALL + 1)); }
+      if (f === s.deep) { const X = narrow() ? left + 52 : side(f) > 0 ? left + 58 : right() - 58; px(X - 1, feet - 28, 4, 28, TONE.ink); px(X, feet - 27, 2, 27, TONE.oak4); px(X + 2, feet - 26, 15 - Math.round(k * 2), 9, TONE.ink); px(X + 2, feet - 25, 13 - Math.round(k * 2), 7, '#dc5038'); px(X + 2, feet - 25, 13 - Math.round(k * 2), 2, '#ff9a72'); }
     }
     // The mouth of the shaft, with the winch above it.
     if (-top > -20) { const y = -top, x = ladder(0); px(x - 12, y - 4, 25, 5, TONE.ink); px(x - 11, y - 3, 23, 3, TONE.stone); px(x - 11, y - 3, 23, 1, TONE.stone1); px(x - 6, y - 3, 13, 5, '#160e1c'); rungs(x, y - 10, y + 6); px(x - 12, y - 32, 3, 29, TONE.ink); px(x - 11, y - 31, 1, 28, TONE.oak4); px(x + 10, y - 32, 3, 29, TONE.ink); px(x + 11, y - 31, 1, 28, TONE.oak3); px(x - 15, y - 36, 31, 6, TONE.ink); px(x - 14, y - 35, 29, 4, TONE.oak3); px(x - 14, y - 35, 29, 1, TONE.oak4); if (!A.deepOpen(s)) { px(x - 10, y - 8, 21, 4, TONE.ink); px(x - 9, y - 7, 19, 2, TONE.oak4); px(x - 10, y - 14, 21, 4, TONE.ink); px(x - 9, y - 13, 19, 2, TONE.oak3); } }
     // Your team: beside the winch, or on the floor it has reached.
-    const team = imgs(s.team), gap = 27;
+    const team = imgs(s.team), foes = now && s.run && !s.run.offer.length ? A.deepFoes(s)[0] : [], tight = narrow();
+    const gap = tight ? Math.max(15, Math.min(27, Math.floor((right() - left - 100) / Math.max(1, team.length + foes.length - 2)))) : 27;
     if (!now) team.forEach(([img, foot], i) => stand(img, foot, ladder(0) + 38 + i * gap, -top - 1, i > 3, hop(i)));
     else {
       const w = Math.min(1, walk), dir = side(now), base = now * STEP - SLAB - top, shaft = ladder(now - 1);
       team.forEach(([img, foot], i) => {
-        const home = shaft + dir * (30 + (team.length - 1 - i) * gap), u = Math.max(0, Math.min(1, w * 1.5 - i * 0.16)), down = Math.min(1, u / 0.55), go = Math.max(0, (u - 0.55) / 0.45);
+        const home = shaft + dir * ((tight ? 24 : 30) + (team.length - 1 - i) * gap), u = Math.max(0, Math.min(1, w * 1.5 - i * 0.16)), down = Math.min(1, u / 0.55), go = Math.max(0, (u - 0.55) / 0.45);
         stand(img, foot, shaft + (home - shaft) * go, base - (1 - down) * STEP, dir < 0, u < 1 ? (Math.sin(t * 18 + i) > 0 ? 1 : 0) : hop(i));
       });
-      if (s.run && !s.run.offer.length) {
-        const foes = deepWaves(s.run.floor, A.deepLevel(s), Math.floor(s.run.lv * 977) + s.stats.pulls)[0], x0 = dir > 0 ? right() - 34 : left + 34;
-        foes.forEach((q, i) => { const z = q.rank === 2 ? 0.8 : q.rank ? 0.7 : SMALL, img = still(q.sp, q.rank ? 1 : 0, 'wild', z); stand(img, FOOT * z, x0 - dir * (i * 28 + (q.rank === 2 ? 14 : 0)), base, dir > 0, hop(i + 4)); });
+      if (foes.length) {
+        const x0 = dir > 0 ? right() - (tight ? 26 : 34) : left + (tight ? 26 : 34);
+        foes.forEach((q, i) => { const z = q.rank === 2 ? 0.8 : q.rank ? 0.7 : SMALL, img = still(q.sp, q.rank ? 1 : 0, q.stray ? 'own' : 'wild', z); const X = x0 - dir * (i * (tight ? gap : 28) + (q.rank === 2 ? 14 : 0)); if (q.stray) shine(X, base, k); stand(img, FOOT * z, X, base, dir > 0, hop(i + 4)); });
       }
     }
     if (!calm.matches) for (let i = 0; i < 12; i++) { const y = H - ((t * (3 + (i % 4)) + i * 41) % H); if (y + top < 4) continue; g.fillStyle = Math.sin(t + i) > 0 ? 'rgba(255,217,138,.6)' : 'rgba(255,170,190,.4)'; g.fillRect(Math.round(left + 8 + ((i * 67) % (free - 30)) + Math.sin(t * 0.6 + i) * 4), Math.round(y), 1, 1); }
@@ -170,11 +182,11 @@ export function shaftPanel(app: App): Panel {
   function label(f0: number, f1: number): void {
     const s = app.s; marks.style.transform = `translateY(${-Math.floor(cam) * PX}px)`;
     for (const [f, e] of tags) if (f < f0 || f > f1) { e.remove(); tags.delete(f); }
-    const key = `${s.deep}|${floorNow()}`; if (key !== told) { told = key; marks.replaceChildren(); tags.clear(); }
+    const key = `${s.deep}|${floorNow()}|${DEEP_KIN.filter((k) => s.owned[k]).length}`; if (key !== told) { told = key; marks.replaceChildren(); tags.clear(); }
     for (let f = f0; f <= f1; f++) if (!tags.has(f)) {
       const fresh = f > s.deep, e = h('div', { class: `depth ${f % 10 === 0 ? 'ten' : f % 5 === 0 ? 'five' : ''} ${f === floorNow() ? 'here' : ''}`, style: `top:${((f - 1) * STEP + 5) * PX}px;left:${Math.round((left + right()) / 2) * PX}px` }, h('b', {}, String(f)),
-        f === s.deep ? h('small', {}, 'Your deepest') : null, fresh && f % 5 === 0 ? h('span', { class: 'pay' }, icon('key')) : null, fresh && f % 3 === 0 ? h('span', { class: 'pay' }, icon('sparkles')) : null);
-      tags.set(f, e); marks.append(e);
+        f === s.deep ? h('small', {}, h('span', {}, 'Your '), 'deepest') : null, home(f) ? h('span', { class: 'pay' }, icon('paw-print')) : null, fresh && f % 5 === 0 ? h('span', { class: 'pay' }, icon('key')) : null, fresh && f % 3 === 0 ? h('span', { class: 'pay' }, icon('sparkles')) : null);
+      tags.set(f, e); marks.append(e); toggle(e, 'short', f === s.deep && e.offsetLeft + e.offsetWidth > Math.min(innerWidth, free * PX) - 4);
     }
   }
   const flat = deepPanel(app, (top, rest) => {

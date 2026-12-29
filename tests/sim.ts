@@ -1,7 +1,8 @@
 import * as A from '../src/core/actions';
 import * as G from '../src/core/gate';
 import { TOP, rungOf, takePot, throwDice } from '../src/core/dice';
-import { REGIONS, BUILDINGS, FEARS, INTENT, TREE, type BuildId, type Ward } from '../src/core/data';
+import { BUILDINGS, FEARS, INTENT, TREE, type BuildId, type Ward } from '../src/core/data';
+import { BOWL_KIN, PAGE } from '../src/core/nightfolk';
 import { calc, hearthOf, levelCap, powerOf } from '../src/core/calc';
 import { Fight, autoPick, seeded, sharp, type Grade } from '../src/core/fight';
 import * as R from '../src/core/roadside';
@@ -53,7 +54,8 @@ const ORDER: BuildId[] = ['well', 'grove', 'quarry', 'hearth', 'garden', 'loom',
 export function guest(s: State, r: () => number): void {
   if (!G.gateOpen(s)) return;
   if (G.look(s)?.here) A.letIn(s);
-  if (!s.gate.guest) { G.prints(s, r); G.follow(s, 2); }
+  // The rarest of the three, unless one of them is a kind of print nobody has ever seen.
+  if (!s.gate.guest) { const odd = G.prints(s, r).findIndex((id) => BOWL_KIN.includes(id)); G.follow(s, odd < 0 ? 2 : odd); }
   if (!s.gate.guest?.out) { const m = G.mood(s.gate); G.putOut(s, r() < 0.75 ? m.want : m.menu.find((f) => f !== m.want)!); }
 }
 export function manage(s: State, r: () => number): void {
@@ -65,7 +67,7 @@ export function manage(s: State, r: () => number): void {
   for (const p of peopleHere(s)) { while (endErrand(s, p.id)); takeErrand(s, p.id); }
   if (!s.brew && /drinks/.test(errandOf(s, 'ilse')?.text ?? '')) A.brew(s, 'root');
   while (s.dice.on || (s.dice.left > 0 && lives(s, 'jory'))) { if (s.dice.on && (s.dice.pts >= TOP || (s.dice.out === 2 && rungOf(s.dice.pts)))) takePot(s, r); else if (!throwDice(s, r)) break; }
-  for (const x of REGIONS) A.claimSet(s, x.id);
+  for (const x of Object.keys(PAGE)) A.claimSet(s, x);
   let st = calc(s);
   settle(s); moveIn(s);
   for (const p of newPairs(s)) if (suppers(s)) { const [a, b] = p.split('+') as ['rook', 'pim']; eat(s, a, b); }

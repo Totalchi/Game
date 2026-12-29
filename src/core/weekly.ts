@@ -1,4 +1,4 @@
-import { SPECIES, REGIONS, type Mods, type Role, type Trait } from './data';
+import { DAYFOLK, REGIONS, type Mods, type Role, type Trait } from './data';
 import { gainCharm, rollCharm, tally } from './actions';
 import { Fight, heroUnits, seeded, type Foe } from './fight';
 import { HARD } from './hard';
@@ -25,7 +25,7 @@ export const twistOf = (week: number): Twist => TWISTS[week % TWISTS.length];
 /** Six creatures to pick three from, always with someone who protects and someone who heals. */
 export function lent(week: number): string[] {
   const r = seeded(week * 7793 + 11), out: string[] = [];
-  const take = (role: Role | null): void => { const pool = SPECIES.filter((x) => !out.includes(x.id) && (!role || x.role === role)); out.push(pool[Math.floor(r() * pool.length)].id); };
+  const take = (role: Role | null): void => { const pool = DAYFOLK.filter((x) => !out.includes(x.id) && (!role || x.role === role)); out.push(pool[Math.floor(r() * pool.length)].id); };
   take('Striker'); take('Caster'); take('Mender'); take('Guardian'); take('Striker'); take(null);
   return out;
 }

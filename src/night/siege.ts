@@ -1,4 +1,5 @@
 import { RARITIES, SP, SPECIES, type Rarity } from '../core/data';
+import { about } from '../core/nightfolk';
 import { canCome, siegeLevel, strayTime } from '../core/actions';
 import { formOf, hearthOf, type Stats } from '../core/calc';
 import { HUM, seeded } from '../core/fight';
@@ -34,7 +35,7 @@ export function guests(s: State): { waves: string[][]; leader: string } {
   const few = strayTime(s), n = few ? 900 + s.best : s.stats.sieges, r = seeded(n * 7907 + 131), out: string[] = [];
   const take = (rar: Rarity, not: string[] = []): string => {
     // The colour gives way before the place does: nobody turns up from where you have not been.
-    const near = SPECIES.filter((x) => x.rarity === rar && !out.includes(x.id) && canCome(s, x.id)), pool = near.filter((x) => !not.includes(x.el)), all = [pool, near, SPECIES.filter((x) => x.rarity === rar && !out.includes(x.id))].find((v) => v.length)!;
+    const near = SPECIES.filter((x) => x.rarity === rar && !out.includes(x.id) && canCome(s, x.id)), pool = near.filter((x) => !not.includes(x.el)), all = [pool, near, SPECIES.filter((x) => x.rarity === rar && !out.includes(x.id) && about(s, x.id))].find((v) => v.length)!;
     const id = all[Math.floor(r() * all.length)].id;
     out.push(id);
     return id;

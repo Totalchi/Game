@@ -1,4 +1,4 @@
-import { CHARM, SPECIES } from '../core/data';
+import { CHARM } from '../core/data';
 import * as K from '../core/dice';
 import { diceEvery } from '../core/folk';
 import { fmt } from '../core/num';
@@ -12,7 +12,7 @@ const FACE_NAME = ['a skull', '2', '3', '4', '5', '6'];
 const SIGN = ['gem', 'tree-pine', 'sparkles', 'key', 'gift', 'paw-print'];
 function prizeText(app: App, rung: number): string {
   const p = K.prizeAt(app.s, rung), out: string[] = [];
-  if (rung === K.RUNGS.length) return SPECIES.some((x) => (x.rarity === 'rare' || x.rarity === 'epic') && !app.s.owned[x.id]) ? 'Someone new' : 'An Epic friend';
+  if (rung === K.RUNGS.length) return K.unmet(app.s, 1).length + K.unmet(app.s, 2).length ? 'Someone new' : 'An Epic friend';
   if (p.keys) out.push('1 rift key');
   if (p.insight) out.push('1 insight');
   if (rung === 5) out.push('a charm');

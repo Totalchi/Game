@@ -1,5 +1,5 @@
 /** Everything tunable about the game world. No logic, no DOM. */
-import { MORE, MORE_ALT } from './bestiary';
+import { MORE, MORE_ALT, NIGHT_KIN } from './nightfolk';
 import type { Law } from './laws';
 
 export type Ward = 'ember' | 'tide' | 'bloom' | 'storm';
@@ -115,17 +115,24 @@ export const SPECIES: readonly Species[] = [
   s('knellkeeper', 'Knellkeeper', 'hollow', 'mythic', 'Mender', 'warder', 'Heartbeat', { startSpirit: 40 }, true, [m('Toll', 1, 1.1, 'foe'), m('Second Breath', 2, 0, 'team', [['heal', 0.18], ['focus', 1]]), m('The Knell', 0, 2, 'foes', [['focus', 2], ['break', 2]]), m('Encore', 1, 0, 'ally', [['again', 1]])], 'It rings, and the world remembers to breathe.'),
   ...MORE,
 ];
+/** Those who are about by day. Whatever has to stay the same for everybody, and all of Beatstiary, counts on these alone. */
+export const DAYFOLK: readonly Species[] = SPECIES.slice(0, 60);
 /**
  * Small corrections to health and attack, so that a creature is worth what its rarity says and not more because of its moves.
  * Measured: thousands of simulated fights with random teams, then a regression on who was in them (docs/RESEARCH.md).
  */
 export const TUNE: Record<string, number> = {
-  acorling: 1.09, ashling: 1.15, aurorix: 0.89, brazehorn: 1.12, briarlynx: 1.06, brinewraith: 1.03, cindertail: 0.84, cindreaver: 0.93, dawncoil: 0.95, drippet: 1.17,
-  fathom: 0.84, firstseed: 1.22, fleecloud: 0.9, flueling: 1.15, forgehog: 1.17, galehound: 0.91, galewisp: 1.25, glassmanta: 1.08, hivebear: 1.08, jitterbug: 0.89,
-  kelpony: 1.25, kilnback: 1.04, maskerade: 0.85, mossgrave: 0.94, mournmaw: 1.11, nevercat: 0.74, nimbaleen: 1.12, orchantis: 1.11, otterby: 1.09, puffmane: 1.16,
-  pyrelich: 0.97, rimehare: 0.9, rotwarden: 1.18, scaldrake: 1.07, selkira: 1.18, spirewalker: 0.92, sporeling: 1.25, squibble: 0.79, strawking: 0.9, sunkenlord: 0.75,
-  tempestrix: 0.76, toastoad: 1.06, turnipup: 0.83, umbrat: 1.11, vaneling: 0.86, voidmoth: 0.74, volthorn: 0.73, waxwane: 1.25, willowmother: 1.25, wreckback: 0.79,
-  zephyrkin: 0.89,
+  acorling: 1.09, ashling: 1.15, aurorix: 0.89, brazehorn: 1.12, briarlynx: 1.15, brinewraith: 1.03, cindertail: 0.84, cindreaver: 0.93, dawncoil: 0.95, drippet: 1.17,
+  fathom: 0.94, firstseed: 1.4, fleecloud: 0.9, flueling: 1.15, forgehog: 1.17, galehound: 1.02, galewisp: 1.25, glassmanta: 1.08, hivebear: 1.08, jitterbug: 0.89,
+  kelpony: 1.25, kilnback: 1.04, maskerade: 0.85, mossgrave: 0.94, mournmaw: 1.11, nevercat: 0.74, nimbaleen: 1.12, orchantis: 1.3, otterby: 1.09, puffmane: 1.16,
+  pyrelich: 0.97, rimehare: 0.9, rotwarden: 1.27, scaldrake: 1.07, selkira: 1.18, spirewalker: 0.92, sporeling: 1.25, squibble: 0.79, strawking: 0.96, sunkenlord: 0.75,
+  tempestrix: 0.87, toastoad: 1.06, turnipup: 0.83, umbrat: 1.11, vaneling: 0.86, voidmoth: 0.74, volthorn: 0.79, waxwane: 1.25, willowmother: 1.4, wreckback: 0.87,
+  thornhide: 1.12, zephyrkin: 0.89,
+  // the forty
+  ammonight: 0.77, bazaardvark: 0.8, bedrock: 1, canairy: 1.26, caterpillow: 1.16, cellamander: 0.98, chandelly: 0.84, conchsole: 1.2, constallion: 0.92, cowmet: 1.02,
+  dormammoth: 1.02, doughmouse: 0.93, dreamedary: 1.03, knocktopus: 0.93, lampossum: 0.62, meteorhino: 0.95, moonatee: 1.22, mothball: 1.2, napybara: 0.98, nightingown: 1.12,
+  nightjar: 0.72, owlarm: 1.07, polaribou: 0.96, porchupine: 0.97, shadoe: 0.98, sheetah: 0.97, snuffin: 0.72, stalagmutt: 0.82, swansong: 0.64, tapirstry: 1.3,
+  threadbear: 1.35, tramantula: 0.93, underbeast: 0.8, vagabonsai: 1.28, wellkin: 0.72, whisperwill: 1.13, yawnicorn: 0.77, lighthermit: 1.05,
 };
 /** Someone who can be met but never owned, so not in the collection. */
 export const ECHO_SP: Species = s('wrenecho', 'Wren', 'storm', 'mythic', 'Caster', 'striker', 'Old Habits', {}, false, [m('Tap', 1, 1, 'foe'), m('Lesson', 2, 1.8, 'foe'), m('Lecture', 0, 3, 'foes'), m('Joke', 1, 0.5, 'foe')], 'Still early for dinner.');
@@ -271,6 +278,8 @@ export const FIRST: Boss = { species: 'firsthand', name: 'Averil', pattern: ['he
 export const bossOf = (stage: number): Boss => (nightOf(stage) % 2 ? NIGHT2 : REGIONS.map((x) => x.boss))[regionOf(stage)];
 export const regionOf = (stage: number): number => Math.floor((stage - 1) / PER_REGION) % REGIONS.length;
 export const nightOf = (stage: number): number => Math.floor((stage - 1) / (PER_REGION * REGIONS.length));
+/** Who can stand on a stage. The second time round those who only come out after dark are there as well, the rarest ones last. */
+export const poolOf = (stage: number): string[] => { const r = REGIONS[regionOf(stage)]; return nightOf(stage) % 2 ? [...r.pool, ...NIGHT_KIN[r.id]] : r.pool; };
 export const stepOf = (stage: number): number => ((stage - 1) % PER_REGION) + 1;
 export type StageKind = 'fight' | 'elite' | 'boss';
 export const kindOf = (stage: number): StageKind => (stepOf(stage) === 10 ? 'boss' : stepOf(stage) === 5 || stepOf(stage) === 8 ? 'elite' : 'fight');

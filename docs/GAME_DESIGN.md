@@ -335,7 +335,7 @@ Every ten wins you decide who sits next to whom (`src/core/supper.ts`). There ar
 
 - 60 story stages in six regions, then the same road at night, without end.
 - The Descent: floors without end, one gift out of three after each floor, wounds stay. Every floor stands 2.4 levels higher and its blows reach 5% further; the boss on every tenth floor has 60% of the health it would have on the road (`DEEP`). It begins where the road is, except around stage 60, where the road climbs faster than anybody grows (`deepStart`). In the middle, simulated players get to floor 11 to 19 between stage 20 and 66, and to floor 18 to 26 after that. After a fall you read what would have helped.
-- 60 creatures in five rarities (16, 16, 12, 10, 6), stars from copies, Gilded colours. See “Sixty creatures”.
+- 100 creatures in five rarities (22, 31, 22, 18, 7), stars from copies, Gilded colours. See “A hundred creatures”.
 - Jory’s dice: a press-your-luck game without stakes. See “Jory’s dice”.
 - 16 charms, 36 skills, 45 goals followed by endless ones.
 
@@ -447,13 +447,16 @@ A page is the same page everywhere: the panel in `src/ui/panels.ts` or `home.ts`
 
 `src/core` knows nothing about the screen, so rules can be tested without a browser. Saves are rebuilt field by field, because a pasted save code can contain anything.
 
-## Sixty creatures
+## A hundred creatures
 
-- `src/core/bestiary.ts` holds the 42 that joined the first 18. A **kit** (four per role) decides how one fights, its element adds the flavour (burn, weaken, leech, break, expose), and the passive, names, line and three memories are its own. Every element has every role.
-- `src/ui/menagerie.ts` draws them: three forms and four idle frames each, all made of shapes. Lists only draw one frame (`still`); the other three are drawn when a creature has to move.
-- **Album:** six regions of ten (`KIN`). A full page pays 5 rift keys once and +5% damage and health for good.
-- **Wish:** with 16 commons a certain one would take very long, so the player may name one. When its rarity comes up, half the time it is that one. The odds sheet says so.
-- The bonus per kind counts in full for the first 18 and for a third after that, so a big collection helps but never decides a fight.
+- `src/core/bestiary.ts` holds the 42 that joined the first 18, `src/core/nightfolk.ts` the forty that came later. A **kit** (four per role) decides how one fights, its element adds the flavour (burn, weaken, leech, break, expose), and the passive, names, line and three memories are its own. Every element has every role.
+- `src/ui/menagerie.ts` and `src/ui/nightlook.ts` draw them: three forms and four idle frames each, all made of shapes. Lists only draw one frame (`still`); the other three are drawn when a creature has to move. A test checks that nobody falls off the edge of their own picture.
+- **By day:** sixty, ten in each region. **After dark:** thirty who only come out on the second walk along the road, five in each region (`NIGHT_KIN`), from stage 61, 71, 81, 91, 101 and 111 on. Before that no rift, stray or guest can bring them, whatever their rarity. **Off the road:** ten who live nowhere on it. Six have a floor of their own in the Descent (`DEEP_AT`: 7, 13, 19, 24, 28, 33) and stand there as a stray until you have bound them. Four only come to the bowl at the gate, and leave prints that nobody else makes (`BOWL_PRINT`). Once you know one of the ten, rifts can bring copies.
+- **You always know where to look.** A shadow in the collection says where somebody lives, or from which stage on (`src/ui/whereabouts.ts`). The page before a trip down says on which floor somebody lives that you do not know, and in the shaft a dark shape stands in front of a small light there.
+- **Album:** seven pages: ten and five for each region, and ten off the road. The ten of a region pay 5 rift keys once and +5% damage and health for good, the five after dark 5 keys and +2%, the ten off the road 10 keys and +3% (`pageWorth`).
+- **Wish:** with 22 commons a certain one would take very long, so the player may name one. When its rarity comes up, half the time it is that one. The odds sheet says so.
+- The bonus per kind counts in full for the first 18, for a third up to 60 and for a sixth after that, so a big collection helps but never decides a fight.
+- Beatstiary, and the weekly trial that lends you creatures, keep to the first sixty (`DAYFOLK`).
 
 ## Opening the Rift
 
@@ -489,15 +492,15 @@ The first evening is generous, after that every rare find is an event. Measured 
 | Gilded | 0.8%, twice that for strays |
 | Main story (stage 60) | about 15 days at three quarters of an hour a day |
 | Second night (stage 120) | about 9 weeks at three quarters of an hour a day |
-| All Legendaries, wishing each time | about 6 weeks |
-| Every creature, wishing each time | about 11 months |
+| All Legendaries, wishing each time | about 10 weeks |
+| Every creature, wishing each time | about 11 months: the Mythics decide |
 
 The grind may never become a reason to sell shortcuts: keys, creatures, dice and time are not for sale.
 
 
 ## Regalia
 
-A regalia set is a complete look that any of the sixty creatures can wear, in all three forms. It is not a new colour: the body is painted in a new, moving material, something large is built behind and on top of the creature, small bits drift off it, every hit has its own impact, and an ultimate opens with the creature crossing the screen.
+A regalia set is a complete look that any of the hundred creatures can wear, in all three forms. It is not a new colour: the body is painted in a new, moving material, something large is built behind and on top of the creature, small bits drift off it, every hit has its own impact, and an ultimate opens with the creature crossing the screen.
 
 | Set | What it is | How you get it |
 | --- | --- | --- |

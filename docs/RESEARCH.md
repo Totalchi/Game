@@ -555,3 +555,48 @@ The goals of the game asked for floor 15 and 20 of the Descent, which hardly any
 - A scratch looks and sounds small, and the first time the game says what it is. Calm has none.
 
 **What this does not prove.** All numbers come from simulated players: one that takes the obvious move, and one that tries every move a few rounds ahead. Nobody has played it for an hour yet. Whether 5% feels right is a question for hands, not for tables; `HARD.graze` is the one number to turn.
+
+## Somebody new after the second week (December 2026)
+
+The question was wide open this time: what can still be better? So the game was measured from three sides first, and only what came out weak was changed.
+
+| Question | Answer |
+| --- | --- |
+| Where does the time in a fight go? | 33 to 45% choosing, 21 to 30% the rings, 26 to 37% waiting for something to move. Little to win there without taking away what there is to see. |
+| Do creatures and roles still weigh the same since blows are measured in healths? | Close enough. Three Guardians together are worth a quarter more in the middle of the road and a tenth less at the end of it, so the roles stayed as they are. Twelve creatures had fallen behind. |
+| How often does something happen that has not happened before? | A new stage nearly every day. A new **creature** not: none on 13 to 14 of the first 28 days, and five to nine days in a row. |
+
+The last one was the hole. After 11 to 14 days every Common and every Rare was there, and those are 95 of every 100 creatures a Rift brings. From then on almost every key was a copy: useful, but nobody is curious about a copy.
+
+**What others found.** This rests on summaries of a search; not every page was opened.
+
+- **Curiosity comes from a gap you can see.** [To, Ali, Kaufman and Hammer](https://dl.digra.org/index.php/dl/article/view/793) on uncertainty in games. So nobody is hidden: there is a dark shape, and it says where to look.
+- **People go on for a full set, unless it is far too large.** [Barasz, John, Keenan and Norton](https://dash.harvard.edu/entities/publication/73120379-11c6-6bd4-e053-0100007fdf3b) ([in short](https://qz.com/1037628/people-have-an-irrational-need-to-complete-sets-of-things)). So no page of a hundred, but pages of five and ten.
+- **Creatures that only come out at night** are among the things [Pokémon Gold and Silver](https://en.wikipedia.org/wiki/Pok%C3%A9mon_Gold_and_Silver) are remembered for. There the clock decides. Here the second half of the road is at night already, so nobody has to play at a certain hour.
+- **A warning.** In tests with 27,000 players [things to collect next to the goal could make people stay for a shorter time](https://grail.cs.washington.edu/projects/game-abtesting/fdg2011/fdg2011.pdf); things that belong to the goal did better. So every one of the new ones fights, and stands in your way in the place where it lives.
+- **Nothing was found** that shows directly that people stop because nothing new comes. That players miss it is likely, not proven.
+
+**What came of it.** Forty creatures, each with three shapes, a rule of its own and three spoken memories, and each in a place where you can go and look: thirty who only come out on the second walk along the road, six on a floor of their own in the Descent, four who only come to the bowl at the gate. See “A hundred creatures” in `GAME_DESIGN.md`.
+
+| Simulated careers, one trip down a day | Before | Now |
+| --- | --- | --- |
+| Days without a new creature, of the first 28 | 13 to 14 | 5 to 8 |
+| Longest time without one | 5 to 9 days | 2 to 3 days |
+| Known after 28 days | 50 to 53 of 60 | 64 to 84 of 100 |
+| Known after 60 days | | 89 to 95 of 100 |
+| Every Legendary a Rift can bring, 17 keys a day, always wishing | 51 days | 85 days |
+| Won at the first try, stages 4 to 59 (mean of 12 careers) | 56 to 73% | 57 to 73% |
+| The same, stages 61 to 119 | 20 to 58% | 22 to 51% |
+
+The last two rows were measured just before a few stages got a little more air. A check afterwards with 8 careers gave 55 to 72% before against 56 to 72% now, and 21 to 57% against 19 to 49%. So the road is as steep as it was; the middle of the second night is a little steeper.
+
+**How strong they are.** The way the first sixty were weighed: thousands of random teams, then a correction for each creature (`TUNE`). The forty now differ from each other as much as the sixty do, and none of them is a must. A full collection gives less per kind the larger it gets. The twelve weakest of the first sixty got 7 to 17% more health and attack: Thornhide, Volthorn, Rotwarden, Tempestrix, Wreckback, Fathom, Briarlynx, Orchantis, Willowmother, Strawking, Firstseed and Galehound. Nobody got less, so no team that somebody has built becomes weaker.
+
+**What went wrong on the way**
+
+- The floors in the Descent were too shallow at first, and everybody was found within days. Now they are 7, 13, 19, 24, 28 and 33. The first is met on day 2 or 3, the last mostly not within two months.
+- Other Wraiths make other stages hard. Three that used to be steep had become walls (77, 101 and 113, won at the first try by 2 to 4%), and got more air (`EASE`).
+- Two of the thirty never stood on their own part of the road, by chance. They have a place now, and a test looks for all thirty.
+- The top prize of the dice promised somebody new, also when the only ones left do not come out yet. It asks the same question as the prize itself now.
+
+**What this does not prove.** These are simulated players. They find that more happens, not that it is more fun. What would show it: whether people who reach stage 60 still play two weeks later. The counts that players can agree to send (`server/`) can answer that, once there are enough of them.

@@ -2,11 +2,12 @@ import { HARD, twistTip, type TwistId } from './hard';
 import { VOW_K, vowPay, type VowId } from './vows';
 import type { RegaliaId } from './regalia';
 import {
-  ALT, BIND_NEED, EL_NAME, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, ECHO, FIRST, bossOf, nightOf, kindOf, reactionOf, regionOf, stepOf,
+  ALT, BIND_NEED, EL_NAME, FEARS, FLOW, FLOW_MAX, HABIT, INTENT, LEARN, PER_REGION, REGIONS, SP, TRAIT, TRAITS, ULTIMATE_LEVEL, WARDS, ECHO, FIRST, bossOf, nightOf, kindOf, poolOf, reactionOf, regionOf, stepOf,
   type El, type Fx, type Intent, type Mod, type Mods, type Move, type Reaction, type Status, type Trait, type Ward, type Boss,
 } from './data';
 import { baseStats, formOf, grow, heroMods, heroStats, skinOf } from './calc';
 import { LAW, LAWS, LESSONS, pricks, type Law } from './laws';
+import { NIGHT_KIN } from './nightfolk';
 import type { State } from './state';
 
 export type Grade = 'perfect' | 'good' | 'miss';
@@ -176,7 +177,7 @@ export const ROAD: { slope: number; late: number; climb: [number, number][]; fir
  * Some companies happen to fit together so well that they were a wall, with stages on both sides that fell in one try. They come
  * this many levels lower. Found by counting how often good hands needed more than five tries.
  */
-export const EASE: Record<number, number> = { 8: 1, 9: 2, 10: 1, 35: 4, 38: 3, 43: 2, 47: 5, 48: 4, 50: 4, 58: 2, 60: 3, 61: 2, 65: 7, 69: 5, 78: 4, 93: 5, 104: 4, 107: 3, 108: 8 };
+export const EASE: Record<number, number> = { 8: 1, 9: 2, 10: 1, 35: 4, 38: 3, 43: 2, 47: 5, 48: 4, 50: 4, 58: 2, 60: 3, 61: 7, 65: 7, 68: 9, 69: 5, 74: 4, 77: 4, 78: 1, 92: 3, 93: 3, 95: 5, 98: 1, 99: 2, 101: 8, 102: 6, 104: 5, 106: 1, 108: 8, 109: 3, 113: 8, 117: 2 };
 const climb = (stage: number): number => {
   const c = ROAD.climb, i = c.findIndex(([at]) => stage < at);
   if (i < 1) return i ? c[c.length - 1][1] : 0;
@@ -188,19 +189,22 @@ export const stageLevel = (stage: number): number => 1 + (Math.min(stage, 60) - 
 const traitPool = (region: number): Trait[] => TRAITS.slice(0, region + 1).flat();
 /** Elites stand last, so a trait about the others would mean nothing. */
 const elite = (q: Trait | null): Trait | null => (q === 'volatile' || q === 'vengeful' ? 'plated' : q);
+/** Chance never gave these two a place on their own part of the road, so they get one. */
+const TURN_FOR: Record<number, string> = { 62: 'porchupine', 72: 'napybara' };
 /** The Wraiths of a stage are always the same, so a team can be planned for them. */
 export function stageWaves(stage: number): Foe[][] {
   const waves = dayWaves(stage);
   if (!nightOf(stage)) return waves;
+  if (TURN_FOR[stage]) waves[0][0].sp = TURN_FOR[stage];
   // The old ones are cleverer: elites and now and then an ordinary one change their trait halfway.
   const r = seeded(stage * 53 + 5), turn: Trait[] = ['plated', 'nimble', 'spiked', 'veiled'];
   for (const f of waves.flat()) { f.night = true; const q = turn[Math.floor(r() * 4)]; if (!f.boss && f.trait && q !== f.trait && (f.rank || r() < 0.35)) f.next = q; }
   return waves;
 }
 function dayWaves(stage: number): Foe[][] {
-  const r = seeded(stage * 7919 + 13), reg = REGIONS[regionOf(stage)], step = stepOf(stage), kind = kindOf(stage), lv = stageLevel(stage) - (EASE[stage] ?? 0);
+  const r = seeded(stage * 7919 + 13), step = stepOf(stage), kind = kindOf(stage), lv = stageLevel(stage) - (EASE[stage] ?? 0);
   const early = stage <= PER_REGION;
-  const pool = reg.pool.slice(0, Math.min(reg.pool.length, early ? 2 + Math.floor(step / 3) : reg.pool.length));
+  const all = poolOf(stage), pool = all.slice(0, early ? 2 + Math.floor(step / 3) : all.length);
   const pick = (): string => pool[Math.floor(r() * pool.length)];
   const traits = traitPool(regionOf(stage) + (stage > PER_REGION * REGIONS.length ? 9 : 0)), odds = stage < 3 ? 0 : stage < 7 ? 0.45 : stage < 11 ? 0.6 : 0.8;
   const mark = (always = false): Trait | null => (always || r() < odds ? traits[Math.floor(r() * traits.length)] : null);
@@ -210,14 +214,14 @@ function dayWaves(stage: number): Foe[][] {
   if (stage === 4) return [[{ sp: 'ashling', lv, rank: 0, trait: 'volatile' }, { sp: 'sporeling', lv, rank: 0 }, { sp: 'drippet', lv, rank: 0 }]];
   // The very first boss stands a little lower: a wall, not a cliff.
   if (kind === 'boss') return [[{ sp: bossOf(stage).species, lv: early ? lv - ROAD.first : lv + 1, rank: 2, boss: bossOf(stage) }]];
-  if (kind === 'elite') return [pack(stage < 6 ? 1 : 2), [{ sp: reg.pool[reg.pool.length - 1 - (step === 8 ? 1 : 0)], lv, rank: 1, trait: elite(mark(true)) }, ...pack(stage < 10 ? 0 : 1)]];
+  if (kind === 'elite') return [pack(stage < 6 ? 1 : 2), [{ sp: all[all.length - 1 - (step === 8 ? 1 : 0)], lv, rank: 1, trait: elite(mark(true)) }, ...pack(stage < 10 ? 0 : 1)]];
   if (stage === 1) return [[{ sp: 'sporeling', lv: 1, rank: 0 }]];
   if (stage === 2) return [[{ sp: 'ashling', lv: 1, rank: 0 }, { sp: 'sporeling', lv: 1, rank: 0 }]];
   return [pack(2), pack(stage < 5 ? 2 : r() < 0.5 ? 3 : 2)];
 }
 /** The dangerous shortcut: one wave less, but everything in it is stronger. */
 export function shortcutWaves(stage: number, seed: number): Foe[][] {
-  const r = seeded(seed * 131 + stage), pool = REGIONS[regionOf(stage)].pool, lv = Math.max(1, stageLevel(stage) - 3), traits = traitPool(regionOf(stage) + 1);
+  const r = seeded(seed * 131 + stage), pool = poolOf(stage), lv = Math.max(1, stageLevel(stage) - 3), traits = traitPool(regionOf(stage) + 1);
   const foe = (rank: 0 | 1): Foe => ({ sp: pool[Math.floor(r() * pool.length)], lv, rank, trait: rank ? elite(traits[Math.floor(r() * traits.length)]) : null });
   return [[foe(1), foe(0)], [foe(1), foe(1)]];
 }
@@ -229,13 +233,15 @@ export function strayWaves(level: number, seed: number): Foe[][] {
   const r = seeded(seed * 6151 + 3), pool = REGIONS[0].pool.slice(0, 4), pack = (k: number): Foe[] => Array.from({ length: k }, () => ({ sp: pool[Math.floor(r() * pool.length)], lv: level, rank: 0 as const }));
   return [pack(2), pack(seed < 5 ? 2 : 3)];
 }
-export function siegeWaves(level: number, n: number): Foe[][] {
-  const r = seeded(n * 104729 + 7), all = REGIONS.flatMap((x) => x.pool), pool = traitPool(1 + n);
+/** `dark`: those who only come out after dark are about as well. */
+const everyPool = (dark: boolean): string[][] => REGIONS.map((x) => (dark ? [...x.pool, ...NIGHT_KIN[x.id]] : x.pool));
+export function siegeWaves(level: number, n: number, dark = false): Foe[][] {
+  const r = seeded(n * 104729 + 7), all = everyPool(dark).flat(), pool = traitPool(1 + n);
   const pack = (k: number, rank: 0 | 1 = 0): Foe[] => Array.from({ length: k }, () => ({ sp: all[Math.floor(r() * all.length)], lv: level, rank, trait: r() < 0.45 ? pool[Math.floor(r() * pool.length)] : null }));
   return [pack(3), pack(3), [...pack(1, 1), ...pack(2)]];
 }
-export function deepWaves(floor: number, lv: number, seed: number): Foe[][] {
-  const r = seeded(seed + floor * 331), pool = REGIONS[Math.min(REGIONS.length - 1, Math.floor(r() * REGIONS.length))].pool;
+export function deepWaves(floor: number, lv: number, seed: number, dark = false): Foe[][] {
+  const r = seeded(seed + floor * 331), pool = everyPool(dark)[Math.min(REGIONS.length - 1, Math.floor(r() * REGIONS.length))];
   const pick = (): string => pool[Math.floor(r() * pool.length)];
   if (floor % 10 === 0) { const b = REGIONS[(floor / 10 - 1) % REGIONS.length].boss; return [[{ sp: b.species, lv, rank: 2, boss: b }]]; }
   const tp = traitPool(Math.floor(floor / 4)), mark = (): Trait | null => (r() < 0.55 ? tp[Math.floor(r() * tp.length)] : null);

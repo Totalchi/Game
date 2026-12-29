@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as A from '../src/core/actions';
-import { HOME_OF, KIN } from '../src/core/bestiary';
+import { KIN } from '../src/core/bestiary';
 import { bondOf, calc } from '../src/core/calc';
-import { ALT, MOD_TEXT, PITY, RARITIES, REGIONS, SP, SPECIES, WARDS, type Role } from '../src/core/data';
+import { ALT, MOD_TEXT, PITY, RARITIES, REGIONS, SP, SPECIES, WARDS, type Role, type Species } from '../src/core/data';
 import { DICE_EVERY, DICE_MAX, FACES, LANTERNS, RUNGS, SKULL, TOP, luckOf, prizeAt, risk, rungOf, takePot, throwDice } from '../src/core/dice';
 import { seeded } from '../src/core/fight';
+import { DARK_FROM, HOME_OF, isDark, isOff, pageWorth } from '../src/core/nightfolk';
 import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
 import { MEMORY } from '../src/core/tale';
 
@@ -13,13 +14,12 @@ const at = (best: number): State => { const s = fresh(NOW); s.best = best; s.sta
 /** Feeds exact dice faces. */
 const faces = (...f: number[]) => { let i = 0; return (): number => (f[i++ % f.length] + 0.5) / FACES; };
 
-describe('sixty creatures', () => {
+describe('a hundred creatures', () => {
   it('are all different and all complete', () => {
-    expect(SPECIES).toHaveLength(60);
-    expect(new Set(SPECIES.map((x) => x.id)).size).toBe(60);
-    expect(new Set(SPECIES.map((x) => x.name)).size).toBe(60);
-    expect(new Set(SPECIES.map((x) => x.lore)).size).toBe(60);
-    expect(new Set(SPECIES.map((x) => x.passive.name)).size).toBe(60);
+    expect(SPECIES).toHaveLength(100);
+    for (const of of [(x: Species) => x.id, (x: Species) => x.name, (x: Species) => x.lore, (x: Species) => x.passive.name]) expect(new Set(SPECIES.map(of)).size).toBe(100);
+    // Three hundred memories, and nobody has the same one.
+    expect(new Set(SPECIES.flatMap((x) => MEMORY[x.id])).size).toBe(300);
     for (const x of SPECIES) {
       expect(ALT[x.id], x.id).toHaveLength(4);
       for (const m of [...x.moves, ...ALT[x.id]]) expect(m.name, x.id).toBeTruthy();
@@ -30,17 +30,20 @@ describe('sixty creatures', () => {
   it('give every element every role, and fewer the rarer they are', () => {
     for (const el of WARDS) for (const role of ['Striker', 'Guardian', 'Caster', 'Mender'] as Role[]) expect(SPECIES.some((x) => x.el === el && x.role === role), `${el} ${role}`).toBe(true);
     const n = RARITIES.map((r) => SPECIES.filter((x) => x.rarity === r).length);
-    expect(n).toEqual([16, 16, 12, 10, 6]);
+    expect(n).toEqual([22, 31, 22, 18, 7]);
+    for (let i = 2; i < n.length; i++) expect(n[i]).toBeLessThan(n[i - 1]);
   });
   it('each have one home on an album page of ten, and every region has its own', () => {
     expect(Object.keys(KIN).sort()).toEqual(REGIONS.map((r) => r.id).sort());
     for (const k of Object.keys(KIN)) expect(KIN[k]).toHaveLength(10);
-    for (const x of SPECIES) expect(HOME_OF[x.id], x.id).toBeTruthy();
+    for (const x of SPECIES) expect(!!HOME_OF[x.id], x.id).toBe(!isOff(x.id));
     for (const r of REGIONS) { expect(new Set(r.pool).size).toBe(r.pool.length); for (const id of r.pool) expect(SP[id], id).toBeDefined(); expect(new Set(r.pool.map((id) => SP[id].el)).size).toBeGreaterThan(2); }
   });
   it('make a big collection help without letting it decide fights', () => {
     expect(bondOf(18)).toBe(18);
     expect(bondOf(60)).toBeLessThan(33);
+    expect(bondOf(100)).toBeLessThan(40);
+    for (let n = 1; n <= 100; n++) expect(bondOf(n)).toBeGreaterThan(bondOf(n - 1));
   });
   it('pay a full page once', () => {
     const s = at(30);
@@ -49,8 +52,8 @@ describe('sixty creatures', () => {
     const keys = s.keys, atk = calc(s).mods.atk ?? 0;
     expect(A.claimSet(s, 'reach')).toBe(true);
     expect(A.claimSet(s, 'reach')).toBe(false);
-    expect(s.keys).toBe(keys + A.SET_KEYS);
-    expect((calc(s).mods.atk ?? 0) - atk).toBeCloseTo(A.SET_BONUS);
+    expect(s.keys).toBe(keys + pageWorth('reach').keys);
+    expect((calc(s).mods.atk ?? 0) - atk).toBeCloseTo(pageWorth('reach').bonus);
     expect(decode(encode(s), NOW)!.sets).toEqual(['reach']);
     delete s.owned.selkira;
     expect(decode(encode(s), NOW)!.sets).toEqual([]);
@@ -72,7 +75,10 @@ describe('the long grind', () => {
   it('only brings commons and rares from places you have reached', () => {
     const s = at(4), st = calc(s), r = seeded(2);
     for (let i = 0; i < 1500; i++) { s.keys = 1; const p = A.openRift(s, st, r)!; if (p.rarity === 'common' || p.rarity === 'rare') expect(HOME_OF[p.id], p.id).toBe('cinder'); }
-    expect(SPECIES.every((x) => A.canCome(at(60), x.id) && A.canCome(at(75), x.id))).toBe(true);
+    // Every place is open after the first night, but whoever sleeps by day still has to wait for the dark.
+    expect(SPECIES.filter((x) => !isDark(x.id) && !isOff(x.id)).every((x) => A.canCome(at(60), x.id) && A.canCome(at(75), x.id))).toBe(true);
+    expect(SPECIES.filter((x) => !isOff(x.id)).every((x) => A.canCome(at(110), x.id))).toBe(true);
+    for (const id of Object.keys(DARK_FROM)) { expect(A.canCome(at(DARK_FROM[id] - 2), id), id).toBe(false); expect(A.canCome(at(DARK_FROM[id] - 1), id), id).toBe(true); }
     expect(A.canCome(s, 'fleecloud')).toBe(false);
   });
   it('makes Legendaries very rare and Mythics extremely rare, with a promise you can count on', () => {

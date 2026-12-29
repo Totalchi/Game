@@ -1,11 +1,12 @@
-import { REGIONS, RARITIES, RARITY, SP, SPECIES, STAR_COST } from '../../core/data';
-import { HOME_OF } from '../../core/bestiary';
+import { RARITIES, RARITY, SP, SPECIES, STAR_COST } from '../../core/data';
+import { PAGE } from '../../core/nightfolk';
 import { formOf, skinOf } from '../../core/calc';
 import * as A from '../../core/actions';
 import { bodyOf, flash, footAt, frameAt, still, type Skin } from '../creatures';
 import { bounds, h, icon, named, setText, toggle } from '../dom';
 import { big } from '../gear';
 import { creaturesPanel, creatureSheet, face, glyph, starReady, type Panel } from '../panels';
+import { from, landFor } from '../whereabouts';
 import { land } from '../world';
 import type { App } from '../app';
 import { arena } from './arena';
@@ -72,7 +73,7 @@ export function beastsPanel(app: App): Roost {
     grid: (ids, card) => {
       const s = app.s, o = s.owned[sel], now = JSON.stringify([PX, ids.map((id) => { const q = s.owned[id]; return [id, formOf(q.lv), q.star, skinOf(q), A.busyWith(s, id), starReady(app, id), A.needsPath(s, id), A.memoryReady(s, id)]; }), s.wish]);
       card.querySelector('.stars')?.replaceChildren(...STAR_COST.map((_, i) => icon('star', i < o.star ? 'lit' : '')));
-      [...card.querySelectorAll('.sub')].pop()?.append(h('small', {}, `From ${REGIONS.find((r) => r.id === HOME_OF[sel])!.name.replace(/^The /, 'the ')}`));
+      [...card.querySelectorAll('.sub')].pop()?.append(h('small', {}, from(sel)));
       if (now !== sig) { sig = now; levels = []; const had = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.id : ''; tiles.replaceChildren(...ids.map(tile)); still2come(); if (had) tiles.querySelector<HTMLElement>(`[data-id="${had}"]`)?.focus(); }
       for (const x of [...tiles.children, ...party.querySelectorAll('.slot')] as HTMLElement[]) toggle(x, 'sel', x.dataset.id === sel);
     },
@@ -111,7 +112,7 @@ export function beastsPanel(app: App): Roost {
   /** One creature in its own country, moved dx dots to the side. */
   function scene(id: string, dx: number): void {
     const o = app.s.owned[id]; if (!o) return;
-    const reg = HOME_OF[id], a = arena(reg, W, H, gy, [foot - gy, 13]), at = spot(id) * a.tw, form = formOf(o.lv), skin = skinOf(o);
+    const reg = landFor(id), a = arena(reg, W, H, gy, [foot - gy, 13]), at = spot(id) * a.tw, form = formOf(o.lv), skin = skinOf(o);
     const roll = (c: HTMLCanvasElement, k: number, y: number, tw = a.tw): void => { for (let x = -(Math.floor(at * k) % tw); x < W; x += tw) g.drawImage(c, x, y); };
     g.save(); g.translate(Math.round(dx), 0); g.beginPath(); g.rect(0, 0, W, H); g.clip();
     g.drawImage(a.sky, 0, 0);
@@ -146,7 +147,7 @@ export function beastsPanel(app: App): Roost {
   const update = (): void => {
     p.update();
     for (const f of levels) f();
-    const s = app.s, ready = Object.keys(s.owned).filter((id) => starReady(app, id) || A.needsPath(s, id) || A.memoryReady(s, id)).length, sets = REGIONS.filter((r) => A.setReady(s, r.id)).length;
+    const s = app.s, ready = Object.keys(s.owned).filter((id) => starReady(app, id) || A.needsPath(s, id) || A.memoryReady(s, id)).length, sets = Object.keys(PAGE).filter((k) => A.setReady(s, k)).length;
     for (const [k, n] of [['all', ready], ['gates', s.keys], ['gear', 0], ['album', sets]] as const) { setText(count[k], n ? String(n) : ''); toggle(count[k], 'none', !n); }
   };
   window.addEventListener('keydown', (ev) => {

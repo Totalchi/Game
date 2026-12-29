@@ -1,13 +1,13 @@
 import type { Aim, El, Fx, Habit, Mods, Move, Rarity, Role, Species } from './data';
 
-/** The other forty-two creatures. A kit decides how one fights, its element adds the flavour, and the rest is its own. */
+/** The other forty-two creatures of the first night. Those of the second are in nightfolk.ts. A kit decides how one fights, its element adds the flavour, and the rest is its own. */
 const m = (name: string, cost: number, pow: number, aim: Aim, fx: Fx[] = [], hits = 1): Move => ({ name, cost, pow, aim, fx, hits });
 /** What a light touch, a heavy blow and a whole wave leave behind, per element. */
 const TOUCH: Record<El, Fx> = { ember: ['burn', 1], tide: ['weak', 1], bloom: ['leech', 0.06], storm: ['break', 1], hollow: ['expose', 1] };
 const BLOW: Record<El, Fx> = { ember: ['burn', 2], tide: ['weak', 2], bloom: ['leech', 0.15], storm: ['break', 1], hollow: ['expose', 2] };
 const WAVE: Record<El, Fx> = { ember: ['burn', 3], tide: ['weak', 2], bloom: ['leech', 0.25], storm: ['break', 1], hollow: ['expose', 1] };
 type Four = [Move, Move, Move, Move];
-export type Kit = 'sa' | 'sb' | 'sc' | 'sd' | 'ga' | 'gb' | 'gc' | 'gd' | 'ca' | 'cb' | 'cc' | 'cd' | 'ma' | 'mb' | 'mc' | 'md';
+export type Kit = 'sa' | 'sb' | 'sc' | 'sd' | 'se' | 'ga' | 'gb' | 'gc' | 'gd' | 'ge' | 'ca' | 'cb' | 'cc' | 'cd' | 'ce' | 'ma' | 'mb' | 'mc' | 'md' | 'me';
 type Make = (n: string[], a: string[], el: El) => [Four, Four];
 const KIT: Record<Kit, Make> = {
   // Strikers: one clean blow, many small ones, the hunter, the fire-starter
@@ -19,6 +19,9 @@ const KIT: Record<Kit, Make> = {
     [m(a[0], 1, 0.82, 'foe', [TOUCH[e]]), m(a[1], 2, 0.95, 'foe', [], 2), m(a[2], 0, 1.5, 'foes', [['expose', 1]]), m(a[3], 1, 0, 'self', [['flow', 3], ['shield', 0.15]])]],
   sd: (n, a, e) => [[m(n[0], 1, 0.82, 'foe', [TOUCH[e]]), m(n[1], 2, 0.97, 'foes', [TOUCH[e]]), m(n[2], 0, 1.65, 'foes', [WAVE[e]]), m(n[3], 1, 0.85, 'foe', [e === 'ember' ? ['detonate', 2] : ['expose', 1]])],
     [m(a[0], 1, 1.04, 'foe'), m(a[1], 2, 1.85, 'foe'), m(a[2], 0, 3.4, 'foe'), m(a[3], 0, 0, 'self', [['flow', 2]])]],
+  // Only on the second night: here and gone, before anybody else has had their turn.
+  se: (n, a, e) => [[m(n[0], 1, 0.98, 'foe'), m(n[1], 2, 1.2, 'foe', [['focus', 1]]), m(n[2], 0, 1.5, 'foes', [['break', 2]]), m(n[3], 1, 0.75, 'foe', [['weak', 2]])],
+    [m(a[0], 1, 0.82, 'foe', [TOUCH[e]]), m(a[1], 2, 0.94, 'foe', [], 2), m(a[2], 0, 0.6, 'foe', [], 6), m(a[3], 0, 0, 'self', [['flow', 2], ['leech', 0.08]])]],
   // Guardians: the wall, the thorn, the captain, the sleeper
   ga: (n, a, e) => [[m(n[0], 1, 1.05, 'foe'), m(n[1], 2, 0, 'self', [['shield', 0.4], ['taunt', 1]]), m(n[2], 0, 1.65, 'foes', [['break', 1]]), m(n[3], 1, 0.8, 'foe', [['expose', 2]])],
     [m(a[0], 1, 0.82, 'foe', [TOUCH[e]]), m(a[1], 2, 1.8, 'foe', [BLOW[e]]), m(a[2], 0, 0, 'team', [['shield', 0.4]]), m(a[3], 1, 0, 'self', [['shield', 0.18], ['flow', 2]])]],
@@ -28,6 +31,9 @@ const KIT: Record<Kit, Make> = {
     [m(a[0], 1, 0.82, 'foe', [TOUCH[e]]), m(a[1], 2, 0.97, 'foes', [TOUCH[e]]), m(a[2], 0, 0, 'team', [['shield', 0.38], ['cleanse', 1]]), m(a[3], 1, 0.6, 'foe', [['stagger', 1]])]],
   gd: (n, a) => [[m(n[0], 1, 1.05, 'foe'), m(n[1], 2, 0, 'self', [['shield', 0.45], ['taunt', 2]]), m(n[2], 0, 1.5, 'foes', [['heal', 0.25]]), m(n[3], 1, 0, 'self', [['shield', 0.2], ['regen', 3]])],
     [m(a[0], 1, 0.85, 'foe', [['weak', 1]]), m(a[1], 2, 1.9, 'foe', [['break', 1]]), m(a[2], 0, 1.2, 'foes', [['stagger', 1]]), m(a[3], 1, 0.8, 'foe', [['expose', 2]])]],
+  // Only on the second night: stands in front, and everybody behind it is covered.
+  ge: (n, a) => [[m(n[0], 1, 1.05, 'foe'), m(n[1], 2, 0, 'team', [['shield', 0.14], ['taunt', 1]]), m(n[2], 0, 1.3, 'foes', [['shield', 0.2]]), m(n[3], 1, 0.5, 'foe', [['stagger', 1]])],
+    [m(a[0], 1, 0.82, 'foe', [['weak', 1]]), m(a[1], 2, 0.94, 'foes', [['weak', 1]]), m(a[2], 0, 0, 'team', [['shield', 0.3], ['taunt', 2]]), m(a[3], 1, 0, 'ally', [['shield', 0.3]])]],
   // Casters: the wave, the breaker, the hexer, the clock
   ca: (n, a, e) => [[m(n[0], 1, 0.84, 'foe', [TOUCH[e]]), m(n[1], 2, 0.98, 'foes', [TOUCH[e]]), m(n[2], 0, 1.8, 'foes', [WAVE[e]]), m(n[3], 1, 0.4, 'foes', [e === 'ember' ? ['detonate', 2] : ['break', 1]])],
     [m(a[0], 1, 0.85, 'foe', [['weak', 1]]), m(a[1], 2, 1.7, 'foe', [BLOW[e]]), m(a[2], 0, 3.1, 'foe', [['break', 3]]), m(a[3], 1, 0, 'team', [['cleanse', 1], ['shield', 0.1]])]],
@@ -37,6 +43,9 @@ const KIT: Record<Kit, Make> = {
     [m(a[0], 1, 0.82, 'foe', [['expose', 1]]), m(a[1], 2, 1.6, 'foe', [['expose', 2]]), m(a[2], 0, 3, 'foe', [['leech', 0.3]]), m(a[3], 1, 0.4, 'foes', [['expose', 1]])]],
   cd: (n, a, e) => [[m(n[0], 1, 1.02, 'foe'), m(n[1], 2, 1.05, 'foes'), m(n[2], 0, 1.35, 'foes', [['focus', 2]]), m(n[3], 1, 0.6, 'foe', [['strip', 1], ['expose', 1]])],
     [m(a[0], 1, 0.82, 'foe', [TOUCH[e]]), m(a[1], 2, 1.85, 'foe'), m(a[2], 0, 3.4, 'foe'), m(a[3], 1, 0, 'self', [['flow', 3]])]],
+  // Only on the second night: whoever listens gets sleepy.
+  ce: (n, a) => [[m(n[0], 1, 0.84, 'foe', [['weak', 1]]), m(n[1], 2, 0.82, 'foes', [['weak', 1], ['expose', 1]]), m(n[2], 0, 1.35, 'foes', [['stagger', 1]]), m(n[3], 1, 0, 'team', [['spirit', 14], ['cleanse', 1]])],
+    [m(a[0], 1, 0.52, 'foe', [], 2), m(a[1], 2, 1.4, 'foe', [['stagger', 1]]), m(a[2], 0, 3, 'foe', [['weak', 2]]), m(a[3], 1, 0.4, 'foes', [['weak', 1]])]],
   // Menders: the roof, the nurse, the drummer, the spring
   ma: (n, a, e) => [[m(n[0], 1, 0.95, 'foe'), m(n[1], 2, 0, 'team', [['shield', 0.22]]), m(n[2], 0, 0, 'team', [['heal', 0.35], ['cleanse', 1], ['regen', 2]]), m(n[3], 1, 0.5, 'foes', [['cleanse', 1]])],
     [m(a[0], 1, 0.82, 'foe', [TOUCH[e]]), m(a[1], 2, 0, 'team', [['heal', 0.12], ['regen', 3]]), m(a[2], 0, 1.4, 'foes', [['weak', 1], ['heal', 0.15]]), m(a[3], 1, 0, 'ally', [['shield', 0.35]])]],
@@ -46,13 +55,16 @@ const KIT: Record<Kit, Make> = {
     [m(a[0], 1, 0.52, 'foe', [], 2), m(a[1], 2, 1, 'foes'), m(a[2], 0, 0, 'team', [['heal', 0.25], ['spirit', 40]]), m(a[3], 1, 0.6, 'foe', [['strip', 2], ['expose', 1]])]],
   md: (n, a, e) => [[m(n[0], 1, 1.02, 'foe'), m(n[1], 2, 0, 'team', [['heal', 0.17], ['regen', 2]]), m(n[2], 0, 1.7, 'foes', [['heal', 0.28]]), m(n[3], 1, 0, 'team', [['cleanse', 1], ['regen', 2], ['spirit', 12]])],
     [m(a[0], 1, 0.82, 'foe', [TOUCH[e]]), m(a[1], 2, 1.7, 'foe', [['leech', 0.15]]), m(a[2], 0, 0, 'team', [['heal', 0.45], ['regen', 3]]), m(a[3], 1, 0, 'foe', [['stagger', 1], ['weak', 1]])]],
+  // Only on the second night: a little of everything, for everybody, all night long.
+  me: (n, a, e) => [[m(n[0], 1, 0.95, 'foe'), m(n[1], 2, 0, 'team', [['heal', 0.1], ['shield', 0.11]]), m(n[2], 0, 0, 'team', [['heal', 0.3], ['shield', 0.2]]), m(n[3], 1, 0, 'ally', [['heal', 0.22], ['cleanse', 1]])],
+    [m(a[0], 1, 0.82, 'foe', [TOUCH[e]]), m(a[1], 2, 0, 'ally', [['shield', 0.35], ['regen', 3]]), m(a[2], 0, 1.3, 'foes', [['weak', 1], ['heal', 0.2]]), m(a[3], 1, 0, 'team', [['regen', 2], ['spirit', 10]])]],
 };
 const ROLE_OF: Record<string, Role> = { s: 'Striker', g: 'Guardian', c: 'Caster', m: 'Mender' };
 
 export const MORE: Species[] = [];
 export const MORE_ALT: Record<string, Four> = {};
 export const MORE_MEMORY: Record<string, [string, string, string]> = {};
-function add(id: string, name: string, el: El, rarity: Rarity, kit: Kit, habit: Habit, passive: string, mods: Mods, aura: boolean, moves: string, other: string, lore: string, mem: [string, string, string]): void {
+export function add(id: string, name: string, el: El, rarity: Rarity, kit: Kit, habit: Habit, passive: string, mods: Mods, aura: boolean, moves: string, other: string, lore: string, mem: [string, string, string]): void {
   const [a, b] = KIT[kit](moves.split('|'), other.split('|'), el);
   MORE.push({ id, name, el, rarity, role: ROLE_OF[kit[0]], habit, passive: { name: passive, mods, aura }, moves: a, lore });
   MORE_ALT[id] = b;
@@ -162,4 +174,3 @@ export const KIN: Record<string, string[]> = {
   pyre: ['cindertail', 'rimehare', 'cindreaver', 'orchantis', 'scaldrake', 'brazehorn', 'pyrelich', 'emberwake', 'strawking', 'spirewalker'],
   hollow: ['kelpony', 'glassmanta', 'maskerade', 'nevercat', 'voidmoth', 'knellkeeper', 'dawncoil', 'fathom', 'firstseed', 'aurorix'],
 };
-export const HOME_OF: Record<string, string> = Object.fromEntries(Object.keys(KIN).flatMap((k) => KIN[k].map((id) => [id, k])));

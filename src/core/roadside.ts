@@ -2,6 +2,7 @@ import { CHARM, CHARMS, FEARS, RARITIES, SPECIES, WARDS, kindOf, type Ward } fro
 import { gainCharm, hurrySecs, kept, rollCharm, stageEssence, stageGoods, strayAt, tally } from './actions';
 import type { Stats } from './calc';
 import { discount } from './folk';
+import { about } from './nightfolk';
 import { Fight, heroUnits, seeded, shortcutWaves, spoils } from './fight';
 import type { State } from './state';
 import { BLESSINGS, BLESS_FIGHTS, DITCH, MEETINGS, type Bless, type Meeting, type Reply, type WayId } from './ways';
@@ -26,7 +27,7 @@ export const lightWorth = (s: State): number => stageEssence(at(s)) * 14;
 export const ditchText = (s: State): string => DITCH[(s.fork?.seed ?? 0) % DITCH.length];
 /** Who lies there: someone you do not have yet, when that is possible. */
 export function ditchWho(s: State): string {
-  const r = seeded(s.fork?.seed ?? 1), low = SPECIES.filter((x) => RARITIES.indexOf(x.rarity) < (s.best >= 30 ? 3 : 2)), fresh = low.filter((x) => !s.owned[x.id]), from = fresh.length ? fresh : low;
+  const r = seeded(s.fork?.seed ?? 1), low = SPECIES.filter((x) => RARITIES.indexOf(x.rarity) < (s.best >= 30 ? 3 : 2) && about(s, x.id)), fresh = low.filter((x) => !s.owned[x.id]), from = fresh.length ? fresh : low;
   return from[Math.floor(r() * from.length)].id;
 }
 const nearHere = (s: State): number => { for (let q = s.best; q > 0; q--) if (kindOf(q) === 'fight' && !strayAt(s, q)) return q; return 0; };
@@ -126,7 +127,7 @@ export function buy(s: State, st: Stats, i: number): boolean {
   const w = stock(s)[i];
   if (!w || s.shop.got.includes(i) || s[w.pay] < w.cost) return false;
   if (w.id === 'whistle') {
-    const q = nearHere(s), local = SPECIES.filter((x) => RARITIES.indexOf(x.rarity) < 3), fresh = local.filter((x) => !s.owned[x.id]), from = fresh.length ? fresh : local;
+    const q = nearHere(s), local = SPECIES.filter((x) => RARITIES.indexOf(x.rarity) < 3 && about(s, x.id)), fresh = local.filter((x) => !s.owned[x.id]), from = fresh.length ? fresh : local;
     if (!q || s.strays.length >= 3) return false;
     s.strays.push({ st: q, sp: from[(s.shop.n * 7) % from.length].id, shiny: false });
   }

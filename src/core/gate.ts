@@ -1,4 +1,5 @@
-import { SP, SPECIES, STAR_COST, type El, type Rarity, type Role } from './data';
+import { SP, SPECIES, STAR_COST, type El, type Rarity, type Role, type Species } from './data';
+import { BOWL_PRINT, about } from './nightfolk';
 import type { State } from './state';
 
 /**
@@ -55,12 +56,17 @@ export function mood(g: Gate): { want: Food; menu: Food[]; hint: string } {
   menu.splice((at >>> 14) % 3, 0, want);
   return { want, menu, hint: FOODS[want].hints[(at >>> 18) % 2] };
 }
-/** Who could be out there: someone you have never met, as long as there is one. */
+/** Four creatures live nowhere on the road. A bowl is the only thing they come for, and now and then it is one of them. */
+const isGuest = (id: string): boolean => BOWL_PRINT[id] !== undefined;
+export const STRANGE = 0.3;
+/** Who could be out there: someone you have never met, as long as there is one. Of the strange ones never more than one at a time. */
 function someone(s: State, r: Rarity, not: string[], rnd: () => number): string {
-  const all = SPECIES.filter((x) => x.rarity === r && !not.includes(x.id)), unmet = all.filter((x) => !s.owned[x.id]), growing = all.filter((x) => (s.owned[x.id]?.star ?? 0) < STAR_COST.length);
+  const odd = s.gate.in > 0 && !not.some(isGuest), alike = (x: Species): boolean => not.some((id) => SP[id].el === x.el), shy = odd ? SPECIES.filter((x) => x.rarity === r && isGuest(x.id) && !s.owned[x.id] && !alike(x)) : [];
+  if (shy.length && rnd() < STRANGE) return shy[Math.floor(rnd() * shy.length)].id;
+  const all = SPECIES.filter((x) => x.rarity === r && !not.includes(x.id) && (isGuest(x.id) ? odd : about(s, x.id))), unmet = all.filter((x) => !s.owned[x.id]), growing = all.filter((x) => (s.owned[x.id]?.star ?? 0) < STAR_COST.length);
   const some = unmet.length ? unmet : growing.length ? growing : all;
   // Three different kinds of prints, so that there is something to choose.
-  const other = some.filter((x) => !not.some((id) => SP[id].el === x.el)), from = other.length ? other : some;
+  const other = some.filter((x) => !alike(x)), from = other.length ? other : some;
   return from[Math.floor(rnd() * from.length)].id;
 }
 /** Makes sure there is something to choose. The first time all three are quick ones. */
@@ -108,7 +114,7 @@ export function look(s: State): { liked: boolean; food: Food; steps: number; her
 
 const PRINT: Record<El, string> = { ember: 'The grass is scorched in little circles.', tide: 'Wet prints, although it has not rained.', bloom: 'Where it stood, the grass is higher.', storm: 'The hinges of the gate hum when you touch them.', hollow: 'The prints come here. None of them go away again.' };
 const SIGN: Record<Role, string> = { Striker: 'The gate creaked and it was gone. You only heard how fast.', Guardian: 'It must be heavy. The gatepost leans a little now.', Caster: 'While it was here, the lantern burned in another colour.', Mender: 'There was a crack in the bowl. It has healed.' };
-export const printOf = (sp: string): string => PRINT[SP[sp].el];
+export const printOf = (sp: string): string => BOWL_PRINT[sp] ?? PRINT[SP[sp].el];
 /** What you know by now. It tells you more the closer it comes, but its name comes last. */
 export function clue(x: Guest): string {
   const p = x.near / needOf(x.sp);

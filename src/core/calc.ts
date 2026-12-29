@@ -11,6 +11,7 @@ import { STICK, BOND_BONUS, BREWS, ENDING } from './tale';
 import { folkMods } from './folk';
 import { VILLAGE } from './homes';
 import { TIERS, tierOfTable } from './supper';
+import { pageWorth } from './nightfolk';
 import { LAST } from './acts';
 
 /** Every level, for you and for the Wraiths, multiplies health and attack by this. */
@@ -85,12 +86,12 @@ export const treeMods = (s: State): Mods => {
   return m;
 };
 
-/** The first 18 kinds count in full, the ones after that for a third: a big collection helps, but never decides a fight. */
-export const bondOf = (kinds: number): number => Math.min(18, kinds) + Math.max(0, kinds - 18) / 3;
+/** The first 18 kinds count in full, the ones after that for a third, and from sixty on for a sixth: a big collection helps, but never decides a fight. */
+export const bondOf = (kinds: number): number => Math.min(18, kinds) + Math.max(0, Math.min(60, kinds) - 18) / 3 + Math.max(0, kinds - 60) / 6;
 
 export function calc(s: State): Stats {
   const mods = treeMods(s);
-  const bond = bondOf(Object.keys(s.owned).length) * (0.01 + (mods.bond ?? 0)) + s.sets.length * 0.05;
+  const bond = bondOf(Object.keys(s.owned).length) * (0.01 + (mods.bond ?? 0)) + s.sets.reduce((a, id) => a + pageWorth(id).bonus, 0);
   add(mods, { atk: bond, hp: bond });
   if (mods.homefire) { const w = s.base.filter((p) => p?.worker).length * 0.02; add(mods, { atk: w, hp: w }); }
   if (s.ending) add(mods, ENDING[s.ending - 1].mods);

@@ -5,7 +5,7 @@ import {
 } from '../core/data';
 import { bondOf, charmMods, formOf, heroMods, heroStats, levelCap, levelOf, nextForm, passiveMods, powerOf, skinOf } from '../core/calc';
 import * as A from '../core/actions';
-import { HUM, deeds, deepWaves, humTier, movesOf, type Deed, type Fight } from '../core/fight';
+import { HUM, deeds, humTier, movesOf, type Deed, type Fight } from '../core/fight';
 import { HARD } from '../core/hard';
 import { dur, fmt, pct } from '../core/num';
 import { big, h, hold, icon, named, said, setText, sprite, toast, toggle } from './dom';
@@ -16,7 +16,8 @@ import { KIND, lawBox, moveText } from './battle';
 import { LAW, type Law } from '../core/laws';
 import { BOND, BOND_BONUS } from '../core/tale';
 import { REGAL, REGALIA } from '../core/regalia';
-import { KIN, HOME_OF } from '../core/bestiary';
+import { DARK_FROM, PAGE, pageWorth } from '../core/nightfolk';
+import { ALBUM, hint, notYet, seek } from './whereabouts';
 import { ledger } from './ledger';
 import { memorySheet } from './fireside';
 import { dressing, wardrobe } from './wardrobe';
@@ -98,6 +99,15 @@ function starBox(app: App, id: string): HTMLElement {
     need === undefined ? null : ready ? h('button', { class: 'btn', onclick: () => giveStar(app, id) }, icon('star'), `Give the ${nth[o.star]} star`) : h('small', {}, `A copy is the same creature once more, from a rift or a stray.`));
 }
 
+/** The first time that a place is dark: the shapes of the five who come out there. */
+export function darkSheet(app: App, region: number): void {
+  const r = REGIONS[region], five = PAGE[`${r.id}2`], met = five.filter((id) => app.s.owned[id]).length;
+  app.snd.fanfare(true);
+  app.openModal(app.sheet('darkness', h('h2', {}, 'After dark'), h('div', { class: 'five' }, ...five.map((id) => h('div', { class: app.s.owned[id] ? '' : 'unk', style: `--c:${RARITY[SP[id].rarity].color}`, title: app.s.owned[id] ? SP[id].name : RARITY[SP[id].rarity].name }, face(app, id)))),
+    h('p', {}, `Five creatures come out in ${r.name.replace(/^The /, 'the ')} that nobody ever sees by day.${met ? ` You have met ${met === five.length ? 'all of them' : met}.` : ''}`), h('p', { class: 'note' }, 'Open rifts to meet them, or look for strays on the road. Their page is in your collection.'),
+    h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'I will keep an eye out')));
+}
+
 /** Rows in the creature list before “Show all”. */
 const SHOWN = 12;
 let qty: A.Qty = 1;
@@ -136,7 +146,7 @@ export function creaturesPanel(app: App, desk: Desk): Panel {
   dex.classList.add('adv');
   const one = h('button', { class: 'btn', onclick: () => rift(app, 1) }, 'Open 1');
   const ten = h('button', { class: 'btn adv', onclick: () => rift(app, 10) }, 'Open 10');
-  const pages = h('div', { class: 'album adv', role: 'tablist' }), prize = h('div', { class: 'setprize adv' }), chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Show one element' });
+  const pages = h('div', { class: 'album adv', role: 'tablist' }), prize = h('div', { class: 'setprizes adv' }), chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Show one element' });
   let only: El | '' = '', page = -1;
   const amount = qtyBar(() => update()), wait = h('small', {}), pity = h('small', {}), wish = h('small', { class: 'wish' }), cap = h('p', { class: 'note capnote' });
   const keepText = h('small', {}), keepBtn = h('button', { class: 'wishrow keeprow', onclick: () => keepSheet(app) }, icon('gift'), h('span', {}, h('b', {}, 'Keepsakes'), keepText));
@@ -197,15 +207,23 @@ export function creaturesPanel(app: App, desk: Desk): Panel {
       const on = ids.find((id) => s.owned[id].charms.includes(c.id));
       return h('button', { class: 'charm', style: `--c:${RARITY[c.rarity].color}`, onclick: () => charmSheet(app, c.id) }, icon(c.icon), h('b', {}, c.name), h('small', {}, `Lv ${s.charms[c.id].lv}`), on ? face(app, on, 'mini') : null);
     }));
-    if (page < 0) page = Math.max(0, REGIONS.findIndex((r) => A.setReady(s, r.id) || (A.setHave(s, r.id) > 0 && A.setHave(s, r.id) < KIN[r.id].length)));
-    pages.replaceChildren(...REGIONS.map((r, i) => h('button', { role: 'tab', 'aria-selected': String(i === page), class: `${i === page ? 'sel' : ''} ${A.setReady(s, r.id) ? 'hot' : ''}`, onclick: () => { page = i; app.snd.tap(); show(); } }, h('b', {}, r.name.replace(/^The /, '')), h('small', {}, `${A.setHave(s, r.id)}/${KIN[r.id].length}`))));
-    const here = REGIONS[page].id, ready = A.setReady(s, here), full = s.sets.includes(here);
-    prize.replaceChildren(icon(full ? 'check' : 'gift'), h('span', {}, full ? `Page complete: +${pct(A.SET_BONUS)} damage and health for everyone, for good.` : `Find all ${KIN[here].length} for ${A.SET_KEYS} rift keys and +${pct(A.SET_BONUS)} damage and health, for good.`),
-      ready ? h('button', { class: 'btn', onclick: () => { if (!A.claimSet(s, here)) return; app.snd.fanfare(true); toast(`${REGIONS[page].name}: page complete!`, 'gold'); app.refresh(); app.persist(); } }, 'Claim') : '');
-    dex.replaceChildren(...KIN[here].map((id) => {
-      const sp = SP[id], o = s.owned[id];
-      return h('button', { class: `cell ${o ? '' : 'unk'}`, style: `--c:${RARITY[sp.rarity].color}`, 'aria-label': o ? sp.name : `Undiscovered ${RARITY[sp.rarity].name} creature`, onclick: () => creatureSheet(app, sp.id) }, face(app, sp.id), named('small', o ? sp.name : RARITY[sp.rarity].name), s.wish === id ? h('i', { class: 'wished' }, icon('wand-sparkles')) : null);
+    // The first page with something to collect, or else the first one that has been started.
+    const some = (k: string): boolean => A.setHave(s, k) > 0 && A.setHave(s, k) < PAGE[k].length && !(s.best + 1 < DARK_FROM[PAGE[k][0]]);
+    if (page < 0) page = Math.max(0, [(k: string) => A.setReady(s, k), some].map((f) => ALBUM.findIndex((x) => x.sets.some((q) => f(q.page)))).find((x) => x >= 0) ?? 0);
+    const count = (ids: string[]): number => ids.filter((id) => s.owned[id]).length;
+    pages.replaceChildren(...ALBUM.map((x, i) => { const all = x.parts.flatMap((q) => q.ids); return h('button', { role: 'tab', 'aria-selected': String(i === page), class: `${i === page ? 'sel' : ''} ${x.sets.some((q) => A.setReady(s, q.page)) ? 'hot' : ''}`, onclick: () => { page = i; app.snd.tap(); show(); } }, h('b', {}, x.name), h('small', {}, `${count(all)}/${all.length}`)); }));
+    const here = ALBUM[page];
+    prize.replaceChildren(...here.sets.map(({ page: k, what }) => {
+      const full = s.sets.includes(k), ready = A.setReady(s, k), w = pageWorth(k);
+      return h('div', { class: 'setprize' }, icon(full ? 'check' : 'gift'), h('span', {}, full ? `You found ${what}: +${pct(w.bonus)} damage and health for everyone, for good.` : `Find ${what} for ${w.keys} rift keys and +${pct(w.bonus)} damage and health, for good.`),
+        ready ? h('button', { class: 'btn', onclick: () => { if (!A.claimSet(s, k)) return; app.snd.fanfare(true); toast(`${here.name}: you found ${what}!`, 'gold'); app.refresh(); app.persist(); } }, 'Claim') : null);
     }));
+    dex.replaceChildren(...here.parts.flatMap((part) => [
+      part.title ? h('div', { class: 'dusk' }, h('b', {}, part.title), h('small', {}, part.text(s))) : null,
+      ...part.ids.map((id) => {
+        const sp = SP[id], o = s.owned[id], rare = RARITY[sp.rarity];
+        return h('button', { class: `cell ${o ? '' : 'unk'} ${part.late ? 'late' : ''}`, style: `--c:${rare.color}`, 'aria-label': o ? sp.name : `Undiscovered ${rare.name} creature${hint(id) ? `, ${hint(id)}` : ''}`, onclick: () => creatureSheet(app, id) }, face(app, id), named('small', o ? sp.name : hint(id) || rare.name), s.wish === id ? h('i', { class: 'wished' }, icon('wand-sparkles')) : null);
+      })]).filter((x) => x !== null));
     update();
   }
   function update(): void {
@@ -223,7 +241,7 @@ export function creaturesPanel(app: App, desk: Desk): Panel {
     setText(dexTitle, `Collection ${n}/${SPECIES.length}`);
     setText(bond, `Every kind you find strengthens the whole team. Now +${pct(bondOf(n) * (0.01 + (st.mods.bond ?? 0)))} damage and health.`);
   }
-  return { el, show, update, reset: () => { if (qty !== 1) (amount.firstChild as HTMLElement).click(); only = ''; page = -1; }, badge: () => app.s.keys + Object.keys(app.s.owned).filter((id) => { const o = app.s.owned[id]; return o.copies >= (STAR_COST[o.star] ?? Infinity) || A.needsPath(app.s, id) || A.memoryReady(app.s, id); }).length + REGIONS.filter((r) => A.setReady(app.s, r.id)).length };
+  return { el, show, update, reset: () => { if (qty !== 1) (amount.firstChild as HTMLElement).click(); only = ''; page = -1; }, badge: () => app.s.keys + Object.keys(app.s.owned).filter((id) => { const o = app.s.owned[id]; return o.copies >= (STAR_COST[o.star] ?? Infinity) || A.needsPath(app.s, id) || A.memoryReady(app.s, id); }).length + Object.keys(PAGE).filter((k) => A.setReady(app.s, k)).length };
 }
 /** Everything about one creature, with the actions that go with it. */
 export function creatureSheet(app: App, id: string): void {
@@ -233,7 +251,7 @@ export function creatureSheet(app: App, id: string): void {
   const shirt = o ? h('button', { class: 'wishrow dressup', 'aria-label': o.look ? `Wardrobe. Wears ${REGAL[o.look].name}` : 'Wardrobe', onclick: () => { app.snd.tap(); wardrobe(app, id, () => creatureSheet(app, id)); } }, icon('shirt'), h('b', {}, o.look ? REGAL[o.look].name : 'Dress up')) : null;
   const head = [h('div', { class: 'portrait' }, line, shirt), h('h2', {}, o ? sp.name : 'Not found yet'), h('p', { class: 'rar', style: `--c:${r.color}` }, glyph(sp.el), `${o?.shiny ? 'Gilded ' : ''}${r.name} ${EL_NAME[sp.el]} ${sp.role}`)];
   const close = h('button', { class: 'btn', 'data-go': true, onclick: () => app.closeModal() }, 'Close');
-  if (!o) return app.openModal(app.sheet('lore', ...head, h('p', {}, `It comes from ${REGIONS.find((q) => q.id === HOME_OF[id])!.name}. Open rifts to meet it, or look for strays on the road.`), wishRow(app, id), close));
+  if (!o) return app.openModal(app.sheet('lore', ...head, h('p', {}, seek(s, id)), wishRow(app, id), close));
   const v = heroStats(s, id, heroMods(s, id, s.team.includes(id) ? s.team : [id], app.st.mods));
   const worn = Array.from({ length: A.charmSlots(s) }, (_, i) => o.charms[i]);
   app.openModal(app.sheet('lore', h('div', { class: 'col' }, ...head, h('p', { class: 'note' }, sp.lore), app.practising ? null : h('button', { class: 'link', onclick: () => tour(app, 'beast') }, 'Explain this page'),
@@ -255,7 +273,7 @@ export function creatureSheet(app: App, id: string): void {
 /** With so many kinds around, you may name the one you hope for. */
 function wishRow(app: App, id: string): HTMLElement {
   const s = app.s, on = s.wish === id, r = RARITY[SP[id].rarity].name;
-  if (!A.canCome(s, id)) return h('p', { class: 'note' }, `Rifts can bring this one once you reach ${REGIONS.find((q) => q.id === HOME_OF[id])!.name}.`);
+  if (!A.canCome(s, id)) return h('p', { class: 'note' }, notYet(id));
   return h('button', { class: `wishrow ${on ? 'on' : ''}`, 'aria-pressed': String(on), onclick: () => { A.setWish(s, on ? null : id); app.snd.buy(); app.refresh(); app.persist(); creatureSheet(app, id); } }, icon('wand-sparkles'), h('span', {}, h('b', {}, on ? 'This is your wish' : 'Wish for this one'), h('small', {}, `Half of every ${r} you get from the rift will be this one. One wish at a time.`)));
 }
 /** Fights together bring memories back. */
@@ -461,18 +479,19 @@ export function deepPanel(app: App, lay: (top: HTMLElement, rest: HTMLElement[])
     sig = signature();
     const top = h('div', { class: 'well' }, h('h2', {}, 'The Descent'), h('p', {}, run ? `Floor ${run.floor}` : s.deep ? `Deepest floor: ${s.deep}` : 'Nobody has gone down yet.'));
     if (!A.deepOpen(s)) return page(top, h('p', {}, 'Build the Rift Loom in your sanctuary to open the way down. It needs a level 2 Hearth.'));
+    const home = A.nextHome(s);
     if (!run) {
       return page(top, h('p', {}, 'Go down floor by floor. After each one you choose a gift that lasts until you come back up. Wounds stay too, so spend your health with care.'),
-        h('ul', { class: 'facts' }, h('li', {}, 'New depths give rift keys and insight.'), h('li', {}, 'You keep all rewards, even when you fall.'), h('li', {}, 'Your team is fixed until you return.')),
+        h('ul', { class: 'facts' }, home < Infinity ? h('li', {}, `Somebody lives on floor ${home}. Nobody up here has ever met it.`) : null, h('li', {}, 'New depths give rift keys and insight.'), h('li', {}, 'You keep all rewards, even when you fall.'), h('li', {}, 'Your team is fixed until you return.')),
         h('button', { class: 'btn wide can', onclick: () => { if (A.enterDeep(s, app.st)) { app.snd.surge(); app.tell('deep'); app.refresh(); show(); } } }, 'Go down'));
     }
     const boons = h('div', { class: 'boonlist' }, ...[...new Set(run.boons)].map((b) => h('span', {}, `${BOON[b].name}${run.boons.filter((x) => x === b).length > 1 ? ` ×${run.boons.filter((x) => x === b).length}` : ''}`)));
     if (run.offer.length) {
       return page(top, h('h2', {}, 'Choose a gift'), h('div', { class: 'offer3' }, ...run.offer.map((b) => h('button', { class: `boon ${BOON[b].big ? 'big' : ''}`, onclick: () => { A.takeBoon(s, b); app.snd.fanfare(); app.refresh(); show(); } }, h('b', {}, BOON[b].name), h('span', {}, modText(BOON[b].mods))))), ...(run.boons.length ? [h('h3', {}, 'You carry')] : []), boons);
     }
-    const foes = deepWaves(run.floor, A.deepLevel(s), Math.floor(run.lv * 977) + s.stats.pulls)[0], l = A.deepLoot(s, app.st);
-    page(top, h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank ? 1 : 0, 'wild')), glyph(SP[f.sp].el)))),
-      h('p', { class: 'note' }, run.floor % 10 === 0 ? 'Something large is breathing down there.' : run.floor % 5 === 0 ? 'An elite waits here. It guards a great gift.' : `${foes.length} Wraiths wait here.`),
+    const foes = A.deepFoes(s)[0], l = A.deepLoot(s, app.st), who = A.dweller(s);
+    page(top, h('div', { class: 'foes' }, ...foes.map((f) => h('div', { class: `foepic r${f.rank}` }, sprite(still(f.sp, f.rank ? 1 : 0, f.stray ? 'own' : 'wild')), glyph(SP[f.sp].el)))),
+      h('p', { class: 'note' }, who ? (s.owned[who] ? `${SP[who].name} is at home. A stray wants to be bound by hand.` : 'Somebody lives here. Bind it by hand, and it comes up with you.') : run.floor % 10 === 0 ? 'Something large is breathing down there.' : run.floor % 5 === 0 ? 'An elite waits here. It guards a great gift.' : `${foes.length} Wraiths wait here.`, !who && run.floor % 5 && home < Infinity ? h('span', { class: 'further' }, ` Somebody lives on floor ${home}.`) : null),
       h('div', { class: 'team small' }, ...s.team.map((id) => h('div', { class: 'slot' }, face(app, id), h('div', { class: 'track hpt' }, h('i', { style: `transform:scaleX(${run.hp[id] ?? 1})` }))))),
       h('button', { class: 'btn wide can', onclick: () => app.fightDeep() }, `Fight floor ${run.floor}`),
       ...(run.boons.length ? [h('h3', {}, 'You carry')] : []), boons,

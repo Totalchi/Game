@@ -4,6 +4,7 @@ import { BUILD, CHARM, EVOLVE, EVOLVE_MULT, LEARN, PITY, REGIONS, SHINY_ODDS, SP
 import { COURSE, COURSE_PRIZE, CHAPTER_OF, chapters, newCourse, nextChapter, studied, study } from '../src/core/course';
 import { HEARTS } from '../src/core/folk';
 import { TOURS } from '../src/core/lessons';
+import { PAGE, pageWorth } from '../src/core/nightfolk';
 import { BOND, BOND_BONUS } from '../src/core/tale';
 import { decode, encode, fresh, own, sanitize, type State } from '../src/core/state';
 
@@ -64,8 +65,9 @@ describe('the full tutorial', () => {
     expect(STAR_BONUS).toBe(0.12); expect(text('stars')).toContain('Twelve percent'); expect(TOURS.beast.find((x) => x.title === 'Stars')!.text).toContain('twelve percent');
     expect(PITY).toBe(80); expect(text('rift')).toContain('every eighty rifts');
     expect(SHINY_ODDS).toBeGreaterThan(0);
-    expect(SPECIES.length).toBe(60); expect(SPECIES.length / REGIONS.length).toBe(10); expect(REGIONS.length).toBe(6);
-    expect(A.SET_KEYS).toBe(5); expect(text('rift')).toContain(`${NUM[A.SET_KEYS]} keys`);
+    expect(SPECIES.length).toBe(100); expect(text('rift')).toContain('There are a hundred kinds');
+    expect(REGIONS.length).toBe(6); for (const r of REGIONS) { expect(PAGE[r.id].length).toBe(10); expect(pageWorth(r.id).keys).toBe(5); }
+    expect(text('rift')).toContain('Find all ten from one place'); expect(text('rift')).toContain(`${NUM[5]} keys`);
     expect([...EVOLVE]).toEqual([15, 40]); expect(EVOLVE_MULT).toBe(1.2); expect(text('team')).toContain('At level fifteen'); expect(text('team')).toContain('a fifth stronger');
     expect(LEARN.length).toBe(4); expect(text('team')).toContain('eight moves in the end');
     expect([...BOND]).toEqual([10, 40, 120]); expect(BOND_BONUS).toBe(0.04); expect(text('bond')).toContain('four percent');

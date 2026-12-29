@@ -156,6 +156,7 @@ export const STORY: Record<string, Line[]> = {
   gate3: [l('wren', 'It could have gone anywhere, you know. It came back here.'), l('you', 'So did I.'), l('wren', '…Yes. I noticed.')],
   gate4: [l('pim', 'It came in! It could have gone anywhere, and it came in.'), l('you', 'So did I.'), l('pim', 'That’s different. You live here.')],
   siege: [l('hale', 'The Wraiths have found your fire. They will come here now, and they will come in numbers.'), l('you', 'Then we hold them at the gate.')],
+  dark: [l('pim', 'There are more of us than you think, you know. Creatures, I mean. Some only come out when it’s really late.'), l('you', 'It is really late.'), l('pim', 'I know! You’ve never stayed up this long before.')],
   deep: [l('wren', 'The Loom goes down further than I ever did. Take what it offers, and come back up.')],
   ...ACT_STORY,
 };

@@ -1,5 +1,5 @@
 import './all.css';
-import { SP, SPECIES } from '../core/data';
+import { SP, DAYFOLK } from '../core/data';
 import { fmt } from '../core/num';
 import { Sound } from '../ui/audio';
 import { still } from '../ui/creatures';
@@ -133,7 +133,7 @@ class Night implements Host, P.Desk {
       s.runs && w !== 'today' ? this.todayCard() : null,
       s.runs ? h('div', { class: 'tiles' },
         tile('moon', 'Nights', `${s.omens.filter(Boolean).length} of ${N.NIGHTS.length}`, () => this.nights()),
-        tile('paw-print', 'Creatures', `${met} of ${SPECIES.length}`, () => P.bestiary(this)),
+        tile('paw-print', 'Creatures', `${met} of ${DAYFOLK.length}`, () => P.bestiary(this)),
         tile('music', 'Songbook', `${Q.SONGS.filter((x) => x.level <= lv).length} of ${Q.SONGS.length}`, () => P.songbook(this), lv > s.shown && Q.GIFTS.some((g) => g.kind === 'song' && g.level > s.shown && g.level <= lv)),
         tile('hammer', 'Gatehouse', `${s.sparks} spark${s.sparks === 1 ? '' : 's'}`, () => P.gatehouse(this), P.canBuy(s)),
         tile('trophy', 'Goals', `${s.goals.length} of ${N.GOALS.length}`, () => this.goals()),

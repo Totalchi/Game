@@ -11,7 +11,7 @@ export interface Track { id: string; name: string; unit: string; icon: string; t
 export const TIER_KEYS = [1, 1, 1, 2, 3, 5, 8] as const;
 const t = (id: string, name: string, unit: string, icon: string, tiers: number[], mods: Mods, have: Track['have']): Track => ({ id, name, unit, icon, tiers, mods, have });
 export const TRACKS: readonly Track[] = [
-  t('kinds', 'New friends', 'kinds found', 'paw-print', [4, 10, 20, 35, 45, 55, 60], { atk: 0.02, hp: 0.02 }, (s) => owned(s).length),
+  t('kinds', 'New friends', 'kinds found', 'paw-print', [4, 10, 20, 35, 55, 75, 100], { atk: 0.02, hp: 0.02 }, (s) => owned(s).length),
   t('strays', 'Open hands', 'strays bound', 'heart-handshake', [1, 5, 15, 35, 70, 150, 300], { stray: 0.08 }, (s) => s.stats.bound),
   t('grown', 'All grown up', 'fully evolved', 'arrow-up', [1, 4, 8, 16, 30, 45, 60], { hp: 0.03 }, (s) => owned(s).filter((o) => formOf(o.lv) >= 2).length),
   t('gold', 'Something shiny', 'Gilded creatures', 'crown', [1, 3, 6, 12, 20, 35, 60], { luck: 0.04 }, (s) => owned(s).filter((o) => o.shiny).length),

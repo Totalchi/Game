@@ -104,7 +104,7 @@ export const COURSE: readonly Chapter[] = [
       { on: 'creatures', at: '.gate .link', title: 'The chances', text: 'I don’t like secrets about luck. All the chances are written down. Tap here.', do: '.modal.oddsheet' },
       { on: 'sheet', at: '.modal.oddsheet .row', title: 'Rare, and very rare', text: 'Mythic is the rarest there is. You may play for weeks before you see one, and you will remember where you were.' },
       { on: 'sheet', at: '.modal.oddsheet .row ~ p', title: 'A promise', text: 'Within every eighty rifts you are sure to get a Legendary or better. And any creature at all can turn up Gilded: golden, and a tenth stronger.' },
-      { on: 'creatures', at: '.dex .cell.unk', title: 'Your collection', text: 'There are sixty kinds, ten from every place. The dark ones are still out there. Tap this one.', do: '.modal .wishrow' },
+      { on: 'creatures', at: '.dex .cell.unk', title: 'Your collection', text: 'There are a hundred kinds. The dark ones are still out there. Tap this one.', do: '.modal .wishrow' },
       { on: 'sheet', at: '.modal .wishrow', title: 'Make a wish', text: 'Name the one you hope for. Whenever its rarity comes up, half of the time it will be that one. Go on, tap it.', do: (s, w) => !!s.wish && s.wish !== w.wish },
       { on: 'creatures', at: '.setprize', title: 'A full page', text: 'Find all ten from one place, and you get five keys. Your whole team also grows a little stronger, for good.' },
     ],

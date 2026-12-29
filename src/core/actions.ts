@@ -1,15 +1,15 @@
 import { HARD, MOON, MOONS_PER_KEY, beside, hardLimit, hardUp, moons, twistsOf } from './hard';
 import { OATHS, SEAL, SEALS_PER_KEY, VOW_AT, VOW_MAX, oathPay, seals, type OathId, type VowId } from './vows';
-import { HOME_OF, KIN } from './bestiary';
+import { DEEP_AT, DEEP_KIN, HOME_OF, PAGE, about, pageWorth } from './nightfolk';
 import { earnThrow } from './dice';
 import { cook } from './supper';
 import {
-  BOONS, BOON, BUILD, LAND, CHARM, CHARMS, MAX_BUILD, NODE, PITY, RARITIES, RARITY, SHINY_ODDS, SPECIES, SP, STAR_COST, STRAY_EVERY, STRAY_MAX, STRAY_WEIGHT, REGIONS, TREE, LEARN, TRIPS, kindOf, regionOf, stepOf,
+  BOONS, BOON, BUILD, LAND, CHARM, CHARMS, MAX_BUILD, NODE, PITY, RARITIES, RARITY, SHINY_ODDS, SPECIES, SP, STAR_COST, STRAY_EVERY, STRAY_MAX, STRAY_WEIGHT, REGIONS, TREE, LEARN, TRIPS, kindOf, poolOf, regionOf, stepOf,
   type BuildId, type Mods, type Rarity,
 } from './data';
 import { IDLE, add, bankCap, calc, hearthOf, landCount, levelCap, formOf, levelCost, levelOf, makeRate, nearBonus, neighbours, plain, PLAIN, xpNeed, type Stats } from './calc';
 import { LAST, fifthOpen, stairOpen } from './acts';
-import { Fight, bodies, echoWaves, firstWaves, deepWaves, heroUnits, plainBlow, siegeWaves, spoils, stageLevel, stageWaves, strayWaves, type Limit, type Setup } from './fight';
+import { Fight, bodies, echoWaves, firstWaves, deepWaves, heroUnits, plainBlow, seeded, siegeWaves, spoils, stageLevel, stageWaves, strayWaves, type Foe, type Limit, type Setup } from './fight';
 import { SPLIT_EVERY, SPLIT_FROM, SPLIT_STEPS, WAY_IDS } from './ways';
 import { BOND, BREWS } from './tale';
 import { emptyBowl, needOf } from './gate';
@@ -193,8 +193,8 @@ function smell(s: State, st: Stats, rnd: () => number): Stray | null {
   s.scent = 0;
   const at = first ? free[0] : free[Math.floor(rnd() * free.length)];
   // Mostly who lives there, now and then a visitor from far away.
-  const local = REGIONS[regionOf(at)].pool, pool = SPECIES.filter((x) => (first ? x.rarity === 'common' && !s.owned[x.id] : rnd() < 0.12 || local.includes(x.id)));
-  const from = pool.length ? pool : SPECIES.filter((x) => local.includes(x.id));
+  const local = poolOf(at), out = SPECIES.filter((x) => about(s, x.id)), pool = out.filter((x) => (first ? x.rarity === 'common' && !s.owned[x.id] : rnd() < 0.12 || local.includes(x.id)));
+  const from = pool.length ? pool : out.filter((x) => local.includes(x.id));
   let q = rnd() * from.reduce((a, x) => a + STRAY_WEIGHT[x.rarity], 0), sp = from[0];
   for (const x of from) { q -= STRAY_WEIGHT[x.rarity]; sp = x; if (q < 0) break; }
   const came: Stray = { st: at, sp: sp.id, shiny: rnd() < SHINY_ODDS * 2 + (st.mods.shiny ?? 0) };
@@ -242,9 +242,10 @@ export function decide(s: State, n: number): boolean {
   if (fresh) { s.keys += 10; s.insight += 15; }
   return fresh;
 }
-/** Welcome a bound stray. It is yours at once, whether or not the fight is won. */
+/** Welcome a bound stray. It is yours at once, whether or not the fight is won. In the Descent there is no stage, only a floor that is empty from then on. */
 export function tame(s: State, stage: number, id: string, shiny: boolean): Pull {
   s.strays = s.strays.filter((x) => x.st !== stage);
+  if (!stage && s.run) s.run.met = s.run.floor;
   s.stats.bound++;
   return welcome(s, id, shiny);
 }
@@ -445,8 +446,8 @@ export function openRift(s: State, st: Stats, rnd: () => number = Math.random): 
   // The very first rifts always bring someone new, so the third team place is never empty. The third brings a copy, so that everyone learns what copies are for.
   if (s.stats.pulls < 2) pool = SPECIES.filter((x) => !s.owned[x.id] && canCome(s, x.id) && x.rarity === (s.stats.pulls ? 'rare' : 'common'));
   if (s.stats.pulls === 2 && !Object.values(s.owned).some((o) => o.star || o.copies)) pool = SPECIES.filter((x) => s.team.includes(x.id) && RARITIES.indexOf(x.rarity) < 2);
-  if (!pool.length) pool = SPECIES.filter((x) => x.rarity === rarity);
-  // With sixty kinds around, a wish keeps the one you are after within reach.
+  if (!pool.length) pool = SPECIES.filter((x) => x.rarity === rarity && about(s, x.id));
+  // With so many kinds around, a wish keeps the one you are after within reach.
   const wished = pool.find((x) => x.id === s.wish);
   const sp = wished && rnd() < WISH ? wished : pool[Math.floor(rnd() * pool.length)];
   const shiny = rnd() < SHINY_ODDS + (st.mods.shiny ?? 0);
@@ -454,22 +455,21 @@ export function openRift(s: State, st: Stats, rnd: () => number = Math.random): 
   return welcome(s, sp.id, shiny);
 }
 
-/** Commons and Rares only come from places you have reached. Epics and better travel from anywhere. */
-export const reached = (s: State, id: string): boolean => s.best >= 60 || REGIONS.findIndex((r) => r.id === HOME_OF[id]) <= regionOf(s.best + 1);
-export const canCome = (s: State, id: string): boolean => RARITIES.indexOf(SP[id].rarity) >= 2 || reached(s, id);
+/** Commons and Rares only come from places you have reached. Epics and better travel from anywhere, but nobody who sleeps by day gets up for a Rift. */
+export const reached = (s: State, id: string): boolean => s.best >= 60 || !HOME_OF[id] || REGIONS.findIndex((r) => r.id === HOME_OF[id]) <= regionOf(s.best + 1);
+export const canCome = (s: State, id: string): boolean => about(s, id) && (RARITIES.indexOf(SP[id].rarity) >= 2 || reached(s, id));
 /** When a rift brings the rarity of your wish, this is the chance that it is the one you wished for. */
 export const WISH = 0.5;
 export function setWish(s: State, id: string | null): void {
   s.wish = id && SPECIES.some((x) => x.id === id) ? id : null;
 }
-/** The album: six regions of ten. A full page pays once and makes everyone stronger for good. */
-export const SET_KEYS = 5, SET_BONUS = 0.05;
-export const setHave = (s: State, region: string): number => KIN[region].filter((id) => s.owned[id]).length;
-export const setReady = (s: State, region: string): boolean => !s.sets.includes(region) && setHave(s, region) === KIN[region].length;
-export function claimSet(s: State, region: string): boolean {
-  if (!setReady(s, region)) return false;
-  s.sets.push(region);
-  s.keys += SET_KEYS;
+/** The album. A full page pays once and makes everyone stronger for good. */
+export const setHave = (s: State, page: string): number => PAGE[page].filter((id) => s.owned[id]).length;
+export const setReady = (s: State, page: string): boolean => !s.sets.includes(page) && setHave(s, page) === PAGE[page].length;
+export function claimSet(s: State, page: string): boolean {
+  if (!setReady(s, page)) return false;
+  s.sets.push(page);
+  s.keys += pageWorth(page).keys;
   return true;
 }
 
@@ -637,7 +637,7 @@ export const prizeOf = (s: State): Prize | null => (!s.robe ? 'robe' : strayTime
 export const siegeLevel = (s: State): number => Math.max(1, stageLevel(s.best) * 0.93 - 2);
 export function startSiege(s: State, st: Stats, rnd?: () => number): Fight {
   const lv = siegeLevel(s);
-  return new Fight({ heroes: heroUnits(s, st.mods), waves: strayTime(s) ? strayWaves(lv, s.best) : siegeWaves(lv, s.stats.sieges), flasks: st.flasks, tower: st.tower, ...kept(s, lv), rnd });
+  return new Fight({ heroes: heroUnits(s, st.mods), waves: strayTime(s) ? strayWaves(lv, s.best) : siegeWaves(lv, s.stats.sieges, s.best >= 60), flasks: st.flasks, tower: st.tower, ...kept(s, lv), rnd });
 }
 /** `guests` are those who may stay when that is what there is to win. */
 export function winSiege(s: State, st: Stats, f: Fight, rnd: () => number = Math.random, guests: string[] = []): { loot: Loot; hurried: number } {
@@ -725,9 +725,25 @@ export function deepStart(best: number): number {
 }
 export const deepLevel = (s: State): number => (s.run ? s.run.lv + s.run.floor * DEEP.step : 1);
 export const boonMods = (s: State): Mods => (s.run?.boons ?? []).reduce<Mods>((a, id) => add(a, BOON[id].mods), {});
+/** How often somebody you know already is at home on its floor. Now and then, so that it can grow as well. */
+export const AGAIN: Record<Rarity, number> = { common: 1, rare: 0.25, epic: 0.2, legendary: 0.12, mythic: 0.05 };
+const deepSeed = (s: State): number => Math.floor(s.run!.lv * 977) + s.stats.pulls;
+/** Six creatures have never been up. Each has a floor of its own, and is always there until you know it. */
+export function dweller(s: State): string | null {
+  const run = s.run, id = run && run.met !== run.floor ? DEEP_KIN.find((k) => DEEP_AT[k] === run.floor) : undefined;
+  return run && id && (!s.owned[id] || seeded(deepSeed(s) * 31 + run.floor * 7717 + s.stats.wins)() < AGAIN[SP[id].rarity]) ? id : null;
+}
+/** The first floor from here on down where somebody lives that you do not know yet. */
+export const nextHome = (s: State): number => Math.min(...DEEP_KIN.filter((k) => !s.owned[k] && DEEP_AT[k] > (s.run?.floor ?? 0)).map((k) => DEEP_AT[k]));
+/** Who waits on the floor where you are now. */
+export function deepFoes(s: State): Foe[][] {
+  const run = s.run!, lv = deepLevel(s), waves = deepWaves(run.floor, lv, deepSeed(s), s.best >= 60), id = dweller(s);
+  if (id) waves[0][0] = { sp: id, lv, rank: 0, stray: { shiny: false } };
+  return waves;
+}
 export function startDeep(s: State, st: Stats, rnd?: () => number): Fight {
   const run = s.run!, m = boonMods(s), lv = deepLevel(s);
-  return new Fight({ heroes: heroUnits(s, st.mods, m, run.hp), waves: deepWaves(run.floor, lv, Math.floor(run.lv * 977) + s.stats.pulls), flasks: run.flasks, ...kept(s, lv, 1 + DEEP.more * (run.floor - 1)), body: run.floor % 10 ? 1 : DEEP.boss, rnd });
+  return new Fight({ heroes: heroUnits(s, st.mods, m, run.hp), waves: deepFoes(s), flasks: run.flasks, ...kept(s, lv, 1 + DEEP.more * (run.floor - 1)), body: run.floor % 10 ? 1 : DEEP.boss, rnd });
 }
 /** What the Descent pays when you come back up. */
 export function deepLoot(s: State, st: Stats): Loot {

@@ -12,8 +12,8 @@ import { TASKS, TASK_IDS, TRACKS, type Bounty, type Task } from './book';
 import { BLESSINGS, BLESS_FIGHTS, WAY_IDS, type WayId } from './ways';
 import { freshGate, readGate, type Gate } from './gate';
 import { freshLog, readLog, type Log } from './journey';
-import { PEOPLE_SP, REGIONS, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId, type Who } from './data';
-import { KIN } from './bestiary';
+import { PEOPLE_SP, BUILD, BOON, CHARM, COLS, LAND, MAX_BUILD, MAX_LEVEL, NODE, ROWS, SP, STAR_COST, STRAY_MAX, TREE, TRIPS, kindOf, type BuildId, type Who } from './data';
+import { PAGE } from './nightfolk';
 import { freshPost, readPost, type Post } from './letters';
 import { PEN_IDS } from './pen';
 import { canWear, forSale, isRegalia, type RegaliaId } from './regalia';
@@ -63,6 +63,8 @@ export interface Run {
   /** Boons offered right now; empty when the next fight is waiting. */
   offer: string[];
   flasks: number;
+  /** The last floor on which somebody came along with you, so that it is empty from then on. */
+  met?: number;
 }
 export interface State {
   v: 6;
@@ -284,7 +286,7 @@ export function sanitize(raw: unknown, now: number): State | null {
   const taken = new Set<string>(), rank = (id: string): number => (s.team.includes(id) ? 1e6 - s.team.indexOf(id) * 1e4 : 0) + s.owned[id].lv;
   for (const id of Object.keys(s.owned).sort((a, b) => rank(b) - rank(a))) { const o = s.owned[id]; if (!o.look) continue; if (!canWear(s, o.look) || taken.has(o.look)) delete o.look; else taken.add(o.look); }
   s.wish = has(SP, r.wish) && !PEOPLE_SP.includes(r.wish) ? r.wish : null;
-  s.sets = REGIONS.map((x) => x.id).filter((id) => list(r.sets).includes(id) && KIN[id].every((k) => s.owned[k]));
+  s.sets = Object.keys(PAGE).filter((id) => list(r.sets).includes(id) && PAGE[id].every((k) => s.owned[k]));
   if (r.dice) {
     const d = rec(r.dice), on = d.on === true, now = d.v === 2;
     s.dice = { left: int(d.left, 0, 0, DICE_MAX), n: int(d.n, 0, 0, DICE_EVERY - 1), on, pts: !on ? 0 : now ? int(d.pts, 0, 0, TOP) : carryOver(int(d.pts, 0, 0, TOP)), out: on ? int(d.out, 0, 0, LANTERNS - 1) : 0, last: now ? list(d.last).slice(0, 3).map((x) => int(x, 0, 0, FACES - 1)) : [], v: 2 };
@@ -297,7 +299,7 @@ export function sanitize(raw: unknown, now: number): State | null {
     const boon = (v: unknown): string[] => list(v).filter((x): x is string => has(BOON, x)).slice(0, 400);
     const hp: Record<string, number> = {};
     for (const id of s.team) hp[id] = num(rec(run.hp)[id], 1, 0, 1);
-    if (Object.values(hp).some((x) => x > 0)) s.run = { floor: int(run.floor, 1, 1, 1e4), lv: num(run.lv, 1, 1, 1e4), hp, boons: boon(run.boons), offer: boon(run.offer).slice(0, 3), flasks: int(run.flasks, 0, 0, 9) };
+    if (Object.values(hp).some((x) => x > 0)) s.run = { floor: int(run.floor, 1, 1, 1e4), lv: num(run.lv, 1, 1, 1e4), hp, boons: boon(run.boons), offer: boon(run.offer).slice(0, 3), flasks: int(run.flasks, 0, 0, 9), ...(int(run.met, 0) ? { met: int(run.met, 0, 0, 1e4) } : {}) };
   }
   readCommon(s, r);
   s.name = s.best >= 120 ? cleanName(r.name) : '';

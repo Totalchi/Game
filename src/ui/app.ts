@@ -50,7 +50,7 @@ import { lives } from '../core/arrive';
 import { newcomer } from './village';
 import { big, gear, type Trim } from './gear';
 import { strayRow } from './road';
-import { deedRow, pathSheet, face, lootRow, spoilsRow, type Panel } from './panels';
+import { darkSheet, deedRow, pathSheet, face, lootRow, spoilsRow, type Panel } from './panels';
 import { boundSheet } from './rift';
 
 const KEY = 'wardbound.v6', SPARE = 'wardbound.spare';
@@ -136,6 +136,7 @@ export class App {
     if (!loaded && installed() && apple()) this.later(() => bringSheet(this));
     this.tell('r0');
     if (loaded) this.arrivals();
+    if (this.s.best >= 60 && !this.s.seen.includes('dark')) this.dusk();
     if (this.s.best >= 60 && !this.s.ending) { this.play('x5'); askEnding(this); }
     if (this.s.best >= 120) { if (!this.s.seen.includes('x11')) this.named(); else this.tell('x12'); }
     for (const k of ['essence', 'timber', 'stone'] as const) this.shown[k] = this.s[k];
@@ -362,7 +363,7 @@ export class App {
   tamed(u: { sp: string; shiny: boolean }, stage: number): void {
     const p = A.tame(this.s, stage, u.sp, u.shiny);
     this.save();
-    this.later(() => boundSheet(this, p));
+    this.later(() => boundSheet(this, p, stage ? undefined : 'comes up with you'));
   }
   fightStage(stage: number): void {
     if (stage > this.s.best + 1 || this.battle.active) return;
@@ -392,6 +393,7 @@ export class App {
         if (stage === 60) askEnding(this);
         if (w.guest) { const g = w.guest; this.later(() => boundSheet(this, g)); }
         this.tell(`r${n}`);
+        if (stage >= 60 && stage < 120) this.dusk();
         this.remind(stage);
       }
       if (w.first) this.tell(`s${stage}`);
@@ -457,6 +459,11 @@ export class App {
     if (again) go(); else this.speak(x.before, () => this.later(() => this.openModal(this.sheet('idea', h('h2', {}, x.name), h('p', {}, x.rule), x.hold ? h('p', { class: 'keyline' }, icon('hourglass'), `Hold for ${x.hold} rounds`) : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); go(); } }, 'Begin')))));
   }
   /** After every boss something of the old days comes back. */
+  /** The second night: from here on there are creatures that never come out by day, five more in every place. */
+  private dusk(): void {
+    this.tell('dark');
+    this.later(() => darkSheet(this, regionOf(Math.min(120, this.s.best + 1))));
+  }
   private remind(stage: number): void {
     const x = OLD_DAYS.find((q) => q.at === stage);
     if (!x || this.s.old.includes(x.id)) return;
@@ -526,7 +533,7 @@ export class App {
     const land = REGIONS[Math.floor((run.floor - 1) / 5 + 5) % REGIONS.length].id;
     this.enter(A.startDeep(this.s, this.st), `Floor ${run.floor}`, land, 5, run.floor % 10 === 0, (won, f) => {
       if (won) { A.winDeep(this.s, f); this.snd.fanfare(); this.panels.deep.show(); } else { A.tally(this.s, f, false); this.endDeep(true, f); }
-    }, { auto: run.floor <= this.s.deep });
+    }, { auto: run.floor <= this.s.deep && !A.dweller(this.s) });
   }
   endDeep(fell: boolean, f: Fight | null = null): void {
     if (!this.s.run) return;

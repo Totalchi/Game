@@ -1,4 +1,4 @@
-import { MORE_MEMORY } from './bestiary';
+import { MORE_MEMORY } from './nightfolk';
 import { ACT_TALKS } from './acts';
 import type { Line, Mods, Who } from './data';
 import { hearthOf, levelOf } from './calc';

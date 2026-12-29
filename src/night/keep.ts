@@ -1,4 +1,4 @@
-import { RARITIES, SP, SPECIES, type El, type Rarity } from '../core/data';
+import { RARITIES, SP, DAYFOLK, type El, type Rarity } from '../core/data';
 
 /**
  * What stays when a night is over: sparks, the gatehouse, your level as a keeper, the songbook, how well every creature knows
@@ -91,7 +91,7 @@ export const RANK = ['Met', 'Known', 'Trusted', 'Loved', 'Sworn'] as const, RANK
 export const rankOf = (sp: string, n: number): number => RANKS[SP[sp].rarity].filter((x) => n >= x).length;
 /** Whoever trusts you brings one more of its kind when it stands beside you at the start, and whoever is sworn to you two. */
 export const brings = (rank: number): number => (rank >= 4 ? 2 : rank >= 2 ? 1 : 0);
-export const ALL_RANKS = SPECIES.length * (RANK.length - 1);
+export const ALL_RANKS = DAYFOLK.length * (RANK.length - 1);
 
 // ------------------------------------------------------------ what a night takes along
 /**

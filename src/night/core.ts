@@ -1,4 +1,4 @@
-import { RARITIES, REGIONS, SP, SPECIES, WARDS, type Rarity, type Role, type Ward } from '../core/data';
+import { RARITIES, REGIONS, SP, DAYFOLK, WARDS, type Rarity, type Role, type Ward } from '../core/data';
 import { seeded, type Grade } from '../core/fight';
 import { OATH_K, type OathId } from '../core/vows';
 import { GRIT, GRIT_MISS, NOKIT, OMEN_PAY, quickPay, rareStep, SONG, UP, type Kit, type Song, type UpId } from './keep';
@@ -267,7 +267,7 @@ export function paths(r: Run): Road[] {
     const known = r.team.filter((u) => u.lv < GROW.length).map((u) => u.sp).sort(() => q() - 0.5);
     for (const id of known.slice(0, i ? 1 : 2)) if (sp.length < 2) sp.push(id);
     for (let guard = 0; sp.length < 3 && guard < 60; guard++) {
-      const rar = rarityAt(r.wave, lucky, q), some = SPECIES.filter((x) => x.rarity === rar && !sp.includes(x.id));
+      const rar = rarityAt(r.wave, lucky, q), some = DAYFOLK.filter((x) => x.rarity === rar && !sp.includes(x.id));
       const x = some.length ? pick(some, q) : null;
       // Never all three in one colour: then there would be nothing to read.
       if (x && !(sp.length === 2 && sp.every((id) => SP[id].el === x.el))) sp.push(x.id);
@@ -600,7 +600,7 @@ export function next(r: Run): void {
 
 /** The night of a day: the same for everybody, with every charm in the bag and a first friend you did not choose. */
 export function tonight(day: number): { seed: number; friend: string; rule: number } {
-  const seed = (Math.imul(day + 7, 0x9e3779b1) ^ 0x5bd1e995) >>> 0, q = seeded(seed), some = SPECIES.filter((x) => x.rarity === 'rare' || x.rarity === 'common');
+  const seed = (Math.imul(day + 7, 0x9e3779b1) ^ 0x5bd1e995) >>> 0, q = seeded(seed), some = DAYFOLK.filter((x) => x.rarity === 'rare' || x.rarity === 'common');
   return { seed, friend: pick(some, q).id, rule: 2 + (((day % 8) + 8) % 8) };
 }
 export const EXTRA: readonly CharmId[] = CHARMS.filter((c) => c.goal).map((c) => c.id);

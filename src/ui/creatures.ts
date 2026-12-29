@@ -3,6 +3,7 @@ import { Pix, ramp, silhouette, type Pt, type Ramp } from './pixel';
 import { A, B, C, D, E, flame, type Look } from './look';
 import { isRegalia, type RegaliaId } from '../core/regalia';
 import { MORE_LOOK } from './menagerie';
+import { NIGHT_LOOK } from './nightlook';
 import { LOOPS, robe } from './regalia';
 
 const LOOK: Record<string, Look> = {
@@ -241,7 +242,7 @@ LOOK.firsthand = { pal: ['#6f7f9c', '#d9d4e2', '#d8c6bc', '#ffd98a', '#d99a3a'],
   p.limb(-9, -20 + y, -14, -9 + y, 4.4, 3.6, A); p.ell(-14.5, -7 + y, 2.6, 2.6, C, { t: 2 });
 } };
 
-Object.assign(LOOK, MORE_LOOK);
+Object.assign(LOOK, MORE_LOOK, NIGHT_LOOK);
 
 const FRAMES = 4;
 const cache = new Map<string, HTMLCanvasElement[]>();
