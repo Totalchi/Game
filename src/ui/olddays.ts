@@ -6,7 +6,9 @@ import { h, icon, sprite, toast, toggle } from './dom';
 import { still } from './creatures';
 import { portrait } from './portraits';
 import { speakLine } from './reader';
-import { reelFor, storybook } from './story';
+import { DAYS } from './film/days';
+import { known, picture } from './film/play';
+import { storybook } from './story';
 import type { App } from './app';
 
 /** The old days: what you can live through again, and what you brought back from there. */
@@ -14,7 +16,7 @@ export function oldPage(app: App, again: () => void): (Node | null)[] {
   const s = app.s, open = OLD_DAYS.filter((x) => s.best >= x.at), next = OLD_DAYS[open.length];
   const card = (x: OldDay): HTMLElement => {
     const won = s.old.includes(x.id);
-    return h('section', { class: `oldday ${won ? 'won' : ''}` }, h('div', { class: 'oldpic' }, reelFor(x.frame), h('b', {}, x.name)), h('p', {}, x.rule),
+    return h('section', { class: `oldday ${won ? 'won' : ''}` }, h('div', { class: 'oldpic' }, picture(DAYS[x.id], app.shakeOn, known(app)), h('b', {}, x.name)), h('p', {}, x.rule),
       h('div', { class: 'lent' }, ...x.team.map((id) => h('span', { title: SP[id].name }, sprite(still(id, 1, 'own'))))),
       h('div', { class: 'two' }, won ? h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.speak([...x.before, ...x.after], () => storybook(app, undefined, 'old')); } }, icon('book-open'), 'Hear it') : null,
         h('button', { class: `btn ${won ? 'ghost' : ''}`, onclick: () => { app.closeModal(); app.fightOld(x.id); } }, icon('swords'), won ? 'Play again' : 'Live through it')),

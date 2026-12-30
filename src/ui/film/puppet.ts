@@ -10,7 +10,11 @@ import { PAL, bust, eyesAt } from '../portraits';
 
 // ---------------------------------------------------------------- who
 /** People without a name, who only live in the films. */
-export type Folk = 'baker' | 'girl' | 'boy' | 'tot' | 'mother' | 'old' | 'smith' | 'lamp';
+export type Folk = 'baker' | 'girl' | 'boy' | 'tot' | 'mother' | 'old' | 'smith' | 'lamp'
+  /** Wren when he was twelve, when he was forty, and halfway. */
+  | 'lad' | 'wrenthen' | 'wrenmid'
+  /** You when you were six, whoever listened for you, whoever kept a place for you, and whoever is still waiting for you on a hill. */
+  | 'kid' | 'gran' | 'ferry' | 'rival';
 export type Actor = Exclude<Who, 'wraith' | 'journal' | 'teller' | 'paper' | 'lantern'> | Folk;
 // skin, cloth, hair, light, dark: the same five as everybody else.
 const FOLK: Record<Folk, { pal: string[]; k: number; long?: boolean }> = {
@@ -22,6 +26,13 @@ const FOLK: Record<Folk, { pal: string[]; k: number; long?: boolean }> = {
   old: { pal: ['#c98d6c', '#6d5a72', '#d8d2dc', '#c9b48a', '#241a26'], k: 0.94 },
   smith: { pal: ['#8a5a40', '#5a464c', '#2a1c20', '#c9b48a', '#1c1418'], k: 1.08 },
   lamp: { pal: ['#d9a37c', '#3f5470', '#6a4a38', '#ffcf5e', '#1c1a26'], k: 1 },
+  lad: { pal: ['#b98a6a', '#3f7a6c', '#6b4428', '#ffd86b', '#2a1a22'], k: 0.76 },
+  wrenthen: { pal: ['#b98a6a', '#3f7a6c', '#6b4428', '#ffd86b', '#2a1a22'], k: 1 },
+  wrenmid: { pal: ['#b98a6a', '#3f7a6c', '#a3968c', '#ffd86b', '#2a1a22'], k: 1 },
+  kid: { pal: ['#d49a72', '#a34545', '#4a2c2a', '#ffe9a0', '#2a1620'], k: 0.66 },
+  gran: { pal: ['#d8a07c', '#56784e', '#d8d2dc', '#c98fae', '#2a1c24'], k: 0.94, long: true },
+  ferry: { pal: ['#a88a78', '#8a7fae', '#4a4058', '#ffcf5e', '#221a30'], k: 1.04 },
+  rival: { pal: ['#e8b48e', '#4a5a9c', '#d9b45c', '#f6ead2', '#241a2a'], k: 1.02 },
 };
 const isFolk = (x: Actor): x is Folk => x in FOLK;
 export const sizeOf = (x: Actor): number => (isFolk(x) ? FOLK[x].k : x === 'pim' || x === 'wick' ? 0.74 : x === 'rook' || x === 'bram' ? 1.06 : 1);
@@ -49,6 +60,8 @@ export interface Pose {
   turn?: number;
   /** Under a blanket from here down. */
   under?: boolean;
+  /** Sitting on something high: the coat still goes round the hips. */
+  seat?: boolean;
 }
 const walk = (n: number, far: number, bend = 0): Pose => {
   const q = n % 4, a = q === 0 ? far : q === 2 ? -far : 0, lift = q === 1 ? 2.2 : 0, lift2 = q === 3 ? 2.2 : 0;
@@ -86,6 +99,8 @@ export const POSES = {
   bow: (n: number): Pose => ({ feet: [-3, 0, 3, 0], lean: 0.5, hands: [-1, -6.4, 5, -7], head: [1.4, -0.6, 0.3 + (n % 2) * 0.04], eyes: 'down' }),
   /** The head to one side, the hands behind the back: asking something. */
   ask: (n: number): Pose => ({ feet: [-3, 0, 3, 0], lean: 0.1, hands: [3, -8.2, 5.4, -8.6], head: [1.6, 0, n % 2 ? 0.16 : 0.24], eyes: 'up' }),
+  /** The head on one side, as you do when a clock has stopped. */
+  cock: (n: number): Pose => ({ feet: [-3, 0, 3, 0], head: [2, -0.8, 0.42 + (n % 2) * 0.02], eyes: 'up' }),
   sad: (n: number): Pose => ({ feet: [-2.6, 0, 2.8, 0], lean: 0.1, hands: [-3.6, -5.8, 4.8, -5.6], head: [1.4, -1.4, 0.34 + (n % 2) * 0.03], eyes: 'down' }),
   back: (n: number): Pose => ({ feet: [-3, 0, 3, 0], head: [0, n % 2 ? -0.5 : 0, 0], back: true }),
   /** The arm with the stick behind the head, and then through. */
@@ -108,6 +123,27 @@ export const POSES = {
   toss: (n: number): Pose => ({ feet: [-4.6, 0, 4, 0], lean: 0.2, hands: [-6, -8, 9.6, -19 + (n % 2) * 2], head: [0.8, 0, -0.1], eyes: 'up', mouth: 'smile' }),
   /** On hands and knees, with an ear to the ground. */
   listen: (n: number): Pose => ({ feet: [-6.4, 0, -4.4, 0], knees: [-2, 0, 0, 0], hip: 4.6, lean: 1.06, hands: [6, -8, 7.4, -9.4], head: [0.6, -1.2, 0.34 + (n % 2) * 0.05], eyes: 'shut', mouth: 'smile' }),
+  /** On the edge of something, with the legs hanging down. */
+  dangle: (n: number): Pose => ({ feet: n % 2 ? [2.6, 0.2, 7.4, -1.2] : [4, 0, 5.8, 0], knees: [4.4, -7, 6, -7.2], hip: 8.2, seat: true, hands: [-1.6, -5.6, 6.4, -7.2], head: [0.4, n % 2 ? -0.4 : 0, 0.02] }),
+  giggle: (n: number): Pose => ({ ...POSES.dangle(n), lean: n % 2 ? -0.16 : -0.28, hands: [-3.4, -5.8, 3.6, -8.6], head: [-1.4, n % 2 ? 0 : -0.7, -0.4], eyes: 'shut', mouth: 'open' }),
+  /** The same, with something to eat. */
+  nibble: (n: number): Pose => ({ ...POSES.dangle(0), hands: [3.4, -13.4, 5.2, -14.8 + (n % 2) * 1.2], head: [0.8, n % 2 ? -0.5 : 0, 0.1] }),
+  /** Off to somewhere, with both fists. */
+  march: (n: number): Pose => { const p = walk(n, 5.6, 0.17); return { ...p, hands: [-4.6 + p.feet[2] * 0.7, -6.2, 5.4 - p.feet[2] * 0.7, -6.4], head: [1.2, n % 2 ? 0.5 : 0, 0.12], eyes: 'down' }; },
+  /** On the toes, and lower than the sacks. */
+  sneak: (n: number): Pose => { const p = walk(n, 3.4, 0.42); return { ...p, hip: 5.6, knees: [p.feet[0] + 2.4, -4, p.feet[2] + 2.4, -4.2], hands: [4, -10, 7, -11 - (n % 2) * 0.6], head: [1.4, 0, -0.2], eyes: 'wide' }; },
+  /** At a table with a pen. */
+  write: (n: number): Pose => ({ ...POSES.sit(0), lean: 0.14, hands: [4.4, -10.4, 9.4 + (n % 3) * 0.7, -10.8 + (n % 2) * 0.3], head: [1, n % 2 ? -0.3 : 0, 0.26], eyes: 'down' }),
+  /** Loud enough for the other side of the valley. */
+  call: (n: number): Pose => ({ feet: [-3.4, 0, 3.6, 0], lean: -0.06, hands: [5.4, -15.6, 6.8, -15 - (n % 2) * 0.3], head: [0.4, 0, -0.16], eyes: n % 2 ? 'shut' : 'open', mouth: 'open' }),
+  /** One hand round the other wrist. */
+  wrist: (n: number): Pose => ({ ...POSES.down(n), hands: [6.2, -8.8, 7.4, -8.4], head: [0.8, n % 2 ? -0.4 : 0, 0.2], eyes: 'down' }),
+  /** On one knee, and somebody has hold of your arm. */
+  held: (n: number): Pose => ({ ...POSES.kneel(n), lean: -0.04, hands: [-4, -5, 6.4, -20], head: [0, 0, -0.24], eyes: 'up' }),
+  /** Standing the same way, thirty years later: the arm a little out, as if it is being held. */
+  kept: (n: number): Pose => ({ feet: [-3, 0, 3, 0], hands: [-5.4, -7, 9.6, -11.4], head: [0, n % 2 ? -0.5 : 0, 0.06] }),
+  /** Flat on the edge with both arms down. */
+  catch: (n: number): Pose => ({ feet: [-12.6, -0.6, -10.6, 0], knees: [-8, -0.6, -6, 0], hip: 2.4, lean: 1.32, hands: [6, -4, 7 + (n % 2) * 0.4, -4.6], head: [0.4, -0.6, -0.5], eyes: 'shut' }),
   climb: (n: number): Pose => ({ feet: [n % 2 ? -1 : 0.6, 0, n % 2 ? 1.6 : 0, -3], hands: [4.6, n % 2 ? -20 : -16, 5.4, n % 2 ? -15 : -20], head: [0, 0, -0.16], eyes: 'up' }),
 } satisfies Record<string, (n: number) => Pose>;
 export type Act = keyof typeof POSES;
@@ -118,7 +154,7 @@ export const BEATS: Partial<Record<Act, number>> = { walk: 4, tired: 4, run: 4, 
 /** Colours for things in the hand, after the five of whoever holds them. */
 const THINGS = ['#8a5a3a', '#ffcf5e', '#efe2c2', '#b9c4d8', '#b4553c', '#c98a4a', '#fff2c0', '#6b8f4e'];
 const WOOD = 5, BRASS = 6, PAGE = 7, STEEL = 8, RED = 9, CRUST = 10, FLAME = 11, GREEN = 12;
-export type Item = 'lantern' | 'dead' | 'stick' | 'bread' | 'half' | 'cup' | 'book' | 'pole' | 'oar' | 'sack' | 'letter' | 'ladder' | 'flower' | 'dough' | 'pan' | 'needle' | 'twig';
+export type Item = 'lantern' | 'dead' | 'stick' | 'bread' | 'half' | 'cup' | 'book' | 'pole' | 'oar' | 'sack' | 'letter' | 'ladder' | 'flower' | 'dough' | 'pan' | 'needle' | 'twig' | 'pen' | 'plate' | 'can' | 'bundle' | 'bowl' | 'boot' | 'list';
 function carry(p: Shape, it: Item, x: number, y: number, act: Act): void {
   switch (it) {
     case 'lantern': case 'dead': {
@@ -139,19 +175,26 @@ function carry(p: Shape, it: Item, x: number, y: number, act: Act): void {
     case 'ladder': for (const q of [-1.6, 2]) p.limb(x + q - 5, y + 7, x + q + 6, y - 12, 1.3, 1.3, WOOD); for (let i = 0; i < 6; i++) p.limb(x - 5 + i * 1.8, y + 5 - i * 3.1, x - 1 + i * 1.8, y + 6 - i * 3.1, 0.9, 0.9, WOOD, { t: 3, soft: true }); return;
     case 'flower': p.limb(x, y + 2, x + 0.6, y - 4, 0.8, 0.8, GREEN); p.ell(x + 0.6, y - 5, 1.8, 1.7, RED); p.ell(x + 0.6, y - 5, 0.7, 0.7, BRASS, { soft: true, t: 4 }); return;
     case 'pan': p.ell(x + 5, y - 0.6, 3.4, 1.7, 4, { d: 1 }); p.limb(x, y, x + 3, y - 0.4, 1.2, 1.2, 4, { d: 1 }); return;
+    case 'pen': p.limb(x + 0.4, y + 1.6, x + 3, y - 4.6, 0.8, 1.6, PAGE); return;
+    case 'plate': p.ell(x + 4, y - 0.4, 5, 1.5, PAGE); p.ell(x + 4, y - 0.8, 3, 0.7, PAGE, { t: 2, soft: true }); return;
+    case 'bowl': p.poly([[x, y - 2], [x + 8, y - 2], [x + 6.4, y + 1.8], [x + 1.6, y + 1.8]], RED); return;
+    case 'can': p.poly([[x + 0.4, y - 1.6], [x + 5, y - 1.6], [x + 5.4, y + 3], [x, y + 3]], STEEL); p.limb(x + 4.6, y - 1, x + 9.4, y - 3.6, 1.3, 0.8, STEEL); return;
+    case 'bundle': p.ell(x + 0.6, y - 0.6, 4.6, 3.2, RED); p.ell(x + 2.8, y - 2, 2, 1.9, 0, { t: 4 }); p.ell(x + 3.4, y - 1.8, 0.4, 0.4, 4, { t: 0, soft: true }); return;
+    case 'boot': p.poly([[x - 1, y - 4], [x + 2.6, y - 4], [x + 2.8, y], [x + 6, y + 1], [x + 6, y + 2.6], [x - 1, y + 2.6]], WOOD); p.ell(x + 1.4, y - 1, 1.1, 1.1, BRASS, { soft: true, t: 3 }); return;
+    case 'list': p.poly([[x - 0.6, y - 4], [x + 4.6, y - 4.6], [x + 5.2, y + 5.4], [x, y + 6]], PAGE, { t: 4 }); for (let i = 0; i < 4; i++) p.limb(x + 0.8, y - 2 + i * 1.9, x + 3.8, y - 2.4 + i * 1.9, 0.5, 0.5, WOOD, { soft: true, t: 1 }); return;
     case 'needle': p.poly([[x - 1, y - 2], [x + 4, y - 1.4], [x + 5, y + 3], [x - 1, y + 3.4]], RED); return;
   }
 }
 
 // ---------------------------------------------------------------- drawing them
 /** Pix, or something that turns and shifts before it draws. */
-interface Shape {
+export interface Shape {
   ell(cx: number, cy: number, rx: number, ry: number, mat: number, o?: Opt): unknown;
   poly(pts: Pt[], mat: number, o?: Opt): unknown;
   limb(x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, mat: number, o?: Opt): unknown;
 }
 /** Turned around a point and then moved. */
-function turned(p: Shape, a: number, cx: number, cy: number, dx = 0, dy = 0): Shape & { at: (x: number, y: number) => Pt } {
+export function turned(p: Shape, a: number, cx: number, cy: number, dx = 0, dy = 0): Shape & { at: (x: number, y: number) => Pt } {
   const c = Math.cos(a), s = Math.sin(a), at = (x: number, y: number): Pt => [cx + dx + (x - cx) * c - (y - cy) * s, cy + dy + (x - cx) * s + (y - cy) * c], flip = Math.abs(s) > 0.7;
   return {
     at,
@@ -183,6 +226,13 @@ const HEAD: Partial<Record<Actor, (p: Shape, back: boolean) => void>> = {
   old: (p, b) => { if (!b) p.poly([[-1, -17], [0, -14], [4, -14.4], [5, -17]], 2); p.poly([[-7, -22], [-3, -26], [5, -26], [9, -22]], 1); },
   smith: (p, b) => { if (!b) p.poly([[-2, -18], [0, -13.6], [4, -14], [5.4, -18]], 2); },
   lamp: (p) => { p.poly([[-6, -22], [-4, -27], [4, -27], [6, -22]], 1); p.limb(-7, -21.6, 8, -21.6, 1.8, 1.8, 1, { d: -1 }); },
+  lad: (p) => { p.ell(0.2, -23.6, 5.4, 3, 2); p.poly([[-3.4, -25], [-2.6, -29], [0.4, -26.4], [2, -28.6], [3, -25]], 2, { soft: true }); },
+  wrenthen: (p, b) => { if (!b) p.poly([[-2, -18], [0, -13.6], [4, -14.4], [5, -18]], 2); },
+  wrenmid: (p, b) => { if (!b) p.poly([[-2, -18], [0, -13.2], [4, -14.2], [5, -18]], 2); },
+  kid: (p) => { p.ell(0, -23.6, 5.6, 3.4, 2); p.poly([[-5, -22], [-7.4, -25.4], [-3, -25]], 2, { soft: true }); p.poly([[-1, -26], [1.6, -30], [3, -25.6]], 2, { soft: true }); },
+  gran: (p) => { p.ell(-2.4, -26, 3, 2.6, 2); p.poly([[-5.6, -18], [-6, -22.6], [-1, -26], [5, -25], [5.6, -21.4], [1, -23.4], [-3, -21]], 2); },
+  ferry: (p, b) => { p.poly([[-6.4, -13], [-6.8, -22], [-2.4, -27.4], [3, -27], [7, -22.4], [5.4, -21.4], [2, -24], [-2.4, -22], [-3.4, -13]], 1); if (!b) p.poly([[-1, -17], [0.4, -12], [4, -13], [5, -17]], 2); },
+  rival: (p) => { p.poly([[-5.6, -20], [-6.6, -25], [-1, -28], [6, -26], [8, -23], [3, -24], [-2, -21.6]], 2); p.limb(-5, -19, -7.4, -13, 2, 1.2, 2, { soft: true }); },
 };
 const BODY: Partial<Record<Actor, (p: Shape, back: boolean) => void>> = {
   pim: (p) => { p.poly([[-5, -16], [5, -16], [6, -12], [-5, -12]], 3); },
@@ -195,16 +245,18 @@ const BODY: Partial<Record<Actor, (p: Shape, back: boolean) => void>> = {
   baker: (p, b) => { if (!b) p.poly([[-4, -13], [4, -13], [5, -4], [-5, -4]], 3, { t: 4 }); },
   smith: (p, b) => { if (!b) p.poly([[-4, -13], [4, -13], [5, -3], [-5, -3]], 2, { d: 1 }); },
   mother: (p, b) => { if (!b) p.poly([[-3.6, -10], [3.6, -10], [5, -2], [-5, -2]], 3, { d: -1 }); },
+  gran: (p, b) => { p.poly([[-5.4, -15.4], [5, -15.6], [6.4, -9.4], [b ? 0 : 1.4, -8], [-6.4, -9.4]], 3); },
+  rival: (p, b) => { if (!b) p.limb(-4, -14, 4.6, -5, 1.6, 1.6, 3, { t: 4 }); },
 };
 /** Whose hood goes round the whole head, and whose hair does. */
-const HOOD: readonly Actor[] = ['hale', 'you', 'four'];
+const HOOD: readonly Actor[] = ['hale', 'you', 'four', 'ferry'], BEARD: readonly Actor[] = ['wren', 'wrenthen', 'wrenmid', 'tam', 'bram', 'old', 'smith', 'ferry'];
 /** What somebody always has with them, unless they carry something else. */
 const OWN: Partial<Record<Actor, Item>> = { edda: 'pole', averil: 'lantern' };
 
 const pics = new Map<string, HTMLCanvasElement>();
 export interface Wear { act: Act; n: number; item?: Item | ''; k: number; /** Burned out of the picture. */ gone?: boolean; mood?: Pick<Pose, 'eyes' | 'mouth'> }
 /** Room around the feet, in the measure of the figure: left and right, up, and down. */
-const WIDE = 25, HIGH = 48, LOW = 7;
+const WIDE = 25, HIGH = 48, LOW = 13;
 /** One pose of one person. The feet are in the middle, `drop(k)` above the bottom edge. */
 export function pose(who: Actor, w: Wear): HTMLCanvasElement {
   const item = w.item ?? OWN[who] ?? '', key = `${who}|${w.act}|${w.n}|${item}|${w.k}|${w.gone ? 1 : 0}|${w.mood?.eyes ?? ''}${w.mood?.mouth ?? ''}`;
@@ -238,7 +290,7 @@ function body(pix: Pix, who: Actor, q: Pose, act: Act, item: Item | '', k: numbe
   };
   if (kn) { leg(bx, by, kn[0], kn[1]); leg(fx, fy, kn[2], kn[3]); } else { leg(bx, by, -2.2, null); leg(fx, fy, 2.2, null); }
   arm(hands[0], hands[1], -1);
-  if (kn && hip < 6) p.poly([[-5.4, -hip + 3], [-4.6, -hip - 3], [4.6, -hip - 3], [5.6, -hip + 2]], 1);
+  if (kn && (hip < 6 || q.seat)) p.poly([[-5.4, -hip + 3], [-4.6, -hip - 3], [4.6, -hip - 3], [5.6, -hip + 2]], 1);
   top.poly(skirt ? [[-7, -2.4], [-4.3, -15], [4.3, -15], [7, -2.4]] : who === 'tam' ? [[-7, -2], [-5, -15], [5, -15], [7, -2]] : [[-6, -4], [-4.5, -15], [4.5, -15], [6, -4]], 1);
   if (near) { top.limb(-5, -7.6, 5, -7.6, 1.1, 1.1, 4, { soft: true, t: 1 }); if (!q.back) top.limb(0.6, -14, 0.8, -8.4, 0.7, 0.7, 1, { soft: true, t: 1 }); }
   BODY[who]?.(top, !!q.back);
@@ -263,7 +315,7 @@ function eyes(p: Shape, who: Actor, q: Pose, near: boolean): void {
     p.ell(x + 0.2, y, near ? s * 0.92 : s, near ? s * 1.3 : s, m, { t, soft: true });
     if (near && t === 0) p.ell(x + 0.55, y - 0.45, 0.3, 0.3, FLAME, { t: 4, soft: true });
   }
-  const beard = who === 'wren' || who === 'tam' || who === 'bram' || who === 'old' || who === 'smith';
+  const beard = BEARD.includes(who);
   if (q.mouth === 'open') p.ell(2.6, beard ? -15.8 : -16.2, 1.2, near ? 1.3 : 1, 4, { t: 0, soft: true });
   else if (near && !beard) p.limb(1.7, -16.2, 3.5, q.mouth === 'smile' ? -16.7 : -16.2, 0.6, 0.6, 4, { t: 1, soft: true });
   if (near) p.ell(-0.6, -17.2, 0.9, 0.6, 0, { d: -1, soft: true });
@@ -282,14 +334,14 @@ export function handOf(who: Actor, act: Act, n: number, k: number, flip = false)
 }
 
 // ---------------------------------------------------------------- close by
-export interface Look { eyes?: 'open' | 'shut' | 'half' | 'up' | 'down' | 'wide'; mouth?: 'shut' | 'open' | 'smile' | 'chew' | 'oh'; /** Wet eyes. */ tear?: boolean }
+export interface Look { eyes?: 'open' | 'shut' | 'half' | 'up' | 'down' | 'wide'; mouth?: 'shut' | 'open' | 'smile' | 'chew' | 'oh'; /** Wet eyes. */ tear?: boolean; /** Before his hair turned white. */ then?: boolean }
 const faces = new Map<string, HTMLCanvasElement>();
 /** A face that fills the picture, `k` times as large as in a conversation. */
 export function face(who: Exclude<Actor, Folk | 'four' | 'wick'>, k: number, l: Look = {}): HTMLCanvasElement {
-  const key = `${who}|${k}|${l.eyes ?? ''}|${l.mouth ?? ''}|${l.tear ? 1 : 0}`;
+  const key = `${who}|${k}|${l.eyes ?? ''}|${l.mouth ?? ''}|${l.tear ? 1 : 0}${l.then ? 1 : 0}`;
   let c = faces.get(key);
   if (c) return c;
-  const p = new Pix(Math.ceil(52 * k), Math.ceil(50 * k), PAL[who].map(ramp)), lit = who === 'mourne', y = eyesAt(who), e = l.eyes ?? 'open', child = who === 'pim', m = child ? -14.5 : who === 'ilse' ? -18.5 : -20;
+  const p = new Pix(Math.ceil(52 * k), Math.ceil(50 * k), (l.then ? FOLK.wrenthen.pal : PAL[who]).map(ramp)), lit = who === 'mourne', y = eyesAt(who), e = l.eyes ?? 'open', child = who === 'pim', m = child ? -14.5 : who === 'ilse' ? -18.5 : -20;
   p.view(Math.round(26 * k), Math.ceil(50 * k), k);
   bust(p, who);
   for (const x of [-0.2, 6.8]) {

@@ -17,7 +17,7 @@ export interface Shot {
   /** The song under it; '' is silence. Left out, the one before goes on. */
   song?: string;
   /** The player has a part in this. True when a tap at this moment is what was asked for. */
-  asks?: { hint: string; /** From when on somebody who does nothing is told what to do. */ from: number; right: (s: Stage) => boolean; /** How well, 0 to 1. */ how: (s: Stage) => number; /** What that sounds like. */ sound: (a: Foley, well: number) => void; /** After this many seconds it goes on by itself. */ till: number };
+  asks?: { hint: string; /** From when on somebody who does nothing is told what to do. */ from: number; right: (s: Stage) => boolean; /** How well, 0 to 1. */ how: (s: Stage) => number; /** What that sounds like. */ sound: (a: Foley, well: number) => void; /** After this many seconds it goes on by itself. */ till: number; /** How long there is something to see after it. */ rest?: number };
   /** The moment that says it all, for the book. */
   still?: number;
 }

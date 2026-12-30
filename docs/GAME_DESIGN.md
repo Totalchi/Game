@@ -231,27 +231,37 @@ The road climbs a little steeper (`ROAD.slope` 1.6, was 1.55) to make up for the
 
 ### Films
 
-`src/ui/film` plays the moments that are better seen than told. The first one is the opening, *The slow beat*: under the world to a village, the beat that waits, a dog that loses its colour, a Warden with a lantern, a ditch, and a campfire.
+`src/ui/film` plays what is better seen than told: fifteen films, sixty-eight shots, a minute and a half at most. The first one is the opening, *The slow beat*: under the world to a village, the beat that waits, a dog that loses its colour, a Warden with a lantern, a ditch, and a campfire. The other fourteen are what comes back to you along the road, and what happens in every ending.
 
 - **The words set the time.** The clock of a shot is the clock of the voice, so a picture falls on the word it belongs to. The music plays at 66 beats a minute, the heart in the film beats on it, and where the voice counts *one, two, three* it waits until that falls on the music. Without a voice the film goes on at the speed of reading.
 - **Tap for the next shot.** Skip is always there. By itself it also goes on; the button with the two bars stops that.
-- **One tap asks for something.** By the campfire a ring closes on the beat that is not there. Anywhere in the gap is right, close to the beat gives a little more light. Whoever does nothing gets there too, after three times.
-- **Drawn for the screen it is on**, dot for dot: high on a phone, wide on a pc. Nothing is a video: it adds 27 kB to what the game loads, and the eleven spoken sentences (284 kB) come in while it plays.
+- **Three taps ask for something**: the beat that is not there, by the campfire; the hand you let go of; and Edda, who asks her lantern again. Whoever does nothing gets there too, after a few seconds.
+- **Drawn for the screen it is on**, dot for dot: high on a phone, wide on a pc. Nothing is a video.
+- **The words never cover anybody.** Long sentences in large letters grow upwards, and then the picture moves up with them.
 - **No hitches.** The next shot is drawn beforehand where nobody sees it, a few milliseconds at a time (`Stage.rehearse`).
 - Whoever turned the shaking off gets no shaking and no flashes.
-- In the book the same shots are small moving pictures between the lines.
-- Whoever already played gets one short note with *Watch it*. It stays in the book, in the first chapter.
+- **Burned out of the picture.** Until the film that tells you, the fourth Warden is a hole in the shape of somebody, with an edge that still smoulders. After it they stand in every picture again, also in the ones you had already seen.
+- Whoever already played gets one short note with where to find them.
+
+Two more places move now:
+
+- **A chapter opens with walking into it.** You, whoever goes along by then, and your own creatures with the form and the skin they really have, on the road of that land. In the second night you carry the light (`cards.ts`).
+- **The twelve old days** you can live through are small moving pictures on their page, brown until you have won them.
+
+In the book the shots stand between the lines as small moving pictures. A picture is only made when it comes into view, one at a time, so a page full of them opens at once. Each film has a button of its own under its chapter.
 
 What the opening leaves open on purpose: that there was ever a fourth beat, who you are, and what a Wraith really is. The people in it say what everybody in this world believes.
 
 | File | What it does |
 |---|---|
-| `puppet.ts` | People: 37 poses, faces, what they hold |
+| `puppet.ts` | People: 49 poses, faces, what they hold |
 | `stage.ts` | The place: land, weather, light, camera, colour that drains |
-| `props.ts` | Houses, trees, beds, a pit with a fire |
+| `props.ts`, `places.ts` | Houses, trees, beds, a pit with a fire; a street, the sea, the Hollow, a room, a page of the journal |
 | `foley.ts` | Every sound that is not music: planned a moment ahead, on the beat |
-| `shots.ts`, `opening.ts`, `films.ts` | What happens, when |
-| `play.ts` | Voice, music, picture and taps together; the small pictures in the book |
+| `opening.ts`, `old.ts`, `old2.ts`, `now.ts` | What happens, when: the opening, the first night, the second night, the endings |
+| `days.ts`, `cards.ts` | The old days, and walking into a chapter |
+| `shots.ts`, `films.ts` | What a shot is, and which film belongs to which moment |
+| `play.ts` | Voice, music, picture and taps together; the small pictures on a page; a picture behind a title |
 
 ### The story
 
@@ -259,7 +269,7 @@ Three documents say what is true and why: [STORY_AUDIT.md](STORY_AUDIT.md) (what
 
 `src/core/saga.ts` and `src/core/acts.ts` hold the text: thirteen chapters in five acts, one for every place and one below them all, that together answer twelve questions. Who are you, and why does everybody seem to have forgotten something?
 
-- A chapter opens with a card, has short scenes at some of its stages, and closes with what the boss had been keeping. Fourteen remembered moments are drawn in pixels (`src/ui/story.ts`).
+- A chapter opens with a card, has short scenes at some of its stages, and closes with what the boss had been keeping. Fourteen remembered moments are films (`src/ui/film`).
 - Twelve questions run through the chapters. Each has at least three clues, spread over scenes, memories and talks. The story book keeps the clues and says when a question is answered.
 - Eight times you decide something about somebody else. No answer pays better than another. It comes back later in what people say, and the book keeps it in plain words.
 - Under the First Bell, after stage 120, waits the last fight and the last question. There are three answers, and a fourth for who understood five things (`NEEDS`). Every one of them can still be understood after any choice; a test walks all of them. All endings are worth the same in a fight, and the stair stays, so you can decide again.

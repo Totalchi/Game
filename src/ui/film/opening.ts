@@ -2,7 +2,7 @@ import { bayer } from '../kit/arena';
 import { field } from '../kit/map';
 import { Pix, hex, mix, ramp, type RGB } from '../pixel';
 import { seeded } from '../world';
-import { face, type Look } from './puppet';
+import { close, room } from './places';
 import { house, put, smoke } from './props';
 import type { Shot } from './shots';
 import { clamp, ease, lerp, line, type Pt2, type Pt3, type Stage } from './stage';
@@ -281,21 +281,6 @@ const laughs: Shot = {
   },
 };
 // ---------------------------------------------------------------- 9. in that order
-/** Somebody from close by, against whatever is behind them. */
-export function close(s: Stage, who: Parameters<typeof face>[0], l: Look, o: { x?: number; y?: number; z?: number; flip?: boolean } = {}): number {
-  const k = Math.round((s.tall ? s.w / 62 : s.h / (s.flat ? 66 : 64)) * (o.z ?? 1) * 4) / 4, c = face(who, k, l), Y = (s.tall ? s.low + 26 : s.h + 4) + Math.round((o.y ?? 0) * k);
-  s.img(c, s.cx + (o.x ?? 0) * k, Y, !!o.flip);
-  return k;
-}
-/** Planks, a floor, and the light of one lamp. */
-function room(s: Stage): void {
-  const c = s.keep('room', s.w, s.h, (g, w, h) => {
-    const k = s.k, y = s.base - Math.round(7 * k); g.fillStyle = '#6d4632'; g.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += Math.round(9 * k)) { g.fillStyle = (x / Math.round(9 * k)) % 2 ? '#75503a' : '#65402e'; g.fillRect(x, 0, Math.round(9 * k), y); g.fillStyle = '#4a2c24'; g.fillRect(x, 0, 1, y); for (let i = 0; i < 4; i++) g.fillRect(x + 2 + ((i * 7) % Math.max(2, Math.round(7 * k))), ((i * 61 + x * 3) % Math.max(1, y)), 1, 5); }
-    g.fillStyle = '#4a2c24'; g.fillRect(0, y - 3, w, 3); g.fillStyle = '#8a5a3a'; g.fillRect(0, y, w, h - y); for (let i = 0; i < 12; i++) { g.fillStyle = '#6d4632'; g.fillRect(0, y + Math.round((i * i + i * 3) * 0.9 * k), w, 1); }
-  });
-  s.g.drawImage(c, 0, 0);
-}
 const order: Shot = {
   len: 6.4, air: 'fire', still: 3.4,
   cues: [[1.42, (a) => a.puff()], [3.1, (a) => a.thud()], [4.95, (a) => a.clack(1)], [5.2, (a) => a.clack(0.6)], [5.42, (a) => a.clack(0.35)]],

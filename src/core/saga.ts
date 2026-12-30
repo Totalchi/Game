@@ -1,4 +1,4 @@
-import type { Line, Reply, Who } from './data';
+import { REGIONS, type Line, type Reply, type Who } from './data';
 import { ACT_STORY, AFTER } from './acts';
 import type { State } from './state';
 
@@ -162,74 +162,73 @@ export const STORY: Record<string, Line[]> = {
 };
 
 // ---------------------------------------------------------------- what comes back
-export type Prop = 'oven' | 'desk' | 'pyre' | 'bell' | 'swing' | 'boat' | 'pier' | 'city' | 'ditch' | 'window' | 'pit';
-/** "four" is the one nobody remembers: a hole in the picture until the end of the first night. */
-export interface Frame { land: string; text: string; cast?: [Who | 'four', number, 1?][]; prop?: [Prop, number]; fx?: 'embers' | 'rain' | 'dark'; close?: 'hand' }
+/** What is told while a film plays, one sentence for every shot. The pictures are in ui/film. */
+export interface Frame { text: string }
 export const VISION: Record<string, { name: string; frames: Frame[] }> = {
   // How it begins, before anybody has said a word. Nothing here gives away what Wren was laughing about.
   o0: { name: 'The slow beat', frames: [
-    { land: 'home2', text: 'Under the world there is a heart, and everything alive keeps time with it.' },
-    { land: 'home', text: 'Bakers knead to it. Children skip to it. Hardly anybody has ever noticed.' },
-    { land: 'home', text: 'These days it goes one, two, three. And then it waits.' },
-    { land: 'home', text: 'In that gap the world loses its grip on things. First their colour goes. Then they forget whose they were.' },
-    { land: 'cinder2', text: 'People call them Wraiths, and lock their doors. A Warden goes out to meet them. It’s all in the timing.' },
-    { land: 'home2', text: 'There used to be more Wardens. On this road there was only Wren.' },
-    { land: 'rot', text: 'Until one wet afternoon, when he met somebody who was asking an oak tree if it was lost.' },
-    { land: 'rot', text: 'He sat down in the ditch and laughed until he had to stop. He never said what was funny.' },
-    { land: 'home', text: 'That was you. He gave you half a sandwich, a bed and a stick, in that order.' },
-    { land: 'home2', text: 'Listen. You can hear it from his fire.' },
-    { land: 'home2', text: 'You hummed along, without thinking. Wren stopped chewing.' }] },
+    { text: 'Under the world there is a heart, and everything alive keeps time with it.' },
+    { text: 'Bakers knead to it. Children skip to it. Hardly anybody has ever noticed.' },
+    { text: 'These days it goes one, two, three. And then it waits.' },
+    { text: 'In that gap the world loses its grip on things. First their colour goes. Then they forget whose they were.' },
+    { text: 'People call them Wraiths, and lock their doors. A Warden goes out to meet them. It’s all in the timing.' },
+    { text: 'There used to be more Wardens. On this road there was only Wren.' },
+    { text: 'Until one wet afternoon, when he met somebody who was asking an oak tree if it was lost.' },
+    { text: 'He sat down in the ditch and laughed until he had to stop. He never said what was funny.' },
+    { text: 'That was you. He gave you half a sandwich, a bed and a stick, in that order.' },
+    { text: 'Listen. You can hear it from his fire.' },
+    { text: 'You hummed along, without thinking. Wren stopped chewing.' }] },
   v0: { name: 'Fresh bread', frames: [
-    { land: 'cinder', prop: ['oven', 118], text: 'Candlewick, a long time ago. The whole street smelled of it.' },
-    { land: 'cinder', prop: ['oven', 118], cast: [['pim', 62]], text: 'She pretended not to see the boy who stole the bread. She always baked one more than she needed.' },
-    { land: 'cinder', prop: ['oven', 138], cast: [['wren', 34], ['hale', 58], ['mourne', 80], ['four', 104]], text: 'Years later he came back with three friends, and paid for all of it.' },
-    { land: 'cinder', prop: ['oven', 118], fx: 'embers', cast: [['four', 74]], text: 'She remembers every face. There is only one she can’t show you.' }] },
+    { text: 'Candlewick, a long time ago. The whole street smelled of it.' },
+    { text: 'She pretended not to see the boy who stole the bread. She always baked one more than she needed.' },
+    { text: 'Years later he came back with three friends, and paid for all of it.' },
+    { text: 'She remembers every face. There is only one she can’t show you.' }] },
   v1: { name: 'Four on the pier', frames: [
-    { land: 'reach', prop: ['pier', 90], cast: [['wren', 48], ['hale', 74], ['mourne', 100], ['four', 126]], text: 'Summer. Four new Wardens, and four pairs of feet in the water.' },
-    { land: 'reach', prop: ['pier', 90], cast: [['wren', 48], ['hale', 74], ['mourne', 100], ['four', 126]], text: 'They shared out the heartbeat as if it were a cake. “I shall take Tide,” said Hale. “I am the only one who is ever on time.”' },
-    { land: 'reach', prop: ['pier', 90], cast: [['wren', 48], ['hale', 74], ['mourne', 100], ['four', 126]], text: '“Storm,” said Mourne, before anybody had asked. “Bloom,” said Wren, with his mouth full.' },
-    { land: 'reach', prop: ['pier', 90], fx: 'embers', cast: [['four', 100]], text: 'And somebody laughed, and took the fire, because nobody else wanted it.' }] },
+    { text: 'Summer. Four new Wardens, and four pairs of feet in the water.' },
+    { text: 'They shared out the heartbeat as if it were a cake. “I shall take Tide,” said Hale. “I am the only one who is ever on time.”' },
+    { text: '“Storm,” said Mourne, before anybody had asked. “Bloom,” said Wren, with his mouth full.' },
+    { text: 'And somebody laughed, and took the fire, because nobody else wanted it.' }] },
   v2: { name: 'What Wren wrote down', frames: [
-    { land: 'rot2', prop: ['desk', 104], cast: [['wren', 74]], text: 'He wrote every night. What he ate, what he mended, who he missed.' },
-    { land: 'rot2', prop: ['desk', 104], cast: [['wren', 74]], text: '“We four went down to the Hollow.” He read that line again. He counted on his fingers. He got to three.' },
-    { land: 'rot2', prop: ['desk', 104], cast: [['wren', 74], ['four', 136]], text: 'So underneath he wrote, very large: THERE IS SOMEBODY I HAVE FORGOTTEN. FIND THEM.' },
-    { land: 'rot', cast: [['wren', 96]], text: 'Then he picked up two beats instead of one, and went out to look.' }] },
+    { text: 'He wrote every night. What he ate, what he mended, who he missed.' },
+    { text: '“We four went down to the Hollow.” He read that line again. He counted on his fingers. He got to three.' },
+    { text: 'So underneath he wrote, very large: THERE IS SOMEBODY I HAVE FORGOTTEN. FIND THEM.' },
+    { text: 'Then he picked up two beats instead of one, and went out to look.' }] },
   v3: { name: 'The wrist', frames: [
-    { land: 'hollow', prop: ['pit', 96], cast: [['mourne', 52]], text: 'Mourne never told anyone about the fall. She thought they would say she had dreamed it.' },
-    { land: 'hollow', close: 'hand', text: 'The ground went. She remembers the cold, and the noise, and then a hand around her wrist.' },
-    { land: 'hollow', close: 'hand', fx: 'embers', text: 'She remembers the hand exactly. Warm. A burn on the thumb. It pulled, and she lived.' },
-    { land: 'hollow', prop: ['pit', 96], cast: [['mourne', 52], ['four', 74]], text: 'When she looked up there was nobody there. There has been nobody there for thirty years, and it still hasn’t let go.' }] },
+    { text: 'Mourne never told anyone about the fall. She thought they would say she had dreamed it.' },
+    { text: 'The ground went. She remembers the cold, and the noise, and then a hand around her wrist.' },
+    { text: 'She remembers the hand exactly. Warm. A burn on the thumb. It pulled, and she lived.' },
+    { text: 'When she looked up there was nobody there. There has been nobody there for thirty years, and it still hasn’t let go.' }] },
   v4: { name: 'A tidy sort of despair', frames: [
-    { land: 'cinder2', prop: ['city', 90], fx: 'embers', text: 'The city burned for ten days. On the eleventh, somebody walked out of the ash with a burned hand.' },
-    { land: 'pyre', cast: [['four', 60]], text: 'They had done the sum all night. One hand, one heartbeat, one city. It came out the same every time.' },
-    { land: 'pyre', prop: ['pyre', 116], cast: [['four', 72]], text: '“If nobody remembers me,” they thought, “then nobody will have to forgive me.” At the time it felt like a kindness.' },
-    { land: 'pyre', prop: ['pyre', 116], fx: 'embers', text: 'It took one breath. In three places, three friends stopped in the middle of a sentence, and never found the end of it.' }] },
+    { text: 'The city burned for ten days. On the eleventh, somebody walked out of the ash with a burned hand.' },
+    { text: 'They had done the sum all night. One hand, one heartbeat, one city. It came out the same every time.' },
+    { text: '“If nobody remembers me,” they thought, “then nobody will have to forgive me.” At the time it felt like a kindness.' },
+    { text: 'It took one breath. In three places, three friends stopped in the middle of a sentence, and never found the end of it.' }] },
   v5: { name: 'One heartbeat', frames: [
-    { land: 'hollow', cast: [['wren', 40], ['hale', 70], ['mourne', 110], ['four', 140]], text: 'Thirty years ago. Four Wardens, four beats, and a world that had begun to limp.' },
-    { land: 'hollow', prop: ['pit', 110], cast: [['wren', 40], ['hale', 66], ['four', 144]], fx: 'embers', text: 'Then the floor gave way under Mourne. Only one of them was close enough. They were holding all the fire there is.' },
-    { land: 'hollow', close: 'hand', fx: 'embers', text: 'They had one heartbeat to choose in. They didn’t need it. They let go of the world, and caught their friend.' },
-    { land: 'cinder2', prop: ['city', 90], fx: 'embers', text: 'And in Candlewick, every hearth leapt out of its grate.' },
-    { land: 'hollow', cast: [['hale', 52], ['mourne', 84], ['you', 108]], text: 'It was you.' }] },
+    { text: 'Thirty years ago. Four Wardens, four beats, and a world that had begun to limp.' },
+    { text: 'Then the floor gave way under Mourne. Only one of them was close enough. They were holding all the fire there is.' },
+    { text: 'They had one heartbeat to choose in. They didn’t need it. They let go of the world, and caught their friend.' },
+    { text: 'And in Candlewick, every hearth leapt out of its grate.' },
+    { text: 'It was you.' }] },
   v6: { name: 'Late for the rest of the day', frames: [
-    { land: 'cinder', cast: [['you', 84]], text: 'Somebody young and furious had been called a coward, and had answered with a time and a place.' },
-    { land: 'cinder', prop: ['ditch', 116], cast: [['you', 54], ['wren', 112, 1]], text: 'On the way there they passed a ditch. In the ditch sat a man with a loaf of bread, laughing at something.' },
-    { land: 'cinder', prop: ['ditch', 116], cast: [['you', 72], ['wren', 112, 1]], text: '“Are you in a hurry?” he asked. “I’m going to a fight.” “Is it a good one?”' },
-    { land: 'cinder', prop: ['ditch', 116], cast: [['you', 92], ['wren', 116, 1]], text: 'You thought about that. You sat down. You were late for the rest of the day, and a Warden for the rest of your life.' }] },
+    { text: 'Somebody young and furious had been called a coward, and had answered with a time and a place.' },
+    { text: 'On the way there they passed a ditch. In the ditch sat a man with a loaf of bread, laughing at something.' },
+    { text: '“Are you in a hurry?” he asked. “I’m going to a fight.” “Is it a good one?”' },
+    { text: 'You thought about that. You sat down. You were late for the rest of the day, and a Warden for the rest of your life.' }] },
   v8: { name: 'The left chain', frames: [
-    { land: 'rot', prop: ['swing', 104], text: 'She was somebody’s grandmother long before she was a forest.' },
-    { land: 'rot', prop: ['swing', 104], cast: [['ilse', 52]], text: 'Every evening a child with soot on its hands went on the swing until it was dark. The left chain squeaked. She never oiled it.' },
-    { land: 'rot2', prop: ['swing', 104], cast: [['ilse', 52]], text: '“Then I wouldn’t hear you,” she said, “and I would have to come out and look.”' },
-    { land: 'rot2', prop: ['swing', 104], cast: [['ilse', 52]], fx: 'dark', text: 'One day the squeaking stopped, and she could not think who she was listening for. So she kept all of it. Just in case.' }] },
+    { text: 'She was somebody’s grandmother long before she was a forest.' },
+    { text: 'Every evening a child with soot on its hands went on the swing until it was dark. The left chain squeaked. She never oiled it.' },
+    { text: '“Then I wouldn’t hear you,” she said, “and I would have to come out and look.”' },
+    { text: 'One day the squeaking stopped, and she could not think who she was listening for. So she kept all of it. Just in case.' }] },
   v10: { name: 'One place left', frames: [
-    { land: 'reach2', prop: ['boat', 96], fx: 'embers', text: 'Ten nights he rowed. He took the baker’s boys, and the lamplighter, and a cat in a hatbox.' },
-    { land: 'reach2', prop: ['boat', 108], cast: [['you', 50]], text: 'On the last crossing there was one place left. “Get in,” he said, to the one with the burned hand.' },
-    { land: 'reach2', prop: ['boat', 118], cast: [['you', 40]], text: '“There’s something I have to do first,” you said. “Don’t wait for me.”' },
-    { land: 'pyre2', prop: ['boat', 96], text: 'He waited, of course. He has sat in a dry river for thirty years with his oars out, so that he would be ready.' }] },
+    { text: 'Ten nights he rowed. He took the baker’s boys, and the lamplighter, and a cat in a hatbox.' },
+    { text: 'On the last crossing there was one place left. “Get in,” he said, to the one with the burned hand.' },
+    { text: '“There’s something I have to do first,” you said. “Don’t wait for me.”' },
+    { text: 'He waited, of course. He has sat in a dry river for thirty years with his oars out, so that he would be ready.' }] },
   v11: { name: 'The hour you were born', frames: [
-    { land: 'home', prop: ['window', 92], fx: 'rain', text: 'It was raining, and somebody was laughing.' },
-    { land: 'hollow2', prop: ['bell', 90], text: 'Far away, with nobody there to ring it, a bell swung once, all by itself.' },
-    { land: 'hollow2', prop: ['bell', 90], text: 'You can burn a name out of every book and every head. But nobody can un-ring a bell.' },
-    { land: 'hollow2', prop: ['bell', 90], cast: [['you', 40]], text: 'And now it says it again, quite clearly, as if it had only been waiting to be asked.' }] },
+    { text: 'It was raining, and somebody was laughing.' },
+    { text: 'Far away, with nobody there to ring it, a bell swung once, all by itself.' },
+    { text: 'You can burn a name out of every book and every head. But nobody can un-ring a bell.' },
+    { text: 'And now it says it again, quite clearly, as if it had only been waiting to be asked.' }] },
   ...AFTER,
 };
 
@@ -252,6 +251,8 @@ export const CHAPTERS: readonly Chapter[] = [
 ];
 /** The road has twelve chapters. The last one goes down. */
 export const BELOW = CHAPTERS.length - 1;
+/** Where a chapter is walked into. The second time round it is night there. */
+export const landOf = (c: number): string => c === BELOW ? 'below' : REGIONS[c % REGIONS.length].id + (c >= REGIONS.length ? '2' : '');
 
 // ---------------------------------------------------------------- what you know so far
 export interface Question { q: string; clues: [string, string][]; key: string; a: string }

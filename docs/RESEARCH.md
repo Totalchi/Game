@@ -628,3 +628,24 @@ The makers asked for real cutscenes, the opening first. A new player used to lan
 - Sounds in one shot were in the wrong order, and a slow phone could have got stuck preparing a shot. The new test (`tests/film.test.ts`) draws every shot at every moment, on four screens.
 
 **What this does not prove.** Nobody has watched it yet except the makers. Whether it keeps people or costs them shows in the diary: how many people stop before stage 1, before and after.
+
+### The other fourteen, the old days and the chapters
+
+The same way of working, for everything in the story that was a still picture.
+
+| | |
+| --- | --- |
+| Films | 15, with 68 shots; the fourteen new ones together last just under eight minutes, 24 to 41 seconds each |
+| From one picture to the next, after the voice begins | 0.02 to 0.1 s |
+| Longest hitch on a machine four times slower | 0.19 s, in one shot of 68; in the other films 0.15 s or less |
+| Added to the game | 35 kB, compressed |
+
+**Found on the way**
+
+- **Whatever is drawn beforehand must include the first shot.** Every shot was prepared while the one before it was on, so nobody had prepared the very first one. In *Everything in its place* every lamp in Candlewick goes on at once and the camera moves in: half a second of standing still on a slow phone, and 0.08 s now.
+- **Moving in is a cut, not a zoom.** Every step of a zoom is a new size for every house, and dots that are blown up are not dots of this world.
+- **A page with twelve moving pictures** took a third of a second to open. Now a picture is made when it comes into view, one at a time.
+- **Long sentences covered faces**: four lines on a phone on its side, seven with the largest letters. The picture moves up now, as far as the words need.
+- Old pictures were cropped to a strip in the book, with their own title across the heads. They are shown whole.
+
+**Tested**: every film from beginning to end with voice and music, on the size of a large iPhone; every shot on four screens with the smallest and the largest letters; the three taps; the built game with and without internet. **Not tested**: a real phone.

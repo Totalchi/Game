@@ -1,3 +1,4 @@
+import { KNOWN } from '../../core/olddays';
 import { VISION } from '../../core/saga';
 import type { App } from '../app';
 import { h, icon, said, setText, toggle } from '../dom';
@@ -18,12 +19,16 @@ const reading = (text: string): number => 1.5 + text.length / 14;
 /** Moments of a shot that are drawn beforehand: spread out so that every pose and every light has been there. */
 const REHEARSALS = 26;
 
+/** Whoever was burned out of the pictures stands in them again once you know who it was. Not in the film that tells you: there it still has to happen. */
+export const known = (app: App, key = ''): boolean => key !== 'v5' && app.s.seen.includes(KNOWN);
+
 /**
  * Plays a film. The voice sets the time: a picture belongs to a word, the heart beats on the music, and a sound is planned just before it is heard.
  * Without a voice the clock of the page does it. A tap goes on to the next shot, except where the film asks for one.
  */
 export function film(app: App, key: string, done?: () => void): void {
   const v = VISION[key], shots = FILMS[key], s = new Stage(), a = new Foley(app.snd), snd = app.snd;
+  s.known = known(app, key);
   const text = h('p', { 'aria-live': 'polite' }), hint = h('em', { class: 'asks', 'aria-live': 'polite' }), dots = h('div', { class: 'dots' }, ...shots.map(() => h('i', {}))), name = h('b', {}, v.name);
   // The shot that is on, the one that is coming, and who asked for that one: an answer that comes too late is nobody's.
   let k = -1, to = 0, turn = 0;
@@ -37,6 +42,8 @@ export function film(app: App, key: string, done?: () => void): void {
   const words = (n: number): string => v.frames[n].text;
   const end = (): void => { turn++; stop(); app.close(done); };
   const stop = (): void => { a.still(); a.cut(); window.removeEventListener('resize', turned); };
+  /** Long sentences and large letters grow upwards. Then the picture moves up a little, so that nobody disappears behind the words. */
+  const room = (): void => { s.reset(); const up = Math.round(clamp((s.base * s.dot + 6 - text.getBoundingClientRect().top) / s.dot, 0, s.h * 0.16)); s.cv.style.transform = up ? `translateY(${-up * s.dot}px)` : ''; };
   const turned = (): void => { stale = true; };
   /** The cut. */
   const show = (n: number): void => {
@@ -92,7 +99,7 @@ export function film(app: App, key: string, done?: () => void): void {
   const onward = (): boolean => {
     const { asks, len } = shot();
     if (!app.s.opts.read || document.hidden) return false;
-    if (asks) return s.hit >= 0 && t > s.hit + 2.5 && (!spoken ? from === null || over !== null : true);
+    if (asks) return s.hit >= 0 && t > s.hit + (asks.rest ?? 2.5) && (!spoken ? from === null || over !== null : true);
     return t >= len && (over !== null ? t > over + 0.55 : from === null && t > reading(words(k)));
   };
   const step = (ms: number): void => {
@@ -112,9 +119,9 @@ export function film(app: App, key: string, done?: () => void): void {
       if (onward()) go(k + 1, false);
     }
     paint();
-    // The next one is drawn behind the curtain, a moment at a time.
-    const next = shots[k + 1];
-    if (next && t > 0.3 && tried < REHEARSALS && ms - trial > 60) { trial = ms; const q = ((tried++ * 0.618) % 1) * Math.min(next.len, 9); if (!s.rehearse(next.draw, q, (q - (next.on ?? 0)) / BEAT)) tried--; }
+    // The next one is drawn behind the curtain, a moment at a time. Nobody could do that for the very first one, so the rest of that one comes first.
+    const own = k === 0 && tried < REHEARSALS, next = shots[own ? 0 : k + 1];
+    if (next && t > 0.3 && tried < (k ? 1 : 2) * REHEARSALS && ms - trial > (own ? 30 : 60)) { trial = ms; const a = own ? t : 0, q = a + ((tried++ * 0.618) % 1) * Math.max(0, Math.min(next.len, 9.5) - a); if (!s.rehearse(next.draw, q, (q - (next.on ?? 0)) / BEAT)) tried--; }
   };
   /** What was asked for has been done, or not quite. */
   const answer = (): void => {
@@ -142,37 +149,70 @@ export function film(app: App, key: string, done?: () => void): void {
     h('div', { class: 'under' }, tools(app, () => go(k - 1, true), () => go(k, true), true), h('button', { class: 'skip', onclick: (e: Event) => { e.stopPropagation(); end(); } }, 'Skip'), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'))));
   s.cv.className = 'reel whole'; s.cv.setAttribute('aria-hidden', 'true');
   s.fit();
-  if (key[0] === 'w') el.dataset.song = `last${key[1]}`;
   window.addEventListener('resize', turned);
   app.openModal(el);
+  new ResizeObserver(room).observe(text);
   go(0, true);
   paint();
   requestAnimationFrame(step);
 }
 
+/** The small picture that is being made ready. A page may hold a dozen of them, and they take turns. */
+let making: HTMLCanvasElement | null = null;
 /**
  * One shot as a small picture on a page. It plays while you can see it, over and over, and begins again when its line is read out ('again').
- * Whoever wants no movement gets the moment that says it all.
+ * It is only made once it comes into view, in small pieces, so that a page full of them opens at once. Whoever wants no movement gets the moment that says it all.
  */
-export function picture(shot: Shot, moves = true): HTMLCanvasElement {
-  const s = new Stage(), long = Math.min(shot.len, 9), rest = 1.1;
+export function picture(shot: Shot, moves = true, back = false): HTMLCanvasElement {
+  const s = new Stage(), cv = s.cv, long = Math.min(shot.len, 9), rest = 1.1;
   s.fit(big() ? [212, 134, 1, false, false] : [176, 112, 1, false, false]);
-  s.cv.className = 'reel small'; s.cv.removeAttribute('style'); s.cv.setAttribute('aria-hidden', 'true');
-  let t = shot.still ?? long / 2, last = 0, live = false, dead = 0;
-  const paint = (at: number): void => { s.calm = true; s.t = at; s.bt = (at - (shot.on ?? 0)) / BEAT; s.hit = shot.asks && at > shot.asks.till ? shot.asks.till : -1; s.reset(); shot.draw(s); };
+  s.known = back; s.calm = true; cv.className = 'reel small'; cv.removeAttribute('style'); cv.setAttribute('aria-hidden', 'true');
+  let t = shot.still ?? long / 2, last = 0, live = false, dead = 0, ready = false, still = 0;
+  const beat = (at: number): number => (at - (shot.on ?? 0)) / BEAT;
+  const paint = (at: number): void => { s.t = at; s.bt = beat(at); s.hit = shot.asks && at > shot.asks.till ? shot.asks.till : -1; s.reset(); shot.draw(s); };
   const step = (ms: number): void => {
-    if (!live || (dead = s.cv.isConnected ? 0 : dead + 1) > 60) { live = false; return; }
+    if (!live || (dead = cv.isConnected ? 0 : dead + 1) > 60) { live = false; if (making === cv) making = null; return; }
     requestAnimationFrame(step);
+    if (!ready) {
+      if (making && making !== cv && making.isConnected) return;
+      making = cv; s.hit = shot.asks && t > shot.asks.till ? shot.asks.till : -1;
+      if (!s.rehearse(shot.draw, t, beat(t), 9)) return;
+      making = null; ready = true; last = ms; paint(t); cv.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    }
     if (ms - last < 80) return;
-    t += clamp((ms - last) / 1000, 0, 0.2); last = ms;
+    const dt = clamp((ms - last) / 1000, 0, 0.2); last = ms;
+    // The creatures in it are drawn one at a time, so a picture that stands still is looked at a few times.
+    if (!moves) { if (++still > 12) live = false; return paint(t); }
+    t += dt;
     if (t > long + rest) t = 0;
     paint(Math.min(t, long));
   };
   const go = (on: boolean): void => { if (on && !live) { live = true; dead = 0; last = performance.now(); requestAnimationFrame(step); } live = on; };
-  // The creatures in it are drawn one at a time, so a picture that stands still is looked at a few times.
-  if (!moves) { let n = 0; const again = (): void => { paint(t); if (++n < 8) window.setTimeout(again, 60); }; again(); return s.cv; }
-  paint(t);
-  new IntersectionObserver((list) => go(list[list.length - 1].isIntersecting), { threshold: 0.4 }).observe(s.cv);
-  s.cv.addEventListener('again', () => { t = 0; });
+  new IntersectionObserver((list) => { const x = list[list.length - 1]; go(x.isIntersecting && (still < 12 || moves)); }, { threshold: 0.2 }).observe(cv);
+  if (moves) cv.addEventListener('again', () => { t = 0; });
+  return cv;
+}
+
+/**
+ * A picture that fills the window and goes on for as long as it is there, behind a title or behind a conversation.
+ * It is made in small pieces, so nothing waits for it, and then comes up out of the dark.
+ */
+export function backdrop(app: App, draw: (s: Stage) => void, o: { at?: number } = {}): HTMLCanvasElement {
+  const s = new Stage(); let last = 0, t = 0, ready = false, seen = false, stale = false;
+  const turned = (): void => { stale = true; };
+  const step = (ms: number): void => {
+    if (!s.cv.isConnected) { if (seen) { window.removeEventListener('resize', turned); return; } requestAnimationFrame(step); return; }
+    seen = true;
+    requestAnimationFrame(step);
+    if (ms - last < 30) return;
+    const dt = clamp((ms - last) / 1000, 0, 0.12); last = ms;
+    if (stale) { stale = false; if (s.fit()) ready = false; }
+    s.calm = !app.shakeOn;
+    if (!ready) { if (!s.rehearse(draw, t, t / BEAT, 8)) return; ready = true; s.cv.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' }); }
+    t += dt; s.t = t; s.bt = t / BEAT; s.reset(); draw(s);
+  };
+  t = o.at ?? 0; s.cv.className = 'reel whole'; s.cv.setAttribute('aria-hidden', 'true'); s.fit(); s.known = known(app);
+  window.addEventListener('resize', turned);
+  requestAnimationFrame(step);
   return s.cv;
 }

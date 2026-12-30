@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { VISION } from '../src/core/saga';
+import { OLD_DAYS } from '../src/core/olddays';
+import { CHAPTERS, VISION, landOf } from '../src/core/saga';
+import { fresh } from '../src/core/state';
 import { spoken } from '../tools/voice/lines';
 import type { Shot } from '../src/ui/film/shots';
 import type { Stage as Place } from '../src/ui/film/stage';
@@ -21,16 +23,19 @@ function board(): HTMLCanvasElement {
   return cv as unknown as HTMLCanvasElement;
 }
 const SIZES: [string, [number, number, number, boolean, boolean]][] = [['a phone held upright', [184, 335, 2.33, true, false]], ['a phone on its side', [309, 126, 3, false, true]], ['a pc', [288, 162, 5, false, false]], ['a page of the book', [176, 112, 1, false, false]]];
-let films: Record<string, readonly Shot[]>, Stage: new () => Place;
+let films: Record<string, readonly Shot[]>, days: Record<string, Shot>, entering: typeof import('../src/ui/film/cards').entering, Stage: new () => Place;
 beforeAll(async () => {
   Object.assign(globalThis, { document: { createElement: () => board(), documentElement: { style: {} } }, window: globalThis, matchMedia: () => ({ matches: false }) });
   films = (await import('../src/ui/film/films')).FILMS;
+  days = (await import('../src/ui/film/days')).DAYS;
+  entering = (await import('../src/ui/film/cards')).entering;
   Stage = (await import('../src/ui/film/stage')).Stage;
 });
 
 describe('the films', () => {
   it('have a shot for every sentence, and every sentence has a voice', () => {
     const said = new Set(spoken().map((x) => x.text));
+    expect(Object.keys(films).sort()).toEqual(Object.keys(VISION).sort());
     for (const [k, list] of Object.entries(films)) {
       expect(VISION[k], k).toBeTruthy();
       expect(list.length, k).toBe(VISION[k].frames.length);
@@ -57,6 +62,20 @@ describe('the films', () => {
         }
       });
     }
+  }, 60000);
+  it('have a moving picture for every old day, on a page of the book of either size', () => {
+    expect(Object.keys(days).sort()).toEqual(OLD_DAYS.map((x) => x.id).sort());
+    for (const size of [SIZES[3][1], [212, 134, 1, false, false] as [number, number, number, boolean, boolean]]) for (const [k, shot] of Object.entries(days)) for (const known of [false, true]) {
+      const s = new Stage(); s.fit(size); s.known = known; s.calm = true;
+      for (let t = 0; t <= Math.min(shot.len, 9); t += 0.31) { s.t = t; s.bt = t; s.hit = -1; s.reset(); try { shot.draw(s); } catch (e) { throw new Error(`${k} at ${t.toFixed(2)}: ${String((e as Error).stack ?? e).slice(0, 300)}`); } }
+    }
+  }, 60000);
+  it('walk into every chapter with whoever is there by then', () => {
+    const alone = fresh(0); alone.team = ['ashling'];
+    for (const save of [fresh(0), alone]) for (const [, size] of SIZES.slice(0, 3)) CHAPTERS.forEach((_, c) => {
+      const s = new Stage(), draw = entering(save, landOf(c), c); s.fit(size);
+      for (const calm of [false, true]) for (const t of [0, 0.4, 3, 11, 61]) { s.calm = calm; s.t = t; s.bt = t; s.reset(); draw(s); }
+    });
   }, 60000);
   it('rehearse in small pieces, and end up with the same thing', () => {
     const s = new Stage(); s.fit(SIZES[0][1]);

@@ -104,25 +104,25 @@ export const LAST: readonly Last[] = [
 /** What the world looks like when you come back up. Shown like the other memories, only that these have just happened. */
 export const AFTER: Record<string, { name: string; frames: Frame[] }> = {
   w1: { name: 'Everything in its place', frames: [
-    { land: 'cinder2', prop: ['city', 90], fx: 'embers', cast: [['edda', 52]], text: 'That evening all the lamps in Candlewick came on by themselves, in the same breath. Edda stood there with her ladder.' },
-    { land: 'reach', prop: ['pier', 90], text: 'Nobody was knocking any more. The road was quiet from end to end, and the sea kept to its own side of the wall.' },
-    { land: 'home', prop: ['window', 92], cast: [['tam', 40], ['pim', 56]], text: 'Tam stood Pim against the doorpost and made a mark. It was the same mark as last year. He did not say anything, and neither did you.' },
-    { land: 'hollow2', prop: ['bell', 90], cast: [['averil', 48], ['wick', 62]], text: 'And at the bottom of the stair a mother has her daughter back, and is not going to let her out of her sight. Would you?' }] },
+    { text: 'That evening all the lamps in Candlewick came on by themselves, in the same breath. Edda stood there with her ladder.' },
+    { text: 'Nobody was knocking any more. The road was quiet from end to end, and the sea kept to its own side of the wall.' },
+    { text: 'Tam stood Pim against the doorpost and made a mark. It was the same mark as last year. He did not say anything, and neither did you.' },
+    { text: 'And at the bottom of the stair a mother has her daughter back, and is not going to let her out of her sight. Would you?' }] },
   w2: { name: 'Not a sound', frames: [
-    { land: 'home', prop: ['window', 92], cast: [['hale', 40], ['ilse', 130]], text: 'It stopped on a Thursday. People stood still in the road with their heads on one side, as you do when a clock has stopped.' },
-    { land: 'span', cast: [['ott', 84]], fx: 'dark', text: 'The dead went to bed. In the Long Room half of the jars turned out to be empty, and Ott had sat down on the floor.' },
-    { land: 'cinder2', prop: ['city', 90], cast: [['edda', 84]], fx: 'dark', text: 'Edda lit her lantern again, with a match. She says that it is a rotten lantern. She has never said what is wrong with it.' },
-    { land: 'home2', prop: ['window', 92], cast: [['pim', 60]], text: 'Every evening Pim still goes to the door, and nobody is there. So Pim has begun to write everybody down. Somebody should.' }] },
+    { text: 'It stopped on a Thursday. People stood still in the road with their heads on one side, as you do when a clock has stopped.' },
+    { text: 'The dead went to bed. In the Long Room half of the jars turned out to be empty, and Ott had sat down on the floor.' },
+    { text: 'Edda lit her lantern again, with a match. She says that it is a rotten lantern. She has never said what is wrong with it.' },
+    { text: 'Every evening Pim still goes to the door, and nobody is there. So Pim has begun to write everybody down. Somebody should.' }] },
   w3: { name: 'Everybody at once', frames: [
-    { land: 'reach', prop: ['pier', 90], cast: [['jory', 60]], text: 'The sun came up at ten past eight, and the next day a little later, because it felt like it.' },
-    { land: 'span', cast: [['fray', 60], ['maud', 110]], text: 'Somebody’s clock ran backwards, and they were delighted. Two people who had said for ever found that they had meant until spring.' },
-    { land: 'cinder', cast: [['edda', 50]], fx: 'embers', text: 'A small light went down the road ahead of everyone, much too fast, and did not look round. Edda watched until she could not see it. Then she went on watching.' },
-    { land: 'home', prop: ['window', 92], cast: [['tam', 40], ['pim', 58]], text: 'Pim’s sleeves are too short. Tam has let them out twice. He has never been so frightened in his life, he says, and he cannot stop smiling.' }] },
+    { text: 'The sun came up at ten past eight, and the next day a little later, because it felt like it.' },
+    { text: 'Somebody’s clock ran backwards, and they were delighted. Two people who had said for ever found that they had meant until spring.' },
+    { text: 'A small light went down the road ahead of everyone, much too fast, and did not look round. Edda watched until she could not see it. Then she went on watching.' },
+    { text: 'Pim’s sleeves are too short. Tam has let them out twice. He has never been so frightened in his life, he says, and he cannot stop smiling.' }] },
   w4: { name: 'Who else is coming?', frames: [
-    { land: 'home', prop: ['window', 92], cast: [['bram', 40], ['pim', 58]], text: 'So now somebody asks. Every evening at six, at the gate, out loud. It is on Bram’s list.' },
-    { land: 'home2', prop: ['window', 92], cast: [['edda', 50]], fx: 'dark', text: 'Most of them say yes. Some say: tomorrow. One evening the lantern stayed dark, and Edda laid one plate fewer, and sat with her hand next to it.' },
-    { land: 'home', prop: ['window', 92], cast: [['edda', 50]], text: 'The next day she asked again.' },
-    { land: 'home', cast: [['maud', 24], ['fray', 46], ['ott', 68], ['lull', 90], ['averil', 114], ['wick', 130]], text: 'None of those who had come to you with a good plan got what they had asked for. They all stayed to supper. There were not enough spoons.' }] },
+    { text: 'So now somebody asks. Every evening at six, at the gate, out loud. It is on Bram’s list.' },
+    { text: 'Most of them say yes. Some say: tomorrow. One evening the lantern stayed dark, and Edda laid one plate fewer, and sat with her hand next to it.' },
+    { text: 'The next day she asked again.' },
+    { text: 'None of those who had come to you with a good plan got what they had asked for. They all stayed to supper. There were not enough spoons.' }] },
 };
 
 // ---------------------------------------------------------------- what the fifth beat asks for

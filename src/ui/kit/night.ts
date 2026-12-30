@@ -1,6 +1,6 @@
 import { SP } from '../../core/data';
 import { formOf, skinOf } from '../../core/calc';
-import { chapterNow } from '../../core/saga';
+import { chapterNow, landOf } from '../../core/saga';
 import type { App } from '../app';
 import { FOOT, bodyOf, frameAt } from '../creatures';
 import { h } from '../dom';
@@ -9,7 +9,6 @@ import { Pix, ramp, type Pt } from '../pixel';
 import { HOLE, RING, cast, spell } from './letters';
 import { figure } from '../portraits';
 import { flame } from '../flame';
-import { landOf } from '../story';
 import { land, seeded } from '../world';
 import { arena } from './arena';
 import { dotOf } from './skin';

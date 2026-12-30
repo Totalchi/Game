@@ -4,7 +4,7 @@ import { flame } from '../flame';
 import { gear, lying } from '../gear';
 import { bayer, growing, type Arena } from '../kit/arena';
 import { thing, type Prop as Growth } from '../kit/map';
-import { Pix, ramp } from '../pixel';
+import { Pix, ramp, silhouette } from '../pixel';
 import { land, seeded, themeOf } from '../world';
 import { BEATS, drop, handOf, pose, type Act, type Actor, type Item, type Pose } from './puppet';
 
@@ -27,7 +27,7 @@ export const lerp = (a: number, b: number, q: number): number => a + (b - a) * q
 /** A rehearsal that stops here and goes on another time. */
 const LATER = Symbol('later');
 /** A number from 0 to 1 that belongs to a drop, and looks like none of its neighbours'. */
-const scatter = (i: number, salt: number): number => { const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); };
+export const scatter = (i: number, salt: number): number => { const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); };
 /** A light with an edge of dots, white in the middle. It is cut out of the dark, or laid over what it falls on. */
 const stamps = new Map<string, HTMLCanvasElement>();
 function stamp(r: number, col: [number, number, number] | null): HTMLCanvasElement {
@@ -57,6 +57,19 @@ function drained(src: HTMLCanvasElement): HTMLCanvasElement {
   greys.set(src, c);
   return c;
 }
+/** Only its shape. */
+const shapes = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+function shaped(src: HTMLCanvasElement, col: string): HTMLCanvasElement { let c = shapes.get(src); if (!c) shapes.set(src, (c = silhouette(src, col))); return c; }
+/** Every dot on the edge of a picture: x, y, x, y, and so on. */
+const rims = new WeakMap<HTMLCanvasElement, number[]>();
+function rim(c: HTMLCanvasElement): number[] {
+  const had = rims.get(c);
+  if (had) return had;
+  const w = c.width, h = c.height, d = c.getContext('2d')!.getImageData(0, 0, w, h).data, out: number[] = [], at = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (at(x, y) && !(at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1))) out.push(x, y);
+  rims.set(c, out);
+  return out;
+}
 /** Fading the way a small screen does it: dot by dot. */
 const nets = new Map<string, CanvasPattern>();
 function net(g: CanvasRenderingContext2D, q: number, col: string): CanvasPattern | string {
@@ -71,8 +84,8 @@ function net(g: CanvasRenderingContext2D, q: number, col: string): CanvasPattern
   return out;
 }
 
-export interface Walk { /** The moment of the movement; left out it goes by itself. */ n?: number; item?: Item | ''; /** Looks to the left. */ flip?: boolean; /** Larger or smaller than the lens. */ z?: number; y?: number; gone?: boolean; mood?: Pick<Pose, 'eyes' | 'mouth'>; /** No shadow. */ bare?: boolean; /** Steps in a second. */ pace?: number; lit?: boolean }
-export interface Being { form?: number; skin?: Skin; /** It is turning into this, from the feet up, 0 to 1. */ to?: [Skin, number]; flip?: boolean; z?: number; y?: number; n?: number; tilt?: number; bare?: boolean; pace?: number; /** Flat and wide, or tall and thin. */ squash?: number; /** Its colour has gone, from the feet up, 0 to 1. */ drained?: number }
+export interface Walk { /** The moment of the movement; left out it goes by itself. */ n?: number; item?: Item | ''; /** Looks to the left. */ flip?: boolean; /** Larger or smaller than the lens. */ z?: number; y?: number; gone?: boolean; mood?: Pick<Pose, 'eyes' | 'mouth'>; /** No shadow. */ bare?: boolean; /** Steps in a second. */ pace?: number; lit?: boolean; /** Turned around the feet, or around a place above them. */ tilt?: number; pivot?: number }
+export interface Being { form?: number; skin?: Skin; /** It is turning into this, from the feet up, 0 to 1. */ to?: [Skin, number]; flip?: boolean; z?: number; y?: number; n?: number; tilt?: number; bare?: boolean; pace?: number; /** Flat and wide, or tall and thin. */ squash?: number; /** Its colour has gone, from the feet up, 0 to 1. */ drained?: number; /** Only its shape, in this colour. */ shape?: string }
 export interface Place { /** How far below the horizon people stand, in dots. */ deep?: number; /** Half the width of the road; 0 is no road. */ road?: number; /** No wood along the edge. */ open?: boolean; /** Extra distance to the sky. */ high?: number; hills?: boolean }
 
 export class Stage {
@@ -87,6 +100,8 @@ export class Stage {
   camx = 0; camy = 0;
   /** Without shaking and flashes. */
   calm = false;
+  /** Whoever was burned out of the pictures is known by now, and stands in them again. */
+  known = false;
   readonly cv: HTMLCanvasElement;
   g: CanvasRenderingContext2D;
   private night: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
@@ -118,16 +133,19 @@ export class Stage {
   get half(): number { return this.w / 2 / this.k; }
   /** Steps from the ground to the top of what can be seen. */
   get room(): number { return (this.base - this.top) / this.k; }
+  /** How far the ground goes on behind the people on it, in steps: there the country begins. */
+  get rim(): number { return (this.tall ? 26 : this.flat ? 15 : 20) / this.k; }
   /** Something painted once, for as long as the window keeps its size. */
   keep(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): HTMLCanvasElement {
     let c = this.store.get(key);
-    if (!c) { this.enough(); const [cv, g] = paper(Math.ceil(w), Math.ceil(h)); g.imageSmoothingEnabled = false; draw(g, cv.width, cv.height); if (this.store.size > 60) this.store.delete(this.store.keys().next().value as string); this.store.set(key, (c = cv)); }
+    if (!c) { this.enough(); const [cv, g] = paper(Math.ceil(w), Math.ceil(h)); g.imageSmoothingEnabled = false; draw(g, cv.width, cv.height); if (this.store.size > 90) this.store.delete(this.store.keys().next().value as string); this.store.set(key, (c = cv)); }
     return c;
   }
   /** A drawing in shapes, at the size of the lens. Its feet are at x, y. */
   art(key: string, w: number, h: number, pal: string[], draw: (p: Pix) => void, x: number, y = 0, o: { z?: number; flip?: boolean; far?: number; line?: [number, number, number] } = {}): void {
-    const z = this.k * (o.z ?? 1), c = this.keep(`${key}@${z}`, w * z, h * z, (g) => { const p = new Pix(Math.ceil(w * z), Math.ceil(h * z), pal.map(ramp)); p.view((w * z) / 2, h * z - 2 * z, z); draw(p); g.drawImage(p.bake(o.line), 0, 0); });
-    this.img(c, this.X(x, o.far), this.Y(y, o.far) + Math.round(2 * z), !!o.flip);
+    const z = this.k * (o.z ?? 1), at = this.X(x, o.far); if (Math.abs(at - this.cx) > this.cx + (w * z) / 2 + 2) return;
+    const c = this.keep(`${key}@${z}`, w * z, h * z, (g) => { const p = new Pix(Math.ceil(w * z), Math.ceil(h * z), pal.map(ramp)); p.view((w * z) / 2, h * z - 2 * z, z); draw(p); g.drawImage(p.bake(o.line), 0, 0); });
+    this.img(c, at, this.Y(y, o.far) + Math.round(2 * z), !!o.flip);
   }
   /** A picture with the middle of its lower edge at X, Y, in dots. */
   img(c: HTMLCanvasElement, X: number, Y: number, flip = false): void {
@@ -195,10 +213,34 @@ export class Stage {
   // -------------------------------------------------------------- who is there
   /** Somebody, with their feet at x. Without a moment of its own a movement goes on by itself. */
   who(who: Actor, x: number, act: Act = 'stand', o: Walk = {}): void {
-    const many = BEATS[act] ?? 2, n = o.n ?? Math.floor(this.t * (o.pace ?? (act === 'run' ? 9 : act === 'walk' || act === 'light' ? 6.4 : act === 'tired' ? 4.6 : act === 'roar' || act === 'laugh' ? 7 : act === 'row' ? 2.4 : 1.3)) + who.length * 0.37), k = this.k * (o.z ?? 1), y = o.y ?? 0;
+    if (who === 'four') return this.burned(x, act, o);
+    const k = this.k * (o.z ?? 1), y = o.y ?? 0, c = this.posed(who, act, o);
     if (!o.bare) this.shade(x, y, 7.4 * (o.z ?? 1));
-    const c = pose(who, { act, n: ((n % many) + many) % many, item: o.item, k, gone: o.gone ?? who === 'four', mood: o.mood });
-    this.img(c, this.X(x), this.Y(y) + drop(k), !!o.flip);
+    if (!o.tilt) return this.img(c, this.X(x), this.Y(y) + drop(k), !!o.flip);
+    const g = this.g, up = Math.round((o.pivot ?? 0) * k); g.save(); g.translate(this.X(x), this.Y(y) - up); g.rotate(o.tilt); if (o.flip) g.scale(-1, 1); g.drawImage(c, -Math.round(c.width / 2), up + drop(k) - c.height); g.restore();
+  }
+  posed(who: Actor, act: Act, o: Walk): HTMLCanvasElement {
+    const many = BEATS[act] ?? 2, n = o.n ?? Math.floor(this.t * (o.pace ?? (act === 'run' ? 9 : act === 'walk' || act === 'light' || act === 'march' ? 6.4 : act === 'tired' || act === 'sneak' ? 4.6 : act === 'roar' || act === 'laugh' || act === 'giggle' ? 7 : act === 'write' ? 5 : act === 'row' ? 2.4 : 1.3)) + who.length * 0.37);
+    return pose(who, { act, n: ((n % many) + many) % many, item: o.item, k: this.k * (o.z ?? 1), gone: o.gone ?? who === 'four', mood: o.mood });
+  }
+  /** Somebody who was burned out of the picture: a hole in the shape of them, and along its edge it still smoulders. `back` closes it again, from the feet up, and then there is somebody there. */
+  burned(x: number, act: Act = 'stand', o: Walk & { back?: number; as?: Actor } = {}): void {
+    const k = this.k * (o.z ?? 1), y = o.y ?? 0, back = this.known ? 1 : o.back ?? 0, hole = this.posed('four', act, { ...o, n: o.n ?? Math.floor(this.t * 1.1), mood: undefined }), X = this.X(x), Y = this.Y(y) + drop(k), flip = !!o.flip, top = Y - hole.height, left = X - Math.round(hole.width / 2);
+    if (!o.bare) this.shade(x, y, 7.4 * (o.z ?? 1));
+    const feet = Y - drop(k), edge = Math.round(feet - back * 31 * k), whole = back > 0 ? this.posed(o.as ?? 'you', act, o) : null, g = this.g;
+    if (back < 1) this.img(hole, X, Y, flip);
+    if (whole) { g.save(); g.beginPath(); for (let i = 0; i < hole.width; i += 2) { const e = back >= 1 ? top : edge + Math.round(Math.sin(i * 0.9 + this.t * 5) * 1.6 + Math.sin(i * 0.37) * 1.4); g.rect(left + i, e, 2, Y - e + 2); } g.clip(); this.img(whole, X, Y, flip); g.restore(); }
+    if (back < 1) this.smoulder(hole, left, top, flip, back > 0 ? edge : Infinity);
+  }
+  /** The edge of a burned hole: the glow wanders along it, and never quite goes out. Below `till` there is nothing left to burn. */
+  smoulder(hole: HTMLCanvasElement, left: number, top: number, flip = false, till = Infinity): void {
+    const g = this.g, list = rim(hole), t = this.t;
+    for (let i = 0; i < list.length; i += 2) {
+      const a = list[i], b = list[i + 1], y = top + b; if (y > till) continue;
+      const q = 0.5 + 0.34 * Math.sin(a * 0.31 + t * 2.3) + 0.3 * Math.sin(b * 0.43 - t * 3.1 + a * 0.12) + (till - y < 4 ? 0.7 : 0) + (scatter(i, Math.floor(t * 9)) - 0.5) * 0.36;
+      if (q < 0.42) continue;
+      g.fillStyle = q > 1.02 ? '#fff0b8' : q > 0.8 ? '#ffb347' : q > 0.6 ? '#f0702a' : '#8a3320'; g.fillRect(left + (flip ? hole.width - 1 - a : a), y, 1, 1);
+    }
   }
   /** Where the front hand of somebody is, in steps. */
   hand(who: Actor, x: number, act: Act, o: Walk = {}): [number, number] { const [a, b] = handOf(who, act, o.n ?? 0, 1, !!o.flip); return [x + a * (o.z ?? 1), (o.y ?? 0) - b * (o.z ?? 1)]; }
@@ -207,6 +249,7 @@ export class Stage {
     const g = this.g, form = o.form ?? 0, size = Math.round(this.k * (o.z ?? 1) * 0.8 * 8) / 8, skin = o.skin ?? 'own', n = o.n ?? Math.floor(this.t * (o.pace ?? 5) + id.length), y = o.y ?? 0, flip = !!o.flip, [bw] = bodyOf(id, form, 'own'), c = frameAt(id, form, skin, size, n);
     if (!o.bare) this.shade(x, y, (bw * size * 0.36) / this.k);
     const X = this.X(x), Y = this.Y(y) + footAt(size) - 1, put = (img: HTMLCanvasElement): void => {
+      if (o.shape) img = shaped(img, o.shape);
       g.save(); g.translate(X, Y - footAt(size)); if (o.tilt) g.rotate(o.tilt); const q = o.squash ?? 1; g.scale(flip ? -q : q, 1 / q); g.drawImage(img, -Math.round(img.width / 2), footAt(size) - img.height); g.restore();
     };
     const to: [HTMLCanvasElement, number] | null = o.drained ? [drained(frameAt(id, form, 'wild', size, n)), o.drained] : o.to ? [frameAt(id, form, o.to[0], size, n), o.to[1]] : null;

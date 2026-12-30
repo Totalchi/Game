@@ -5,7 +5,9 @@ import { paperAt } from '../core/papers';
 import { asked, chapterNo, found, goBelow, knock } from './below';
 import { OLD, OLD_DAYS } from '../core/olddays';
 import { LESSONS, LESSON_OF, LOOK, needsWhere, newTour, type Lesson, type TourId } from '../core/lessons';
-import { chapterCard, chapterLine, nameSheet, reelFor, storybook, vision } from './story';
+import { chapterCard, chapterLine, nameSheet, storybook } from './story';
+import { DAYS } from './film/days';
+import { film, known, picture } from './film/play';
 import { SIZES, sizeText, talk } from './reader';
 import { keepsake } from './olddays';
 import { calmRow, moonRow, sayRules, setCalm } from './hard';
@@ -137,6 +139,13 @@ export class App {
     // It begins with a film. Whoever was here before there was one is asked whether they want to see it.
     if (!this.s.seen.includes('r0')) this.tell('o0');
     else if (!this.s.seen.includes('o0')) { this.s.seen.push('o0'); this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'It has a beginning now'), h('p', {}, 'How it started, as a film of a minute and a half: a heart that skips a beat, an old man, and somebody who was talking to an oak tree.'), h('p', {}, 'You can also find it in your book, in the first chapter.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.close(() => this.play('o0')) }, 'Watch it'))))); }
+    // What came back along the road became films later on. Whoever has some of them already is told where they are.
+    if (!this.s.seen.includes('films')) {
+      const had = Object.keys(VISION).filter((k) => k !== 'o0' && this.s.seen.includes(k)).length;
+      this.s.seen.push('films');
+      if (had) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'Your memories move now'), h('p', {}, had > 1 ? `What came back to you along the road is a film now. You have ${had} of them already.` : 'What came back to you along the road is a film now. You have one already.'), h('p', {}, 'They are in your book, each in its own chapter.'),
+        h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this); } }, 'Open the book')))));
+    }
     this.tell('r0');
     if (loaded) this.arrivals();
     if (this.s.best >= 60 && !this.s.seen.includes('dark')) this.dusk();
@@ -470,7 +479,7 @@ export class App {
   private remind(stage: number): void {
     const x = OLD_DAYS.find((q) => q.at === stage);
     if (!x || this.s.old.includes(x.id)) return;
-    this.later(() => this.openModal(this.sheet('remind', reelFor(x.frame), h('h2', {}, 'A memory has come back'), h('p', {}, `“${x.name}”. You can live through it, and bring something home.`), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); this.fightOld(x.id); } }, 'Live through it')), h('p', { class: 'note' }, 'It stays in your story book, under Old days.'))));
+    this.later(() => this.openModal(this.sheet('remind', picture(DAYS[x.id], this.shakeOn, known(this)), h('h2', {}, 'A memory has come back'), h('p', {}, `“${x.name}”. You can live through it, and bring something home.`), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); this.fightOld(x.id); } }, 'Live through it')), h('p', { class: 'note' }, 'It stays in your story book, under Old days.'))));
   }
   /** The battle screen, part by part, and then a fight to try things in. */
   showFight(): void {
@@ -653,7 +662,7 @@ export class App {
   }
   /** A part of the story, new or read again. A new place opens with the name of its chapter. */
   play(key: string, done?: () => void): void {
-    if (VISION[key]) return this.later(() => vision(this, key, done));
+    if (VISION[key]) return this.later(() => film(this, key, done));
     const c = Number(/^r(\d+)$/.exec(key)?.[1] ?? -1);
     if (CHAPTERS[c]) this.later(() => chapterCard(this, c));
     this.speak(() => tellable(this.s, STORY[key]), done);

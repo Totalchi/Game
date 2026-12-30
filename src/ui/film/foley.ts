@@ -56,6 +56,21 @@ export class Foley {
   ting(v = 1, up = 0): void { this.play(0, (b, t) => { b.tone(N(31 + up), t, 0.7, 0.12 * v, 'sine'); b.tone(N(31 + up) * 2.76, t, 0.3, 0.05 * v, 'sine'); b.hiss(t, 0.02, 0.2 * v, 5200); }); }
   /** An oar goes in and comes out. */
   oar(): void { this.play(0, (b, t) => { b.hiss(t, 0.28, 0.2, 700); b.hiss(t + 0.16, 0.3, 0.12, 1500); b.tone(190, t + 0.42, 0.07, 0.06, 'square', 1.2); }); }
+  /** The left chain of a swing, on the way back. Nobody has ever oiled it. */
+  squeak(v = 1, wait = 0): void { this.play(wait, (b, t) => { b.tone(1180, t, 0.2, 0.05 * v, 'triangle', 1.34); b.tone(1770, t + 0.02, 0.16, 0.022 * v, 'square', 1.3); b.hiss(t, 0.09, 0.03 * v, 3400); b.tone(1420, t + 0.24, 0.13, 0.03 * v, 'triangle', 0.8); }); }
+  /** A pen on paper: so many strokes, and never two alike. */
+  scratch(n = 5, gap = 0.09, v = 1): void { this.play(0, (b, t) => { for (let i = 0; i < n; i++) b.hiss(t + i * gap + Math.random() * 0.02, 0.05 + Math.random() * 0.03, (0.07 + Math.random() * 0.05) * v, 2600 + Math.random() * 1700); }); }
+  /** Years of bread, on a counter. */
+  coins(n = 8): void { this.play(0, (b, t) => { for (let i = 0; i < n; i++) { const at = t + i * 0.075 + Math.random() * 0.03, f = 2300 + Math.random() * 1500; b.tone(f, at, 0.14, 0.05, 'sine'); b.tone(f * 1.52, at, 0.09, 0.025, 'sine'); b.hiss(at, 0.012, 0.09, 5200); } }); }
+  splash(v = 1): void { this.play(0, (b, t) => { b.hiss(t, 0.16, 0.24 * v, 900); b.hiss(t + 0.05, 0.3, 0.13 * v, 2300); for (let i = 0; i < 4; i++) b.tone(620 + Math.random() * 700, t + 0.12 + i * 0.07, 0.05, 0.03 * v, 'sine', 1.6); }); }
+  /** Something small that jumps out of somewhere. */
+  pop(up = 0, v = 1): void { this.play(0, (b, t) => { b.tone(N(7 + up), t, 0.09, 0.15 * v, 'sine', 1.7); b.tone(N(19 + up), t + 0.03, 0.12, 0.06 * v, 'triangle'); }); }
+  /** Four notes that belong together, one at a time: Bloom, Tide, Storm, Fire. */
+  beatnote(i: number): void { this.play(0, (b, t) => { const f = N([0, 4, 7, 12][i] ?? 12); b.tone(f, t, 0.9, 0.15, 'triangle'); b.tone(f * 2, t + 0.02, 0.6, 0.06, 'sine'); }); }
+  /** Paper that catches, or a coal in the water. */
+  sizzle(secs = 0.7, v = 1): void { this.play(0, (b, t) => { b.hiss(t, secs, 0.15 * v, 3800); for (let i = 0; i < 9; i++) b.hiss(t + Math.random() * secs, 0.02, 0.17 * v, 1800 + Math.random() * 2600); }); }
+  /** A row of voices that are all pleased about the same thing, from far away. */
+  cheers(n = 3): void { this.play(0, (b, t) => { for (let i = 0; i < n; i++) { const f = 300 + i * 70 + Math.random() * 40; b.tone(f, t + i * 0.06, 0.32, 0.055, 'triangle', 1.32); b.tone(f * 1.5, t + i * 0.06 + 0.04, 0.24, 0.02, 'sine', 1.3); } }); }
   /** The bell itself. Once is enough. */
   knell(v = 1): void { this.play(0, (b, t) => { [[-21, 3.4, 0.4], [-9, 2.8, 0.26], [-2, 2, 0.12], [3, 1.5, 0.1], [10, 0.9, 0.05]].forEach(([k, len, a]) => b.tone(N(k), t, len, a * v, 'sine')); b.hiss(t, 0.06, 0.24 * v, 900); }); }
   /** A stone wall that is asked for too much. */
