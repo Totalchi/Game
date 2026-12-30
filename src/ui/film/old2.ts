@@ -126,9 +126,9 @@ const justInCase: Shot = {
 // ---------------------------------------------------------------- v10. one place left
 /** The water between what burns and what does not. Everything further away than the boat. */
 export function river(s: Stage, burn: number, moon = 0): void { s.set('reach2', { hills: false, open: true, road: 0 }); s.tint('#2a1020', 0.2); redsky(s, 0.75 * burn); skyline(s, burn, { z: 0.72, lit: false }); water(s, s.rim, SEA.night, {}); if (burn > 0) for (const x of [-52, -20, 16, 47]) gleam(s, x + moon, s.rim - 1, s.rim * 1.5, '#e8662a'); }
-export function boat(s: Stage, x: number, who: readonly [Parameters<Stage['who']>[0], number][], o: { row?: boolean; box?: boolean; tilt?: number; ferry?: Parameters<Stage['who']>[2]; mood?: object; y?: number } = {}): void {
+export function boat(s: Stage, x: number, who: readonly [Parameters<Stage['who']>[0], number][], o: { row?: boolean; box?: boolean; tilt?: number; ferry?: Parameters<Stage['who']>[2] | null; mood?: object; y?: number } = {}): void {
   const y = (o.y ?? 0) + Math.sin(s.t * 1.7) * 0.6; for (const [w, dx] of who) s.who(w, x + dx, 'sit', { y: y + 5.4, bare: true, flip: dx > 20, n: Math.floor(s.t * 1.1 + dx) });
-  if (o.box) put(s, 'hatbox', x + 12, y + 8.6); s.who('ferry', x - 28, o.ferry ?? 'row', { y: y + 5, bare: true, flip: o.ferry === 'reach', item: o.ferry ? '' : 'oar', n: Math.floor(s.t * 2.2), mood: o.mood }); put(s, 'boat', x, y - 1);
+  if (o.box) put(s, 'hatbox', x + 12, y + 8.6); if (o.ferry !== null) s.who('ferry', x - 28, o.ferry ?? 'row', { y: y + 5, bare: true, flip: o.ferry === 'reach', item: o.ferry ? '' : 'oar', n: Math.floor(s.t * 2.2), mood: o.mood }); put(s, 'boat', x, y - 1);
   // The lamp on the bow, so that somebody on the bank can see that he is coming.
   s.rod([[x + 43, y + 12], [x + 43, y + 23]], '#8a5a3a', Math.max(1, Math.round(s.k * 0.8))); s.shine(x + 43, y + 25, 12 + s.flicker(), 0.8); s.g.fillStyle = '#fff2c0'; const c = Math.max(3, Math.round(s.k * 2.2)); s.g.fillRect(s.X(x + 43) - (c >> 1), s.Y(y + 26.4), c, c); gleam(s, x + 43, y - 4, 13, '#ffd77a');
 }
@@ -143,7 +143,7 @@ const rowed: Shot = {
 };
 /** The bank you are standing on, and what is behind you. */
 export const BANK = -36;
-export function shore(s: Stage): void { const g = s.g, x = s.X(BANK + 16), y = s.Y(4); g.fillStyle = '#1b0f1c'; g.fillRect(0, y, x + 3, s.h - y); g.fillStyle = '#4a2c30'; g.fillRect(0, y, x, 3); g.fillStyle = '#6d4038'; g.fillRect(0, y, x, 1); for (let i = 0; i < 7; i++) { g.fillStyle = '#2e1a26'; g.fillRect(x - 4 - i * 9, y + 6 + ((i * 5) % 9), 5, 2); } g.fillStyle = '#1b0f1c'; for (let i = 0; i < 5; i++) g.fillRect(x + 3 + i, y + 3 + i * 5, 2, s.h); }
+export function shore(s: Stage, to = BANK + 16): void { const g = s.g, x = s.X(to), y = s.Y(4); g.fillStyle = '#1b0f1c'; g.fillRect(0, y, x + 3, s.h - y); g.fillStyle = '#4a2c30'; g.fillRect(0, y, x, 3); g.fillStyle = '#6d4038'; g.fillRect(0, y, x, 1); for (let i = 0; i < 7; i++) { g.fillStyle = '#2e1a26'; g.fillRect(x - 4 - i * 9, y + 6 + ((i * 5) % 9), 5, 2); } g.fillStyle = '#1b0f1c'; for (let i = 0; i < 5; i++) g.fillRect(x + 3 + i, y + 3 + i * 5, 2, s.h); }
 const place: Shot = {
   len: 8.1, still: 4.4, air: 'sea', cues: [[0.3, (a) => a.oar()], [3.4, (a) => a.ting(0.5)], [6.1, (a) => a.sizzle(0.7, 0.4)]],
   draw: (s) => {

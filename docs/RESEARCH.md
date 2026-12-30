@@ -649,3 +649,27 @@ The same way of working, for everything in the story that was a still picture.
 - Old pictures were cropped to a strip in the book, with their own title across the heads. They are shown whole.
 
 **Tested**: every film from beginning to end with voice and music, on the size of a large iPhone; every shot on four screens with the smallest and the largest letters; the three taps; the built game with and without internet. **Not tested**: a real phone.
+
+### A stage behind every conversation
+
+Fifteen films are eight minutes. The story is an hour, and the rest of it was a portrait above a text. Drawing films for all of that would take months and nobody would watch them twice. So the conversations got a stage: the same people, the same places and the same way of drawing as the films, but put together from directions, one line of text for each conversation.
+
+| | |
+| --- | --- |
+| Conversations with people behind them | 179: 147 scenes, 24 before and after an old day, 4 last choices, 2 endings, 2 around the last lesson |
+| Lines, answers included | 1018 |
+| Places | 37 |
+| Added to the game | 28 kB, compressed |
+| Until there is something to see, on a machine four times slower | 0.3 to 1.1 s; the words are there at once |
+| Longest hitch while somebody speaks, there | 0.12 s in two of the fifteen measured, 0.08 s or less in the others; half of all frames within 17 ms |
+| The whole story, watched from the book | 64 minutes, in 13 episodes of 3.6 to 6.4 |
+
+**Found on the way**
+
+- **A picture may never make you wait for a word.** The words come first and the stage comes up behind them as soon as it is ready. What will be told next is drawn while something else is still on the screen.
+- **Board and portrait take a different part of every screen**, up to three quarters of a small phone with the largest letters. A camera on a fixed place hides somebody on half of all screens. It measures now what is left over.
+- **Somebody who comes in from the far edge of a wide screen is still walking when their line is over.** On a pc they step out from behind the portrait instead.
+- **Without directions people stand like posts.** Everybody has a few gestures of their own for that, so a direction is only needed where it means something.
+- **Whoever is far along had all of this behind them.** That is why a whole chapter can be watched from the book. A phone that goes dark after half a minute would spoil that, so the screen stays on while something is told.
+
+**Tested**: every line of all 179 on five sizes of screen, by drawing it and looking whether the speaker is in the picture; the real window on seven sizes with three sizes of letters, open questions, back, skip, calm, without a voice, and turning the phone in the middle; whole episodes with and without a voice; the built game with and without internet. **Not tested**: a real phone. That is also the only place where the screen can be seen staying on.

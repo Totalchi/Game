@@ -25,12 +25,16 @@ function perfect(s: Stage, x: number, y: number, t: number): void {
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3, d = 5 + q * 11; s.g.fillRect(s.X(x + Math.cos(a) * d), s.Y(y + Math.sin(a) * d), 2, 2); } s.g.globalAlpha = 1;
 }
 
+/** An open door, and the evening outside. */
+export const way = (s: Stage, x: number, y: number): void => s.art('way', 60, 60, ['#2a3a56', '#6d4632'], (p) => { p.poly([[-15, 0], [-15, -40], [-9, -47], [9, -47], [15, -40], [15, 0]], 1); p.poly([[-12, 0], [-12, -39], [-7.6, -44], [7.6, -44], [12, -39], [12, 0]], 0, { t: 1 }); }, x, y);
+/** The top of a roof with a chimney on it, at `y`. */
+export const ridge = (s: Stage, y: number): void => s.art('ridge', 300, 96, ['#4a7480', '#8a5a3a', '#7d7894'], (p) => { const T = 47; p.poly([[-150, 0], [-34, T * -1], [44, T * -1], [160, 0]], 0); for (let k = 0; k < 8; k++) { const v = 6 + k * 6, w = v * 2.47, r = (v - 6) * 2.47; p.limb(-34 - w, v - T, 44 + w, v - T, 0.9, 0.9, 0, { soft: true, t: 1 }); for (let i = 0; i < 16; i++) p.limb(-32 - r + (i * (78 + r * 2)) / 15 + (k % 2) * 3, v - T - 6, -33 - w + (i * (78 + w * 2)) / 15 + (k % 2) * 3, v - T, 0.8, 0.8, 0, { soft: true, t: 1 }); } p.limb(-35, -T, 45, -T, 3.4, 3.4, 1); p.poly([[-26, 3 - T], [-26, -13 - T], [-14, -13 - T], [-14, 3 - T]], 2); p.limb(-28, -13 - T, -12, -13 - T, 2.6, 2.6, 2, { d: -1 }); }, 0, y - 47);
 /** Not on her own: there is a boy in the doorway. */
 const bread: Shot = {
   len: 6, still: 1.5, draw: (s) => {
     const t = s.t, one = met(t, 0.8, 58, 14), two = met(t, 2.5, 58, 14), hit = (t > 1.3 && t < 1.8) || (t > 3 && t < 3.5), proud = t > 4.1; s.lens(1.36); s.camx = 0; room(s); put(s, 'shelf', -50, 4, { z: 0.8 }); for (const [x, y] of [[-62, 20], [-50, 20], [-38, 20], [-56, 35], [-42, 35]]) put(s, 'loaf', x, y - 0.4);
     s.shine(-24, 15, 26 + s.flicker() * 2, 0.55, [255, 150, 60]); s.who('baker', -23, proud ? 'hold' : hit ? 'cheer' : 'hold', { item: proud ? 'bread' : 'oar', n: proud ? 0 : Math.floor(t * 3), mood: proud ? GLAD : t > 0.8 ? WIDE : undefined });
-    s.art('way', 60, 60, ['#2a3a56', '#6d4632'], (p) => { p.poly([[-15, 0], [-15, -40], [-9, -47], [9, -47], [15, -40], [15, 0]], 1); p.poly([[-12, 0], [-12, -39], [-7.6, -44], [7.6, -44], [12, -39], [12, 0]], 0, { t: 1 }); }, 26, 4);
+    way(s, 26, 4);
     for (const [q, id, at] of [[one, 'ashling', 0.8], [two, 'zephyrkin', 2.5]] as const) if (t > at && q[2] < 1) s.beast(id, q[0], { flip: q[2] === 0, y: q[1], z: 0.7, drained: 1, pace: 9, tilt: q[2] * 3 });
     s.who('lad', 7, proud ? 'stand' : hit ? 'reach' : 'hug', { flip: proud, item: '', n: 0, mood: proud ? { eyes: 'open', mouth: 'smile' } : hit ? { eyes: 'shut' } : WIDE }); perfect(s, 17, 13, t - 1.42); perfect(s, 17, 13, t - 3.12);
     if (proud && t < 5.4) s.mark('!', 7, 26, '#ffe99c'); memory(s, 0.14);
@@ -73,7 +77,7 @@ const page: Shot = {
     const l: Pt3[] = [[40, 16, 44 + s.flicker() * 2], [-10, 9, 18]]; s.dark(0.66, l, '#0a0618'); s.glow(l, 0.4, [220, 200, 255]); s.fire(40, 12, 0.9, true); s.shine(-9, 8, 7 + s.flicker(), 0.7, [255, 120, 50]);
     // They are yours.
     s.eyes([[-50, 9, '#cfc4ea'], [-41, 14, '#cfc4ea'], [-58, 17, '#cfc4ea'], [-36, 6, '#cfc4ea']]);
-    s.beast('pyrelich', 12, { form: 0, flip: true, z: 1.02, pace: 3, tilt: t > 2.2 && t < 4 ? Math.sin(t * 5) * 0.04 : 0 }); if (t > 2.2 && t < 3.8) s.mark('...', 10, 38); s.frame(0.7);
+    s.who('priest', 13, t > 2.2 && t < 4 ? 'ask' : 'stand', { flip: true, item: '', n: Math.floor(t * 1.4), mood: t > 4.4 ? { eyes: 'up' } : undefined }); if (t > 2.2 && t < 3.8) s.mark('...', 10, 38); s.frame(0.7);
   },
 };
 /** The first one there ever was. */
@@ -88,6 +92,7 @@ const stick: Shot = {
 };
 /** The back row moves its mouths. */
 const ROW = [['old', -40], ['girl', -21], ['mother', 0], ['boy', 20], ['smith', 40]] as const;
+export function row(s: Stage, y: number): void { const b = Math.floor(s.t * 2.6); ROW.forEach(([w, x], i) => { s.who(w, x, 'hold', { y, item: 'letter', n: 0, flip: x > 0, mood: { eyes: (b + i) % 5 ? 'open' : 'shut', mouth: (b + (i >> 1)) % 3 ? 'open' : undefined } }); const q = (s.t * 0.6 + i * 0.23) % 1; s.g.globalAlpha = 1 - q; s.mark('note', x + Math.sin(q * 5 + i) * 3, y + 29 + q * 17, `rgb(${TONES[i % 4]})`); s.g.globalAlpha = 1; }); }
 const choir: Shot = {
   len: 7.4, still: 1.4, draw: (s) => {
     const t = s.t, off = t > 3.1 && t < 5.9, b = Math.floor(t * 2.6), l: Pt3[] = []; s.lens(1.36); s.camx = 0; s.set('reach2', { road: 0 }); s.tint('#0c1838', 0.2);
@@ -95,7 +100,7 @@ const choir: Shot = {
     if (off) { const a = t - 3.1, fight = a > 0.7 && a < 1.9; if (a > 0.3) s.beast('mournmaw', 66 - Math.min(1, a) * 8 + (a > 1.9 ? (a - 1.9) * 40 : fight ? Math.sin(a * 22) * 2 : 0), { flip: true, z: 0.8, y: 10, drained: 1, pace: 8 }); if (fight) { perfect(s, 48, 26, (a - 0.7) % 0.42); } }
     for (const [w, x] of [['hale', -10], ['four', 11]] as const) { const q = off ? clamp((t - 3.1) / 0.7) * (1 - clamp((t - 5.1) / 0.8)) : 0, go = q > 0 && q < 1; s.who(w, lerp(x, x + 32, q), go ? 'walk' : q === 1 ? 'swing' : 'stand', { y: 10, bare: true, flip: go && t > 5, n: go ? undefined : Math.floor(t * 6), mood: go || q === 1 ? undefined : { mouth: b % 2 ? 'open' : undefined, eyes: w === 'hale' ? 'open' : 'up' } }); }
     // They have been practising since autumn, and see nothing else.
-    ROW.forEach(([w, x], i) => { s.who(w, x, 'hold', { y: -5, item: 'letter', n: 0, flip: x > 0, mood: { eyes: (b + i) % 5 ? 'open' : 'shut', mouth: (b + (i >> 1)) % 3 ? 'open' : undefined } }); const q = (t * 0.6 + i * 0.23) % 1; s.g.globalAlpha = 1 - q; s.mark('note', x + Math.sin(q * 5 + i) * 3, 24 + q * 17, TONES[i % 4] ? `rgb(${TONES[i % 4]})` : '#fff'); s.g.globalAlpha = 1; });
+    row(s, -5);
     s.dark(0.34, l, '#060c24'); s.glow(l, 0.4); s.drift(16, ['#ffffff', '#cfe0ff'], 0.06); memory(s, 0.06);
   },
 };
@@ -104,7 +109,7 @@ const roof: Shot = {
   len: 5.8, still: 3.18, draw: (s) => {
     const t = s.t, flash = t > 3.05 ? Math.exp(-(t - 3.05) * 2.4) : 0, laugh = t > 2.2 && t < 5.2, lit = t > 3.05 && t < 3.5; s.lens(1.5); s.camx = 0; s.set('span2', { road: 0 }); s.tint('#0c1030', 0.34); s.rain(90, 0.5);
     const y = 13; if (lit) s.rod([[33, 74], [27, 60], [34, 50], [29, y + 32]], '#fff6d8', 2, '#b98cff');
-    s.art('ridge', 300, 96, ['#4a7480', '#8a5a3a', '#7d7894'], (p) => { const T = 47; p.poly([[-150, 0], [-34, T * -1], [44, T * -1], [160, 0]], 0); for (let k = 0; k < 8; k++) { const v = 6 + k * 6, w = v * 2.47, r = (v - 6) * 2.47; p.limb(-34 - w, v - T, 44 + w, v - T, 0.9, 0.9, 0, { soft: true, t: 1 }); for (let i = 0; i < 16; i++) p.limb(-32 - r + (i * (78 + r * 2)) / 15 + (k % 2) * 3, v - T - 6, -33 - w + (i * (78 + w * 2)) / 15 + (k % 2) * 3, v - T, 0.8, 0.8, 0, { soft: true, t: 1 }); } p.limb(-35, -T, 45, -T, 3.4, 3.4, 1); p.poly([[-26, 3 - T], [-26, -13 - T], [-14, -13 - T], [-14, 3 - T]], 2); p.limb(-28, -13 - T, -12, -13 - T, 2.6, 2.6, 2, { d: -1 }); }, 0, -34);
+    ridge(s, y);
     s.who('mourne', 0, laugh ? 'laugh' : t > 0.4 && t < 2.2 ? 'raise' : 'stand', { y, bare: true, n: Math.floor(t * (laugh ? 7 : 3)), mood: laugh ? undefined : SMILE }); s.who('four', 24, lit ? 'cheer' : 'hold', { y, bare: true, flip: true, n: lit ? Math.floor(t * 16) : 0 }); s.rod([[29, y + 6], [29, y + 31]], '#cdd6ea', Math.max(1, Math.round(s.k * 0.8)));
     // The laugh comes after two. It could already hear the third.
     [0.6, 1.4].forEach((a, i) => { if (t > a && t < 3) s.rod([[-7 + i * 5, y + 31], [-6 + i * 5, y + 38]], '#fff1d2', Math.max(1, Math.round(s.k))); }); if (lit) s.sparks(29, y + 30, 16, 10, 16, ['#fff6d8', '#b98cff', '#ffe99c']);

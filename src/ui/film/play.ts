@@ -3,7 +3,8 @@ import { VISION } from '../../core/saga';
 import type { App } from '../app';
 import { h, icon, said, setText, toggle } from '../dom';
 import { big } from '../gear';
-import { tools } from '../reader';
+import { awake } from '../awake';
+import { reading, tools, wayBack } from '../reader';
 import { Foley } from './foley';
 import { FILMS } from './films';
 import { BEAT } from './opening';
@@ -14,8 +15,6 @@ import { Stage, clamp } from './stage';
 const AHEAD = 0.07;
 /** How long the picture waits for a voice that still has to come in over a slow connection. */
 const PATIENCE = 2.6;
-/** How long somebody needs who reads and does not listen. */
-const reading = (text: string): number => 1.5 + text.length / 14;
 /** Moments of a shot that are drawn beforehand: spread out so that every pose and every light has been there. */
 const REHEARSALS = 26;
 
@@ -47,6 +46,7 @@ export function film(app: App, key: string, done?: () => void): void {
   const turned = (): void => { stale = true; };
   /** The cut. */
   const show = (n: number): void => {
+    awake();
     k = n; t = 0; over = null; cue = beat = tried = 0; first = shot().on ?? 0; gap = BEAT; locked = shot().on !== undefined; s.hit = -1; cutAt = total; pressed = false;
     setText(text, words(n)); setText(hint, ''); toggle(hint, 'on', false);
     [...dots.children].forEach((d, i) => d.classList.toggle('on', i === n));
@@ -94,7 +94,7 @@ export function film(app: App, key: string, done?: () => void): void {
     for (; first + beat * gap <= now + AHEAD; beat++) if (make && (!shot().asks || s.hit < 0)) make(a, beat, first + beat * gap - now);
     a.alive(total);
   };
-  const paint = (): void => { s.calm = !app.shakeOn; s.t = t; s.bt = (t - first) / gap; s.reset(); shot().draw(s); s.floor(); };
+  const paint = (): void => { Stage.last = performance.now(); s.calm = !app.shakeOn; s.t = t; s.bt = (t - first) / gap; s.reset(); shot().draw(s); s.floor(); };
   /** Is it time for the next one? */
   const onward = (): boolean => {
     const { asks, len } = shot();
@@ -147,6 +147,7 @@ export function film(app: App, key: string, done?: () => void): void {
     onpointerdown: (e: Event) => { if (asking() && !(e.target as HTMLElement).closest('.tools, .skip')) { answer(); pressed = true; } } },
     h('div', { class: 'film' }, name, s.cv, h('div', { class: 'cap' }, text, hint)), dots,
     h('div', { class: 'under' }, tools(app, () => go(k - 1, true), () => go(k, true), true), h('button', { class: 'skip', onclick: (e: Event) => { e.stopPropagation(); end(); } }, 'Skip'), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'))));
+  if (app.episode) el.append(wayBack(app, () => { turn++; stop(); }));
   s.cv.className = 'reel whole'; s.cv.setAttribute('aria-hidden', 'true');
   s.fit();
   window.addEventListener('resize', turned);
@@ -209,7 +210,7 @@ export function backdrop(app: App, draw: (s: Stage) => void, o: { at?: number } 
     if (stale) { stale = false; if (s.fit()) ready = false; }
     s.calm = !app.shakeOn;
     if (!ready) { if (!s.rehearse(draw, t, t / BEAT, 8)) return; ready = true; s.cv.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' }); }
-    t += dt; s.t = t; s.bt = t / BEAT; s.reset(); draw(s);
+    t += dt; s.t = t; s.bt = t / BEAT; s.reset(); draw(s); Stage.last = ms;
   };
   t = o.at ?? 0; s.cv.className = 'reel whole'; s.cv.setAttribute('aria-hidden', 'true'); s.fit(); s.known = known(app);
   window.addEventListener('resize', turned);

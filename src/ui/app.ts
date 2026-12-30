@@ -8,6 +8,7 @@ import { LESSONS, LESSON_OF, LOOK, needsWhere, newTour, type Lesson, type TourId
 import { chapterCard, chapterLine, nameSheet, storybook } from './story';
 import { DAYS } from './film/days';
 import { film, known, picture } from './film/play';
+import { prepare } from './film/talks';
 import { SIZES, sizeText, talk } from './reader';
 import { keepsake } from './olddays';
 import { calmRow, moonRow, sayRules, setCalm } from './hard';
@@ -78,6 +79,8 @@ export class App {
   private saveT = 0;
   /** How long this screen has been quiet, before it introduces itself. */
   private calm = 0;
+  /** While a chapter is being watched: the way back to the book. Whatever is told next takes it along. */
+  episode: (() => void) | null = null;
   private modal: HTMLElement | null = null;
   private queue: (() => void)[] = [];
   /** Your own game, while a lesson plays with borrowed things. */
@@ -143,7 +146,7 @@ export class App {
     if (!this.s.seen.includes('films')) {
       const had = Object.keys(VISION).filter((k) => k !== 'o0' && this.s.seen.includes(k)).length;
       this.s.seen.push('films');
-      if (had) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'Your memories move now'), h('p', {}, had > 1 ? `What came back to you along the road is a film now. You have ${had} of them already.` : 'What came back to you along the road is a film now. You have one already.'), h('p', {}, 'They are in your book, each in its own chapter.'),
+      if (had) this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'Your memories move now'), h('p', {}, had > 1 ? `What came back to you along the road is a film now. You have ${had} of them already.` : 'What came back to you along the road is a film now. You have one already.'), h('p', {}, 'They are in your book. You can watch a whole chapter there, with everybody who was in it.'),
         h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); storybook(this); } }, 'Open the book')))));
     }
     this.tell('r0');
@@ -234,7 +237,7 @@ export class App {
       const m = this.modal, to = ev.target as HTMLElement;
       if (!m || this.real || touring() || ev.repeat || ev.defaultPrevented || m.classList.contains('thegate') || to.matches?.('textarea')) return;
       const go = m.querySelector<HTMLElement>('[data-go]');
-      if (ev.key === 'Escape') { ev.preventDefault(); (leaving(m) ?? go)?.click(); }
+      if (ev.key === 'Escape') { ev.preventDefault(); (m.querySelector<HTMLElement>(':scope > .wx') ?? leaving(m) ?? go)?.click(); }
       else if ((ev.key === 'Enter' || ev.key === ' ') && !to.matches?.('input:not([type="range"])')) {
         const at = walked && to !== go && m.contains(to) ? to : null;
         // What you have walked to is pressed by the browser itself, if it is a real button.
@@ -466,9 +469,9 @@ export class App {
       this.snd.fanfare(true);
       this.speak(x.after, () => {
         if (A.winOld(s, id)) { this.refresh(); this.persist(); this.later(() => keepsake(this, x.id)); } else this.later(() => storybook(this, undefined, 'old'));
-      });
+      }, false, undefined, `${id}1`);
     });
-    if (again) go(); else this.speak(x.before, () => this.later(() => this.openModal(this.sheet('idea', h('h2', {}, x.name), h('p', {}, x.rule), x.hold ? h('p', { class: 'keyline' }, icon('hourglass'), `Hold for ${x.hold} rounds`) : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); go(); } }, 'Begin')))));
+    if (again) go(); else this.speak(x.before, () => this.later(() => this.openModal(this.sheet('idea', h('h2', {}, x.name), h('p', {}, x.rule), x.hold ? h('p', { class: 'keyline' }, icon('hourglass'), `Hold for ${x.hold} rounds`) : null, h('button', { class: 'btn', 'data-go': true, onclick: () => { this.closeModal(); go(); } }, 'Begin')))), false, undefined, `${id}0`);
   }
   /** After every boss something of the old days comes back. */
   /** The second night: from here on there are creatures that never come out by day, five more in every place. */
@@ -500,8 +503,8 @@ export class App {
       if (!won) { A.tally(this.s, f, false); return this.lost(f, () => this.fightEcho(), '“Again,” says Wren. “You’re dropping your left.”'); }
       const fresh = A.winEcho(this.s, f);
       this.snd.fanfare(true);
-      this.speak(LESSON.after, () => { if (fresh) toast('Wren’s walking stick: +15% damage on Perfect strikes, +10% spirit. And 5 rift keys and 10 insight.', 'gold'); });
-    }));
+      this.speak(LESSON.after, () => { if (fresh) toast('Wren’s walking stick: +15% damage on Perfect strikes, +10% spirit. And 5 rift keys and 10 insight.', 'gold'); }, false, undefined, 'echo1');
+    }), false, undefined, 'echo0');
   }
   /** Down the stair, to the first Warden. */
   fightFirst(again = false): void {
@@ -513,7 +516,7 @@ export class App {
     });
     if (again) return go();
     if (!this.s.seen.includes('z1')) this.s.seen.push('z1');
-    this.speak(() => tellable(this.s, STORY.z1), go, false, 'memory');
+    this.speak(() => tellable(this.s, STORY.z1), go, false, 'memory', 'z1');
   }
   /** The stair under the bell, from the map or the book. */
   below(): void { goBelow(this); }
@@ -663,9 +666,10 @@ export class App {
   /** A part of the story, new or read again. A new place opens with the name of its chapter. */
   play(key: string, done?: () => void): void {
     if (VISION[key]) return this.later(() => film(this, key, done));
-    const c = Number(/^r(\d+)$/.exec(key)?.[1] ?? -1);
-    if (CHAPTERS[c]) this.later(() => chapterCard(this, c));
-    this.speak(() => tellable(this.s, STORY[key]), done);
+    const c = Number(/^r(\d+)$/.exec(key)?.[1] ?? -1), on = (first = false): void => this.speak(() => tellable(this.s, STORY[key]), done, first, undefined, key);
+    if (!CHAPTERS[c]) return on();
+    prepare(this, key);
+    this.later(() => chapterCard(this, c, () => on(true)));
   }
   /** Whoever came to live here since the last time gets introduced, one at a time. The night that Mourne came needs no introduction. */
   private arrivals(): void {
@@ -688,8 +692,9 @@ export class App {
     this.tell('x12');
   }
   /** A conversation. From inside a dialog the talk takes its place; otherwise it waits its turn. */
-  speak(said: readonly Line[] | (() => Line[]), done?: () => void, first = false, song?: string): void {
-    const start = (): void => { const lines = typeof said === 'function' ? said() : said; if (lines.length) talk(this, lines, () => this.close(done), song); else this.close(done); };
+  speak(said: readonly Line[] | (() => Line[]), done?: () => void, first = false, song?: string, key?: string): void {
+    if (key) prepare(this, key);
+    const start = (): void => { const lines = typeof said === 'function' ? said() : said; if (lines.length) talk(this, lines, () => this.close(done), song, key); else this.close(done); };
     if (first) this.close(start); else if (this.modal && this.tab === 'home' && !this.queue.length) start(); else this.later(start);
   }
   private evolved(id: string): void {

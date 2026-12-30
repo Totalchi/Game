@@ -14,7 +14,7 @@ export type Folk = 'baker' | 'girl' | 'boy' | 'tot' | 'mother' | 'old' | 'smith'
   /** Wren when he was twelve, when he was forty, and halfway. */
   | 'lad' | 'wrenthen' | 'wrenmid'
   /** You when you were six, whoever listened for you, whoever kept a place for you, and whoever is still waiting for you on a hill. */
-  | 'kid' | 'gran' | 'ferry' | 'rival';
+  | 'kid' | 'gran' | 'ferry' | 'rival' | 'priest';
 export type Actor = Exclude<Who, 'wraith' | 'journal' | 'teller' | 'paper' | 'lantern'> | Folk;
 // skin, cloth, hair, light, dark: the same five as everybody else.
 const FOLK: Record<Folk, { pal: string[]; k: number; long?: boolean }> = {
@@ -33,8 +33,10 @@ const FOLK: Record<Folk, { pal: string[]; k: number; long?: boolean }> = {
   gran: { pal: ['#d8a07c', '#56784e', '#d8d2dc', '#c98fae', '#2a1c24'], k: 0.94, long: true },
   ferry: { pal: ['#a88a78', '#8a7fae', '#4a4058', '#ffcf5e', '#221a30'], k: 1.04 },
   rival: { pal: ['#e8b48e', '#4a5a9c', '#d9b45c', '#f6ead2', '#241a2a'], k: 1.02 },
+  priest: { pal: ['#c9a184', '#dcd2c4', '#b9b2c4', '#b7a0e8', '#2a2034'], k: 1.04, long: true },
 };
 const isFolk = (x: Actor): x is Folk => x in FOLK;
+export const isActor = (x: string): boolean => x in FOLK || (x in PAL && !['journal', 'teller', 'paper', 'lantern'].includes(x));
 export const sizeOf = (x: Actor): number => (isFolk(x) ? FOLK[x].k : x === 'pim' || x === 'wick' ? 0.74 : x === 'rook' || x === 'bram' ? 1.06 : 1);
 
 // ---------------------------------------------------------------- how
@@ -154,7 +156,8 @@ export const BEATS: Partial<Record<Act, number>> = { walk: 4, tired: 4, run: 4, 
 /** Colours for things in the hand, after the five of whoever holds them. */
 const THINGS = ['#8a5a3a', '#ffcf5e', '#efe2c2', '#b9c4d8', '#b4553c', '#c98a4a', '#fff2c0', '#6b8f4e'];
 const WOOD = 5, BRASS = 6, PAGE = 7, STEEL = 8, RED = 9, CRUST = 10, FLAME = 11, GREEN = 12;
-export type Item = 'lantern' | 'dead' | 'stick' | 'bread' | 'half' | 'cup' | 'book' | 'pole' | 'oar' | 'sack' | 'letter' | 'ladder' | 'flower' | 'dough' | 'pan' | 'needle' | 'twig' | 'pen' | 'plate' | 'can' | 'bundle' | 'bowl' | 'boot' | 'list';
+export const ITEMS = ['jar', 'spanner', 'pie', 'spoon', 'lantern', 'dead', 'stick', 'bread', 'half', 'cup', 'book', 'pole', 'oar', 'sack', 'letter', 'ladder', 'flower', 'dough', 'pan', 'needle', 'twig', 'pen', 'plate', 'can', 'bundle', 'bowl', 'boot', 'list'] as const;
+export type Item = (typeof ITEMS)[number];
 function carry(p: Shape, it: Item, x: number, y: number, act: Act): void {
   switch (it) {
     case 'lantern': case 'dead': {
@@ -182,6 +185,10 @@ function carry(p: Shape, it: Item, x: number, y: number, act: Act): void {
     case 'bundle': p.ell(x + 0.6, y - 0.6, 4.6, 3.2, RED); p.ell(x + 2.8, y - 2, 2, 1.9, 0, { t: 4 }); p.ell(x + 3.4, y - 1.8, 0.4, 0.4, 4, { t: 0, soft: true }); return;
     case 'boot': p.poly([[x - 1, y - 4], [x + 2.6, y - 4], [x + 2.8, y], [x + 6, y + 1], [x + 6, y + 2.6], [x - 1, y + 2.6]], WOOD); p.ell(x + 1.4, y - 1, 1.1, 1.1, BRASS, { soft: true, t: 3 }); return;
     case 'list': p.poly([[x - 0.6, y - 4], [x + 4.6, y - 4.6], [x + 5.2, y + 5.4], [x, y + 6]], PAGE, { t: 4 }); for (let i = 0; i < 4; i++) p.limb(x + 0.8, y - 2 + i * 1.9, x + 3.8, y - 2.4 + i * 1.9, 0.5, 0.5, WOOD, { soft: true, t: 1 }); return;
+    case 'jar': p.poly([[x - 1.6, y + 2.4], [x - 2, y - 3.4], [x - 0.8, y - 5.4], [x + 3.4, y - 5.4], [x + 4.6, y - 3.4], [x + 4.2, y + 2.4]], STEEL, { t: 3 }); p.ell(x + 1.3, y - 0.8, 2, 2.3, FLAME, { soft: true, t: 4 }); p.limb(x - 0.8, y - 6, x + 3.4, y - 6, 1.7, 1.7, BRASS); return;
+    case 'spanner': p.limb(x - 0.6, y + 4.6, x + 1.6, y - 5.4, 1.7, 1.7, STEEL); p.ell(x + 2, y - 7, 2.5, 2.4, STEEL); p.ell(x + 2.6, y - 8.4, 1.1, 1.5, 4, { t: 0, soft: true }); return;
+    case 'pie': p.ell(x + 3.4, y + 0.6, 6, 1.7, STEEL, { d: -1 }); p.ell(x + 3.4, y - 1, 5.2, 2.6, CRUST); for (const q of [-2, 0.4, 2.8]) p.limb(x + 3 + q, y - 2.6, x + 3.8 + q, y - 1, 0.8, 0.8, 4, { soft: true, t: 2 }); return;
+    case 'spoon': p.limb(x, y + 2.6, x + 1.6, y - 4, 1.2, 1.2, STEEL); p.ell(x + 2, y - 5.8, 1.7, 2.2, STEEL, { t: 4 }); return;
     case 'needle': p.poly([[x - 1, y - 2], [x + 4, y - 1.4], [x + 5, y + 3], [x - 1, y + 3.4]], RED); return;
   }
 }
@@ -225,6 +232,7 @@ const HEAD: Partial<Record<Actor, (p: Shape, back: boolean) => void>> = {
   mother: (p) => { p.poly([[-6, -12], [-6.4, -22], [-1, -26.6], [5, -25], [6, -20], [2, -23.4], [-3, -21], [-3, -12]], 2); },
   old: (p, b) => { if (!b) p.poly([[-1, -17], [0, -14], [4, -14.4], [5, -17]], 2); p.poly([[-7, -22], [-3, -26], [5, -26], [9, -22]], 1); },
   smith: (p, b) => { if (!b) p.poly([[-2, -18], [0, -13.6], [4, -14], [5.4, -18]], 2); },
+  priest: (p) => { p.poly([[-6, -21.4], [-5.4, -29], [0.4, -34], [6, -29], [7, -21.4]], 1); p.limb(-5.8, -22.6, 6.8, -22.6, 1.8, 1.8, 3, { d: -1 }); p.limb(0.5, -31, 0.5, -26, 1, 1, 3, { soft: true }); },
   lamp: (p) => { p.poly([[-6, -22], [-4, -27], [4, -27], [6, -22]], 1); p.limb(-7, -21.6, 8, -21.6, 1.8, 1.8, 1, { d: -1 }); },
   lad: (p) => { p.ell(0.2, -23.6, 5.4, 3, 2); p.poly([[-3.4, -25], [-2.6, -29], [0.4, -26.4], [2, -28.6], [3, -25]], 2, { soft: true }); },
   wrenthen: (p, b) => { if (!b) p.poly([[-2, -18], [0, -13.6], [4, -14.4], [5, -18]], 2); },
@@ -245,6 +253,7 @@ const BODY: Partial<Record<Actor, (p: Shape, back: boolean) => void>> = {
   baker: (p, b) => { if (!b) p.poly([[-4, -13], [4, -13], [5, -4], [-5, -4]], 3, { t: 4 }); },
   smith: (p, b) => { if (!b) p.poly([[-4, -13], [4, -13], [5, -3], [-5, -3]], 2, { d: 1 }); },
   mother: (p, b) => { if (!b) p.poly([[-3.6, -10], [3.6, -10], [5, -2], [-5, -2]], 3, { d: -1 }); },
+  priest: (p, b) => { if (!b) p.poly([[-1.6, -15], [2.6, -15], [3.4, -2], [-2.4, -2]], 3); },
   gran: (p, b) => { p.poly([[-5.4, -15.4], [5, -15.6], [6.4, -9.4], [b ? 0 : 1.4, -8], [-6.4, -9.4]], 3); },
   rival: (p, b) => { if (!b) p.limb(-4, -14, 4.6, -5, 1.6, 1.6, 3, { t: 4 }); },
 };
@@ -258,10 +267,12 @@ export interface Wear { act: Act; n: number; item?: Item | ''; k: number; /** Bu
 /** Room around the feet, in the measure of the figure: left and right, up, and down. */
 const WIDE = 25, HIGH = 48, LOW = 13;
 /** One pose of one person. The feet are in the middle, `drop(k)` above the bottom edge. */
-export function pose(who: Actor, w: Wear): HTMLCanvasElement {
+export function pose(who: Actor, w: Wear, fresh?: () => void): HTMLCanvasElement {
   const item = w.item ?? OWN[who] ?? '', key = `${who}|${w.act}|${w.n}|${item}|${w.k}|${w.gone ? 1 : 0}|${w.mood?.eyes ?? ''}${w.mood?.mouth ?? ''}`;
   let c = pics.get(key);
   if (c) return c;
+  // Whoever is only rehearsing may want to do this another time.
+  fresh?.();
   const k = w.k * sizeOf(who), p = new Pix(Math.ceil(WIDE * 2 * w.k), Math.ceil((HIGH + LOW) * w.k), [...(isFolk(who) ? FOLK[who].pal : PAL[who]), ...THINGS].map(ramp));
   p.view(Math.round(WIDE * w.k), Math.round(HIGH * w.k), k);
   body(p, who, { ...POSES[w.act](w.n), ...w.mood }, w.act, item, k);

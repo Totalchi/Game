@@ -50,7 +50,7 @@ export function goBelow(app: App): void {
 export function asked(app: App): void {
   if (!app.s.seen.includes('z2')) app.s.seen.push('z2');
   app.persist();
-  app.speak(() => tellable(app.s, STORY.z2), () => lastQuestion(app), false, '');
+  app.speak(() => tellable(app.s, STORY.z2), () => lastQuestion(app), false, '', 'z2');
 }
 export function lastQuestion(app: App): void {
   const s = app.s, five = fifthOpen(s);
@@ -71,7 +71,7 @@ function choose(app: App, n: number): void {
     app.snd.fanfare(true);
     toast(`${x.name}. ${x.perk}.${fresh ? ' And 10 rift keys and 15 insight.' : ''}`, 'gold');
     app.go('home', true);
-  }), true, song);
+  }), true, song, song);
 }
 /** For the book: what is still missing for the thing you can almost hear. */
 export function almost(s: State): (Node | null)[] {

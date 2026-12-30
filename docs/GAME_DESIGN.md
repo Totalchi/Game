@@ -263,6 +263,32 @@ What the opening leaves open on purpose: that there was ever a fourth beat, who 
 | `shots.ts`, `films.ts` | What a shot is, and which film belongs to which moment |
 | `play.ts` | Voice, music, picture and taps together; the small pictures on a page; a picture behind a title |
 
+### The people behind the words
+
+A film is for the moments that turn the story. Everything else is said in conversations, and there the people themselves stand behind the words: 179 conversations, 1018 lines, 37 places. They walk in, sit down, look away, hand you a pie. A Wraith is only light and dark until it remembers.
+
+- **It is still a conversation.** One line per tap or by itself, back a line, the size of the letters, Skip. The picture never waits for anything and nothing waits for the picture.
+- **It is your game.** Your first creature stands behind you in the form and the skin it wears. By your own fire stand the buildings you built, on the place where you put them. The weather and the hour are those of the land and the night you are in.
+- **Whoever speaks can be seen.** Board, portrait and answers take a different part of every screen, and more of it with larger letters. The stage measures what is left over, for the longest thing that will be said, and moves up. When it gets very tight, legs may go behind the answers. Nobody loses their head.
+- **For whoever wants it calm** the world stands still, and only the people in it do something.
+- **Watch a chapter.** Under its chapter in the book is *Watch*: every scene you have had, one after the other and by itself, films included. That makes thirteen episodes of four to six minutes. The cross in the corner leads back to the book. While something is being told the screen stays on, where the browser can do that.
+
+How it is written down (`scenes.ts`): one line of text per conversation, with a place, who stands where, and what they do at which line. Whoever has no directions for a line talks with their own hands (`talks.ts`).
+
+```
+s29: 'road | wren 12 | 0:reach 1:light 2:cock.s'
+```
+
+On the road, Wren at twelve steps to the right of the middle. At the first line he reaches out, at the second he holds up his light, at the third he tilts his head and smiles. The whole notation stands at the top of the file.
+
+| File | What it does |
+|---|---|
+| `scenes.ts` | The directions for every conversation, and how they are read |
+| `sets.ts` | The 37 places: what stands there, what it does, and where somebody can stand |
+| `talks.ts` | Who is where at this line, how they get there, where the camera is, and what is drawn beforehand |
+
+A new conversation without directions fails a test (`tests/talks.test.ts`). The same test draws every line of all of them on five sizes of screen, and looks whether whoever speaks can be seen.
+
 ### The story
 
 Three documents say what is true and why: [STORY_AUDIT.md](STORY_AUDIT.md) (what there was), [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md) (the world, five acts, factions, choices, endings) and [CHARACTERS.md](CHARACTERS.md). Read those before writing a line.
@@ -280,7 +306,7 @@ Three documents say what is true and why: [STORY_AUDIT.md](STORY_AUDIT.md) (what
 - Edda, a lamplighter from Candlewick, lost her son on the night the story turns around. Her part runs from chapter 2 to the end.
 - What the fourth Warden says in a memory is burned away until you know who that was. Then the same words can be read, and heard.
 - Everything is spoken. Tap to go on, or let it go on by itself. You can go back a line, and choose the size of the letters.
-- The story book shows a whole chapter on one page and can read it to you. Tap a line to hear the story from there.
+- The story book shows a whole chapter on one page and can read it to you. Tap a line to hear the story from there. You can also watch it, from the first scene to the last.
 - Everything can be read again in the story book, by the fire or from the road. Players from before this story get the parts of the places they have already passed. Scenes that were written later wait in their own chapters, with a number, and can be heard one by one.
 
 - After a defeat someone at the fire says something. The first defeats also open new talks.

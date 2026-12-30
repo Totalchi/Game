@@ -81,8 +81,9 @@ const faces: Shot = {
 export const PIER = [-36, -12, 12, 36] as const;
 type Seat = { act?: 'dangle' | 'giggle' | 'nibble'; item?: 'half' | 'bread' | ''; mood?: object; flip?: boolean };
 /** Summer, and the four of them on the edge of it. */
+export const jetty = (s: Stage): void => { s.set('reach', { hills: false, open: true, deep: 0 }); water(s, 2.6, SEA.day); put(s, 'pier', 0, 2.4); };
 export function pier(s: Stage, seats: readonly Seat[] = []): void {
-  s.set('reach', { hills: false, open: true, deep: 0 }); water(s, 2.6, SEA.day); put(s, 'pier', 0, 2.4);
+  jetty(s);
   (['wrenthen', 'hale', 'mourne', 'four'] as const).forEach((w, i) => { const o = seats[i] ?? {}; s.who(w, PIER[i], o.act ?? 'dangle', { y: 1, bare: true, item: o.item ?? '', mood: o.mood, flip: o.flip, n: Math.floor(s.t * (o.act === 'giggle' ? 7 : o.act === 'nibble' ? 5 : 1.4) + i * 1.3) }); });
   // Where a foot goes in, the water answers.
   PIER.forEach((x, i) => { for (let j = 0; j < 2; j++) { const q = (s.t * 0.7 + i * 0.37 + j * 0.5) % 1; s.ring(x + 5 * (seats[i]?.flip ? -1 : 1), 2, 2.4 + q * 7, q, '#e9fff4', 1, 0.3); } });

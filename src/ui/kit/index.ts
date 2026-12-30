@@ -15,13 +15,14 @@ import { shaftPanel } from './shaft';
 import { dotOf } from './skin';
 import { trim } from './trim';
 import { warm } from './warm';
-import { hang } from './window';
+import { cross, hang } from './window';
 
 let trail: Trail | null = null, roost: Roost | null = null, haven: Haven | null = null;
 export const kit: Gear = {
   ...basics,
   trim: (app, parts) => (big() ? trim(app, parts) : null),
   hang,
+  cross,
   rift: (el, ring, shakes) => new RiftOpening(el, ring, shakes),
   seal,
   camp: nightCamp,

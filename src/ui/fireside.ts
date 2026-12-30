@@ -153,7 +153,7 @@ export function askEnding(app: App): void {
       s.ending = i + 1;
       app.refresh();
       app.persist();
-      app.speak(e.lines, () => { app.snd.fanfare(true); toast(i ? 'The first night is over. The Knell beats by itself.' : 'The first night is over. You hold it together.', 'gold'); }, true);
+      app.speak(e.lines, () => { app.snd.fanfare(true); toast(i ? 'The first night is over. The Knell beats by itself.' : 'The first night is over. You hold it together.', 'gold'); }, true, undefined, `end${i + 1}`);
     } }, h('b', {}, e.name), h('span', {}, e.text), h('small', {}, e.perk))))));
 }
 /** A face and a line, for smaller moments. */

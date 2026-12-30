@@ -50,6 +50,8 @@ export interface Gear extends Basics {
   timing(cv: HTMLCanvasElement): Timing;
   /** Hangs a dialog in a frame. */
   hang(el: HTMLElement): void;
+  /** The red cross of such a frame, for something that has none. */
+  cross(away: (ev: Event) => void, name?: string): HTMLElement;
   /** The Rift over the whole window, behind what is in this dialog. Without its ring it is only the light somebody arrives in. */
   rift(el: HTMLElement, ring: boolean, shakes: boolean): Opening;
   /** The seal on the back of a card. */

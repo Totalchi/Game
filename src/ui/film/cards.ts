@@ -5,7 +5,8 @@ import { lerp, line, type Pt3, type Stage } from './stage';
 
 /** Who goes along by then. Wren stays at home when it goes to the water, and after the Rotwood he stays on his hill. */
 const WITH: readonly (readonly Actor[])[] = [['wren'], [], ['wren'], ['hale'], ['hale'], ['hale'], ['hale', 'pim'], ['hale'], ['hale', 'pim'], ['hale'], ['hale'], ['hale', 'pim'], ['hale', 'mourne']];
-const AIR: Record<string, (s: Stage) => void> = {
+/** What is in the air of a country. */
+export const AIR: Record<string, (s: Stage) => void> = {
   cinder: (s) => s.embers(26), reach: (s) => s.drift(9, ['#e9fff4', '#bff0e4'], 0.05, 14), rot: (s) => s.drift(16, ['#9cc35c', '#d9e08a', '#6f9c46'], 0.07),
   span: (s) => s.drift(26, ['#ffffff', '#dfe8ff'], 0.1), pyre: (s) => s.drift(26, ['#d8c9b8', '#b7a59a', '#fff1d2'], 0.06), hollow: (s) => s.embers(20, ['#ffd0e0', '#ff7a9c', '#8a2f5a']), below: (s) => s.embers(16, ['#fff1d2', '#c9b8ff', '#6a5aa8'], 0.6),
 };

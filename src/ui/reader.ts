@@ -7,8 +7,12 @@ import { speakerOf } from '../core/voice';
 import type { State } from '../core/state';
 import { still } from './creatures';
 import { h, icon, said, setText, sprite, toggle } from './dom';
+import { numbered, script } from './film/scenes';
+import { theatre, type Room } from './film/talks';
 import { portrait } from './portraits';
 import { bedOf } from './tunes';
+import { awake } from './awake';
+import { gear } from './gear';
 import type { App } from './app';
 
 /** Reading aloud, reading back, and reading at your own size: the same few buttons wherever there is a story. */
@@ -48,23 +52,34 @@ export const breath = (app: App, el: HTMLElement, spoken: boolean, next: () => v
   window.setTimeout(() => { if (el.isConnected && app.s.opts.read && app.s.opts.voice && !document.hidden) next(); }, ms);
 };
 
+/** How many seconds somebody needs who reads and does not listen. */
+export const reading = (text: string): number => 1.5 + text.length / 14;
+/** Going on by itself, also where nobody speaks: then it waits for as long as it takes to read. */
+export const onward = (app: App, el: HTMLElement, text: string, spoken: boolean, next: () => void): void => {
+  if (spoken) return breath(app, el, true, next);
+  window.setTimeout(() => { if (el.isConnected && app.s.opts.read && !document.hidden) next(); }, reading(text) * 1000);
+};
+/** While a chapter is watched from the book: a cross in the corner, back to where you were. */
+export const wayBack = (app: App, stop: () => void): HTMLElement => { const out = app.episode; app.episode = null; return gear().cross((ev) => { ev.stopPropagation(); stop(); app.close(out ?? undefined); }, 'Back to the book'); };
+
 /** Each of the four who come from outside brings a sound of their own. Two at once do not. */
 const SOUND: Partial<Record<Line['who'], string>> = { maud: 'keepers', lull: 'choir', fray: 'unbound', ott: 'archive' };
 const soundOf = (list: readonly Line[]): string | undefined => { const all = new Set(list.map((x) => SOUND[x.who]).filter(Boolean)); return all.size === 1 ? [...all][0] : undefined; };
 /** What there is to hear, written down. */
 const caption = (l: Line): HTMLElement | null => (l.note ? h('em', { class: 'note1' }, icon('music'), l.note) : null);
-/** A conversation, one line per tap. Skipping counts as having heard it, but a question to you is never skipped over. */
-export function talk(app: App, said: readonly Line[], done: () => void, song: string | undefined = soundOf(said) ?? bedOf(said)): void {
-  const s = app.s, list = said.slice();
+/** A conversation, one line per tap. Skipping counts as having heard it, but a question to you is never skipped over. A part of the story has a `key`, and then the people themselves stand behind their words. */
+export function talk(app: App, said: readonly Line[], done: () => void, song: string | undefined = soundOf(said) ?? bedOf(said), key?: string): void {
+  const s = app.s, list = said.slice(), ids = key ? numbered(script(key), said) : [], out = !!app.episode;
   const pic = h('div', { class: 'face' }), who = h('b', {}), text = h('p', { 'aria-live': 'polite' }), more = h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'));
   let i = -1, asking = false, turn = 0;
   const hear = h('div', { class: 'hear' });
   const say = h('div', { class: 'say' }), el = h('div', { class: 'modal talk', role: 'dialog', 'aria-modal': 'true', onclick: () => step(1) }, say);
   const answer = (all: Reply[], x: Reply): void => { asking = false; reply(s, all, x.id); app.persist(); say.querySelector('.replies')?.remove(); say.classList.remove('ask'); put(x); step(1); };
   /** What you said the first time is what you said. */
-  const put = (x: Reply): void => { list[i] = { ...list[i], ask: undefined }; list.splice(i + 1, 0, { who: 'you', text: x.say }, ...x.then); };
+  const put = (x: Reply): void => { list[i] = { ...list[i], ask: undefined }; list.splice(i + 1, 0, { who: 'you', text: x.say }, ...x.then); ids.splice(i + 1, 0, x.id, ...x.then.map((_, j) => `${x.id}.${j}`)); };
   const show = (): void => {
     const l = list[i], mine = ++turn, it = speaker(s, l), img = sprite(it.img);
+    awake();
     img.animate([{ transform: 'translateY(8px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 180 });
     pic.replaceChildren(img);
     setText(who, it.name);
@@ -82,21 +97,39 @@ export function talk(app: App, said: readonly Line[], done: () => void, song: st
       }
     }
     if (l.cue) app.snd.cue(l.cue);
-    speakLine(app, l, (spoken) => { if (mine === turn && !asking) breath(app, el, spoken, () => { if (mine === turn) step(1); }); });
+    play?.say(ids, list, i);
+    speakLine(app, l, (spoken) => {
+      if (mine !== turn) return;
+      play?.quiet(spoken);
+      const on = (): void => { if (mine === turn) step(1); };
+      if (!asking) { if (out) onward(app, el, l.text, spoken, on); else breath(app, el, spoken, on); }
+    });
     readyLine(app, list[i + 1]);
   };
   const step = (d: number): void => {
     if (asking && d > 0) return;
     if (i + d < 0) return;
-    if (i + d >= list.length) { turn++; app.snd.hush(); return done(); }
+    if (i + d >= list.length) { turn++; app.snd.hush(); play?.end(); return done(); }
     if (asking) { asking = false; say.querySelector('.replies')?.remove(); say.classList.remove('ask'); }
     app.snd.tap();
     i += d;
     show();
   };
   const skip = (): void => { if (asking) return; let k = i + 1; while (k < list.length && !list[k].ask) k++; i = k - 1; step(1); };
-  say.append(pic, h('div', { class: 'words' }, who, text, hear), h('div', { class: 'under' }, tools(app, () => step(-1), show), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); skip(); } }, 'Skip'), more));
+  say.append(pic, h('div', { class: 'words' }, who, text, hear), h('div', { class: 'under' }, tools(app, () => step(-1), show, out), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); skip(); } }, 'Skip'), more));
   if (song !== undefined) el.dataset.song = song;
+  if (out) el.append(wayBack(app, () => { turn++; app.snd.hush(); play?.end(); }));
+  /** What is left over by the board and the portrait when they are at their largest: with the longest thing that will be said here. */
+  const measure = (): Room => {
+    const cv = play!.cv, q = cv.height / Math.max(1, cv.offsetHeight), was = text.textContent ?? '', told = say.classList.contains('told'), ask = say.querySelector<HTMLElement>('.replies'), up = cv.height > cv.width * 1.15;
+    const at: Room['ask'] = ask ? [(say.offsetLeft + ask.offsetLeft) * q, (say.offsetTop + ask.offsetTop) * q - 4] : null;
+    say.classList.remove('told'); text.textContent = list.flatMap((l) => [l, ...(l.ask ?? []).flatMap((x) => x.then)]).reduce((a, l) => (l.text.length > a.length ? l.text : a), was);
+    const feet = (say.offsetTop + (up ? pic.offsetTop : 0)) * q - 4, right = (say.offsetLeft + pic.offsetLeft + pic.offsetWidth) * q;
+    text.textContent = was; toggle(say, 'told', told);
+    return { feet, ask: at, right };
+  };
+  const play = theatre(app, key, measure);
+  if (play) { el.classList.add('staged'); toggle(el, 'cut', play.follows); el.prepend(play.cv); }
   app.openModal(el);
   step(1);
 }
@@ -123,6 +156,7 @@ export function page(app: App, title: string, sub: string, blocks: Block[], back
     r.el.querySelector('.reel')?.dispatchEvent(new Event('again'));
     r.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     readyLine(app, rows[i + 1]?.l);
+    awake();
     speakLine(app, r.l, () => window.setTimeout(() => { if (now === i && r.el.isConnected && !document.hidden) play(i + 1); }, 420));
   };
   const listen = h('button', { class: 'btn listen', onclick: () => {

@@ -18,7 +18,7 @@ export function oldPage(app: App, again: () => void): (Node | null)[] {
     const won = s.old.includes(x.id);
     return h('section', { class: `oldday ${won ? 'won' : ''}` }, h('div', { class: 'oldpic' }, picture(DAYS[x.id], app.shakeOn, known(app)), h('b', {}, x.name)), h('p', {}, x.rule),
       h('div', { class: 'lent' }, ...x.team.map((id) => h('span', { title: SP[id].name }, sprite(still(id, 1, 'own'))))),
-      h('div', { class: 'two' }, won ? h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.speak([...x.before, ...x.after], () => storybook(app, undefined, 'old')); } }, icon('book-open'), 'Hear it') : null,
+      h('div', { class: 'two' }, won ? h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.speak(x.before, () => app.speak(x.after, () => storybook(app, undefined, 'old'), true, undefined, `${x.id}1`), false, undefined, `${x.id}0`); } }, icon('book-open'), 'Hear it') : null,
         h('button', { class: `btn ${won ? 'ghost' : ''}`, onclick: () => { app.closeModal(); app.fightOld(x.id); } }, icon('swords'), won ? 'Play again' : 'Live through it')),
       won ? keepRow(app, x.keep.id, again) : h('small', { class: 'gain' }, `Leaves you a keepsake: ${x.keep.name}`));
   };

@@ -86,7 +86,7 @@ export class Foley {
   private now: { kind: Air; gain: GainNode; stop: () => void } | null = null;
   private crackle = 0;
   /** The weather, or a fire nearby. The one before fades out while this one comes up. */
-  air(kind: Air | null): void {
+  air(kind: Air | null, v = 1): void {
     if (this.now?.kind === kind) return;
     const b = this.snd.bench;
     this.still();
@@ -103,7 +103,7 @@ export class Foley {
     else if (kind === 'wind') { layer('bandpass', 330, 1.4, 0.2, [6, 0.55]); layer('bandpass', 760, 3, 0.05, [4.1, 0.8]); }
     else if (kind === 'sea') { layer('lowpass', 520, 0.5, 0.2, [4.6, 0.75]); layer('highpass', 2400, 0.4, 0.022, [4.6, 0.9]); }
     else layer('bandpass', 420, 0.8, 0.03, [7, 0.6]);
-    gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(1, t + 0.8); gain.connect(b.to);
+    gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(v, t + 0.8); gain.connect(b.to);
     this.now = { kind, gain, stop: () => { const n = ac.currentTime; gain.gain.cancelScheduledValues(n); gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), n); gain.gain.linearRampToValueAtTime(0.0001, n + 0.7); for (const x of [...all, ...swell]) x.stop(n + 0.75); } };
     this.crackle = 0;
   }

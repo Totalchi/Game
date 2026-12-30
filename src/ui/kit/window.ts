@@ -9,11 +9,13 @@ function cross7(): HTMLCanvasElement {
   ['##...##', '###.###', '.#####.', '..###..', '.#####.', '###.###', '##...##'].forEach((r, y) => [...r].forEach((q, x) => { if (q === '#') { g.fillStyle = y < 3 ? '#fff6dc' : '#ffdcae'; g.fillRect(x, y, 1, 1); } }));
   return c;
 }
+/** The red cross in the corner. The keyboard has Escape for it. */
+export const cross = (away: (ev: Event) => void, name = 'Close'): HTMLElement => h('button', { class: 'wx', 'aria-label': name, tabindex: -1, onclick: away }, cross7());
 /** Hangs a sheet in a frame: its title on a board across the top edge, and a cross in the corner. */
 export function hang(el: HTMLElement): void {
   const card = el.querySelector<HTMLElement>(':scope > .card');
   if (!card) return;
-  const board = h('header', { class: 'whead' }), cross = h('button', { class: 'wx', 'aria-label': 'Close', tabindex: -1, onclick: () => way()?.click() }, cross7()), box = h('div', { class: 'dwin' }, board, cross);
+  const board = h('header', { class: 'whead' }), shut = cross(() => way()?.click()), box = h('div', { class: 'dwin' }, board, shut);
   // The cross presses the button that is there, so it never does anything the window itself does not offer.
   const way = (): HTMLElement | undefined => leaving(card);
   // A picture goes on the left page, and what belongs to it on the right.
@@ -27,7 +29,7 @@ export function hang(el: HTMLElement): void {
     const all = card.querySelectorAll('h2'), t = all[0];
     if (t && !('kept' in t.dataset)) { for (const x of all) x.dataset.kept = ''; board.replaceChildren(t); board.classList.toggle('long', (t.textContent?.length ?? 0) > 21); }
     board.classList.toggle('none', !board.firstChild);
-    cross.classList.toggle('none', !way());
+    shut.classList.toggle('none', !way());
   };
   new MutationObserver(lift).observe(card, { childList: true, subtree: true });
   lift();
