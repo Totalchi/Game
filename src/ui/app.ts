@@ -134,6 +134,9 @@ export class App {
       h('div', { class: 'two' }, h('button', { class: 'btn ghost', 'data-go': true, onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', onclick: () => { this.closeModal(); storybook(this); } }, 'Open the book')))));
     // On an iPhone the home screen has its own storage, so a game from Safari does not come along by itself.
     if (!loaded && installed() && apple()) this.later(() => bringSheet(this));
+    // It begins with a film. Whoever was here before there was one is asked whether they want to see it.
+    if (!this.s.seen.includes('r0')) this.tell('o0');
+    else if (!this.s.seen.includes('o0')) { this.s.seen.push('o0'); this.later(() => this.openModal(this.sheet('grown', h('div', { class: 'bigcharm' }, icon('book-open')), h('h2', {}, 'It has a beginning now'), h('p', {}, 'How it started, as a film of a minute and a half: a heart that skips a beat, an old man, and somebody who was talking to an oak tree.'), h('p', {}, 'You can also find it in your book, in the first chapter.'), h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: () => this.closeModal() }, 'Later'), h('button', { class: 'btn', 'data-go': true, onclick: () => this.close(() => this.play('o0')) }, 'Watch it'))))); }
     this.tell('r0');
     if (loaded) this.arrivals();
     if (this.s.best >= 60 && !this.s.seen.includes('dark')) this.dusk();

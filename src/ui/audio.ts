@@ -27,6 +27,8 @@ const KEEP_SONGS = 3, KEEP_LINES = 6;
 const DUCK = 0.34;
 interface Playing { name: string; src: AudioBufferSourceNode; gain: GainNode; at: number; from: number; len: number }
 export interface Levels { music: number; sfx: number; voice: number }
+/** What somebody needs who makes noises of their own: the clock, the way out, and the two instruments there are. */
+export interface Bench { ac: AudioContext; to: GainNode; tone: (f: number, at: number, len: number, vol: number, type: OscillatorType, slide?: number) => void; hiss: (at: number, len: number, vol: number, freq: number) => void }
 
 export class Sound {
   private ac: AudioContext | null = null;
@@ -147,14 +149,21 @@ export class Sound {
     return this.now?.name === name && this.ac ? (this.now.from + this.ac.currentTime - this.now.at) / this.now.len : null;
   }
   /** Milliseconds until the next bar of the music is heard, and how long a bar lasts. Null while nothing plays. */
-  bar(): [next: number, len: number] | null {
+  bar(): [next: number, len: number] | null { return this.grid(false); }
+  /** The same for a single beat. */
+  beat(): [next: number, len: number] | null { return this.grid(true); }
+  private grid(one: boolean): [number, number] | null {
     const n = this.now, ac = this.ac;
     if (!n || !ac || ac.state !== 'running') return null;
-    const tune = n.name.replace('_f', ''), [, bpm] = SCORE[tune], len = ((BAR[tune] ?? 4) * 60) / bpm, late = ac.outputLatency || ac.baseLatency || 0;
+    const tune = n.name.replace('_f', ''), [, bpm] = SCORE[tune], len = ((one ? 1 : BAR[tune] ?? 4) * 60) / bpm;
     // The first beat of every file falls FIRST seconds in, and playback starts a little after that.
-    const at = n.from + ac.currentTime - late - n.at + EDGE - FIRST;
+    const at = n.from + ac.currentTime - this.late - n.at + EDGE - FIRST;
     return [(len - (((at % len) + len) % len)) * 1000, len * 1000];
   }
+  /** Seconds between playing something and hearing it. With wireless earphones that is quite a lot. */
+  get late(): number { return this.ac ? this.ac.outputLatency || this.ac.baseLatency || 0 : 0; }
+  /** The clock of the sound, or null while it stands still. */
+  get clock(): number | null { return this.ac?.state === 'running' ? this.ac.currentTime : null; }
   private leave(secs: number): void {
     const n = this.now;
     if (!n || !this.ac) return;
@@ -177,8 +186,11 @@ export class Sound {
   get speaks(): boolean {
     return !!this.ac && this.level.voice > 0;
   }
-  /** Say a line. `done` hears whether it was really spoken to the end; a new line or `hush` cuts it off without a word. */
-  say(who: string, text: string, done: (spoken: boolean) => void = () => undefined, dim = false): void {
+  /**
+   * Say a line. `done` hears whether it was really spoken to the end; a new line or `hush` cuts it off without a word.
+   * A film can let it `wait` a moment, for the music, and hears at which time of the clock it has `begun`.
+   */
+  say(who: string, text: string, done: (spoken: boolean) => void = () => undefined, dim = false, film?: { wait: () => number; begun: (at: number) => void }): void {
     this.hush();
     const mine = ++this.turn;
     if (!this.speaks || mute(text)) return done(false);
@@ -196,7 +208,9 @@ export class Sound {
       } else src.connect(gain).connect(this.voice);
       src.onended = () => { if (mine !== this.turn) return; this.talk = null; this.dip(1, 0.9); done(true); };
       this.dip(DUCK, 0.25);
-      src.start();
+      const at = ac.currentTime + (film?.wait() ?? 0);
+      src.start(at);
+      film?.begun(at);
       this.talk = { src, gain };
     });
   }
@@ -367,6 +381,12 @@ export class Sound {
     d.gain.setValueAtTime(1, this.ac.currentTime);
     d.gain.linearRampToValueAtTime(0.0001, this.ac.currentTime + 0.05);
     setTimeout(() => d.disconnect(), 120);
+  }
+  /** For the films, see film/foley.ts. Null when nobody can hear it. */
+  get bench(): Bench | null {
+    if (!this.on) return null;
+    const to = this.rite;
+    return { ac: this.ac!, to, tone: (f, at, len, vol, type, slide) => this.tone(f, at, len, vol, type, to, slide), hiss: (at, len, vol, freq) => this.hiss(at, len, vol, freq, to) };
   }
   /** The music steps back for a while, and comes back by itself, also when the window has gone in the meantime. */
   private low(secs: number): void {

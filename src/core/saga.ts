@@ -166,6 +166,19 @@ export type Prop = 'oven' | 'desk' | 'pyre' | 'bell' | 'swing' | 'boat' | 'pier'
 /** "four" is the one nobody remembers: a hole in the picture until the end of the first night. */
 export interface Frame { land: string; text: string; cast?: [Who | 'four', number, 1?][]; prop?: [Prop, number]; fx?: 'embers' | 'rain' | 'dark'; close?: 'hand' }
 export const VISION: Record<string, { name: string; frames: Frame[] }> = {
+  // How it begins, before anybody has said a word. Nothing here gives away what Wren was laughing about.
+  o0: { name: 'The slow beat', frames: [
+    { land: 'home2', text: 'Under the world there is a heart, and everything alive keeps time with it.' },
+    { land: 'home', text: 'Bakers knead to it. Children skip to it. Hardly anybody has ever noticed.' },
+    { land: 'home', text: 'These days it goes one, two, three. And then it waits.' },
+    { land: 'home', text: 'In that gap the world loses its grip on things. First their colour goes. Then they forget whose they were.' },
+    { land: 'cinder2', text: 'People call them Wraiths, and lock their doors. A Warden goes out to meet them. It’s all in the timing.' },
+    { land: 'home2', text: 'There used to be more Wardens. On this road there was only Wren.' },
+    { land: 'rot', text: 'Until one wet afternoon, when he met somebody who was asking an oak tree if it was lost.' },
+    { land: 'rot', text: 'He sat down in the ditch and laughed until he had to stop. He never said what was funny.' },
+    { land: 'home', text: 'That was you. He gave you half a sandwich, a bed and a stick, in that order.' },
+    { land: 'home2', text: 'Listen. You can hear it from his fire.' },
+    { land: 'home2', text: 'You hummed along, without thinking. Wren stopped chewing.' }] },
   v0: { name: 'Fresh bread', frames: [
     { land: 'cinder', prop: ['oven', 118], text: 'Candlewick, a long time ago. The whole street smelled of it.' },
     { land: 'cinder', prop: ['oven', 118], cast: [['pim', 62]], text: 'She pretended not to see the boy who stole the bread. She always baked one more than she needed.' },
@@ -261,6 +274,7 @@ export const QUESTIONS: readonly Question[] = [
 /** Where a part belongs on the road, so that everything can be read again in order. */
 export function placeOf(k: string): number {
   const n = Number(k.slice(1));
+  if (k === 'o0') return 0.4;
   if (k === 'fire') return 60.8;
   if (k === 'x12') return 120.3;
   if (k === 'r12') return 120.35;
@@ -292,7 +306,7 @@ export function reply(s: State, all: readonly Reply[], id: string): void {
 }
 /** For whoever walked past these places before the story was written down: it is all in the book. */
 export function catchUp(s: State): void {
-  for (const k of PARTS) if (!ACT_STORY[k] && !AFTER[k] && k !== 'fire' && k !== 'x11' && k !== 'v11' && k !== 'x12' && Math.floor(placeOf(k)) <= s.best && !s.seen.includes(k)) s.seen.push(k);
+  for (const k of PARTS) if (!ACT_STORY[k] && !AFTER[k] && k !== 'o0' && k !== 'fire' && k !== 'x11' && k !== 'v11' && k !== 'x12' && Math.floor(placeOf(k)) <= s.best && !s.seen.includes(k)) s.seen.push(k);
 }
 export const NAME_MAX = 14;
 /** A name is typed by hand, so it is treated like any other untrusted input. */

@@ -600,3 +600,31 @@ The last two rows were measured just before a few stages got a little more air. 
 - The top prize of the dice promised somebody new, also when the only ones left do not come out yet. It asks the same question as the prize itself now.
 
 **What this does not prove.** These are simulated players. They find that more happens, not that it is more fun. What would show it: whether people who reach stage 60 still play two weeks later. The counts that players can agree to send (`server/`) can answer that, once there are enough of them.
+
+## Real films in the story (December 2026)
+
+The makers asked for real cutscenes, the opening first. A new player used to land on the road with an old man who says "You can hear it, can't you?", without having heard or seen anything. The fourteen remembered moments were pictures of 176 by 112 dots in which only the fire moved.
+
+**What others found.** This rests on summaries of a search; the pages themselves could not be opened from here.
+
+- **A story at the very start costs players.** [Game Developer](https://gamedeveloper.com/design/story-in-games-what-we-can-learn-from-other-story-telling-media) describes a drop in the first session after an opening video or comic. [Many players skip](https://fredzed.substack.com/p/why-do-players-skip), and more so the second time. So: a minute and a half, one tap per shot, Skip always in view, and nothing in it that you need in order to play.
+- **The moment you press something yourself is what stays.** That is said of [the opening of Undertale](https://www.gamedeveloper.com/design/undertale-opening-breaking-down-a-masterpiece) and of [things to do inside a scene](https://gamedeveloper.com/design/better-game-design-through-cutscenes). So the film ends with a tap on the missing beat.
+- **Small sprites carry large feelings** when music and scene are made for each other: [Kan Gao on To the Moon](https://www.gamespot.com/articles/to-the-moon-postmortem-qanda-with-kan-gao/1100-6347050/). [Time every frame to the music](https://gamedeveloper.com/audio/using-comic-strips-for-cut-scenes-in-my-ios-game).
+- **In pixels the camera can do little**, so [colour, shadow and exaggeration do the work](https://www.gamedeveloper.com/game-platforms/how-to-make-a-game-graphics-more-dramatic-take-pixel-games-as-example), and [each angle is drawn anew](https://80.lv/articles/interview-how-final-fantasy-resonance-turns-hd-2d-pixel-art-into-a-cinematic-experience/) instead of blown up.
+- **Words on a picture**: [short lines](https://gamedeveloper.com/audio/subtitles-increasing-game-accessibility-comprehension), [time to read them](https://blog.amara.org/2024/10/17/crafting-accessible-subtitles-the-critical-role-of-characters-per-second-cps/), and [a dark ground behind them](https://devdocs.xbox.com/gaming/accessibility/xbox-accessibility-guidelines/104).
+
+**Measured**, in a browser without a screen, so a real phone will differ:
+
+| | |
+| --- | --- |
+| From one picture to the next, after the voice begins | 0.02 to 0.05 s |
+| Silence between two sentences | 0.56 to 1.15 s |
+| Longest hitch on a machine four times slower | 0.54 s at first; 0.09 s after drawing beforehand in small pieces |
+| Length, tapping nothing | about 85 s |
+
+**Found on the way**
+
+- In the book every picture after the first one was squeezed to a stamp on a phone, and pushed the words into a narrow column on a pc. That was so for all remembered moments, and is right now.
+- Sounds in one shot were in the wrong order, and a slow phone could have got stuck preparing a shot. The new test (`tests/film.test.ts`) draws every shot at every moment, on four screens.
+
+**What this does not prove.** Nobody has watched it yet except the makers. Whether it keeps people or costs them shows in the diary: how many people stop before stage 1, before and after.

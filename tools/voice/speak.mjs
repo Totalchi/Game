@@ -81,6 +81,11 @@ export async function speak(job, flat = false) {
     dur.push(Math.max(1, Math.round(d)));
   });
   dur.push(Math.max(1, Math.round(raw[n + 1])));
+  // Counting along with something: the vowels of these words fall a fixed time apart, and the silences between them give way.
+  if (job.pulse) {
+    const [on, every] = job.pulse, at = (k) => dur.slice(0, k + 1).reduce((x, y) => x + y, 0), vowel = (w) => { const from = toks.findIndex((t) => t.w === w); return from + toks.slice(from).findIndex((t) => /[aeiouɑɐɒæəɘɚɛɜɞɪʊʌɔᵻ]/.test(t.c)); };
+    for (let i = 1; i < on.length; i++) { const a = vowel(on[i - 1]), b = vowel(on[i]), off = Math.round(i * every * 40) - (at(b) - at(vowel(on[0]))), rest = toks.findIndex((t, k) => k > a && t.pause); dur[rest + 1] = Math.max(1, dur[rest + 1] + off); }
+  }
   const T = await tune.run({ input_ids: ids, style: S, [LEN]: i64(dur, [1, n + 2]) }), f = T[F0].data, p = T[POWER].data;
   if (!flat) {
     // Where every sound begins and ends, two steps of melody for each step of time.
@@ -105,7 +110,7 @@ export async function speak(job, flat = false) {
       if (p[j] > 1) p[j] += E[j];
     }
   }
-  const r = await voice.run({ [FEAT]: T[FEAT], [F0]: T[F0], [POWER]: T[POWER], style: S }); return { wave: r[voice.outputNames[0]].data, f0: f, dur };
+  const r = await voice.run({ [FEAT]: T[FEAT], [F0]: T[F0], [POWER]: T[POWER], style: S }); return { wave: r[voice.outputNames[0]].data, f0: f, dur, toks };
 }
 export const wav = (f) => { const b = Buffer.alloc(44 + f.length * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + f.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(24000, 24); b.writeUInt32LE(48000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(f.length * 2, 40); f.forEach((x, i) => b.writeInt16LE(Math.max(-1, Math.min(1, x)) * 32000 | 0, 44 + i * 2)); return b; };
 

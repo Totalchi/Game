@@ -9,10 +9,12 @@ def spell(t):
     t = re.sub(r"\b[A-Z][A-Z’]+\b", lambda m: m[0].lower() if m[0] != 'I' and len(m[0]) > 3 and t.isupper() else m[0], t)
     for a, b in (('Ilse', 'Ilsa'), ('—', ', ')): t = t.replace(a, b)
     return re.sub(r'^…+\s*', '', t)
+# Words that are said in time with the music: the story song goes at 66 beats a minute.
+PULSE = {'0hdlxnblj': [['one', 'two', 'three'], 60 / 66]}
 out = []
 for l in lines:
     if todo and os.path.exists(f"{todo}/{l['id']}.mp3"): continue
     code, _, hit = notes.get(l['id'], usual.get(l['who'], 'p')).partition(':'); text = spell(l['text'])
     # A line that opens with a silence has lost it above, so the mood of the silence goes too.
-    out.append({'id': l['id'], 'who': l['who'], 'text': text, 'voice': cast[l['who']], 'mood': '+'.join(KEY[c] for c in code), 'hit': [h for h in hit.split(',') if h]})
+    out.append({'id': l['id'], 'who': l['who'], 'text': text, 'voice': cast[l['who']], 'mood': '+'.join(KEY[c] for c in code), 'hit': [h for h in hit.split(',') if h], **({'pulse': PULSE[l['id']]} if l['id'] in PULSE else {})})
 json.dump(out, open(sys.argv[2], 'w', encoding='utf8'), ensure_ascii=False); print(len(out), 'lines')

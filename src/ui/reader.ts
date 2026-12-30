@@ -31,12 +31,12 @@ export function sizeText(app: App): void {
 }
 const tool = (ic: string, label: string, act: () => void): HTMLElement => h('button', { class: 'tool', 'aria-label': label, title: label, onclick: (e: Event) => { e.stopPropagation(); act(); } }, icon(ic));
 /** Voice on or off, going on by itself or by hand, and the size of the letters. */
-export function tools(app: App, back: (() => void) | null, again: () => void): HTMLElement {
+export function tools(app: App, back: (() => void) | null, again: () => void, film = false): HTMLElement {
   const o = app.s.opts, bar = h('div', { class: 'tools' });
   const draw = (): void => {
     bar.replaceChildren(...[back ? tool('chevron-left', 'Back', back) : null,
       tool(o.voice ? 'volume-2' : 'volume-x', o.voice ? 'Voice on' : 'Voice off', () => { o.voice = !o.voice; app.applyOpts(); if (o.voice) again(); else app.snd.hush(); draw(); }),
-      o.voice ? tool(o.read ? 'pause' : 'play', said(o.read ? 'Going on by itself. Tap to do it by hand' : 'By hand. Tap to go on by itself'), () => { o.read = !o.read; if (o.read) again(); draw(); }) : null,
+      o.voice || film ? tool(o.read ? 'pause' : 'play', said(o.read ? 'Going on by itself. Tap to do it by hand' : 'By hand. Tap to go on by itself'), () => { o.read = !o.read; if (o.read) again(); draw(); }) : null,
       tool('a-large-small', 'Size of the letters', () => { app.s.set.text = (app.s.set.text + 1) % SIZES.length; sizeText(app); app.snd.tap(); })].filter((x): x is HTMLElement => !!x));
   };
   draw();
@@ -120,6 +120,7 @@ export function page(app: App, title: string, sub: string, blocks: Block[], back
     listen.replaceChildren(icon(r ? 'pause' : 'headphones'), r ? 'Stop' : now < 0 ? 'Read it to me' : 'Again');
     if (!r) { app.snd.hush(); return; }
     r.el.classList.add('now');
+    r.el.querySelector('.reel')?.dispatchEvent(new Event('again'));
     r.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     readyLine(app, rows[i + 1]?.l);
     speakLine(app, r.l, () => window.setTimeout(() => { if (now === i && r.el.isConnected && !document.hidden) play(i + 1); }, 420));

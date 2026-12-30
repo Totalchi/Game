@@ -12,6 +12,8 @@ import { Pix, ramp, silhouette } from './pixel';
 import { figure } from './portraits';
 import { gear, lying } from './gear';
 import { TILE, land } from './world';
+import { FILMS } from './film/films';
+import { film, picture } from './film/play';
 import type { App } from './app';
 
 // ---------------------------------------------------------------- pictures of what was
@@ -150,6 +152,7 @@ function reel(first: Frame, whole = false): { cv: HTMLCanvasElement; show: (f: F
 export const reelFor = (f: Frame): HTMLCanvasElement => reel(f).cv;
 /** What somebody remembers: a few pictures, one line each. */
 export function vision(app: App, key: string, done?: () => void): void {
+  if (FILMS[key]) return film(app, key, done);
   const v = VISION[key], text = h('p', { 'aria-live': 'polite' }), dots = h('div', { class: 'dots' }, ...v.frames.map(() => h('i', {}))), r = reel(v.frames[0], true);
   let k = -1, turn = 0;
   const end = (): void => { turn++; app.snd.hush(); app.close(done); };
@@ -197,7 +200,7 @@ export function storybook(app: App, at = open, leaf: Leaf = 'story'): void {
   const s = app.s, here = chapterNow(s);
   open = at < 0 || at > here ? here : at;
   const again = (k: string): void => { app.closeModal(); app.play(k, () => storybook(app)); };
-  const read = (c: number): void => page(app, CHAPTERS[c].name, chapterNo(c), chapterBlocks(s, c, said, (k, i) => reelFor(VISION[k].frames[i])), () => storybook(app, c), c < here ? { text: 'Next chapter', go: () => read(c + 1) } : undefined);
+  const read = (c: number): void => page(app, CHAPTERS[c].name, chapterNo(c), chapterBlocks(s, c, said, (k, i) => (FILMS[k] ? picture(FILMS[k][i], app.shakeOn) : reelFor(VISION[k].frames[i]))), () => storybook(app, c), c < here ? { text: 'Next chapter', go: () => read(c + 1) } : undefined);
   // One after the other, so that closing the game in the middle loses nothing.
   const catchUp = (c: number): void => { const k = missedOf(s, c)[0]; if (!k) return storybook(app, c); app.closeModal(); app.tell(k); app.later(() => catchUp(c)); };
   const card = (c: number): HTMLElement => {

@@ -1,0 +1,123 @@
+import type { Pix, Pt } from '../pixel';
+import type { Pt3, Stage } from './stage';
+
+/**
+ * What stands around in a film: houses you can see into, an oak that hears you out, a ditch, a bed, a fire.
+ * Drawn in shapes in the measure of the people (a grown-up is 26 steps), so everything stays sharp from any distance.
+ */
+export interface Thing { w: number; h: number; pal: string[]; draw: (p: Pix) => void }
+export interface At { z?: number; flip?: boolean; far?: number }
+const WOOD = '#8a5a3a', DARK = '#2a1a28', GLASS = '#ffd77a', NIGHT = '#3d4468', STONE = '#9a8f98';
+
+// ---------------------------------------------------------------- houses
+interface Front { w: number; wall: number; roof: number; gable?: boolean; col: [wall: string, roof: string, shutter: string]; door: number; win: Pt[]; chim?: number }
+/** Four fronts are a street, if you do not put them in order. */
+export const FRONTS: readonly Front[] = [
+  { w: 58, wall: 33, roof: 24, col: ['#e6d0a8', '#b4553c', '#4f8f6a'], door: -15, win: [[11, -18]], chim: 17 },
+  { w: 44, wall: 46, roof: 25, gable: true, col: ['#dcbc90', '#7a5a86', '#c9803c'], door: 9, win: [[-10, -18], [-10, -37], [9, -39]] },
+  { w: 54, wall: 32, roof: 22, col: ['#cfd6cc', '#4a7480', '#d0623c'], door: 15, win: [[-12, -18]], chim: -17 },
+  { w: 48, wall: 35, roof: 29, gable: true, col: ['#e4c2a2', '#94603c', '#5a7fb0'], door: -10, win: [[11, -18], [0, -45]] },
+];
+const pane = (p: Pix, x: number, y: number, lit: boolean, w = 5.4, h = 6.4): void => {
+  p.poly([[x - w - 1.4, y + h + 1.2], [x - w - 1.4, y - h - 1.4], [x + w + 1.4, y - h - 1.4], [x + w + 1.4, y + h + 1.2]], 1, { d: -1 });
+  p.poly([[x - w, y + h], [x - w, y - h], [x + w, y - h], [x + w, y + h]], 3, { t: lit ? 4 : 1, soft: true }); if (!lit) p.poly([[x - w, y - 1], [x - w, y - h], [x + 1, y - h]], 3, { t: 3, soft: true });
+  p.limb(x, y - h, x, y + h, 1.1, 1.1, 1, { soft: true, t: 1 }); p.limb(x - w, y, x + w, y, 1.1, 1.1, 1, { soft: true, t: 1 }); p.limb(x - w - 2, y + h + 1.4, x + w + 2, y + h + 1.4, 2, 2, 1);
+};
+/** 0 wall, 1 timber, 2 roof, 3 glass, 4 dark, 5 stone, 6 shutters. */
+function front(p: Pix, f: Front, lit: number, open: boolean): void {
+  const a = f.w / 2, H = f.wall, R = f.roof;
+  if (f.gable) p.poly([[-a, 0], [-a, -H], [0, -H - R], [a, -H], [a, 0]], 0); else p.poly([[-a, 0], [-a, -H - 3], [a, -H - 3], [a, 0]], 0);
+  p.poly([[-a - 1, 0], [-a - 1, -4.6], [a + 1, -4.6], [a + 1, 0]], 5, { d: -1 });
+  for (let x = -a + 3; x < a; x += 7.6) p.limb(x, -4, x, -1, 0.7, 0.7, 5, { t: 1, soft: true });
+  // Timber: what holds a house up is on the outside.
+  for (const x of [-a + 1.2, a - 1.2]) p.limb(x, -4, x, -H, 2.4, 2.4, 1, { soft: true, t: 2 });
+  p.limb(-a, -H + 0.6, a, -H + 0.6, 2.4, 2.4, 1, { soft: true, t: 2 }); if (H > 40) p.limb(-a, -27, a, -27, 2.2, 2.2, 1, { soft: true, t: 2 });
+  const s = f.door < 0 ? 1 : -1; p.limb(s * (a - 2), -6, s * (a - 12), -H + 2, 1.7, 1.7, 1, { soft: true, t: 2 }); if (H > 40) for (const q of [-1, 1]) p.limb(q * (a - 2), -28, q * (a - 8), -H + 2, 1.5, 1.5, 1, { soft: true, t: 2 });
+  f.win.forEach(([x, y], i) => { const on = !!(lit & (1 << i)); pane(p, x, y, on); if (y > -30 && f.w > 50) for (const q of [-1, 1]) p.poly([[x + q * 7, y - 7], [x + q * 11.4, y - 7], [x + q * 11.4, y + 6.6], [x + q * 7, y + 6.6]], 6, { d: q > 0 ? 0 : -1 }); });
+  const d = f.door; p.poly([[d - 7.6, 0], [d - 7.6, -23], [d - 4, -27.6], [d + 4, -27.6], [d + 7.6, -23], [d + 7.6, 0]], 5); p.poly([[d - 6, 0], [d - 6, -22.4], [d - 3.2, -26], [d + 3.2, -26], [d + 6, -22.4], [d + 6, 0]], open ? 3 : 1, { t: open ? 4 : undefined, d: -1 });
+  if (!open) { for (const x of [-2, 2]) p.limb(d + x, -24, d + x, -1, 0.7, 0.7, 1, { soft: true, t: 1 }); p.ell(d + 4, -11.6, 0.9, 0.9, 3, { soft: true, t: 3 }); } else p.poly([[d + 6, 0], [d + 6, -23], [d + 9.6, -21], [d + 9.6, 1.4]], 1, { d: -1 });
+  if (f.chim !== undefined) { p.poly([[f.chim - 3.6, -H - 4], [f.chim - 3.6, -H - R - 7], [f.chim + 3.6, -H - R - 7], [f.chim + 3.6, -H - 4]], 5); p.limb(f.chim - 4.6, -H - R - 7, f.chim + 4.6, -H - R - 7, 2.2, 2.2, 5, { d: -1 }); }
+  if (f.gable) { p.limb(-a - 5, -H + 4, 0.4, -H - R - 2, 5, 5, 2, { d: -1 }); p.limb(a + 5, -H + 4, -0.4, -H - R - 2, 5, 5, 2); p.limb(0, -H - R - 1, 0, -H - R - 6, 1.6, 1.2, 1); }
+  else { const e = a + 5; p.poly([[-e, -H + 1], [-a + 6, -H - R], [a - 6, -H - R], [e, -H + 1]], 2); for (let k = 1; k < 5; k++) { const y = -H + 1 - (k * (R + 1)) / 5, w = e - (k * 11) / 5; p.limb(-w + 1, y, w - 1, y, 0.8, 0.8, 2, { soft: true, t: 1 }); for (let x = -w + 4 + (k % 2) * 3; x < w - 2; x += 6) p.limb(x, y - 0.6, x, y - 3.6, 0.6, 0.6, 2, { soft: true, t: 1 }); } p.limb(-a + 5, -H - R, a - 5, -H - R, 2.4, 2.4, 2, { d: 1 }); }
+}
+/** One house. `lit` has a bit for every window; the lamps behind them are given back, for the dark. */
+export function house(s: Stage, v: number, x: number, o: At & { y?: number; lit?: number; open?: boolean } = {}): Pt3[] {
+  const f = FRONTS[v], lit = o.lit ?? 0, y = o.y ?? 9, far = o.far ?? 1, z = o.z ?? 1;
+  s.shade(x, y, f.w * 0.62 * z, far, 0.26);
+  s.art(`house${v}|${lit}|${o.open ? 1 : 0}`, f.w + 18, f.wall + f.roof + 16, [f.col[0], WOOD, f.col[1], lit || o.open ? GLASS : NIGHT, DARK, STONE, f.col[2]], (p) => front(p, f, lit, !!o.open), x, y, o);
+  const m = s.camx * (1 - far) / far, out: Pt3[] = f.win.filter((_, i) => lit & (1 << i)).map(([a, b]) => [x + a * z + m, y - b * z, 17 * z]); if (o.open) out.push([x + f.door * z + m, y + 11 * z, 26 * z]);
+  return out;
+}
+/** Smoke from a chimney, one puff for every beat. */
+export function smoke(s: Stage, x: number, y: number, n: number, col = '#e9dfe8'): void { for (let i = 0; i < 4; i++) { const q = ((n + i) % 4) / 4, r = (1.6 + q * 3.4) * s.k; s.g.globalAlpha = 0.5 * (1 - q); s.g.fillStyle = col; s.g.beginPath(); s.g.arc(s.X(x + Math.sin(q * 5 + i) * 2 + q * 5), s.Y(y + q * 24), r, 0, 6.3); s.g.fill(); } s.g.globalAlpha = 1; }
+
+/** The bakery is open at the front. The counter comes later, because somebody stands behind it. */
+export const THINGS = {
+  bakery: { w: 86, h: 84, pal: ['#ecd2a4', WOOD, '#c0573a', GLASS, '#4a2a2c', STONE, '#c98a4a', '#efe2c2'], draw: (p) => {
+    p.poly([[-34, 0], [-34, -47], [34, -47], [34, 0]], 0); p.poly([[-35, 0], [-35, -4.6], [35, -4.6], [35, 0]], 5, { d: -1 }); for (const x of [-33, 33]) p.limb(x, -4, x, -46, 2.4, 2.4, 1, { soft: true, t: 2 });
+    p.poly([[-23, -4], [-23, -35], [-18, -39], [18, -39], [23, -35], [23, -4]], 4, { t: 2 }); p.poly([[-23, -4], [-23, -20], [23, -20], [23, -4]], 4, { t: 1, soft: true });
+    for (const y of [-31]) { p.limb(-21, y, 21, y, 1.8, 1.8, 1); for (const [x, w] of [[-17, 4], [-8, 3], [13, 3.4], [19, 2.4]]) p.ell(x, y - 2.8, w, 2.4, 6); }
+    p.ell(-15, -13, 6, 7, 3, { t: 3, soft: true }); p.ell(-15, -12, 3.4, 4.6, 3, { t: 4, soft: true });
+    const e = 39; p.poly([[-e, -45], [-26, -68], [26, -68], [e, -45]], 2); for (let k = 1; k < 5; k++) { const y = -45 - k * 4.6, w = e - k * 2.6; p.limb(-w + 1, y, w - 1, y, 0.8, 0.8, 2, { soft: true, t: 1 }); for (let x = -w + 4 + (k % 2) * 3; x < w - 2; x += 6) p.limb(x, y - 0.6, x, y - 3.4, 0.6, 0.6, 2, { soft: true, t: 1 }); } p.limb(-27, -68, 27, -68, 2.4, 2.4, 2, { d: 1 });
+    p.poly([[13, -62], [13, -80], [22, -80], [22, -60]], 5); p.limb(12, -80, 23, -80, 2.4, 2.4, 5, { d: -1 });
+    // A sign that you can read from the other end of the street, also when you cannot read.
+    p.limb(-34, -36, -44, -36, 1.4, 1.4, 1); p.ell(-40, -31, 4.6, 3.4, 6); for (const q of [-2, 0.6, 3]) p.limb(-41 + q, -32.6, -40 + q, -30, 0.8, 0.8, 7, { soft: true, t: 3 });
+  } },
+  counter: { w: 62, h: 46, pal: ['#c0573a', WOOD, '#f6ead2', '#c98a4a', '#efe2c2'], draw: (p) => {
+    p.poly([[-25, 0], [-25, -10], [25, -10], [25, 0]], 1); for (const x of [-15, -5, 5, 15]) p.limb(x, -9, x, -1, 0.8, 0.8, 1, { soft: true, t: 1 }); p.limb(-26.6, -11, 26.6, -11, 3, 3, 1, { d: 1 });
+    for (const [x, w] of [[-20, 3.6], [-13, 3], [19, 3.4]]) { p.ell(x, -14.4, w, 2.4, 3); p.limb(x - 1.6, -15.6, x - 0.8, -14, 0.8, 0.8, 4, { soft: true, t: 3 }); }
+    for (let i = 0; i < 8; i++) p.poly([[-26 + i * 6.5, -36], [-24 + i * 6, -43], [-18 + i * 6, -43], [-19.5 + i * 6.5, -36]], i % 2 ? 2 : 0); for (let i = 0; i < 8; i++) p.ell(-22.8 + i * 6.5, -36, 3.2, 2.2, i % 2 ? 2 : 0, { d: -1 });
+  } },
+  /** It has stood here for three hundred years, and it listens very well. */
+  oak: { w: 116, h: 126, pal: ['#7a5236', '#4f8a44', '#8fbf56', '#3a2436', '#c98a4a'], draw: (p) => {
+    for (const [x, w] of [[-19, 5], [-9, 6], [9, 6], [20, 5]]) p.limb(x * 0.35, -9, x, -0.6, 9, w * 0.5, 0, { d: -1 });
+    p.poly([[-13, 0], [-9, -14], [-8.4, -34], [-15, -54], [-8, -58], [0, -46], [9, -60], [16, -55], [9.4, -34], [10, -14], [14, 0]], 0);
+    p.limb(-9, -48, -30, -64, 7, 4, 0); p.limb(10, -50, 32, -62, 7, 4, 0); p.limb(0, -46, 2, -78, 8, 4, 0);
+    for (const [x, y, a, b] of [[-32, -70, 20, 15], [32, -69, 21, 15], [-17, -86, 21, 16], [18, -88, 22, 17], [0, -101, 22, 16], [1, -76, 24, 15]]) p.ell(x, y, a, b, 1);
+    for (const [x, y, a, b] of [[-36, -76, 11, 7], [28, -77, 12, 7], [-20, -94, 12, 7], [20, -97, 13, 8], [-1, -109, 13, 6], [4, -83, 12, 6]]) p.ell(x, y, a, b, 1, { soft: true, d: 1 });
+    for (let i = 0; i < 90; i++) { const a = i * 2.39996, q = Math.sqrt(i / 90), x = Math.cos(a) * q * 46, y = -84 + Math.sin(a) * q * 28; if ((x / 48) ** 2 + ((y + 84) / 30) ** 2 < 0.92) { p.ell(x, y, 2.1, 1.4, i % 3 ? 1 : 2, { soft: true, t: i % 4 === 1 ? 4 : i % 4 === 3 ? 1 : 3 }); } }
+    // Two knots and a crack. Whoever wants to can see a face in it.
+    p.ell(-3.6, -33, 1.7, 2.2, 3, { t: 1 }); p.ell(4.2, -33.6, 1.7, 2.2, 3, { t: 1 }); p.limb(-6, -37.4, -2.2, -36.6, 1.1, 1.1, 0, { t: 1, soft: true }); p.limb(2.6, -37.4, 6.4, -38.4, 1.1, 1.1, 0, { t: 1, soft: true }); p.limb(-1.8, -26.6, 2.6, -26, 1.2, 1.2, 3, { t: 1, soft: true });
+    for (const [x, y, q] of [[-7, -20, 8], [6.4, -18, 9], [0, -14, 7], [-6, -44, 6], [7, -45, 6]]) p.limb(x, y, x + 0.6, y + q, 0.8, 0.7, 0, { t: 1, soft: true });
+  } },
+  /** The bank in front of somebody who sits in the ditch: clods with grass on them, no two the same. */
+  ditch: { w: 96, h: 24, pal: ['#6c4a34', '#6f9c46', '#9cc35c', '#c98fae'], draw: (p) => {
+    for (const [x, w] of [[-38, 5], [-30, 7], [-20, 7.6], [-9, 7], [2, 8], [13, 7], [24, 7.6], [34, 6]]) { p.ell(x, -1.6, w, 3.6, 0, { d: -1 }); p.ell(x, -3.6, w * 0.98, 2.6, 1, { soft: true, t: 2 }); }
+    for (let i = 0; i < 26; i++) { const x = -41 + i * 3.3, q = 6 + ((i * 5) % 7) * 0.8 + (i % 3 ? 0 : 2.6), a = ((i * 7) % 5) - 2; p.poly([[x - 1.8, -2.6], [x + a, -q], [x + 1.8, -2.6]], i % 3 === 1 ? 2 : 1, { soft: i % 2 === 0 }); }
+    for (const [x, y] of [[-26, -8], [9, -9], [29, -7.6]]) { p.ell(x, y, 1.3, 1.2, 3, { t: 4 }); }
+  } },
+  loaf: { w: 18, h: 12, pal: ['#c98a4a', '#f6ead2'], draw: (p) => { p.ell(0, -2.6, 5, 2.7, 0); for (const q of [-2.6, 0, 2.6]) p.limb(q - 0.6, -4.2, q + 0.4, -2.4, 0.9, 0.9, 1, { soft: true, t: 3 }); } },
+  bed: { w: 78, h: 46, pal: [WOOD, '#f6ead2', '#b4553c', '#5a7fb0', '#e8c86a', '#4f8f6a'], draw: (p) => {
+    p.poly([[-36, 0], [-36, -30], [-31, -34], [-29, -30], [-29, 0]], 0); p.poly([[30, 0], [30, -17], [34, -19], [36, -17], [36, 0]], 0); p.poly([[-30, -3], [-30, -10], [32, -10], [32, -3]], 0, { d: -1 }); p.poly([[-29, -9], [-29, -14], [31, -14], [31, -9]], 1); p.ell(-20, -15.6, 8.6, 4.4, 1);
+  } },
+  /** The patches are from everybody's old coats. */
+  blanket: { w: 60, h: 34, pal: ['#b4553c', '#5a7fb0', '#e8c86a', '#4f8f6a', '#f6ead2'], draw: (p) => {
+    p.poly([[-23, -1], [-23, -13], [-19, -18.6], [-6, -19.6], [8, -17], [15, -20.4], [22, -18], [25, -12], [25, -1]], 0);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) p.poly([[-22 + i * 7.8, -2 - j * 7.4], [-22 + i * 7.8, -9.4 - j * 7.4], [-14.2 + i * 7.8, -9.4 - j * 7.4], [-14.2 + i * 7.8, -2 - j * 7.4]], 1 + ((i * 2 + j) % 3), { soft: true });
+    p.limb(-23, -13, -18.6, -18.8, 3.4, 3.4, 4); p.limb(-18.6, -18.8, -8, -20, 3.4, 3.4, 4);
+  } },
+  log: { w: 40, h: 14, pal: ['#7d4c30', '#c98f5c'], draw: (p) => { p.limb(-13, -4, 13, -4, 8, 8, 0); p.ell(13.4, -4, 3, 4, 1); p.ell(13.4, -4, 1.4, 2, 0, { soft: true, t: 2 }); } },
+  pit: { w: 36, h: 16, pal: ['#8f8794', '#7d4c30', '#3a2030'], draw: (p) => { p.ell(0, -3, 13, 4.4, 2, { t: 0 }); for (const [x, y] of [[-12, -3], [-8, -5.6], [-2, -7], [5, -6.8], [10, -5], [12.6, -2.2]]) p.ell(x, y, 3, 2.3, 0, { d: -1 }); p.limb(-8, -2, 7, -6, 3.6, 3, 1); p.limb(8, -2, -7, -6, 3.6, 3, 1); for (const [x, y] of [[-8, -0.6], [-1, 0.4], [7, -0.4]]) p.ell(x, y, 3.6, 2.5, 0); } },
+  tent: { w: 74, h: 58, pal: ['#b4473c', '#e8d3a6', '#5a2b2c', '#7d4c30', '#ffbe3a'], draw: (p) => {
+    p.limb(24, 0, 2, -50, 2.4, 2.2, 3); p.poly([[-32, 0], [-1, -46], [30, 0]], 0); p.poly([[30, 0], [-1, -46], [4, -46], [35, -2]], 0, { d: -2 }); for (const [a, b] of [[-24, -12], [13, 20]]) p.poly([[a - 3, 0], [-1, -46], [b + 2, 0]], 1, { d: -1 }); p.poly([[-9, 0], [-1, -34], [8, 0]], 2, { t: 0 }); p.poly([[-9, 0], [-1, -34], [-14, 0]], 1); p.limb(-1, -46, -1, -54, 1.6, 1.4, 3); p.poly([[0, -54], [9, -52], [0, -49]], 4);
+  } },
+  lamp: { w: 30, h: 60, pal: ['#4a4058', GLASS], draw: (p) => { p.limb(0, 0, 0, -38, 2.6, 2, 0); p.limb(-4, 0, 4, 0, 3, 3, 0); p.limb(-3, -34, 3, -34, 1.4, 1.4, 0); p.poly([[-4, -40], [4, -40], [5.6, -51], [-5.6, -51]], 1, { t: 4 }); p.poly([[-7, -51], [7, -51], [0, -57]], 0); p.limb(0, -40, 0, -51, 0.8, 0.8, 0, { soft: true }); p.limb(-4.6, -39.6, 4.6, -39.6, 1.8, 1.8, 0); } },
+  lampout: { w: 30, h: 60, pal: ['#4a4058', NIGHT], draw: (p) => { p.limb(0, 0, 0, -38, 2.6, 2, 0); p.limb(-4, 0, 4, 0, 3, 3, 0); p.limb(-3, -34, 3, -34, 1.4, 1.4, 0); p.poly([[-4, -40], [4, -40], [5.6, -51], [-5.6, -51]], 1, { t: 2 }); p.poly([[-7, -51], [7, -51], [0, -57]], 0); p.limb(0, -40, 0, -51, 0.8, 0.8, 0, { soft: true }); p.limb(-4.6, -39.6, 4.6, -39.6, 1.8, 1.8, 0); } },
+  fence: { w: 52, h: 20, pal: ['#b98a5a'], draw: (p) => { for (const y of [-6, -12]) p.limb(-23, y, 23, y, 1.8, 1.8, 0, { d: -1 }); for (let x = -21; x < 24; x += 7) { p.limb(x, 0, x, -15, 2.6, 2.4, 0); p.poly([[x - 1.6, -15], [x, -17.6], [x + 1.6, -15]], 0); } } },
+  /** Four turnips in a row, minus one. */
+  turnips: { w: 56, h: 16, pal: ['#6a4632', '#6fa84a', '#c86a9a', '#f3e4ea'], draw: (p) => { p.ell(0, -1, 25, 2.8, 0); for (const x of [-18, -9, 9, 18]) { p.ell(x, -3.4, 2.8, 2.6, 2); p.ell(x, -2.4, 2.2, 1.2, 3, { soft: true }); for (const q of [-2.6, 0, 2.6]) p.limb(x, -5, x + q, -10 + Math.abs(q) * 0.7, 1.2, 1.8, 1); } p.ell(0, -2.4, 3.6, 1.5, 0, { t: 0, soft: true }); } },
+  /** Four hooks. On one of them hangs a coat. */
+  hooks: { w: 56, h: 40, pal: [WOOD, '#c9b48a', '#3f7a6c', '#2a1a28'], draw: (p) => { p.poly([[-25, -31], [-25, -36], [25, -36], [25, -31]], 0); for (const x of [-18, -6, 6, 18]) { p.limb(x, -33, x, -30, 1.4, 1.4, 1, { t: 4 }); p.limb(x, -30, x + 1.8, -31, 1.4, 1.2, 1, { t: 3 }); } p.poly([[-18.6, -31], [-23, -27], [-24, -10], [-12, -9], [-13.4, -27], [-17.4, -31]], 2); p.limb(-18, -27, -18, -11, 0.8, 0.8, 2, { soft: true, t: 1 }); p.poly([[-21, -30], [-18, -26], [-15, -30]], 3, { t: 1, soft: true }); } },
+  door: { w: 34, h: 44, pal: [WOOD, STONE, '#e8c86a', '#6d4632'], draw: (p) => { p.poly([[-13, 0], [-13, -34], [-8, -40], [8, -40], [13, -34], [13, 0]], 3); p.poly([[-10, 0], [-10, -33], [-6.4, -37], [6.4, -37], [10, -33], [10, 0]], 0); for (const x of [-4, 3]) p.limb(x, -36, x, -1, 0.9, 0.9, 0, { soft: true, t: 1 }); for (const y of [-29, -9]) p.limb(-9, y, 5, y, 1.8, 1.4, 1, { d: -1 }); p.ell(6.6, -17, 1.5, 1.5, 2); } },
+  bucket: { w: 20, h: 18, pal: ['#a9805a', '#8d93a8'], draw: (p) => { p.poly([[-5, 0], [-6.4, -9], [6.4, -9], [5, 0]], 0); p.limb(-6, -7, 6, -7, 1.2, 1.2, 1, { soft: true, t: 2 }); p.limb(-5.2, -2.4, 5.2, -2.4, 1.2, 1.2, 1, { soft: true, t: 2 }); p.limb(-6, -9, 0, -14, 0.9, 0.9, 1); p.limb(6, -9, 0, -14, 0.9, 0.9, 1); } },
+  /** Somebody who stands at the window next to the lamp. */
+  watcher: { w: 24, h: 24, pal: ['#33203a', '#ffcf5e', '#fff2c0'], draw: (p) => { p.poly([[-5.4, 0], [-4.6, -4.6], [-2.6, -6], [1, -6], [2.8, -4.6], [3.4, 0]], 0, { t: 1, soft: true }); p.ell(-0.8, -8, 2.5, 2.7, 0, { t: 1, soft: true }); p.limb(-4.6, -9.6, 3, -9.6, 1.1, 1.1, 0, { t: 0, soft: true }); p.ell(-0.8, -10.4, 2.4, 1.6, 0, { t: 0, soft: true }); } },
+  ground: { w: 22, h: 20, pal: ['#3a2030', '#ffcf5e', '#fff2c0'], draw: (p) => { p.poly([[-3.4, -9], [0, -11.6], [3.4, -9]], 0, { d: 1 }); p.poly([[-2.8, -8.8], [2.8, -8.8], [3.4, -1.6], [-3.4, -1.6]], 1, { t: 4 }); p.ell(0, -4.8, 1.4, 2.2, 2, { soft: true, t: 4 }); p.limb(-3.6, -0.8, 3.6, -0.8, 1.6, 1.6, 0); p.limb(-2.4, -11, 0, -14, 0.8, 0.8, 0); p.limb(2.4, -11, 0, -14, 0.8, 0.8, 0); } },
+} satisfies Record<string, Thing>;
+export type ThingId = keyof typeof THINGS;
+/** Puts one of them down, with its feet at x, y. */
+export function put(s: Stage, id: ThingId, x: number, y = 0, o: At & { shade?: number } = {}): void {
+  const t = THINGS[id];
+  if (o.shade) s.shade(x, y, o.shade, o.far);
+  s.art(id, t.w, t.h, t.pal, t.draw, x, y, o);
+}

@@ -3,7 +3,7 @@ import { Pix, ramp } from './pixel';
 
 const cache = new Map<string, HTMLCanvasElement>();
 /** A Wraith is drawn from its creature, not from here. */
-const PAL: Record<Exclude<Who, 'wraith'>, string[]> = {
+export const PAL: Record<Exclude<Who, 'wraith'>, string[]> = {
   // skin, cloth, hair, light, dark
   wren: ['#b98a6a', '#3f7a6c', '#e9e2d4', '#ffd86b', '#2a1a22'],
   hale: ['#7a4e3c', '#d9d2c2', '#2b2030', '#ff8f6b', '#24141c'],
@@ -37,6 +37,14 @@ export function portrait(who: Who): HTMLCanvasElement {
   if (c) return c;
   const p = new Pix(48, 48, PAL[who].map(ramp));
   p.view(24, 48, 1);
+  bust(p, who);
+  gaze(p, who);
+  c = p.bake();
+  cache.set(who, c);
+  return c;
+}
+/** Somebody without their eyes and their mouth. In a film those move. */
+export function bust(p: Pix, who: Exclude<Who, 'wraith'>): void {
   if (who === 'journal') {
     p.poly([[-19, -4], [-16, -36], [17, -40], [20, -8]], 1);
     p.poly([[-16, -5], [-14, -8], [19, -11], [19, -7]], 0, { d: -1 });
@@ -134,14 +142,18 @@ export function portrait(who: Who): HTMLCanvasElement {
       p.poly([[-14, -8], [-13, -30], [14, -30], [15, -8]], 2); p.ell(1, -25, 9.5, 10.5, 0); p.poly([[4, -26], [17, -19], [6, -18]], 0, { d: -1 });
       p.poly([[-21, -31], [-9, -35], [12, -35], [22, -30], [10, -29], [-10, -29]], 1); p.poly([[-9, -34], [-6, -45], [7, -46], [11, -34]], 1); p.limb(-9, -35, 11, -35, 2.6, 2.6, 3); p.poly([[9, -36], [13, -48], [18, -44], [13, -35]], 3);
     }
-    const lit = who === 'mourne', ey = who === 'pim' ? -21 : who === 'ilse' ? -26 : who === 'quill' ? -26 : -28;
+  }
+}
+/** Things have no eyes, and whoever is burned out of the picture has none left. */
+const BLIND: readonly Who[] = ['journal', 'teller', 'four', 'paper', 'wick', 'lantern'];
+export const eyesAt = (who: Who): number => (who === 'pim' ? -21 : who === 'ilse' || who === 'quill' ? -26 : -28);
+function gaze(p: Pix, who: Who): void {
+  if (!BLIND.includes(who)) {
+    const lit = who === 'mourne', ey = eyesAt(who);
     for (const x of [-1, 6]) { if (lit) { p.dot(x - 1, -27, 3, 4, 2); } else { p.dot(x, ey, 4, 0, 2); p.dot(x, ey + 1, 4, 0, 2); p.dot(x, ey, 2, 4); } }
     if (who !== 'quill' && who !== 'bram') p.limb(1, (who === 'pim' ? -14.5 : who === 'ilse' ? -18.5 : -20), 5, (who === 'pim' ? -15 : who === 'ilse' ? -18.5 : -20) - (who === 'you' || who === 'pim' ? 0.6 : 0), 1, 1, 4, { t: 1, soft: true });
     if (who !== 'quill') p.dot(5, ey + 4, 0, 1, 1);
   }
-  c = p.bake();
-  cache.set(who, c);
-  return c;
 }
 /** The same people, small enough to walk around the sanctuary. Two frames of a step. */
 export function figure(who: Who, step: number): HTMLCanvasElement {

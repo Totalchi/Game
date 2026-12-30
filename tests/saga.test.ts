@@ -27,7 +27,7 @@ describe('the story', () => {
       expect(PARTS.filter((k) => placeOf(k) > c * 10 && placeOf(k) < c * 10 + 10 && k[0] === 's').length, `chapter ${c + 1}`).toBeGreaterThanOrEqual(2);
     }
     for (const k of PARTS.filter((x) => x[0] === 's')) { expect(Number(k.slice(1)) % 10, k).not.toBe(0); expect(Number(k.slice(1))).toBeLessThan(120); }
-    for (const k of Object.keys(VISION)) { expect(k).toMatch(/^(v([0-9]|1[01])|w[1-4])$/); expect(VISION[k].frames.length).toBeGreaterThan(2); }
+    for (const k of Object.keys(VISION)) { expect(k).toMatch(/^(o0|v([0-9]|1[01])|w[1-4])$/); expect(VISION[k].frames.length).toBeGreaterThan(2); }
   });
   it('keeps every line short enough to read on a small phone', () => {
     for (const x of lines) { expect(x.text.length, x.text).toBeGreaterThan(0); expect(x.text.length, x.text).toBeLessThanOrEqual(175); }

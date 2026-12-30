@@ -132,6 +132,7 @@ The same creature again is a copy, and copies give it stars: 1, 2, 4, 7, 12 and 
 - After a win the main button leads to the goal, not to the next stage, so nobody walks past levels and buildings. The next stage stays one tap away.
 - Stages 1 and 2 show two moves. The trick, the ultimate, Auto and Fast appear from stage 3. One new rule is explained at a time, when it first matters.
 - A first tap that is too early does not end the lesson: the ring waits again next time.
+- Before all of it there is a film of a minute and a half (see “Films”). It ends with one tap by a campfire, on the beat that is missing: the first thing anybody does in this game is what the whole game is about.
 - Things a beginner cannot use yet (opening 10 rifts, bulk levels, the patrol chest, the collection) stay hidden until the guided goals are done.
 - The question mark at the top is always there: a walk around this screen, the exercises, and a place to look things up.
 
@@ -227,6 +228,30 @@ Everyone with a trade asks four favours, one after the other. The second needs a
 | Mourne | 3% more spirit |
 
 The road climbs a little steeper (`ROAD.slope` 1.6, was 1.55) to make up for these. Measured with 24 simulated players, stage 60 is reached after 11.8 days on average; before the favours it was 11.4.
+
+### Films
+
+`src/ui/film` plays the moments that are better seen than told. The first one is the opening, *The slow beat*: under the world to a village, the beat that waits, a dog that loses its colour, a Warden with a lantern, a ditch, and a campfire.
+
+- **The words set the time.** The clock of a shot is the clock of the voice, so a picture falls on the word it belongs to. The music plays at 66 beats a minute, the heart in the film beats on it, and where the voice counts *one, two, three* it waits until that falls on the music. Without a voice the film goes on at the speed of reading.
+- **Tap for the next shot.** Skip is always there. By itself it also goes on; the button with the two bars stops that.
+- **One tap asks for something.** By the campfire a ring closes on the beat that is not there. Anywhere in the gap is right, close to the beat gives a little more light. Whoever does nothing gets there too, after three times.
+- **Drawn for the screen it is on**, dot for dot: high on a phone, wide on a pc. Nothing is a video: it adds 27 kB to what the game loads, and the eleven spoken sentences (284 kB) come in while it plays.
+- **No hitches.** The next shot is drawn beforehand where nobody sees it, a few milliseconds at a time (`Stage.rehearse`).
+- Whoever turned the shaking off gets no shaking and no flashes.
+- In the book the same shots are small moving pictures between the lines.
+- Whoever already played gets one short note with *Watch it*. It stays in the book, in the first chapter.
+
+What the opening leaves open on purpose: that there was ever a fourth beat, who you are, and what a Wraith really is. The people in it say what everybody in this world believes.
+
+| File | What it does |
+|---|---|
+| `puppet.ts` | People: 37 poses, faces, what they hold |
+| `stage.ts` | The place: land, weather, light, camera, colour that drains |
+| `props.ts` | Houses, trees, beds, a pit with a fire |
+| `foley.ts` | Every sound that is not music: planned a moment ahead, on the beat |
+| `shots.ts`, `opening.ts`, `films.ts` | What happens, when |
+| `play.ts` | Voice, music, picture and taps together; the small pictures in the book |
 
 ### The story
 
@@ -422,6 +447,7 @@ A page is the same page everywhere: the panel in `src/ui/panels.ts` or `home.ts`
 | `src/core/goals.ts`, `src/ui/guide.ts` | The goal bar, and the glow that leads new players |
 | `src/core/saga.ts`, `src/ui/story.ts` | The storyline: chapters, scenes, memories, questions; how they are shown |
 | `src/core/acts.ts`, `papers.ts`, `src/ui/below.ts` | The five acts: scenes, choices, endings, papers; the stair and the last question |
+| `src/ui/film` | Films: people, places, sounds and light, on the clock of the voice |
 | `src/ui/reader.ts`, `src/core/voice.ts`, `tools/voice` | Talking, reading and listening; which recording belongs to a line; how the voices are made |
 | `src/core/olddays.ts`, `vows.ts`, `lessons.ts`, `course.ts` | Memories, keepsakes and lamps; vows; exercises and tours; the full tutorial |
 | `src/ui/audio.ts`, `tunes.ts`, `src/core/beds.ts`, `tools/music` | Music, effects and voices; which piece plays when; the score of every song |
