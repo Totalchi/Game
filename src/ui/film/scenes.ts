@@ -101,9 +101,9 @@ export const SCENES: Record<string, string> = {
   deep: 'loom @below | wren 11 | 0:point',
 
   // -------------------------------------------------------------- the Cinderwaste
-  r0: 'road | wren 12 | 0:cock.x 1:raise.x 1*beat 2:ask 3:hold/half.s 4:light 4@wren=20',
+  r0: 'road | wren 12 | 0:cock.x 2:hold/half 4*beat 4:raise.x 6:sad 8:down 10:point 11@wren=20',
   s3: 'road | wren 12 | 0:hold.d 1:cock 2:ask 3:sad',
-  s4: 'road | wren 12 | 0:hold.d 1:sad 2:light 3:hold/stick.d 4:raise/stick 4~wren=stand/stick',
+  s4: 'road | wren 12 | 0:hold.d 1:point 2:hold 3:cock 5:point',
   s5: 'street lamp | you -10, edda 19 y15 climb/, +wren -29, -pet | 2:raise/ 2*light 4:stand/.d 5:stand.d 6:climb/ 7:you=hold 8:sad',
   s6: 'door | you -9, wren 13 | 0:point.u 1:point.u 2:cock 3:stand.d 4:reach.u 4*fourth 5:hold/half',
   s7: 'street | wren 12 | 0:cock.x 1:sad',
@@ -132,10 +132,10 @@ export const SCENES: Record<string, string> = {
   s24: 'fire | you -9, ilse 8 | 0:hold.d 0:you=kept 1:kept 1~you=kept 2:hold.d',
   s25: 'study | you -20, wren 1 y7.4 write/pen > | 0:sit 1:ask 2:sit.x',
   s26: 'study sill | you -31, edda -8, wren 16 sit <, -pet | 1:sit.s 2:hold 3:sit 4:sad 5:sit 6:stand.d 7-edda 7*lamp 7:point 8:sit.s',
-  s27: 'road log | wren 12 sit | 0:sit 1:sit.s',
+  s27: 'road log | wren 12 sit | 0:sit 1:sit.s 2:hold 5:reach 7:stand.x 8:down 10:down.d',
   s28: 'road log wood | wren 12 sit | 0:hold.d 1:sit.d 2:ask 3:sit 4:sit',
   s29: 'road | wren 12 | 0:reach 1:light 2:cock.s',
-  b2: 'hill dusk | you -7 down, wren 9 down, pet -27 | 0:you=down 1:down.x 2:down 3:down.u 3*late 4~wren=down.x 4*sleep 6~you=down.x',
+  b2: 'hill dusk | you -7 down, wren 9 down, pet -27 | 0:you=down 1:down.x 2:down 4:down.u 7*late 12~wren=down.x 12*sleep 13~you=down.x',
 
   // -------------------------------------------------------------- the Howling Span
   r3: 'road | hale 12 | 0:hold.s 1:stand.d',
@@ -144,7 +144,7 @@ export const SCENES: Record<string, string> = {
   s33: 'road | you -14 stand/stick, hale 12 | 0:hold/stick.d 1:stand 2:ask/stick 3:stand.u',
   s34: 'hill grave | +lull 8, hale 29 | 0:bow 1:point 2:hold.d 3:kept 4:stand 5:sad 6:hold 7:bow',
   s35: 'road | hale 12 | 0:hold.x 1:ask 2:stand.x',
-  s36: 'road | mourne 14 | 0:back 1:mourne=back 1:cock.w 2:hold.x 3:stand 4:reach 5:back',
+  s36: 'road | mourne 14 | 0:back 2:point 3:stand 5:hold 7:down.x 8:reach 10:back',
   s37: 'road | mourne 15 | 0:palm',
   s38: 'road kite | you -12 raise, hale 15 | 0:raise 1:hold.u 2:pull 3:stand.u q9a~you=stand.u q9a*free q9b~you=hold.u q9b*mine',
   s39: 'road | mourne 11, hale 29 | 0:point 1:ask 2:stand 3:stand.w',
@@ -167,7 +167,7 @@ export const SCENES: Record<string, string> = {
   r5: 'road crack | mourne 10 | 0:kneel 1~you=kneel 1:kneel 2:hold.d',
   s51: 'road log | lull 9 sit/spanner, +mourne 29 | 0:sit/spanner 2:sit/spanner.d 4:sit/spanner.d 5:point',
   s52: 'road marks | hale 15 | 0:hold.d 1:point.d 2:stand.d 3:sad',
-  s53: 'road walk | hale 11 |',
+  s53: 'road walk | hale 11 | 0:hold 1:down 2:cock',
   s54: 'road | mourne 12 | 0:cock.x 1:stand 2:point 3:hold.w',
   s55: 'road log | hale 10 | 0:hold.d 1:hold.w 2~hale=sit 2:sit 3~you=sit 3:sit.s',
   s56: 'fire | you -10 sit/book.d, hale 12 sit | 2:hale=wipe',
@@ -179,8 +179,8 @@ export const SCENES: Record<string, string> = {
 
   // -------------------------------------------------------------- the second night: Candlewick
   r6: 'road | hale 8, pim 27 | 0:hold.u 1:cock.x 2:ask 3:point',
-  fire: 'fire ring @home2 | you -33, pim -16 down, quill 17 down, hale 33, rook -25 y10, ilse -8 y10, jory 9 y10, bram 26 y10, -pet | 0:hold.d 1:point 2:cock.w 3:stand.d 4:down.d 5:stand.d 6:hold.d 7~pim=stand 7:cock 8:cheer 9:hold.s 10:light',
-  s61: 'street lamp | you -14, edda 17 stand/ladder | 1:hold.d 3:hold/ladder q6a:hold.d q6a.0:stand/ladder.w q6a.2:stand/ladder q6b:reach q6b.2:stand/ladder 4:hold/ladder.d 5:sad 6:stand/ladder 7:stand/ladder.d',
+  fire: 'fire ring @home2 | you -26, hale 26, rook -9 y10, ilse 9 y10, -pet | 0:hold.d 1:point 2:down 3:stand.d 4:stand.x 5:down 6:hold.d 7:down 8:reach 9:stand 10:point',
+  s61: 'street lamp | you -14, edda 17 stand/ladder | 1:hold.d 3:hold/ladder q6a:hold.d q6a.0:stand/ladder.w q6b:reach 4:hold/ladder.d 5:sad 6:down 7:stand/ladder 8:stand/ladder.d',
   s62: 'road | hale 12 | 0:cock 1:stand 2:hold/letter 3:hold/half',
   s63: 'road eyes | hale 11, *cindreaver 31 y12 z.8 <, *mournmaw -34 y12 z.8 > | 0:point 1:hold',
   s64: 'street lamp dark | pim 2, hale 21 | 0:hold.d 1:stand.d 2:sad 3:hold 4:cock 5:stand 6:reach/ladder',
@@ -227,7 +227,7 @@ export const SCENES: Record<string, string> = {
   s96: 'street lamp | you -31, mourne -8, edda 14, -pet | 0:hold 1:stand 2:sad 3:light 4:kept 5:hold.d 6:stand.x 7:hold/letter 8:hold/letter.d 9:cock 10:hold/letter.x 11:stand.x',
   s97: 'yard @home2 | you -16, mourne 4, edda 25 stand/lantern | 0:hold.d 1:sad 2:edda=hold/lantern.d 3:stand.w 4:stand/lantern 5:hold/lantern.x',
   s98: 'washing @home2 | ilse 10 | 0:kept.u',
-  s99: 'supper | pim -43, maud -28, lull -14, you 0, fray 14, ott 28, edda 43, -pet | 0:cheer 1:reach 2:hold.d 3:light 4:raise 5:cock 6:hold 7:stand 8:stand.x 9:stand',
+  s99: 'supper | pim -43, maud -28, lull -14, you 0, fray 14, ott 28, edda 43, -pet | 0:raise 1:reach 2:hold 3:stand 4:down 5:cock 6:hold 7:stand 9:stand.x 10:down 11:point',
   b9: 'storm rain | hale 12 | 0:stand.u 1:kept.u 2:raise.u 3:point.u 3*leaving',
 
   // -------------------------------------------------------------- the second night: the ash
@@ -262,7 +262,7 @@ export const SCENES: Record<string, string> = {
   r12: 'gate open @home | pim -1, hale 16, bram 33 | 0:hold.u 1:stand 2:light/half',
   z0: 'stair @hollow2 | you -26, pim -9 listen, hale 9, edda 28, -pet | 0:listen 1:hold.d 2:cock.d 3:hold.d 4:point 4~pim=stand',
   z1: 'below | averil 15 kneel/ < | 0:kneel/ 1:hold 2:kneel/ 3:ask 4:kneel/ 5:sad 6:kneel/',
-  z2: 'below | averil 15 kneel/ <, +mourne -30, +hale -32 y4, +wick 1 | 0:kneel/ 1:hold 2:kneel/.w 3:reach 4*open 5:kneel/.w 6:stand 7:hold 8:hold 7~averil=down/ 8~averil=down/ 9:down/.x',
+  z2: 'below | averil 15 kneel/ <, +mourne -30, +hale -32 y4, +wick 1 | 0:kneel/ 1:kneel/.w 2:hold 3:kneel/.x 4*open 5:kneel/.w 6:reach 7:reach 8~averil=down/',
 
   // -------------------------------------------------------------- what was decided
   end1: 'core | you -20, mourne 1, hale 24 | 0:reach 1:cock.w 2~you=raise.u 2~mourne=raise.u 2~hale=raise.u',

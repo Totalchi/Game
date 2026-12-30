@@ -380,7 +380,7 @@ export const gave: Shot = {
 const LET = 5.1;
 const letGo: Shot = {
   len: 9.6, still: 6.4, song: '',
-  asks: { hint: 'Tap to let go', from: 1.9, right: (s) => s.t > 1.2, how: () => 1, sound: (a) => { a.whoosh(1.3); a.thud(1.1); a.heart(1.3); a.flare(); a.scamper(10); }, till: LET, rest: 4.6 },
+  asks: { hint: 'Hold and release, or tap', from: 1.9, right: (s) => s.t > 1.2, how: () => 1, sound: (a) => { a.whoosh(1.3); a.thud(1.1); a.heart(1.3); a.flare(); a.scamper(10); }, till: LET, rest: 4.6 },
   cues: [[0.35, (a) => a.heart(0.8)], [1.5, (a) => a.heart(0.9)], [2.6, (a) => a.heart(1)], [3.7, (a) => a.heart(1.1)], [4.6, (a) => a.heart(1.2)]],
   draw: (s) => {
     const t = s.t, done = s.hit >= 0, a = done ? t - s.hit : 0;

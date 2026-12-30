@@ -134,6 +134,7 @@ export function film(app: App, key: string, done?: () => void): void {
     s.hit = t; toggle(hint, 'on', false); asks.sound(a, well);
   };
   const asking = (): boolean => !!shots[k]?.asks && s.hit < 0;
+  let holding: number | null = null;
   const tap = (): void => {
     if (pressed) { pressed = false; return; }
     if (asking()) return answer();
@@ -144,7 +145,22 @@ export function film(app: App, key: string, done?: () => void): void {
   };
   const el = h('div', { class: 'modal vision cine', role: 'dialog', 'aria-modal': 'true', onclick: tap,
     // For something that is about time, the moment the finger lands is what counts.
-    onpointerdown: (e: Event) => { if (asking() && !(e.target as HTMLElement).closest('.tools, .skip')) { answer(); pressed = true; } } },
+    onpointerdown: (e: PointerEvent) => {
+      if (!asking() || (e.target as HTMLElement).closest('.tools, .skip')) return;
+      if (key === 'v5' && k === 2) {
+        holding = e.pointerId;
+        el.setPointerCapture(e.pointerId);
+        setText(hint, 'Release to catch her');
+        toggle(hint, 'on', true);
+      } else answer();
+      pressed = true;
+    },
+    onpointercancel: () => { holding = null; pressed = false; },
+    onpointerup: (e: PointerEvent) => {
+      if (holding !== e.pointerId) return;
+      holding = null;
+      if (k === 2 && asking()) answer();
+    } },
     h('div', { class: 'film' }, name, s.cv, h('div', { class: 'cap' }, text, hint)), dots,
     h('div', { class: 'under' }, tools(app, () => go(k - 1, true), () => go(k, true), true), h('button', { class: 'skip', onclick: (e: Event) => { e.stopPropagation(); end(); } }, 'Skip'), h('button', { class: 'more', 'data-go': true, 'aria-label': 'Continue' }, icon('chevron-right'))));
   if (app.episode) el.append(wayBack(app, () => { turn++; stop(); }));

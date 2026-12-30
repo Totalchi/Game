@@ -597,11 +597,14 @@ export class BattleView {
   private after(e: Ev): number {
     const f = this.job!.fight, snd = this.app.snd;
     switch (e.k) {
-      case 'hit':
+      case 'hit': {
+        const source = f.unit(e.from);
+        if (source?.hero && e.grade === 'perfect' && this.app.s.seen.includes('echo.' + source.sp)) snd.tickVoice(1 + Math.min(2, this.app.s.owned[source.sp]?.mem ?? 0));
         // On your own side it is the other way round: a miss is the loud one, and the scratch behind a Perfect makes no sound.
         if (f.unit(e.u)?.hero) { if (e.grade !== 'perfect') snd.hit(e.grade === 'good' ? 0.3 : 0.6, false); }
         else snd.hit(e.grade === 'perfect' ? 1 : e.grade === 'good' ? 0.7 : 0.45, e.weak);
         return 0.05;
+      }
       case 'counter': snd.hit(1, true); return 0.2;
       case 'react': snd.reaction(); return 0.32;
       case 'break': snd.shatter(); return 0.5;

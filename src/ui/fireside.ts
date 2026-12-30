@@ -1,3 +1,5 @@
+import { listen } from './listen';
+import { greeting } from '../core/morning';
 import { CHARM, CHARMS, EL_NAME, RARITIES, RARITY, SP, WHO, type Line, type Who } from '../core/data';
 import * as A from '../core/actions';
 import { BREWS, ENDING, MEMORY, PEOPLE, endTalk, peopleHere, talkOf } from '../core/tale';
@@ -66,6 +68,7 @@ export function visit(app: App, who: Who): void {
   if (!x) return personSheet(app, who);
   app.speak(x.lines, () => {
     if (!endTalk(s, x)) return;
+    app.persist();
     const g = [x.gift?.keys && `${x.gift.keys} rift key${x.gift.keys > 1 ? 's' : ''}`, x.gift?.insight && `${x.gift.insight} insight`].filter(Boolean);
     if (g.length) { app.snd.fanfare(); toast(`${WHO[who]} gave you ${g.join(' and ')}`, 'gold'); }
     app.refresh();
@@ -99,7 +102,7 @@ function counsel(app: App): HTMLElement[] {
     } }, 'Take this team')];
 }
 function personSheet(app: App, who: Who): void {
-  const p = PEOPLE.find((x) => x.id === who)!, line = pick(p.idle);
+  const p = PEOPLE.find((x) => x.id === who)!, line = greeting(app.s, who) ?? pick(p.idle);
   const close = h('button', { class: 'btn ghost', 'data-go': true, onclick: () => app.closeModal() }, 'Close');
   const book = (): HTMLElement => h('button', { class: 'btn ghost', onclick: () => storybook(app) }, 'The story so far');
   const kids: (HTMLElement | null)[] = who === 'jory' ? [h('button', { class: 'btn', 'data-go': true, onclick: () => diceSheet(app) }, app.s.dice.left || app.s.dice.on ? 'Play' : 'See the dice')] : who === 'edda' ? [h('button', { class: 'btn', 'data-go': true, onclick: () => storybook(app, undefined, 'lamps') }, 'Whose lamps have I lit?')] : who === 'rook' ? recast(app) : who === 'ilse' ? brews(app) : who === 'quill' ? wares(app, () => personSheet(app, 'quill')) : who === 'pim' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'Open Pim’s book'), ...friend(app)] : who === 'bram' ? [h('button', { class: 'btn', onclick: () => ledger(app) }, 'See the list')] : who === 'wren' || who === 'hale' ? [...counsel(app), book()] : who === 'journal' ? [...(who === 'journal' && app.s.seen.includes('cj6') ? [h('button', { class: 'btn', onclick: () => { app.closeModal(); app.fightEcho(); } }, app.s.echo ? 'Visit the torn page again' : 'Unfold the torn page')] : []), book()] : [];
@@ -132,8 +135,11 @@ function brews(app: App): HTMLElement[] {
 }
 function friend(app: App): HTMLElement[] {
   const s = app.s, ids = Object.keys(s.owned).filter((id) => s.owned[id].mem < 3).sort((a, b) => s.owned[b].bond - s.owned[a].bond);
-  return [h('h3', {}, 'Who should Pim look after?'), h('p', { class: 'note' }, 'That creature grows closer to you with every fight you win, even when it stays home. Creatures on your team do this by themselves.'),
-    h('div', { class: 'choose' }, ...ids.map((id) => h('button', { class: s.friend === id ? 'on' : '', onclick: () => { s.friend = s.friend === id ? null : id; app.snd.buy(); app.refresh(); personSheet(app, 'pim'); } }, face(app, id), h('b', {}, SP[id].name), h('small', {}, `${s.owned[id].bond} fights together`))))];
+  const id = s.friend ?? s.team[0];
+  const played = s.seen.includes('echo.' + id);
+  const play = SP[id] ? [h('button', { class: 'btn ghost', onclick: () => listen(app, id, () => personSheet(app, 'pim')) }, (played ? 'Play together again with ' : 'Learn the ticks of ') + SP[id].name)] : [];
+  return [...play, h('h3', {}, 'Who should Pim look after?'), h('p', { class: 'note' }, 'That creature grows closer to you with every fight you win, even when it stays home. Creatures on your team do this by themselves.'),
+    h('div', { class: 'choose' }, ...ids.map((id) => h('button', { class: s.friend === id ? 'on' : '', onclick: () => { s.friend = s.friend === id ? null : id; app.snd.buy(); app.refresh(); app.persist(); personSheet(app, 'pim'); } }, face(app, id), h('b', {}, SP[id].name), h('small', {}, `${s.owned[id].bond} fights together`))))];
 }
 /** One memory, told by the creature itself. */
 export function memorySheet(app: App, id: string, k: number, fresh = false): void {
@@ -148,13 +154,13 @@ export function memorySheet(app: App, id: string, k: number, fresh = false): voi
 export function askEnding(app: App): void {
   const s = app.s;
   if (s.ending) return;
-  app.later(() => app.openModal(app.sheet('ending', h('h2', {}, 'The Knell is in your hands'), h('p', { class: 'note' }, 'Both are right. You can only choose once.'),
+  app.later(() => app.openModal(app.sheet('ending', h('h2', {}, 'The Knell is in your hands'), h('p', { class: 'note' }, 'You can only choose once.'),
     ...ENDING.map((e, i) => h('button', { class: `fate f${i}`, onclick: () => {
       s.ending = i + 1;
       app.refresh();
       app.persist();
       app.speak(e.lines, () => { app.snd.fanfare(true); toast(i ? 'The first night is over. The Knell beats by itself.' : 'The first night is over. You hold it together.', 'gold'); }, true, undefined, `end${i + 1}`);
-    } }, h('b', {}, e.name), h('span', {}, e.text), h('small', {}, e.perk))))));
+    } }, h('b', {}, e.name), h('span', {}, e.text))))));
 }
 /** A face and a line, for smaller moments. */
 export const quote = (l: Line): HTMLElement => h('div', { class: 'who' }, sprite(portrait(l.who)), h('div', {}, h('b', {}, WHO[l.who]), h('p', {}, l.text)));

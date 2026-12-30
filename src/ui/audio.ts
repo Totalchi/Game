@@ -310,6 +310,12 @@ export class Sound {
     this.hiss(t, 0.35, 0.12, 6000, this.sfx);
   }
   /** What belongs to a line of the story: a music box with so many lines of the rhyme, somebody at the door, or the bell. */
+  tickVoice(layer: number): void {
+    if (!this.on) return;
+    const t = this.ac!.currentTime;
+    this.tone([120, 640, 310, 950][layer], t, layer ? 0.06 : 0.2, layer ? 0.1 : 0.36, layer ? 'triangle' : 'sine', this.sfx, 0.46);
+    if (layer) this.hiss(t, 0.025, 0.07, 1300 + layer * 500, this.sfx);
+  }
   cue(what: Cue): void {
     if (!this.on) return;
     const t = this.ac!.currentTime + 0.05;

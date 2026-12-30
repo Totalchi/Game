@@ -1,3 +1,4 @@
+import { listen } from './listen';
 import { endWatch, startWatch, weekOf } from '../core/weekly';
 import { bossOf, ALT, BUILD, CHARM, LEARN, PER_REGION, REGIONS, SP, kindOf, nightOf, regionOf, type Line } from '../core/data';
 import { CHAPTERS, STORY, VISION, chapterNow, missed, tellable } from '../core/saga';
@@ -661,7 +662,7 @@ export class App {
   tell(key: string): void {
     if (this.real || this.s.seen.includes(key) || !(STORY[key] || VISION[key])) return;
     this.s.seen.push(key);
-    this.play(key);
+    this.play(key, key === 's4' ? () => listen(this, this.s.team[0], () => this.closeModal()) : undefined);
   }
   /** A part of the story, new or read again. A new place opens with the name of its chapter. */
   play(key: string, done?: () => void): void {

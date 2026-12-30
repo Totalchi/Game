@@ -1,3 +1,4 @@
+import { layers } from '../core/ticks';
 import { WHO, type Line, type Reply } from '../core/data';
 import { CHAPTERS, STORY, VISION, partsOf, reply, tellable } from '../core/saga';
 import { LAST } from '../core/acts';
@@ -96,6 +97,13 @@ export function talk(app: App, said: readonly Line[], done: () => void, song: st
         say.append(h('div', { class: 'replies' }, ...all.map((x, q) => h('button', { onclick: (ev: Event) => { ev.stopPropagation(); answer(all, x); } }, h('kbd', { 'aria-hidden': 'true' }, String(q + 1)), x.say))));
       }
     }
+    const voices = layers(key, ids[i]);
+    if (voices.length) {
+      hear.append(h('em', { class: 'note1' }, voices.length === 1 ? voices[0].length + ' heartbeats' : voices.length + ' pulses overlap'));
+      voices.forEach((times, layer) => times.forEach(ms => window.setTimeout(() => {
+        if (mine === turn && el.isConnected) app.snd.tickVoice(layer);
+      }, ms)));
+    }
     if (l.cue) app.snd.cue(l.cue);
     play?.say(ids, list, i);
     speakLine(app, l, (spoken) => {
@@ -117,7 +125,8 @@ export function talk(app: App, said: readonly Line[], done: () => void, song: st
   };
   const skip = (): void => { if (asking) return; let k = i + 1; while (k < list.length && !list[k].ask) k++; i = k - 1; step(1); };
   say.append(pic, h('div', { class: 'words' }, who, text, hear), h('div', { class: 'under' }, tools(app, () => step(-1), show, out), h('button', { class: 'skip', onclick: (ev: Event) => { ev.stopPropagation(); skip(); } }, 'Skip'), more));
-  if (song !== undefined) el.dataset.song = song;
+  if (key === 's36' || key === 'z2' || key === 'b2') el.dataset.song = '';
+  else if (song !== undefined) el.dataset.song = song;
   if (out) el.append(wayBack(app, () => { turn++; app.snd.hush(); play?.end(); }));
   /** What is left over by the board and the portrait when they are at their largest: with the longest thing that will be said here. */
   const measure = (): Room => {

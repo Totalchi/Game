@@ -94,3 +94,13 @@ Belongs to `NARRATIVE_BIBLE.md`. **Full of spoilers.** For every person: what th
 - **Lull and Hale:** one was late, the other punctual, and it did not help anybody.
 - **Mourne and Averil:** *Nobody ever says: lie down, I'll take this one.* [r5] In Act V Mourne says it.
 - **Pim and Wick:** biscuits, on the step.
+
+## Continuity at the fire
+
+Start a conversation by asking what each person needs from the other today. Rook can price the bricks and still be afraid to knock on a door. Ilse can insist he knock first. Neither of them exists to announce that the player is forgiven.
+
+- Wren can admit that he misses an ordinary future before he admits why he took the Warden in. Only a player who made the promise is asked where the oven goes. Let Pim spoil the first batch.
+- Edda's answer about Osk and her willingness to share a shift with Mourne are separate decisions. Never award trust for choosing a particular answer at the ladder.
+- Tam wonders why his child came home too. Keep the question about Pim's age before the final choice. The sleeve and the doorpost are mutually exclusive futures.
+- Quill knows the difference between being asked, being handed the jar, and being lied to. A save without an answer gives no evidence of any of these.
+- Keep small talk. Retire a first introduction if the two have already had another conversation. Give the consequence of a recent decision room before routine chatter.

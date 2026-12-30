@@ -1,4 +1,5 @@
 import { MORE_MEMORY } from './nightfolk';
+import { ENCOUNTERS, nextTalk } from './encounters';
 import { ACT_TALKS } from './acts';
 import type { Line, Mods, Who } from './data';
 import { hearthOf, levelOf } from './calc';
@@ -45,7 +46,7 @@ export const pageOpen = (s: State): boolean => s.best >= 60 && Object.values(s.o
 export const STICK: Mods = { perfect: 0.15, spirit: 0.1 };
 export const LESSON: { before: Line[]; after: Line[] } = {
   before: [l('you', 'Wren?'), l('wren', 'Took you long enough. I tore that page out so nobody would find me here. Then I left the book where you’d find it. I’m not a complicated man.'), l('wren', 'Right. One last lesson. Don’t hold back, I’ll know.')],
-  after: [l('wren', 'There. …That was better than I ever did it.'), l('you', 'You knew. From the very first day.'), l('wren', 'You asked a tree if it was lost. There was only ever one person that daft.'), l('you', 'Why didn’t you say?'), l('wren', 'I’d waited thirty years to meet you. I wasn’t going to spoil it by telling you who you were.'), l('you', 'So what’s the lesson?'), l('wren', 'There isn’t one. I just wanted to see you again.'), l('wren', 'Take the stick. You’ll want something to lean on, one day, when somebody young asks you a lot of questions.')],
+  after: [l('wren', 'There. …That was better than I ever did it.'), l('you', 'You knew. From the very first day.'), l('wren', 'You asked a tree if it was lost. There was only ever one person that daft.'), l('you', 'Why didn’t you say?'), l('wren', 'I wanted you to stay. I was scared you’d burn your name again.'), l('you', 'So what’s the lesson?'), l('wren', 'There isn’t one. I just wanted to see you again.'), l('wren', 'Take the stick. You’ll want something to lean on, one day, when somebody young asks you a lot of questions.')],
 };
 export const peopleHere = (s: State): Person[] => PEOPLE.filter((p) => p.here(s));
 
@@ -60,7 +61,7 @@ export interface Talk {
 const t = (id: string, who: Who, when: (s: State) => boolean, lines: Line[], gift?: Talk['gift']): Talk => ({ id: `c${id}`, who, when, lines, gift });
 const stars = (s: State): number => s.stars.reduce((a, x) => a + (x & 1) + ((x >> 1) & 1) + ((x >> 2) & 1), 0);
 const owns = (...ids: string[]) => (s: State): boolean => ids.some((id) => !!s.owned[id]);
-/** In order: each person tells the first one that fits and was not told yet. */
+/** Script order breaks ties between conversations of equal priority. */
 export const TALKS: readonly Talk[] = [
   // Wren
   t('w1', 'wren', (s) => s.best >= 1, [l('wren', 'You came back in one piece. That’s most of the job.'), l('you', 'What’s the rest?'), l('wren', 'Going out again.')]),
@@ -135,7 +136,7 @@ export const TALKS: readonly Talk[] = [
   t('i1', 'ilse', () => true, [l('ilse', 'You’ve a garden going to waste. I’m Ilse. I’ll brew you something for the road, if you bring firewood.'), l('you', 'Can you hear the Knell from here?'), l('ilse', 'Never heard it in my life. Born with one bad ear and one stubborn one.')]),
   t('i2', 'ilse', (s) => s.best >= 21, [l('ilse', 'Everybody talks about the sound. I feel it in dough. In a cat. In the bark of a birch in March.'), l('ilse', 'It was never only a sound, love. That’s just the part you lot notice.')], { insight: 1 }),
   t('i3', 'ilse', (s) => s.stats.losses >= 8, [l('ilse', 'Show me your hands. Hm. Those are the hands of someone who won’t be told.'), l('ilse', 'Good. Hold still.')]),
-  t('i4', 'ilse', (s) => s.best >= 31, [l('ilse', 'I sat with Wren at the end, while you were out. We didn’t say much.'), l('ilse', 'Asked me if I was sorry I never heard it. I said no. Asked if I’d listen now anyway. So I put my hand on that old chest and I did.')]),
+  t('i4', 'ilse', (s) => s.best >= 31, [l('ilse', 'I sat with Wren before you got back. We didn’t say much.'), l('ilse', 'Asked me if I was sorry I never heard it. I said no. Asked if I’d listen now anyway. So I put my hand on that old chest and I did.')]),
   t('i5', 'ilse', (s) => s.best >= 38, [l('ilse', 'Pim’s been in, for a plaster. It was for a sword.'), l('ilse', 'Third one this week. I’ve started cutting them in the right shape.')]),
   t('i6', 'ilse', (s) => s.ending > 0, [l('ilse', 'My cat sat up last night, all at once, and purred at nothing. So I knew you’d done it.')], { keys: 1 }),
   // Edda
@@ -155,9 +156,10 @@ export const TALKS: readonly Talk[] = [
   t('n3', 'lantern', (s) => s.ending === 2 && s.best >= 70, [l('lantern', 'A new note, with sand in it. “I missed a beat today. I was asleep. Do you understand? I missed one, and nothing happened.”')]),
   t('n4', 'lantern', (s) => s.ending === 2 && s.best >= 80, [l('lantern', 'A drawing this time. A hill, a kettle, and four people. One of them is you.'), l('you', 'She gave Hale the good chair.')], { keys: 2 }),
   ...ACT_TALKS,
+  ...ENCOUNTERS,
 ];
 /** What this person has to say now, if anything. */
-export const talkOf = (s: State, who: Who): Talk | null => TALKS.find((x) => x.who === who && !told(s, x.id) && x.when(s)) ?? null;
+export const talkOf = (s: State, who: Who): Talk | null => nextTalk(s, who, TALKS);
 export const newTalks = (s: State): number => peopleHere(s).filter((p) => talkOf(s, p.id)).length;
 export function endTalk(s: State, x: Talk): boolean {
   if (told(s, x.id)) return false;

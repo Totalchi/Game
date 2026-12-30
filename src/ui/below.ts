@@ -1,3 +1,4 @@
+import { MORNINGS, rememberMorning } from '../core/morning';
 import { ACTS, LAST, NEEDS, actOf, beforeStair, decided, fifthOpen, stairOpen, undecided } from '../core/acts';
 import * as A from '../core/actions';
 import { PAPERS, papersNear, papersOf, type Paper } from '../core/papers';
@@ -44,6 +45,7 @@ export function goBelow(app: App): void {
   if (!s.last && s.seen.includes('z2')) return asked(app);
   if (!s.last) return app.fightFirst();
   app.openModal(app.sheet('', sprite(portrait('averil')), h('h2', {}, 'The stair is still there'), h('p', {}, `Now it is this: ${LAST[s.last - 1].name}. Nothing that is decided down there has to be decided only once.`),
+    h('button', { class: 'btn ghost', onclick: () => morning(app, () => app.closeModal()) }, MORNINGS[s.last - 1].title),
     h('button', { class: 'btn', 'data-go': true, onclick: () => { app.closeModal(); lastQuestion(app); } }, 'Decide again'), h('button', { class: 'btn ghost', onclick: () => { app.closeModal(); app.fightFirst(); } }, 'Live through it again'), h('button', { class: 'link', onclick: () => app.closeModal() }, 'Leave it as it is')));
 }
 /** She has stopped singing. Now there is only the bell, and it waits. */
@@ -54,9 +56,9 @@ export function asked(app: App): void {
 }
 export function lastQuestion(app: App): void {
   const s = app.s, five = fifthOpen(s);
-  const card = (i: number): HTMLElement => h('button', { class: `fate l${i}`, onclick: () => choose(app, i + 1) }, h('b', {}, LAST[i].act), h('span', {}, LAST[i].text), h('small', {}, `${LAST[i].name}. ${LAST[i].perk}`));
+  const card = (i: number): HTMLElement => h('button', { class: `fate l${i}`, onclick: () => choose(app, i + 1) }, h('b', {}, LAST[i].act), h('span', {}, LAST[i].text), h('small', {}, LAST[i].name));
   app.later(() => {
-    const el = app.sheet('ending last', h('h2', {}, 'It wants to know how it goes on'), h('p', { class: 'note' }, 'None of these is the right one. They are worth the same in a fight, and the stair stays.'), ...LAST.map((_, i) => (i < 3 || five ? card(i) : null)),
+    const el = app.sheet('ending last', h('h2', {}, 'It wants to know how it goes on'), h('p', { class: 'note' }, 'The stair will still be here if you change your mind.'), ...LAST.map((_, i) => (i < 3 || five ? card(i) : null)),
       five ? null : h('p', { class: 'almost' }, 'There is something else you could do. You can almost hear it.'));
     el.dataset.song = '';
     app.openModal(el);
@@ -67,11 +69,11 @@ function choose(app: App, n: number): void {
   if (!s.seen.includes(x.id)) s.seen.push(x.id);
   app.refresh();
   app.persist();
-  app.speak(tellable(s, x.lines), () => app.play(x.id, () => {
+  app.speak(tellable(s, x.lines), () => app.play(x.id, () => morning(app, () => {
     app.snd.fanfare(true);
     toast(`${x.name}. ${x.perk}.${fresh ? ' And 10 rift keys and 15 insight.' : ''}`, 'gold');
-    app.go('home', true);
-  }), true, song, song);
+    app.close(() => app.go('home', true));
+  })), true, song, song);
 }
 /** For the book: what is still missing for the thing you can almost hear. */
 export function almost(s: State): (Node | null)[] {
@@ -82,6 +84,9 @@ export function almost(s: State): (Node | null)[] {
 /** What you decided for other people, in plain words. */
 export function decisions(app: App, back: () => void): (Node | null)[] {
   const s = app.s, open = undecided(s), had = decided(s);
+  if (s.seen.includes('ovenGate') || s.seen.includes('ovenYard')) {
+    had.push({ name: 'Wren’s bakery', text: s.seen.includes('ovenGate') ? 'You put the oven by the gate for hungry travellers.' : 'You put the oven where Wren watched you train.' });
+  }
   if (!open.length && !had.length) return [];
   return [h('h3', {}, 'What you decided'), h('p', { class: 'note' }, 'None of it makes you stronger or weaker. It changes who remembers what.'),
     ...open.map((d) => h('button', { class: 'chest', onclick: () => { app.closeModal(); app.play(d.at, back); } }, icon('circle-help'), h('span', {}, h('b', {}, d.name), h('small', {}, 'You have not answered yet')))),
@@ -110,4 +115,18 @@ export function paperPage(app: App): (Node | null)[] {
     ...had.map((x) => h('button', { class: 'chest paperbtn', onclick: () => { app.closeModal(); readPaper(app, x, () => storybook(app, undefined, 'papers')); } }, icon('scroll-text'), h('span', {}, h('b', {}, x.name), h('small', {}, x.what)))),
     ...near.map((x) => h('p', { class: 'hintline' }, icon('eye-off'), h('span', {}, x.hint))),
     had.length + near.length < PAPERS.length ? h('p', { class: 'note' }, `${PAPERS.length - had.length - near.length} more, for later.`) : null];
+}
+
+function morning(app: App, done: () => void): void {
+  const m = MORNINGS[app.s.last - 1];
+  const show = (body: string, ...actions: HTMLElement[]): void => {
+    const el = app.sheet('morning', sprite(portrait(m.who)), h('h2', {}, m.title), h('p', {}, body), ...actions);
+    el.dataset.song = app.s.last === 2 ? '' : 'last' + app.s.last;
+    app.openModal(el);
+  };
+  show(m.place, ...m.actions.map((a, i) => h('button', { class: 'btn ghost', onclick: () => {
+    rememberMorning(app.s, i);
+    app.persist();
+    show(a.result, h('button', { class: 'btn', 'data-go': true, onclick: done }, 'Back to the village'));
+  } }, a.do)));
 }

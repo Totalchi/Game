@@ -254,3 +254,23 @@ One tune holds it together: the **rhyme**, five short phrases. The game plays th
 | The Fifth | The whole rhyme, in five. The flute is back, played by somebody who is still learning. | *There is a fifth line.* |
 
 Nothing in the story depends on hearing it. Every clue in a sound is also a caption.
+
+## Playable scenes on branch 2027
+
+At the opening, three beats establish the missing fourth. Wren hears a person continue through that absence. After stage 4, echo the lead creature's four ticks. Pim can repeat this exercise with the creature in their care. The response is optional and a successful echo adds a sound on a perfect strike. Combat timing and rewards stay the same.
+
+At stage 36 the separate pulses accumulate until the Warden asks for quiet. The player can advance at any time. In the Hollow, hold and release during the fall, tap, or let the scene run. The event is a memory. Its outcome cannot be reversed. The later question at the ladder is the player's own. Earlier saves can answer through the book.
+
+The stair offers the chosen ending's small scene again. One saved action per ending drives the next quiet greeting. Revisiting the same morning replaces that action without repeating the ending reward. The scenes use short written observations and two ordinary actions each. There is deliberately no best action.
+
+### Playtest script
+
+Use fresh and returning saves, sound on and muted, touch and keyboard. Record skips and exact player wording before explaining a scene. Compare with the previous branch in separate groups, keeping battle progress and settings equal.
+
+1. After stage 4, ask what Wren heard and what the creature did. Can the player distinguish the heart from an individual call and leave practice without succeeding?
+2. Offer the camp at stages 12 and 31. Ask which person the player wants to visit and why. Check both bakery sites, then repeat without the promise. Nobody should invent an agreement.
+3. At stage 36 ask why Mourne wants quiet. At stage 61 ask whose interests conflict and what the player would have done. Do not equate agreement with comprehension.
+4. Save between the two questions. Reopen the book, answer the second, and check Edda after stage 66. Try an old save with the first question answered. Repeat the jar and gate branches out of order.
+5. After each ending ask what changed for a specific person. Replay the morning, return to that person after their queued talks and check the new greeting. Switch endings and watch for contradictory details.
+
+For a second session, ask which details players remember without cues and where they want to go next. Log misattributed lines, confusing pronouns, audible overlap and repeated introductions by scene ID. These are questions for human testing, not measured outcomes.
