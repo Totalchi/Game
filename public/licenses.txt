@@ -217,7 +217,16 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
-== Kokoro-82M (the voices) ==
-The recordings of the story were made with Kokoro-82M (https://huggingface.co/hexgrad/Kokoro-82M),
+== Kokoro-82M (narrator and supporting cast) ==
+The narrator and supporting cast were recorded with Kokoro-82M (https://huggingface.co/hexgrad/Kokoro-82M),
 licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
 The model itself is not part of this game.
+
+== Wren and the Warden, including journal and memories ==
+Synthetic speech generated locally with Kyutai Pocket TTS.
+https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
+Javert (Kyutai voice donations, CC0) and Paul (speaker p259, CSTR VCTK Corpus).
+VCTK attribution: Junichi Yamagishi, Christophe Veaux and Kirsten MacDonald,
+CSTR VCTK Corpus, University of Edinburgh, https://doi.org/10.7488/ds/2645
+Model and VCTK attribution under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+The dialogue was synthesized, edited for timing, levelled and encoded for the game.

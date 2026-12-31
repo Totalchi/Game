@@ -55,7 +55,7 @@ export const breath = (app: App, el: HTMLElement, spoken: boolean, next: () => v
 
 // Match the recorded exchange. The question about the fourth beat deserves
 // a breath before Wren changes the subject. IDs stay stable after a reply.
-const openingPauses = [180, 140, 270, 240, 230, 340, 510, 260, 280, 130, 220];
+const openingPauses = [70, 90, 170, 50, 100, 370, 540, 140, 180, 130, 220];
 function pauseAfter(key: string | undefined, at: string, line: Line, next?: Line): number {
   if (key === 'r0') return openingPauses[Number(at)] ?? 520;
   if (!next || key === 'b2' || line.text.includes('…')) return 520;

@@ -121,7 +121,7 @@ export async function speak(job, flat = false) {
 export const wav = (f) => { const b = Buffer.alloc(44 + f.length * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + f.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(24000, 24); b.writeUInt32LE(48000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(f.length * 2, 40); f.forEach((x, i) => b.writeInt16LE(Math.max(-1, Math.min(1, x)) * 32000 | 0, 44 + i * 2)); return b; };
 
 if (process.argv[1]?.endsWith('speak.mjs')) {
-  const [, , file, out, share = '0/1'] = process.argv, [mine, of] = share.split('/').map(Number), jobs = JSON.parse(fs.readFileSync(file, 'utf8')).filter((_, i) => i % of === mine), t0 = Date.now(); let secs = 0;
+  const [, , file, out, share = '0/1'] = process.argv, [mine, of] = share.split('/').map(Number), jobs = JSON.parse(fs.readFileSync(file, 'utf8')).filter((job, i) => !job.voice.pocket && i % of === mine), t0 = Date.now(); let secs = 0;
   await open(Math.max(1, Math.floor(4 / of))); fs.mkdirSync(out, { recursive: true });
   for (const j of jobs) { const f = `${out}/${j.id}.wav`; if (fs.existsSync(f)) continue; const { wave } = await speak(j, process.env.FLAT === '1'); secs += wave.length / 24000; fs.writeFileSync(f + '.part', wav(wave)); fs.renameSync(f + '.part', f); }
   console.log(`${jobs.length} lines, ${secs.toFixed(0)}s of speech in ${((Date.now() - t0) / 1000).toFixed(0)}s`);

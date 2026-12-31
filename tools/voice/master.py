@@ -48,7 +48,7 @@ for l in lines:
     env = smooth(x ** 2, 1200); loud = np.sqrt(env[env > env.max() * 0.05].mean() + 1e-9)
     x = np.tanh(x * (0.13 * feel(l) / loud) / 0.85) * 0.85
     n = min(len(x) // 2, 240); x[:n] *= np.linspace(0, 1, n); n = min(len(x) // 2, 1200); x[-n:] *= np.linspace(1, 0, n)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-codec:a', 'libmp3lame', '-b:a', '32k', '-id3v2_version', '0', '-write_xing', '1', dst], input=x.astype(np.float32).tobytes(), check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-codec:a', 'libmp3lame', '-b:a', '64k' if c.get('pocket') else '32k', '-id3v2_version', '0', '-write_xing', '1', dst], input=x.astype(np.float32).tobytes(), check=True)
     rep.append({'id': l['id'], 'who': l['who'], 'sec': round(len(x) / SR, 2), 'f0': round(f0(x)), 'peak': round(float(np.abs(x).max()), 2)})
 if len(sys.argv) > 5: json.dump(rep, open(sys.argv[5], 'w'))
 print(len(rep), 'lines,', round(sum(r['sec'] for r in rep) / 60, 1), 'min')
