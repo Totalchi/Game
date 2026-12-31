@@ -26,6 +26,20 @@ describe('the films', () => {
       for (const f of VISION[k].frames) expect(said.has(f.text), f.text).toBe(true);
     }
   });
+  it('counts three heartbeats with the narrator and leaves the fourth empty', () => {
+    const i = VISION.o0.frames.findIndex(frame => frame.text.includes('one, two, three'));
+    const shot = films.o0[i];
+    const beats: number[] = [];
+    let now = 0;
+    const sound = { heart: () => beats.push(now), puff: () => {}, gust: () => {} };
+    for (const [t, cue] of shot.cues!) {
+      now = t;
+      cue(sound as unknown as Parameters<typeof cue>[0]);
+    }
+    const first = 1.13, gap = 60 / 66;
+    expect(shot.on).toBe(first);
+    expect(beats.filter(t => t < first + 4 * gap)).toEqual([first, first + gap, first + 2 * gap]);
+  });
   it('keep to their own time', () => {
     for (const [k, list] of Object.entries(films)) list.forEach((s, i) => {
       const at = `${k}.${i}`;

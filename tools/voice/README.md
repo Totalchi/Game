@@ -28,3 +28,9 @@ Every spoken line of Wardbound has a recording in `public/voice`, named after th
 6. `npm run voices -- --clean` removes recordings that no line uses any more, and `npx vite-node tools/music/beds.ts` works out again which music lies under which conversation.
 
 A test fails when a line has no recording, or a recording has no line.
+
+## Continuity for the opening
+
+The Warden and the voice in the old memories (`you`, `four`) share a speaker and pronunciation. Wren and his journal (`wren`, `journal`) share a different speaker. Keep each pair together when recording a new cast. The memories and journal retain their own pace and room sound. Keep the narrator's cast unchanged when directing the count.
+
+The opening count uses the pulse entry in `jobs.py`. Each number needs a clear vowel before the pause is adjusted. The spacing is 60/66 seconds. After mastering, check the first vowel against `ONE` in `src/ui/film/opening.ts`. Check the other two beats and the missing fourth in the film. The line ID stays the same when only the performance changes. Use empty raw and mastered output folders for new takes because both tools skip existing files.

@@ -140,7 +140,8 @@ const street: Shot = {
   },
 };
 /** Evening. One, two, three, exactly when they are said, and then nothing. */
-const ONE = 1.29, GAP = ONE + BEAT * 3;
+// First vowel in the mastered take, after the leading silence is trimmed.
+const ONE = 1.13, GAP = ONE + BEAT * 3;
 const waits: Shot = {
   len: 6.2, on: ONE, still: 5.2,
   cues: [[ONE, (a) => a.heart(1)], [ONE + BEAT, (a) => a.heart(1)], [ONE + BEAT * 2, (a) => a.heart(1)], [GAP - 0.1, (a) => a.gust(2.4)], [GAP + 0.55, (a) => a.puff()], [GAP + BEAT * 1.0 + 1.1, (a) => a.heart(0.45)]],

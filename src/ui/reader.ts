@@ -53,6 +53,16 @@ export const breath = (app: App, el: HTMLElement, spoken: boolean, next: () => v
   window.setTimeout(() => { if (el.isConnected && app.s.opts.read && app.s.opts.voice && !document.hidden) next(); }, ms);
 };
 
+// Match the recorded exchange. The question about the fourth beat deserves
+// a breath before Wren changes the subject. IDs stay stable after a reply.
+const openingPauses = [180, 140, 270, 240, 230, 340, 510, 260, 280, 130, 220];
+function pauseAfter(key: string | undefined, at: string, line: Line, next?: Line): number {
+  if (key === 'r0') return openingPauses[Number(at)] ?? 520;
+  if (!next || key === 'b2' || line.text.includes('…')) return 520;
+  const pair = (line.who === 'you' && next.who === 'wren') || (line.who === 'wren' && next.who === 'you');
+  return pair ? (line.text.endsWith('?') ? 300 : 380) : 520;
+}
+
 /** How many seconds somebody needs who reads and does not listen. */
 export const reading = (text: string): number => 1.5 + text.length / 14;
 /** Going on by itself, also where nobody speaks: then it waits for as long as it takes to read. */
@@ -110,7 +120,9 @@ export function talk(app: App, said: readonly Line[], done: () => void, song: st
       if (mine !== turn) return;
       play?.quiet(spoken);
       const on = (): void => { if (mine === turn) step(1); };
-      if (!asking) { if (out) onward(app, el, l.text, spoken, on); else breath(app, el, spoken, on); }
+      if (asking) return;
+      if (out && !spoken) onward(app, el, l.text, false, on);
+      else breath(app, el, spoken, on, pauseAfter(key, ids[i], l, list[i + 1]));
     });
     readyLine(app, list[i + 1]);
   };

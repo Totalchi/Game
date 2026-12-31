@@ -84,6 +84,12 @@ export async function speak(job, flat = false) {
   // Counting along with something: the vowels of these words fall a fixed time apart, and the silences between them give way.
   if (job.pulse) {
     const [on, every] = job.pulse, at = (k) => dur.slice(0, k + 1).reduce((x, y) => x + y, 0), vowel = (w) => { const from = toks.findIndex((t) => t.w === w); return from + toks.slice(from).findIndex((t) => /[aeiouɑɐɒæəɘɚɛɜɞɪʊʌɔᵻ]/.test(t.c)); };
+    // Give each counted word a voiced centre before sharing the remaining
+    // beat with the pause. Short numbers otherwise end in a clipped vowel.
+    for (const word of on) {
+      const i = vowel(word);
+      if (i >= 0) dur[i + 1] = Math.max(dur[i + 1], 8);
+    }
     for (let i = 1; i < on.length; i++) { const a = vowel(on[i - 1]), b = vowel(on[i]), off = Math.round(i * every * 40) - (at(b) - at(vowel(on[0]))), rest = toks.findIndex((t, k) => k > a && t.pause); dur[rest + 1] = Math.max(1, dur[rest + 1] + off); }
   }
   const T = await tune.run({ input_ids: ids, style: S, [LEN]: i64(dur, [1, n + 2]) }), f = T[F0].data, p = T[POWER].data;
